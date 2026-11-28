@@ -1976,48 +1976,73 @@ async function route(request, env) {
 }
 
 async function processAccountDeletionQueue(env) {
-  const due = await env.DB.prepare("SELECT user_id FROM gomogie_account_deletion_requests WHERE status='pending' AND scheduled_for<=? LIMIT 25").bind(new Date().toISOString()).all();
+  const due = await env.DB.prepare(
+    "SELECT user_id FROM gomogie_account_deletion_requests WHERE status='pending' AND scheduled_for<=? ORDER BY scheduled_for LIMIT 25"
+  ).bind(new Date().toISOString()).all();
   let completed = 0, failed = 0;
+
   for (const item of due.results || []) {
     const userId = item.user_id;
     try {
-      const images = await env.DB.prepare("SELECT object_key FROM gomogie_media_assets WHERE owner_id=?").bind(userId).all();
-      const videos = await env.DB.prepare("SELECT object_key FROM gomogie_video_assets WHERE owner_id=?").bind(userId).all();
-      const mediaObjects = [...(images.results || []), ...(videos.results || [])];
-      // Fail closed: never erase D1 ownership records if R2 cannot be reached.
-      if (mediaObjects.length && !env.MEDIA_BUCKET) throw new Error("R2_MEDIA_BUCKET_UNAVAILABLE");
-      if (env.MEDIA_BUCKET) {
-        for (const asset of mediaObjects) {
-          if (!asset.object_key) throw new Error("R2_MEDIA_OBJECT_KEY_MISSING");
-          await env.MEDIA_BUCKET.delete(asset.object_key);
-        }
-      }
+      // Collect every object owned by this account before changing D1 ownership records.
+      const [images, videos, messageFiles] = await Promise.all([
+        env.DB.prepare("SELECT object_key FROM gomogie_media_assets WHERE owner_id=?").bind(userId).all(),
+        env.DB.prepare("SELECT object_key FROM gomogie_video_assets WHERE owner_id=?").bind(userId).all(),
+        env.DB.prepare("SELECT object_key FROM gomogie_message_files WHERE owner_id=?").bind(userId).all()
+      ]);
+      const objectKeys = [...new Set([
+        ...(images.results || []),
+        ...(videos.results || []),
+        ...(messageFiles.results || [])
+      ].map(asset => asset.object_key).filter(Boolean))];
+
+      // Fail closed: if R2 is unavailable or any delete fails, keep D1 ownership rows
+      // and the deletion request pending so the scheduled retry can safely continue.
+      if (objectKeys.length && !env.MEDIA_BUCKET) throw new Error("R2_MEDIA_BUCKET_UNAVAILABLE");
+      for (const key of objectKeys) await env.MEDIA_BUCKET.delete(key);
+
+      const suffix = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+      const erasedPassword = await passwordHash(crypto.randomUUID() + crypto.randomUUID());
+      const now = new Date().toISOString();
+
+      // Remove account-authored and account-linked data explicitly. Keep the user row
+      // as a non-identifiable tombstone so retained foreign keys cannot block cleanup.
       await env.DB.batch([
         env.DB.prepare("DELETE FROM posts WHERE user_id=?").bind(userId),
         env.DB.prepare("DELETE FROM comments WHERE user_id=?").bind(userId),
         env.DB.prepare("DELETE FROM reactions WHERE user_id=?").bind(userId),
-        env.DB.prepare("DELETE FROM follows WHERE follower_id=? OR following_id=?").bind(userId,userId),
-        env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? OR actor_id=?").bind(userId,userId),
+        env.DB.prepare("DELETE FROM follows WHERE follower_id=? OR following_id=?").bind(userId, userId),
+        env.DB.prepare("DELETE FROM friend_requests WHERE requester_id=? OR recipient_id=?").bind(userId, userId),
+        env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? OR actor_id=?").bind(userId, userId),
         env.DB.prepare("DELETE FROM messages WHERE sender_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM gomogie_message_requests WHERE requester_id=? OR recipient_id=?").bind(userId, userId),
         env.DB.prepare("DELETE FROM conversation_members WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM conversations WHERE NOT EXISTS (SELECT 1 FROM conversation_members cm WHERE cm.conversation_id=conversations.id)"),
         env.DB.prepare("DELETE FROM gomogie_news_preferences WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM gomogie_saved_posts WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM gomogie_oauth_identities WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM gomogie_oauth_handoffs WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM gomogie_message_files WHERE owner_id=?").bind(userId),
         env.DB.prepare("DELETE FROM gomogie_media_assets WHERE owner_id=?").bind(userId),
-        env.DB.prepare("DELETE FROM gomogie_video_assets WHERE owner_id=?").bind(userId)
-      ]);
-      const owned = await env.DB.prepare("SELECT id FROM communities WHERE owner_id=?").bind(userId).all().catch(()=>({results:[]}));
-      for (const community of owned.results || []) { try { await env.DB.prepare("DELETE FROM communities WHERE id=?").bind(community.id).run(); } catch (error) { console.warn("Community cleanup deferred", community.id, error); } }
-      const suffix = crypto.randomUUID().replace(/-/g,"").slice(0,16), erasedPassword = await passwordHash(crypto.randomUUID()+crypto.randomUUID()), now = new Date().toISOString();
-      await env.DB.batch([
-        env.DB.prepare("UPDATE profiles SET display_name='Deleted member',bio='',avatar_url=NULL,cover_url=NULL,website='',location='',is_private=1,updated_at=? WHERE user_id=?").bind(now,userId),
-        env.DB.prepare("UPDATE users SET email=?,username=?,password_hash=?,status='deleted',updated_at=? WHERE id=?").bind("deleted+"+suffix+"@deleted.invalid","deleted_"+suffix,erasedPassword,now,userId),
+        env.DB.prepare("DELETE FROM gomogie_video_assets WHERE owner_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM community_members WHERE user_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM community_events WHERE creator_id=?").bind(userId),
+        env.DB.prepare("DELETE FROM community_reports WHERE reporter_id=?").bind(userId),
+        env.DB.prepare("UPDATE community_reports SET reviewed_by=NULL WHERE reviewed_by=?").bind(userId),
+        env.DB.prepare("DELETE FROM communities WHERE owner_id=?").bind(userId),
+        env.DB.prepare("UPDATE profiles SET display_name='Deleted member',bio='',avatar_url=NULL,cover_url=NULL,website='',location='',is_private=1,updated_at=? WHERE user_id=?").bind(now, userId),
+        env.DB.prepare("UPDATE users SET email=?,username=?,password_hash=?,status='deleted',session_version=session_version+1,updated_at=? WHERE id=?").bind("deleted+" + suffix + "@deleted.invalid", "deleted_" + suffix, erasedPassword, now, userId),
         env.DB.prepare("UPDATE gomogie_account_deletion_requests SET status='completed' WHERE user_id=?").bind(userId)
       ]);
       completed++;
-    } catch (error) { failed++; console.error("Account deletion failed", userId, error); }
+    } catch (error) {
+      failed++;
+      console.error("Account deletion failed; request remains pending for retry", userId, error);
+    }
   }
-  return { checked:(due.results||[]).length, completed, failed };
+  return { checked: (due.results || []).length, completed, failed };
 }
-
 
 function pushB64(bytes){return b64url(bytes)}
 function pushUnb64(value){return fromB64url(value)}

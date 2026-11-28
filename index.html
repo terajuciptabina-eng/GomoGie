@@ -3931,7 +3931,9 @@ async function refreshFeedDelta(){
   const results=await Promise.all(scopes.map(async scope=>{
    const cursor=feedSyncCursors[scope.name];
    try{
-    const data=await apiRequest("/v1/feed?limit=30&since="+encodeURIComponent(cursor)+scope.query);
+    const knownPosts=scope.name==="following"?followingFeedPosts:posts;
+    const known=knownPosts.slice(0,30).map(post=>post.id).filter(Boolean).join(",");
+    const data=await apiRequest("/v1/feed?limit=30&since="+encodeURIComponent(cursor)+"&known="+encodeURIComponent(known)+scope.query);
     if(!Array.isArray(data.items)||!Array.isArray(data.removedIds))throw new Error("Invalid incremental feed response");
     return {scope:scope.name,data};
    }catch(error){console.warn("Feed delta sync deferred:",scope.name,error);return null}

@@ -1474,7 +1474,7 @@ async function route(request, env) {
     let syncCursor = since;
     let changedIds = [];
     if (incremental) {
-      const changes = await env.DB.prepare("SELECT seq,post_id FROM gomogie_feed_changes WHERE seq>? ORDER BY seq ASC LIMIT 5000").bind(since).all();
+      const changes = await env.DB.prepare("SELECT seq,post_id FROM gomogie_feed_changes WHERE seq>? ORDER BY seq ASC LIMIT 500").bind(since).all();
       const changeRows = changes.results || [];
       if (changeRows.length) {
         syncCursor = Number(changeRows[changeRows.length-1].seq);

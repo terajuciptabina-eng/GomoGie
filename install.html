@@ -136,6 +136,9 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
      }else if(android){
        heading="Install GomoGie on Android";
        instructions='In <b>Chrome</b>, tap the <b>⋮</b> menu at the top-right, choose <b>Install app</b> or <b>Add to Home screen</b>, then confirm. If Chrome shows an Install GomoGie prompt, use that instead.';
+     }else if(/Safari/i.test(ua)&&!/Chrome|Chromium|Edg/i.test(ua)){
+       heading="Add GomoGie on Mac";
+       instructions='In current macOS Safari, choose <b>File → Add to Dock</b> (if available). Otherwise open GomoGie in <b>Chrome</b> or <b>Edge</b> and use the browser install option.';
      }else{
        heading="Install GomoGie in your browser";
        instructions='In <b>Chrome</b> or <b>Edge</b>, use the install icon at the right of the address bar, or open the browser menu and choose <b>Install GomoGie</b> / <b>Install this site as an app</b>.';

@@ -438,6 +438,9 @@ async function handleOAuthRoute(request, env, url, method, path) {
   }
   if (match && method === "GET" && match[2] === "callback") {
     const provider = match[1];
+    const clientId = provider === "google" ? env.GOOGLE_CLIENT_ID : env.FACEBOOK_APP_ID;
+    const clientSecret = provider === "google" ? env.GOOGLE_CLIENT_SECRET : env.FACEBOOK_APP_SECRET;
+    if (!clientId) return oauthRedirect(env, { oauth_error: provider + "_not_configured" });
     const cookieName = "gg_oauth_" + provider;
     const cookieState = oauthCookie(request, cookieName);
     const state = url.searchParams.get("state") || "";
@@ -459,8 +462,8 @@ async function handleOAuthRoute(request, env, url, method, path) {
       let identity;
       if (provider === "google") {
         const body = new URLSearchParams({
-          code: url.searchParams.get("code"), client_id: env.GOOGLE_CLIENT_ID,
-          client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: callback,
+          code: url.searchParams.get("code"), client_id: clientId,
+          client_secret: clientSecret, redirect_uri: callback,
           grant_type: "authorization_code", code_verifier: saved.code_verifier
         });
         const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
@@ -471,8 +474,8 @@ async function handleOAuthRoute(request, env, url, method, path) {
         identity = await verifyGoogleIdToken(tokens.id_token, env.GOOGLE_CLIENT_ID, saved.nonce);
       } else {
         const tokenUrl = new URL("https://graph.facebook.com/v23.0/oauth/access_token");
-        tokenUrl.searchParams.set("client_id", env.FACEBOOK_APP_ID);
-        tokenUrl.searchParams.set("client_secret", env.FACEBOOK_APP_SECRET);
+        tokenUrl.searchParams.set("client_id", clientId);
+        tokenUrl.searchParams.set("client_secret", clientSecret);
         tokenUrl.searchParams.set("redirect_uri", callback);
         tokenUrl.searchParams.set("code", url.searchParams.get("code"));
         const tokenResponse = await fetch(tokenUrl.toString(), { headers: { accept: "application/json" } });

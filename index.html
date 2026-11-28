@@ -1435,6 +1435,7 @@ async function fetchPublicApiFeed(){
   const payload=await response.json();
   if(!Array.isArray(payload.items))throw new Error("Invalid API feed response");
   backendDegraded=false;
+  payload.items.syncCursor=Number(payload.syncCursor||0);
   return payload.items;
  })();
  try{return await Promise.race([request,timeoutPromise])}
@@ -1452,6 +1453,7 @@ async function fetchFollowingApiFeed(){
  try{
   const payload=await Promise.race([request,timeoutPromise]);
   if(!Array.isArray(payload.items))throw new Error("Invalid Following feed response");
+  payload.items.syncCursor=Number(payload.syncCursor||0);
   return payload.items;
  }finally{clearTimeout(timeoutId)}
 }
@@ -3882,7 +3884,8 @@ async function localGet(key){const db=await openLocalDB();return new Promise((re
 async function localSet(key,value){const db=await openLocalDB();return new Promise((resolve,reject)=>{const tx=db.transaction("cache","readwrite");tx.objectStore("cache").put(value,key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function saveLocalPendingPosts(){try{await localSet("pending-posts",localPendingPosts)}catch(e){console.warn("Pending post cache unavailable",e)}}
 function updateConnectionState(){const n=document.getElementById("connectionNotice");if(n){const offline=!navigator.onLine;n.classList.toggle("visible",offline||backendDegraded);n.textContent=offline?"You are offline. Showing your last loaded feed; publishing and messaging are unavailable.":backendDegraded?"GomoGie data is temporarily limited by the database daily quota. Showing previously cached content where available; your saved data is safe.":""}}
-window.addEventListener("online",updateConnectionState);window.addEventListener("offline",updateConnectionState);
+window.addEventListener("online",()=>{updateConnectionState();void refreshFeedDelta()});window.addEventListener("offline",updateConnectionState);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void refreshFeedDelta()});
 // R2 can fail transiently during regional incidents. Retry media reads before showing a placeholder.
 document.addEventListener("error",event=>{
  const element=event.target;
@@ -3910,13 +3913,64 @@ document.addEventListener("error",event=>{
  }
 },{capture:true});
 
-let liveFeedRefreshPromise=null;
+let liveFeedRefreshPromise=null,feedDeltaRefreshPromise=null;
+let feedSyncCursors={public:0,following:0};
 function ensureCurrentUserInAccounts(){
  if(currentUser&&!accounts.some(account=>account.id===currentUser.id)){
   accounts.unshift({id:currentUser.id,handle:currentUser.username,displayName:currentUser.displayName||currentUser.username,avatarUrl:currentUser.avatarUrl||"",coverUrl:currentUser.coverUrl||"",bio:currentUser.bio||"",location:currentUser.location||"",website:currentUser.website||"",joined:"GomoGie",followers:0,following:0,isSynthetic:false});
  }
  const me=currentUser&&accounts.find(account=>account.id===currentUser.id);
  if(me&&currentUser)Object.assign(me,{handle:currentUser.username,displayName:currentUser.displayName||currentUser.username,avatarUrl:currentUser.avatarUrl||me.avatarUrl,bio:currentUser.bio||"",location:currentUser.location||"",website:currentUser.website||"",coverUrl:currentUser.coverUrl||me.coverUrl});
+}
+async function refreshFeedDelta(){
+ if(feedDeltaRefreshPromise)return feedDeltaRefreshPromise;
+ if(!feedSyncCursors.public)return;
+ feedDeltaRefreshPromise=(async()=>{
+  const scopes=[{name:"public",query:""}];
+  if(currentUser&&feedSyncCursors.following)scopes.push({name:"following",query:"&scope=following"});
+  const results=await Promise.all(scopes.map(async scope=>{
+   const cursor=feedSyncCursors[scope.name];
+   try{
+    const data=await apiRequest("/v1/feed?limit=30&since="+encodeURIComponent(cursor)+scope.query);
+    if(!Array.isArray(data.items)||!Array.isArray(data.removedIds))throw new Error("Invalid incremental feed response");
+    return {scope:scope.name,data};
+   }catch(error){console.warn("Feed delta sync deferred:",scope.name,error);return null}
+  }));
+  let changed=false;
+  for(const result of results){
+   if(!result)continue;
+   const {scope,data}=result;
+   const incoming=normalizeApiFeedItems(data.items);
+   const removed=new Set(data.removedIds||[]);
+   const target=scope==="following"?followingFeedPosts:posts;
+   const byId=new Map(target.filter(post=>!removed.has(post.id)).map(post=>[post.id,post]));
+   incoming.forEach(post=>{byId.set(post.id,post);changed=true});
+   removed.forEach(id=>{if(byId.delete(id))changed=true});
+   const next=[...byId.values()].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+   if(scope==="following")followingFeedPosts=next;
+   else posts=next;
+   for(const item of data.items){
+    const author=item.author;
+    if(author?.id){
+     const existing=accounts.find(account=>account.id===author.id);
+     if(existing)Object.assign(existing,{handle:author.username,displayName:author.displayName||author.username,avatarUrl:author.avatarUrl||existing.avatarUrl,coverUrl:author.coverUrl||existing.coverUrl});
+     else accounts.push({id:author.id,handle:author.username,displayName:author.displayName||author.username,avatarUrl:author.avatarUrl||"",coverUrl:author.coverUrl||"",bio:"",location:"",website:"",joined:"GomoGie",followers:0,following:0,isSynthetic:false});
+    }
+   }
+   if(Number.isSafeInteger(data.syncCursor))feedSyncCursors[scope]=data.syncCursor;
+  }
+  if(changed){
+   const followingIds=new Set(followingFeedPosts.map(post=>post.id));
+   const merged=new Map(posts.map(post=>[post.id,post]));
+   followingFeedPosts.forEach(post=>merged.set(post.id,post));
+   posts=[...merged.values()].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+   ensureCurrentUserInAccounts();
+   extras();
+   if(active==="home")render();else invalidateCachedHomeView();
+  }
+  void localSet("last-live-feed",{accounts,posts,syncCursors:{...feedSyncCursors},savedAt:Date.now()}).catch(error=>console.warn("Feed sync cache save deferred:",error));
+ })().finally(()=>{feedDeltaRefreshPromise=null});
+ return feedDeltaRefreshPromise;
 }
 function refreshPublicFeedInBackground(){
  if(liveFeedRefreshPromise)return liveFeedRefreshPromise;
@@ -3950,7 +4004,7 @@ function refreshPublicFeedInBackground(){
    if(active==="home"){if(!handledDeepLink&&feedChanged)render()}
    else if(feedChanged)invalidateCachedHomeView();
    updateConnectionState();
-   latestSnapshot={accounts:liveAccounts,posts:livePosts,items:liveItems};
+   latestSnapshot={accounts:liveAccounts,posts:livePosts,items:liveItems,syncCursors:{...feedSyncCursors}};
   };
   const pending=[
    {kind:"public",promise:fetchPublicApiFeed().then(items=>({kind:"public",items}),error=>({kind:"public",error}))}
@@ -3965,13 +4019,13 @@ function refreshPublicFeedInBackground(){
    const taskIndex=pending.findIndex(task=>task.kind===result.kind);
    if(taskIndex>=0)pending.splice(taskIndex,1);
    if(result.error){failures.push(result.error);console.warn("Home "+result.kind+" feed request failed:",result.error);continue;}
-   if(result.kind==="public"){publicItems=result.items;publicLoaded=true;}
-   else{relationshipItems=result.items;relationshipLoaded=true;followingFeedPosts=normalizeApiFeedItems(relationshipItems);}
+   if(result.kind==="public"){publicItems=result.items;publicLoaded=true;if(Number.isSafeInteger(result.items.syncCursor))feedSyncCursors.public=result.items.syncCursor;}
+   else{relationshipItems=result.items;relationshipLoaded=true;if(Number.isSafeInteger(result.items.syncCursor))feedSyncCursors.following=result.items.syncCursor;followingFeedPosts=normalizeApiFeedItems(relationshipItems);}
    // Render as soon as either source returns; never wait for the slower endpoint.
    applyAvailableFeed();
   }
   if(!publicLoaded&&!relationshipLoaded)throw failures[0]||new Error("Home feed could not be loaded.");
-  void localSet("last-live-feed",{...latestSnapshot,savedAt:Date.now()})
+  void localSet("last-live-feed",{...latestSnapshot,syncCursors:{...feedSyncCursors},savedAt:Date.now()})
    .catch(error=>console.warn("Live feed cache save deferred:",error));
  })().catch(error=>{
   feedLoadState="error";feedLoadError=String(error?.message||"Network or server error");
@@ -3990,7 +4044,7 @@ async function loadGomoGieData(){
  accounts=[];posts=[];localPendingPosts=[];
  try{
   const cached=await localGet("last-live-feed");
-  if(cached&&Date.now()-Number(cached.savedAt||0)<7*24*60*60*1000){accounts=Array.isArray(cached.accounts)?cached.accounts:[];posts=Array.isArray(cached.posts)?cached.posts:[];feedLoadState=posts.length?"loaded":"loading"}
+  if(cached&&Date.now()-Number(cached.savedAt||0)<7*24*60*60*1000){accounts=Array.isArray(cached.accounts)?cached.accounts:[];posts=Array.isArray(cached.posts)?cached.posts:[];feedSyncCursors={public:Number(cached.syncCursors?.public||0),following:Number(cached.syncCursors?.following||0)};feedLoadState=posts.length?"loaded":"loading"}
  }catch(error){console.warn("Home feed cache unavailable:",error)}
  appStartupStage="restore_session_start";
  const sessionUserSignature=JSON.stringify(currentUser||null);

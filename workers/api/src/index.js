@@ -1364,17 +1364,17 @@ async function route(request, env) {
   if (path === "/v1/notifications" && method === "GET") {
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 30)));
     const rows = await env.DB.prepare(
-      "SELECT n.id,n.type,n.entity_id,n.is_read,n.created_at,n.actor_id,u.username,p.display_name,p.avatar_url,"+
+      "SELECT n.id,n.type,n.entity_id,n.message_id,n.is_read,n.created_at,n.actor_id,u.username,p.display_name,p.avatar_url,"+
       "CASE WHEN n.type IN ('comment','mention') THEN COALESCE((SELECT c.post_id FROM comments c WHERE c.id=n.entity_id),(SELECT po.id FROM posts po WHERE po.id=n.entity_id)) WHEN n.type='reaction' THEN n.entity_id END AS post_id,"+
       "(SELECT substr(po.content,1,160) FROM posts po WHERE po.id=CASE WHEN n.type IN ('comment','mention') THEN COALESCE((SELECT c.post_id FROM comments c WHERE c.id=n.entity_id),(SELECT px.id FROM posts px WHERE px.id=n.entity_id)) WHEN n.type IN ('reaction','new_post') THEN n.entity_id END) AS post_preview,"+
       "(SELECT substr(c.content,1,160) FROM comments c WHERE c.id=n.entity_id AND n.type IN ('comment','mention')) AS comment_preview,"+
       "(SELECT CASE WHEN c.parent_id IS NOT NULL AND EXISTS (SELECT 1 FROM comments parent WHERE parent.id=c.parent_id AND parent.user_id=n.recipient_id) THEN 1 ELSE 0 END FROM comments c WHERE c.id=n.entity_id AND n.type='comment') AS is_reply_to_recipient,"+
-      "(SELECT substr(m.content,1,160) FROM messages m WHERE m.conversation_id=n.entity_id AND n.type IN ('message','message_request') ORDER BY m.created_at DESC LIMIT 1) AS message_preview,"+
+      "COALESCE((SELECT substr(m.content,1,160) FROM messages m WHERE m.id=n.message_id AND m.sender_id=n.actor_id AND n.type IN ('message','message_request')),(SELECT substr(m.content,1,160) FROM messages m WHERE m.conversation_id=n.entity_id AND m.sender_id=n.actor_id AND m.created_at<=n.created_at AND n.type IN ('message','message_request') ORDER BY m.created_at DESC LIMIT 1)) AS message_preview,"+
       "(SELECT r.reaction_type FROM reactions r WHERE r.post_id=n.entity_id AND r.user_id=n.actor_id AND n.type='reaction') AS reaction_type "+
       "FROM notifications n LEFT JOIN users u ON u.id=n.actor_id LEFT JOIN profiles p ON p.user_id=n.actor_id WHERE n.recipient_id=? ORDER BY n.created_at DESC LIMIT ?"
     ).bind(auth.sub, limit).all();
     const unread = await env.DB.prepare("SELECT COUNT(*) AS count FROM notifications WHERE recipient_id=? AND is_read=0").bind(auth.sub).first();
-    return json({ items: (rows.results || []).map(row => ({ id: row.id, type: row.type, entityId: row.entity_id, postId: row.post_id||null, postPreview:row.post_preview||"", commentPreview:row.comment_preview||"", isReply:!!row.is_reply_to_recipient, messagePreview:row.message_preview||"", reactionType:row.reaction_type||null, isRead: Boolean(row.is_read), createdAt: row.created_at, actor: row.actor_id ? { id: row.actor_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url } : null })), unreadCount: Number(unread?.count || 0) });
+    return json({ items: (rows.results || []).map(row => ({ id: row.id, type: row.type, entityId: row.entity_id, messageId: row.message_id||null, postId: row.post_id||null, postPreview:row.post_preview||"", commentPreview:row.comment_preview||"", isReply:!!row.is_reply_to_recipient, messagePreview:row.message_preview||"", reactionType:row.reaction_type||null, isRead: Boolean(row.is_read), createdAt: row.created_at, actor: row.actor_id ? { id: row.actor_id, username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url } : null })), unreadCount: Number(unread?.count || 0) });
   }
   const notificationReadMatch = path.match(/^\/v1\/notifications\/([0-9a-f-]+)\/read$/i);
   if (notificationReadMatch && method === "PATCH") {
@@ -2019,7 +2019,7 @@ async function route(request, env) {
       if(recipient){
         const isPendingRequest=requestRow?.status==="pending";
         const preview=input.content.trim().replace(/\s+/g," ").slice(0,120);
-        try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,isPendingRequest?"message_request":"message",conversationId,now).run();}catch(error){console.error("New message in-app notification failed",conversationId,error);}
+        try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,message_id,is_read,created_at) VALUES (?,?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,isPendingRequest?"message_request":"message",conversationId,id,now).run();}catch(error){console.error("New message in-app notification failed",conversationId,error);}
         try{await notifyPushDevices(env,recipient.user_id,{id,actorId:auth.sub,type:isPendingRequest?"message_request":"message",preview,entityId:conversationId});}catch(error){console.error("New message push notification failed",conversationId,error);}
       }
       return json({ message: { id, conversationId, senderId: auth.sub, content: input.content.trim(), mediaId: null, status: "sent", createdAt: now } }, 201);

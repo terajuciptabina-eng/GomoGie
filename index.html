@@ -1326,7 +1326,21 @@ async function clearToken(){
  try{localStorage.removeItem(USER_KEY)}catch{}
 }
 function saveAuthDiagnostic(details){const record={at:new Date().toISOString(),origin:location.origin,path:location.pathname,...details};try{localStorage.setItem("gomogie-auth-diagnostic",JSON.stringify(record))}catch{}if(details.stage==="auth_me_rejected"||details.stage==="network_error"||details.stage==="auth_check_failed")console.warn("GomoGie session diagnostic:",record)}
+const API_READ_CACHE=new Map();
+const API_READ_CACHE_MAX=120;
 async function apiRequest(path,options={}){
+ const method=String(options.method||"GET").toUpperCase(),ttl=method==="GET"?Math.max(0,Math.min(60000,Number(options.cacheTtlMs)||0)):0;
+ const cacheKey=ttl?String(currentUser?.id||"guest")+"|"+path:"";
+ if(ttl){const cached=API_READ_CACHE.get(cacheKey);if(cached&&cached.expiresAt>Date.now())return cached.value;if(cached)API_READ_CACHE.delete(cacheKey);if(cached?.pending)return cached.pending}
+ if(method!=="GET")API_READ_CACHE.clear();
+ const requestOptions={...options};delete requestOptions.cacheTtlMs;
+ const execute=async()=>apiRequestUncached(path,requestOptions);
+ if(!ttl)return execute();
+ const pending=execute().then(value=>{API_READ_CACHE.set(cacheKey,{value,expiresAt:Date.now()+ttl});while(API_READ_CACHE.size>API_READ_CACHE_MAX)API_READ_CACHE.delete(API_READ_CACHE.keys().next().value);return value}).catch(error=>{API_READ_CACHE.delete(cacheKey);throw error});
+ API_READ_CACHE.set(cacheKey,{pending,expiresAt:Date.now()+ttl});
+ return pending;
+}
+async function apiRequestUncached(path,options={}){
  const method=String(options.method||"GET").toUpperCase(),headers={accept:"application/json",...(options.headers||{})},token=await getToken();
  if(token)headers.authorization="Bearer "+token;
  if(options.body&&!(options.body instanceof FormData))headers["content-type"]="application/json";
@@ -2010,7 +2024,7 @@ function communities(){
 async function loadCommunities(query=""){
  const grid=document.getElementById("communityGrid");if(!grid)return;
  grid.innerHTML='<div class="empty">Loading communities…</div>';
- try{const data=await apiRequest("/v1/communities"+(query?"?q="+encodeURIComponent(query):""));communityCache=data.items||[];
+ try{const data=await apiRequest("/v1/communities"+(query?"?q="+encodeURIComponent(query):""),{cacheTtlMs:15000});communityCache=data.items||[];
  grid.innerHTML=communityCache.length?communityCache.map(c=>'<article class="community-demo-card"><div class="community-card-top"><span class="badge">'+(c.visibility==="public"?"PUBLIC":c.visibility==="approval"?"APPROVAL":"PRIVATE")+'</span><small>'+Number(c.memberCount).toLocaleString()+(Number(c.memberCount)===1?' member':' members')+'</small></div><div class="community-card-mark" aria-hidden="true">'+esc(String(c.name||"G").trim().charAt(0).toUpperCase()||"G")+'</div><h3>'+esc(c.name)+'</h3><p>'+esc(c.description||"A place to connect and share.")+'</p><div class="community-card-bottom"><span>by @'+esc(c.owner.username)+'</span><button type="button" data-community-open="'+esc(c.slug)+'">Open community</button></div></article>').join(""):'<div class="empty">No communities found. Create the first one.</div>';
  grid.querySelectorAll("[data-community-open]").forEach(b=>b.onclick=()=>openCommunity(b.dataset.communityOpen));
  }catch(error){grid.innerHTML='<div class="empty">'+esc(error.message||"Unable to load communities.")+'</div>'}
@@ -2021,9 +2035,9 @@ async function openCommunity(slug){
  try{
  const base="/v1/communities/"+encodeURIComponent(slug);
  const [data,members,posts,rules,events,reports]=await Promise.all([
-  apiRequest(base),apiRequest(base+"/members").catch(()=>({items:[]})),
-  apiRequest(base+"/posts").catch(()=>({items:[]})),apiRequest(base+"/rules").catch(()=>({items:[]})),
-  apiRequest(base+"/events").catch(()=>({items:[]})),apiRequest(base+"/reports").catch(()=>({items:[]}))]);
+  apiRequest(base,{cacheTtlMs:15000}),apiRequest(base+"/members",{cacheTtlMs:15000}).catch(()=>({items:[]})),
+  apiRequest(base+"/posts",{cacheTtlMs:10000}).catch(()=>({items:[]})),apiRequest(base+"/rules",{cacheTtlMs:30000}).catch(()=>({items:[]})),
+  apiRequest(base+"/events",{cacheTtlMs:15000}).catch(()=>({items:[]})),apiRequest(base+"/reports",{cacheTtlMs:10000}).catch(()=>({items:[]}))]);
  const c=data.community,owner=c.owner?.id===currentUser.id,member=c.membershipStatus==="active",manager=owner||c.membershipRole==="moderator";
  const memberRows=members.items||[];
  const postRows=posts.items||[];
@@ -2053,7 +2067,7 @@ async function openCommunity(slug){
 async function loadConversations(){
  const list=document.getElementById("conversationList");if(!list)return;
  try{
-  const data=await apiRequest("/v1/conversations");
+  const data=await apiRequest("/v1/conversations",{cacheTtlMs:5000});
   const items=data.items||[];
   list.innerHTML=items.length?items.map(c=>'<button class="people" data-open-conversation="'+esc(c.id)+'" style="width:100%;text-align:left;border:0;background:transparent;cursor:pointer"><img class="avatar" src="'+esc(c.participant.avatarUrl||"")+'" alt=""><div class="meta"><strong>'+esc(c.participant.displayName||c.participant.username)+'</strong><div class="handle">'+esc(c.lastMessage||"No messages yet")+'</div></div>'+(c.unreadCount?'<strong>'+c.unreadCount+'</strong>':"")+'</button>').join(""):'<div class="empty">No conversations yet. Start one using a username.</div>';
   list.querySelectorAll("[data-open-conversation]").forEach(b=>b.onclick=()=>openConversation(b.dataset.openConversation,b.querySelector("strong")?.textContent||"Conversation"));
@@ -2248,11 +2262,11 @@ function profile(){
  const editor=editingProfile&&mine?'<form class="profile-editor" id="profileEditor"><div class="profile-editor-heading"><div><span class="profile-editor-eyebrow">YOUR ACCOUNT</span><h3>Edit profile</h3><p>Make your profile feel like you.</p></div><span class="profile-editor-mark">✎</span></div><div class="profile-editor-section"><div class="profile-editor-section-title">Personal information</div><label><span>Display name</span><input name="displayName" value="'+esc(a.displayName)+'" maxlength="60" placeholder="Your name"></label><label><span>Bio</span><textarea name="bio" maxlength="160" placeholder="Tell people a little about yourself">'+esc(a.bio||"")+'</textarea><small class="field-hint">A short introduction · 160 characters maximum</small></label><div class="profile-editor-grid"><label><span>Location</span><input name="location" value="'+esc(a.location||"")+'" maxlength="80" placeholder="City, country"></label><label><span>Website</span><input name="website" value="'+esc(a.website||"")+'" maxlength="120" placeholder="https://example.com"></label></div></div><div class="profile-editor-section"><div class="profile-editor-section-title">Photos</div><div class="edit-media"><label class="profile-upload-card profile-photo-upload"><span class="profile-upload-preview profile-avatar-upload-preview" id="avatarUploadPreview">'+(avatar?'<img src="'+esc(avatar)+'" alt="Profile photo preview">':'<span class="profile-upload-empty">◎</span>')+'</span><strong>Profile photo</strong><small>Square image recommended</small><span class="profile-upload-action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg> Choose photo</span><input type="file" id="avatarUpload" accept="image/jpeg,image/png,image/webp,image/gif"></label><label class="profile-upload-card profile-cover-upload"><span class="profile-upload-preview profile-cover-upload-preview" id="coverUploadPreview">'+(cover?'<img src="'+esc(cover)+'" alt="Cover photo preview">':'<span class="profile-upload-empty">▧</span>')+'</span><strong>Cover photo</strong><small>Wide image recommended</small><span class="profile-upload-action"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg> Choose photo</span><input type="file" id="coverUpload" accept="image/jpeg,image/png,image/webp,image/gif"></label></div><p class="profile-upload-note">JPEG, PNG, WebP or GIF · Maximum 8 MB per image. Photos upload when you save.</p></div><div class="profile-buttons"><button type="submit" class="primary">Save changes</button><button type="button" class="soft" id="cancelEdit">Cancel</button></div></form>':"";
  view.innerHTML='<section class="profile-page"><div class="profile-cover" style="background-image:url(\''+cover+'\')"></div><div class="profile-identity"><img class="profile-avatar" src="'+avatar+'" alt=""><div class="profile-actions">'+(mine?"":'<button class="follow" data-follow="'+a.id+'">'+(followed.has(a.id)?"Following":"Follow") +'</button><button class="connect-action" data-profile-message="'+esc(a.handle)+'">Message</button><button class="connect-action" data-profile-friend="'+esc(a.handle)+'" data-profile-friend-id="'+esc(a.id)+'">Add friend</button>')+'<button class="soft" id="profileMore">•••</button></div></div><div class="profile-info"><h2>'+esc(a.displayName)+'</h2><div class="profile-handle">@'+esc(a.handle)+'</div>'+(String(a.handle||"").toLowerCase()==="asyrafreeza"?'<div class="profile-founder">Founder · GomoGie</div>':"")+(a.isSynthetic?'<span class="synthetic-label">SYNTHETIC DEMO ACCOUNT</span>':'')+'<p>'+esc(a.bio||"Welcome to my GomoGie profile.")+'</p><div class="profile-meta">'+(a.location?'<span>⌖ '+esc(a.location)+'</span>':"")+(a.website?'<span>↗ '+esc(a.website)+'</span>':"")+'<span>◷ Joined '+esc(a.joined||"2026")+'</span></div><div class="profile-stats"><span><strong>'+ownPosts.length+'</strong> posts</span><button type="button" class="profile-stat-link" data-relationship-list="friends"><strong id="profileFriendCount">'+Number(a.friends||0)+'</strong> friends</button><button type="button" class="profile-stat-link" data-relationship-list="followers"><strong id="profileFollowerCount">'+Number(a.followers||0)+'</strong> followers</button><button type="button" class="profile-stat-link" data-relationship-list="following"><strong id="profileFollowingCount">'+Number(a.following||0)+'</strong> following</button></div></div>'+editor+(mine?composer():"")+'<div class="profile-tabs"><button data-profile-tab="posts" class="'+(profileTab==="posts"?"selected":"")+'">Posts</button><button data-profile-tab="reels" class="'+(profileTab==="reels"?"selected":"")+'">Videos</button><button data-profile-tab="saved" class="'+(profileTab==="saved"?"selected":"")+'">Saved</button></div>'+ (shown.length?(profileTab==="reels"?'<div class="profile-grid">'+shown.map(profileTile).join("")+'</div>':'<div class="profile-posts-feed">'+shown.map(postCard).join("")+'</div>'):'<div class="profile-empty">No '+(profileTab==="reels"?"videos":profileTab==="saved"?"saved posts":"posts")+' yet.</div>')+'</section>';
  const statsTarget=accounts.find(x=>x.id===a.id);
- const loadRelationships=async()=>{try{const data=await apiRequest("/v1/users/"+encodeURIComponent(a.handle)+"/relationships");const fc=document.getElementById("profileFollowerCount"),gc=document.getElementById("profileFollowingCount"),frc=document.getElementById("profileFriendCount");if(fc)fc.textContent=String(data.followers);if(gc)gc.textContent=String(data.following);if(frc)frc.textContent=String(data.friends||0);if(statsTarget){statsTarget.followers=data.followers;statsTarget.following=data.following;statsTarget.friends=data.friends||0}}catch(error){console.warn("Profile relationship counts unavailable:",error)}};
+ const loadRelationships=async()=>{try{const data=await apiRequest("/v1/users/"+encodeURIComponent(a.handle)+"/relationships",{cacheTtlMs:10000});const fc=document.getElementById("profileFollowerCount"),gc=document.getElementById("profileFollowingCount"),frc=document.getElementById("profileFriendCount");if(fc)fc.textContent=String(data.followers);if(gc)gc.textContent=String(data.following);if(frc)frc.textContent=String(data.friends||0);if(statsTarget){statsTarget.followers=data.followers;statsTarget.following=data.following;statsTarget.friends=data.friends||0}}catch(error){console.warn("Profile relationship counts unavailable:",error)}};
  loadRelationships();
  const profileFriendButton=view.querySelector("[data-profile-friend]");
  if(profileFriendButton&&currentUser){
-  Promise.all([apiRequest("/v1/friends"),apiRequest("/v1/friend-requests")]).then(([friendsData,requestsData])=>{
+  Promise.all([apiRequest("/v1/friends",{cacheTtlMs:8000}),apiRequest("/v1/friend-requests",{cacheTtlMs:5000})]).then(([friendsData,requestsData])=>{
    if(!profileFriendButton.isConnected)return;
    const username=String(a.handle||"").toLowerCase();
    const isFriend=(friendsData.items||[]).some(item=>String(item.username||"").toLowerCase()===username);

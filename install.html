@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10202D">
+<meta name="description" content="Install GomoGie on your phone or computer. Add GomoGie to your Home Screen for an app-like experience.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Install GomoGie">
+<meta property="og:description" content="Connect. Share. Discover. Add GomoGie to your Home Screen.">
+<meta property="og:image" content="https://terajuciptabina-eng.github.io/GomoGie/assets/brand/icon-512.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./assets/brand/apple-touch-icon.png">
+<link rel="icon" href="./assets/brand/favicon.svg" type="image/svg+xml">
+<title>Install GomoGie</title>
+<style>
+:root{color-scheme:light;--ink:#10202d;--muted:#667784;--teal:#00ad99;--line:#e3eaed;--surface:#fff;--soft:#f2f7f7}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#e5f4f1 0,transparent 42%),#f5f8f9;color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(100% - 32px,760px);margin:0 auto;padding:28px 0 48px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:32px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);font-size:23px;font-weight:800;letter-spacing:-1px}
+.brand img{width:42px;height:42px;border-radius:12px}
+.brand span span{color:var(--teal)}
+.open-link{color:#087f73;text-decoration:none;font-weight:700;font-size:14px}
+.hero,.install-card,.steps-card{background:var(--surface);border:1px solid var(--line);border-radius:24px;box-shadow:0 14px 45px rgba(16,32,45,.06)}
+.hero{text-align:center;padding:34px 26px 30px}
+.hero-icon{width:88px;height:88px;border-radius:24px;box-shadow:0 8px 24px rgba(16,32,45,.12)}
+h1{font-size:clamp(30px,7vw,44px);letter-spacing:-1.6px;margin:20px 0 10px}
+.lead{color:var(--muted);font-size:16px;line-height:1.6;max-width:510px;margin:0 auto}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:24px}
+button,.button{min-height:48px;padding:0 20px;border-radius:14px;border:1px solid var(--line);font:700 15px inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.primary{background:var(--teal);color:#fff;border-color:var(--teal)}
+.secondary{background:#fff;color:var(--ink)}
+button:focus-visible,a:focus-visible{outline:3px solid #73cfc4;outline-offset:3px}
+.install-card.install-highlight{border:2px solid var(--teal);box-shadow:0 0 0 5px rgba(0,173,153,.12),0 14px 45px rgba(16,32,45,.08)}.install-action-note{display:none;margin:14px 0 0;padding:14px 16px;border-radius:14px;background:#eaf8f5;border:1px solid #bce8df;color:#164e48;font-size:14px;line-height:1.6}.install-action-note.visible{display:block}.install-action-note strong{display:block;margin-bottom:4px}
+.status{min-height:22px;margin:16px 0 0;color:var(--muted);font-size:13px}
+.install-card,.steps-card{margin-top:16px;padding:24px}
+h2{font-size:19px;letter-spacing:-.4px;margin:0 0 18px}
+.device{display:grid;grid-template-columns:44px 1fr;gap:14px;padding:17px 0;border-top:1px solid var(--line)}
+.device:first-of-type{border-top:0;padding-top:0}
+.device-icon{width:42px;height:42px;border-radius:13px;background:var(--soft);display:grid;place-items:center;font-size:21px}
+.device h3{font-size:15px;margin:1px 0 6px}
+.device p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
+.step-note{background:#f0f8f7;border-radius:13px;padding:13px 15px;margin-top:14px;color:#315b57;font-size:13px;line-height:1.55}
+footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
+@media(max-width:480px){main{width:min(100% - 22px,760px);padding-top:18px}.hero{padding:28px 18px 24px}.install-card,.steps-card{padding:19px}.open-link{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<a class="brand" href="./" aria-label="GomoGie home"><img src="./assets/brand/icon-192.png" alt=""><span>Gomo<span>Gie</span></span></a>
+<a class="open-link" href="./">Open GomoGie ↗</a>
+</header>
+<section class="hero">
+<img class="hero-icon" src="./assets/brand/icon-192.png" alt="GomoGie app icon">
+<h1>Take GomoGie with you.</h1>
+<p class="lead">Add GomoGie to your Home Screen and open it like an app. It’s the same GomoGie account, posts and connections.</p>
+<div class="actions">
+<button class="primary" id="installButton" type="button">Install GomoGie</button>
+<a class="button secondary" href="./">Open GomoGie</a>
+<button class="secondary" id="shareButton" type="button">Share link</button>
+</div>
+<p class="status" id="status" role="status" aria-live="polite">Checking the best installation option for this device…</p>
+<div class="install-action-note" id="installActionNote" role="status" aria-live="polite"></div>
+</section>
+<section class="install-card">
+<h2>How to add GomoGie</h2>
+<div class="device" id="iosInstructions" hidden>
+<div class="device-icon" aria-hidden="true"></div>
+<div><h3>iPhone or iPad — Safari</h3><p>1. Open this page in Safari.<br>2. Tap the <b>Share</b> icon.<br>3. Scroll and choose <b>Add to Home Screen</b>.<br>4. Keep <b>Open as Web App</b> enabled if shown, then tap <b>Add</b>.</p></div>
+</div>
+<div class="device" id="androidInstructions" hidden>
+<div class="device-icon" aria-hidden="true">🤖</div>
+<div><h3>Android — Chrome</h3><p>Tap <b>Install GomoGie</b> above and confirm. If the button is unavailable, open Chrome’s menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.</p></div>
+</div>
+<div class="device" id="desktopInstructions" hidden>
+<div class="device-icon" aria-hidden="true">💻</div>
+<div><h3>Computer — Chrome or Edge</h3><p>Use the install icon in the address bar, or open the browser menu and choose <b>Install GomoGie</b> / <b>Install this site as an app</b>.</p></div>
+</div>
+<div class="device" id="genericInstructions" hidden>
+<div class="device-icon" aria-hidden="true">📲</div>
+<div><h3>Install from your browser</h3><p>Open GomoGie in your browser menu and look for <b>Install app</b> or <b>Add to Home Screen</b>. If you opened this link inside another app, choose <b>Open in browser</b> first.</p></div>
+</div>
+<div class="step-note" id="installedNote" hidden>GomoGie appears to be installed on this device already. Open it from your Home Screen or app launcher.</div>
+</section>
+<footer>GomoGie · Connect. Share. Discover.</footer>
+</main>
+<script>
+(function(){
+ const installButton=document.getElementById("installButton");
+ const status=document.getElementById("status");
+ const deferredPromptKey="gomogie-install-prompt";
+ let deferredPrompt=null;
+ const ua=navigator.userAgent||"";
+ const ios=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ const android=/Android/i.test(ua);
+ const standalone=window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+ const inApp=/FBAN|FBAV|Instagram|WhatsApp|Threads|Line\//i.test(ua);
+ const show=id=>document.getElementById(id).hidden=false;
+ if(ios)show("iosInstructions");
+ else if(android)show("androidInstructions");
+ else if(/Windows|Macintosh|Linux/i.test(ua))show("desktopInstructions");
+ else show("genericInstructions");
+ if(standalone){
+   document.getElementById("installedNote").hidden=false;
+   status.textContent="GomoGie is already installed on this device.";
+   installButton.hidden=true;
+ }else if(inApp){
+   installButton.textContent="How to install";
+   status.textContent="Open this page in Safari or Chrome first, then follow the installation steps below.";
+ }else if(ios){
+   installButton.textContent="Show iPhone installation steps";
+   status.textContent="Follow the Safari steps below to add GomoGie to your Home Screen.";
+ }else if(android){
+   installButton.textContent="Install / show steps";
+   status.textContent="Tap Install when your browser offers it, or follow the browser-menu steps below.";
+ }else{
+   installButton.textContent="Install / show steps";
+   status.textContent="Use your browser's install option, or follow the instructions below.";
+ }
+ window.addEventListener("beforeinstallprompt",event=>{
+   event.preventDefault();
+   deferredPrompt=event;
+   if(!standalone){installButton.hidden=false;status.textContent="GomoGie is ready to install on this device.";}
+ });
+ installButton.addEventListener("click",async()=>{
+   if(!deferredPrompt){
+     const note=document.getElementById("installActionNote");
+     const card=document.querySelector(".install-card");
+     let heading="",instructions="";
+     if(ios){
+       heading="Add GomoGie on iPhone / iPad";
+       instructions='This step must be done from <b>Safari</b>: tap the <b>Share</b> icon (square with an upward arrow), scroll the share sheet, choose <b>Add to Home Screen</b>, then tap <b>Add</b>. The website cannot trigger this iOS action automatically.';
+     }else if(android){
+       heading="Install GomoGie on Android";
+       instructions='In <b>Chrome</b>, tap the <b>⋮</b> menu at the top-right, choose <b>Install app</b> or <b>Add to Home screen</b>, then confirm. If Chrome shows an Install GomoGie prompt, use that instead.';
+     }else if(/Safari/i.test(ua)&&!/Chrome|Chromium|Edg/i.test(ua)){
+       heading="Add GomoGie on Mac";
+       instructions='In current macOS Safari, choose <b>File → Add to Dock</b> (if available). Otherwise open GomoGie in <b>Chrome</b> or <b>Edge</b> and use the browser install option.';
+     }else{
+       heading="Install GomoGie in your browser";
+       instructions='In <b>Chrome</b> or <b>Edge</b>, use the install icon at the right of the address bar, or open the browser menu and choose <b>Install GomoGie</b> / <b>Install this site as an app</b>.';
+     }
+     note.innerHTML="<strong>"+heading+"</strong>"+instructions;
+     note.classList.add("visible");
+     card.classList.add("install-highlight");
+     installButton.textContent="Installation steps shown";
+     status.textContent="Follow the highlighted instructions below.";
+     card.scrollIntoView({behavior:"smooth",block:"center"});
+     return;
+   }
+   installButton.disabled=true;
+   try{
+     deferredPrompt.prompt();
+     const choice=await deferredPrompt.userChoice;
+     status.textContent=choice&&choice.outcome==="accepted"?"GomoGie installation accepted.":"Installation was not completed. You can try again from your browser menu.";
+   }catch(e){status.textContent="Could not open the install prompt. Please use your browser menu.";}
+   deferredPrompt=null;
+   installButton.disabled=false;
+ });;
+ window.addEventListener("appinstalled",()=>{
+   installButton.hidden=true;
+   document.getElementById("installedNote").hidden=false;
+   status.textContent="GomoGie was installed successfully.";
+   deferredPrompt=null;
+ });
+ document.getElementById("shareButton").addEventListener("click",async()=>{
+   const shareData={title:"Install GomoGie",text:"Join me on GomoGie — Connect. Share. Discover.",url:location.href};
+   try{
+     if(navigator.share)await navigator.share(shareData);
+     else if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(location.href);status.textContent="Install link copied. Share it with your friends.";}
+     else{status.textContent="Copy this page address from your browser and share it.";}
+   }catch(e){if(e&&e.name!=="AbortError")status.textContent="Unable to share automatically. Copy the page address instead.";}
+ });
+ if("serviceWorker"in navigator){
+   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"}).catch(()=>{}));
+ }
+})();
+</script>
+</body>
+</html>

@@ -3732,7 +3732,9 @@ async function handleOAuthReturn(){
  if(oauthError){
   const messages={
    google_not_configured:"Google Sign-In belum dikonfigurasi pada pelayan.",
-   facebook_not_configured:"Facebook Login belum dikonfigurasi pada pelayan.",
+   facebook_not_configured:"Facebook App ID belum dikonfigurasi pada pelayan.",
+   facebook_secret_not_configured:"Facebook App Secret tidak tersedia pada Worker Production. Semak binding secret tanpa berkongsi nilainya.",
+   google_secret_not_configured:"Google Client Secret tidak tersedia pada Worker Production.",
    registration_closed:"Pendaftaran akaun baharu sedang ditutup.",
    account_link_required:"Email ini sudah mempunyai akaun GomoGie. Log masuk menggunakan kaedah asal dahulu.",
    account_unavailable:"Akaun GomoGie ini tidak aktif atau tidak tersedia.",

@@ -57,7 +57,7 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
 <h1>Take GomoGie with you.</h1>
 <p class="lead">Add GomoGie to your Home Screen and open it like an app. It’s the same GomoGie account, posts and connections.</p>
 <div class="actions">
-<button class="primary" id="installButton" type="button" hidden>Install GomoGie</button>
+<button class="primary" id="installButton" type="button">Install GomoGie</button>
 <a class="button secondary" href="./">Open GomoGie</a>
 <button class="secondary" id="shareButton" type="button">Share link</button>
 </div>
@@ -106,11 +106,17 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
    status.textContent="GomoGie is already installed on this device.";
    installButton.hidden=true;
  }else if(inApp){
-   status.textContent="For installation, open this link in Safari or Chrome using your browser menu.";
+   installButton.textContent="How to install";
+   status.textContent="Open this page in Safari or Chrome first, then follow the installation steps below.";
  }else if(ios){
+   installButton.textContent="Show iPhone installation steps";
    status.textContent="Follow the Safari steps below to add GomoGie to your Home Screen.";
+ }else if(android){
+   installButton.textContent="Install / show steps";
+   status.textContent="Tap Install when your browser offers it, or follow the browser-menu steps below.";
  }else{
-   status.textContent="If your browser supports app installation, the Install button will appear here.";
+   installButton.textContent="Install / show steps";
+   status.textContent="Use your browser's install option, or follow the instructions below.";
  }
  window.addEventListener("beforeinstallprompt",event=>{
    event.preventDefault();
@@ -118,7 +124,19 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
    if(!standalone){installButton.hidden=false;status.textContent="GomoGie is ready to install on this device.";}
  });
  installButton.addEventListener("click",async()=>{
-   if(!deferredPrompt){status.textContent="Use your browser menu and choose Install app or Add to Home Screen.";return;}
+   if(!deferredPrompt){
+     document.getElementById("iosInstructions").hidden=!ios;
+     document.getElementById("androidInstructions").hidden=!android;
+     if(!ios&&!android&&!/Windows|Macintosh|Linux/i.test(ua))document.getElementById("genericInstructions").hidden=false;
+     if(/Windows|Macintosh|Linux/i.test(ua))document.getElementById("desktopInstructions").hidden=false;
+     status.textContent=ios
+       ?"In Safari, tap Share → Add to Home Screen → Add."
+       :inApp
+         ?"Open this page in Safari or Chrome, then use its Share or menu option to add GomoGie."
+         :"Open your browser menu and choose Install app or Add to Home Screen.";
+     document.querySelector(".install-card").scrollIntoView({behavior:"smooth",block:"start"});
+     return;
+   }
    installButton.disabled=true;
    try{
      deferredPrompt.prompt();

@@ -3631,8 +3631,8 @@ function extras(){
  if(trends){const counts=new Map();posts.forEach(p=>{const tags=String(p.text||"").match(/#[\p{L}\p{N}_]+/gu)||[];tags.forEach(tag=>{const key=tag.slice(1).toLowerCase();counts.set(key,(counts.get(key)||0)+1)})});const top=[...counts].sort((a,b)=>b[1]-a[1]).slice(0,6);trends.innerHTML=top.length?top.map(([tag,count],i)=>'<button class="trend-topic" type="button" data-topic="'+esc(tag)+'"><span>'+(i+1)+'. #'+esc(tag)+'</span><small>'+count+' posts</small></button>').join(""):'<div class="empty">Topics will trend as members publish with hashtags.</div>'}
  if(suggestions){suggestions.innerHTML='<button type="button" class="discover-sidebar-link">Find people to follow or add as friends →</button>';suggestions.querySelector(".discover-sidebar-link")?.addEventListener("click",()=>{active="discover";render()})}
 }
-// Handle profile mentions in the capture phase so nested feed/comment handlers
-// cannot swallow the tap before it reaches the profile navigation.
+// Resolve the mentioned username to its own account record before rendering
+// the profile. The profile view reads from accounts, not mentionProfiles.
 document.addEventListener("click",async e=>{
  const button=e.target.closest("[data-open-profile-username]");
  if(!button)return;
@@ -3642,22 +3642,41 @@ document.addEventListener("click",async e=>{
  const username=String(button.dataset.openProfileUsername||"").trim().replace(/^@/,"");
  if(!username)return;
  const normalized=username.toLowerCase();
- const cached=mentionProfiles.get(normalized)||accounts.find(a=>String(a.username||"").toLowerCase()===normalized);
  button.dataset.profileOpening="true";
  try{
-  let person=cached;
-  if(!person?.id){
-   const data=await apiRequest("/v1/users/search?q="+encodeURIComponent(username));
+  let person=mentionProfiles.get(normalized)||accounts.find(a=>String(a.username||a.handle||"").toLowerCase()===normalized);
+  if(!person?.id||String(person.username||person.handle||"").toLowerCase()!==normalized){
+   const data=await apiRequest("/v1/users/search?scope=mentions&q="+encodeURIComponent(username));
    person=(data.items||[]).find(x=>String(x.username||"").toLowerCase()===normalized);
   }
-  if(!person?.id){
+  if(!person?.id||String(person.username||person.handle||"").toLowerCase()!==normalized){
    button.dataset.profileOpening="false";
    return;
   }
-  mentionProfiles.set(normalized,person);
-  selectedProfileId=person.id;
+  const account={
+   id:String(person.id),
+   handle:String(person.username||person.handle||username),
+   username:String(person.username||person.handle||username),
+   displayName:person.displayName||person.username||person.handle||username,
+   avatarUrl:person.avatarUrl||"",
+   coverUrl:person.coverUrl||"",
+   bio:person.bio||"",
+   location:person.location||"",
+   website:person.website||"",
+   joined:person.createdAt||person.joined||"GomoGie",
+   friends:Number(person.friends||0),
+   followers:Number(person.followers||0),
+   following:Number(person.following||0),
+   isSynthetic:!!person.isSynthetic
+  };
+  const accountIndex=accounts.findIndex(item=>String(item.id)===account.id);
+  if(accountIndex>=0)accounts[accountIndex]={...accounts[accountIndex],...account};
+  else accounts.push(account);
+  mentionProfiles.set(normalized,account);
+  selectedProfileId=account.id;
   profileTab="posts";
   editingProfile=false;
+  profileDraft={};
   active="profile";
   render();
  }catch(error){

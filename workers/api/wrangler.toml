@@ -1,4 +1,5 @@
 name = "gomogie-api"
+keep_vars = true
 main = "src/index.js"
 compatibility_date = "2026-11-25"
 [[r2_buckets]]
@@ -13,6 +14,7 @@ migrations_dir = "sql"
 
 [vars]
 APP_ENV = "production"
+FACEBOOK_APP_ID = "1910051400368590"
 ALLOWED_ORIGINS = "https://terajuciptabina-eng.github.io"
 OAUTH_FRONTEND_URL = "https://terajuciptabina-eng.github.io/GomoGie/"
 ALLOW_REGISTRATION = "true"

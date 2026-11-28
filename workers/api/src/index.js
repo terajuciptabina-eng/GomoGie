@@ -325,7 +325,7 @@ async function verifyGoogleIdToken(idToken, clientId, expectedNonce) {
       !audienceOk || !Number.isFinite(claims.exp) || claims.exp <= now ||
       claims.nonce !== expectedNonce || claims.email_verified !== true ||
       !text(claims.sub, 255) || !text(claims.email, 254)) throw new Error("google_identity_verification_failed");
-  return { id: claims.sub, email: claims.email.trim().toLowerCase(), name: String(claims.name || claims.given_name || "GomoGie member").slice(0, 60) };
+  return { id: claims.sub, email: claims.email.trim().toLowerCase(), name: String(claims.name || claims.given_name || "GomoGie member").slice(0, 60), avatarUrl: oauthSafeAvatarUrl(claims.picture) };
 }
 async function oauthUsername(env, displayName) {
   const base = String(displayName || "member").normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
@@ -339,12 +339,28 @@ async function oauthUsername(env, displayName) {
   }
   throw new Error("oauth_username_unavailable");
 }
+function oauthSafeAvatarUrl(value) {
+  if (typeof value !== "string" || value.length > 2048) return "";
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname.toLowerCase();
+    const trustedHost = host === "facebook.com" || host.endsWith(".facebook.com") ||
+      host === "fbcdn.net" || host.endsWith(".fbcdn.net") ||
+      host === "fbsbx.com" || host.endsWith(".fbsbx.com") ||
+      host === "googleusercontent.com" || host.endsWith(".googleusercontent.com");
+    return parsed.protocol === "https:" && trustedHost ? parsed.toString() : "";
+  } catch { return ""; }
+}
 async function oauthResolveUser(env, provider, identity) {
   const linked = await env.DB.prepare(
     "SELECT u.id,u.email,u.username,u.status,u.session_version FROM gomogie_oauth_identities i JOIN users u ON u.id=i.user_id WHERE i.provider=? AND i.provider_user_id=?"
   ).bind(provider, identity.id).first();
   if (linked) {
     if (linked.status !== "active") throw new Error("account_unavailable");
+    const avatarUrl = oauthSafeAvatarUrl(identity.avatarUrl);
+    if (avatarUrl) await env.DB.prepare(
+      "UPDATE profiles SET avatar_url=?,updated_at=? WHERE user_id=? AND (avatar_url IS NULL OR avatar_url='')"
+    ).bind(avatarUrl, new Date().toISOString(), linked.id).run();
     return linked;
   }
   const existing = await env.DB.prepare("SELECT id,email,username,status,session_version FROM users WHERE email=? COLLATE NOCASE")
@@ -355,6 +371,10 @@ async function oauthResolveUser(env, provider, identity) {
     const now = new Date().toISOString();
     await env.DB.prepare("INSERT INTO gomogie_oauth_identities(provider,provider_user_id,user_id,email,created_at,updated_at) VALUES(?,?,?,?,?,?)")
       .bind(provider, identity.id, existing.id, identity.email, now, now).run();
+    const avatarUrl = oauthSafeAvatarUrl(identity.avatarUrl);
+    if (avatarUrl) await env.DB.prepare(
+      "UPDATE profiles SET avatar_url=?,updated_at=? WHERE user_id=? AND (avatar_url IS NULL OR avatar_url='')"
+    ).bind(avatarUrl, now, existing.id).run();
     return existing;
   }
   if (env.ALLOW_REGISTRATION !== "true") throw new Error("registration_closed");
@@ -367,8 +387,8 @@ async function oauthResolveUser(env, provider, identity) {
     await env.DB.batch([
       env.DB.prepare("INSERT INTO users (id,email,username,password_hash,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
         .bind(id, identity.email, username, hash, "active", now, now),
-      env.DB.prepare("INSERT INTO profiles (user_id,display_name,bio,created_at,updated_at) VALUES (?,?,?,?,?)")
-        .bind(id, String(identity.name || "GomoGie member").slice(0, 60), "", now, now),
+      env.DB.prepare("INSERT INTO profiles (user_id,display_name,bio,avatar_url,created_at,updated_at) VALUES (?,?,?,?,?,?)")
+        .bind(id, String(identity.name || "GomoGie member").slice(0, 60), "", oauthSafeAvatarUrl(identity.avatarUrl) || null, now, now),
       env.DB.prepare("INSERT INTO gomogie_oauth_identities(provider,provider_user_id,user_id,email,created_at,updated_at) VALUES(?,?,?,?,?,?)")
         .bind(provider, identity.id, id, identity.email, now, now)
     ]);
@@ -458,13 +478,13 @@ async function handleOAuthRoute(request, env, url, method, path) {
         const tokens = await tokenResponse.json();
         if (!tokenResponse.ok || !tokens.access_token) throw new Error("facebook_token_exchange_failed");
         const profileUrl = new URL("https://graph.facebook.com/v23.0/me");
-        profileUrl.searchParams.set("fields", "id,name,email");
+        profileUrl.searchParams.set("fields", "id,name,email,picture.type(large)");
         
         const profileResponse = await fetch(profileUrl.toString(), { headers: { accept: "application/json", authorization: "Bearer " + tokens.access_token } });
         const profile = await profileResponse.json();
         if (!profileResponse.ok || !text(profile.id, 255)) throw new Error("facebook_profile_unavailable");
         if (!text(profile.email, 254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(profile.email)) throw new Error("facebook_email_required");
-        identity = { id: profile.id, email: profile.email.trim().toLowerCase(), name: String(profile.name || "GomoGie member").slice(0, 60) };
+        identity = { id: profile.id, email: profile.email.trim().toLowerCase(), name: String(profile.name || "GomoGie member").slice(0, 60), avatarUrl: oauthSafeAvatarUrl(profile.picture?.data?.url) };
       }
       const user = await oauthResolveUser(env, provider, identity);
       const handoff = oauthRandom(32);

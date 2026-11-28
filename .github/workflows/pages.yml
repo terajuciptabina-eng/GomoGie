@@ -74,23 +74,38 @@ jobs:
           print('Extracted application script and verified Cloudflare feed integration.')
           PY
           node -e 'const fs = require("node:fs"); const vm = require("node:vm"); new vm.Script(fs.readFileSync("/tmp/gomogie-inline.js", "utf8"), { filename: "gomogie-inline.js" }); console.log("Validated browser classic-script syntax.");'
-      - name: Validate service worker for notifications and media caching
+      - name: Validate PWA manifest and icons
         run: |
           python - <<'PY'
+          import json, struct
           from pathlib import Path
+          manifest = json.loads(Path('manifest.webmanifest').read_text())
+          assert manifest['display'] == 'standalone'
+          assert manifest['scope'] == './'
+          assert manifest['start_url'].startswith('./')
           html = Path('index.html').read_text()
           worker = Path('sw.js').read_text()
+          assert 'apple-touch-icon' in html
           assert 'navigator.serviceWorker.register("./sw.js"' in html
-          assert 'updateViaCache:"none"' in html
-          assert 'appRegistration.update()' in html and 'visibilitychange' in html
-          assert 'beforeinstallprompt' not in html and 'installGuide' not in html
-          assert 'manifest.webmanifest' not in html
+          assert 'updateViaCache:"none"' in html, 'Service worker script must bypass intermediary HTTP cache'
+          assert 'appRegistration.update()' in html and 'visibilitychange' in html, 'App must check for updates when opened and resumed'
+          expected = {
+              'assets/brand/apple-touch-icon.png': 180,
+              'assets/brand/icon-192.png': 192,
+              'assets/brand/icon-512.png': 512,
+          }
+          for icon, size in expected.items():
+              data = Path(icon).read_bytes()
+              assert data[:8].hex() == '89504e470d0a1a0a'
+              width, height = struct.unpack('>II', data[16:24])
+              assert (width, height) == (size, size)
+          assert any(i['src'] == 'assets/brand/icon-192.png' for i in manifest['icons'])
+          assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
-          assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker
-          assert 'const CACHE_NAME=CACHE_PREFIX+"v55"' in worker
-          assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker
-          assert 'showNotification' in worker and 'notificationclick' in worker
-          print('Validated service worker updates, push notifications and media caching; install UI is removed.')
+          assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
+          assert 'const CACHE_NAME=CACHE_PREFIX+"v54"' in worker, 'Service worker cache must be versioned for the media cache change'
+          assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
+          print('Validated PWA registration, manifest and iOS/Android icons.')
           PY
 
   deploy:

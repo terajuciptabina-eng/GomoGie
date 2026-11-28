@@ -1542,7 +1542,9 @@ async function route(request, env) {
       };
     });
     const visibleIds = new Set(items.map(item=>item.id));
-    const removedIds = incremental ? changedIds.filter(id=>!visibleIds.has(id)) : [];
+    const knownRaw = incremental ? String(url.searchParams.get("known")||"") : "";
+    const knownIds = new Set(knownRaw.split(",").filter(Boolean).slice(0,30).filter(id=>/^[0-9a-f-]{36}$/i.test(id)));
+    const removedIds = incremental ? changedIds.filter(id=>knownIds.has(id)&&!visibleIds.has(id)) : [];
     return json({ scope:followingFeedRequest?"following":"public",items,incremental,syncCursor,removedIds });
   }
 

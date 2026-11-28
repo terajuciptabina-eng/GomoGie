@@ -407,7 +407,7 @@ async function handleOAuthRoute(request, env, url, method, path) {
     const provider = match[1];
     const clientId = provider === "google" ? env.GOOGLE_CLIENT_ID : env.FACEBOOK_APP_ID;
     const clientSecret = provider === "google" ? env.GOOGLE_CLIENT_SECRET : env.FACEBOOK_APP_SECRET;
-    if (!clientId || !clientSecret) return oauthRedirect(env, { oauth_error: provider + "_not_configured" });
+    if (!clientId) return oauthRedirect(env, { oauth_error: provider + "_not_configured" });
     const state = oauthRandom(32), nonce = oauthRandom(24), verifier = oauthRandom(48);
     const stateHash = await oauthSha256(state);
     const now = new Date().toISOString();
@@ -454,6 +454,7 @@ async function handleOAuthRoute(request, env, url, method, path) {
     await env.DB.prepare("DELETE FROM gomogie_oauth_states WHERE state_hash=?").bind(stateHash).run();
     if (!saved || saved.provider !== provider || saved.expires_at <= new Date().toISOString()) return fail("oauth_state_expired");
     try {
+      if (!clientSecret) throw new Error(provider + "_secret_not_configured");
       const callback = new URL("/v1/auth/oauth/" + provider + "/callback", url.origin).toString();
       let identity;
       if (provider === "google") {
@@ -496,7 +497,7 @@ async function handleOAuthRoute(request, env, url, method, path) {
       return response;
     } catch (error) {
       const reason = String(error?.message || "");
-      const allowed = ["account_unavailable","account_link_required","registration_closed","facebook_email_required"];
+      const allowed = ["account_unavailable","account_link_required","registration_closed","facebook_email_required","facebook_secret_not_configured","google_secret_not_configured"];
       return fail(allowed.includes(reason) ? reason : "oauth_verification_failed");
     }
   }

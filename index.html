@@ -3993,6 +3993,7 @@ async function loadGomoGieData(){
   if(cached&&Date.now()-Number(cached.savedAt||0)<7*24*60*60*1000){accounts=Array.isArray(cached.accounts)?cached.accounts:[];posts=Array.isArray(cached.posts)?cached.posts:[];feedLoadState=posts.length?"loaded":"loading"}
  }catch(error){console.warn("Home feed cache unavailable:",error)}
  appStartupStage="restore_session_start";
+ const sessionUserSignature=JSON.stringify(currentUser||null);
  const sessionTask=restoreSession().catch(error=>console.warn("Session restore deferred:",error));
  appStartupStage="ensure_current_user";
  ensureCurrentUserInAccounts();
@@ -4012,7 +4013,7 @@ async function loadGomoGieData(){
  const initialHomeFeedTask=refreshPublicFeedInBackground();
  void sessionTask.then(async()=>{
   ensureCurrentUserInAccounts();
-  render();
+  if(JSON.stringify(currentUser||null)!==sessionUserSignature)render();
   syncAuthButton();
   // If auth restoration completed after the first feed request began, refresh once with
   // the restored account context so relationship posts are present without a tab switch.

@@ -1467,34 +1467,44 @@ async function route(request, env) {
   if (path === "/v1/feed" && method === "GET") {
     const limit = Math.min(30, Math.max(1, Number(url.searchParams.get("limit") || 20)));
     const offset = Math.min(100000, Math.max(0, Number(url.searchParams.get("offset") || 0)));
+    const sinceRaw = url.searchParams.get("since");
+    const incremental = sinceRaw !== null;
+    const since = incremental ? Number(sinceRaw) : 0;
+    if (incremental && (!Number.isSafeInteger(since) || since < 0)) return json({ error:"validation_error", message:"Feed sync cursor is invalid." },400);
+    let syncCursor = since;
+    let changedIds = [];
+    if (incremental) {
+      const changes = await env.DB.prepare("SELECT seq,post_id FROM gomogie_feed_changes WHERE seq>? ORDER BY seq ASC LIMIT 5000").bind(since).all();
+      const changeRows = changes.results || [];
+      if (changeRows.length) {
+        syncCursor = Number(changeRows[changeRows.length-1].seq);
+        changedIds = [...new Set(changeRows.map(row=>row.post_id).filter(Boolean))];
+      }
+    } else {
+      const cursorRow = await env.DB.prepare("SELECT COALESCE(MAX(seq),0) AS cursor FROM gomogie_feed_changes").first();
+      syncCursor = Number(cursorRow?.cursor || 0);
+    }
     const select = "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,pr.cover_url," +
       "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count," +
       "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count " +
       "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id ";
-    const rows = followingFeedRequest
-      ? await env.DB.prepare(select +
-          "WHERE p.status='published' AND u.status='active' AND (" +
-          "p.user_id=? OR " +
-          "(p.visibility IN ('public','friends') AND EXISTS (" +
-          "SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND " +
-          "((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id)))) OR " +
-          "(p.visibility IN ('public','followers') AND EXISTS (" +
-          "SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted'))" +
-          ") ORDER BY p.created_at DESC LIMIT ?"
-        ).bind(auth.sub, auth.sub, auth.sub, auth.sub, limit).all()
+    const audienceSql = followingFeedRequest
+      ? "p.status='published' AND u.status='active' AND (p.user_id=? OR (p.visibility IN ('public','friends') AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id)))) OR (p.visibility IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted')))"
       : auth
-        ? await env.DB.prepare(select +
-            "WHERE p.status='published' AND u.status='active' AND (" +
-            "p.visibility='public' OR p.user_id=? OR " +
-            "(p.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted')) OR " +
-            "(p.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND " +
-            "((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id))))" +
-            ") ORDER BY p.created_at DESC LIMIT ?"
-          ).bind(auth.sub, auth.sub, auth.sub, auth.sub, limit).all()
-        : await env.DB.prepare(select +
-            "WHERE p.status='published' AND p.visibility='public' AND u.status='active' ORDER BY p.created_at DESC LIMIT ?"
-          ).bind(limit).all();
-    const feedRows = rows.results || [];
+        ? "p.status='published' AND u.status='active' AND (p.visibility='public' OR p.user_id=? OR (p.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted')) OR (p.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id)))))"
+        : "p.status='published' AND p.visibility='public' AND u.status='active'";
+    const audienceBinds = followingFeedRequest ? [auth.sub,auth.sub,auth.sub,auth.sub] : auth ? [auth.sub,auth.sub,auth.sub,auth.sub] : [];
+    let feedRows = [];
+    if (incremental) {
+      if (changedIds.length) {
+        const marks = changedIds.map(()=>"?").join(",");
+        const rows = await env.DB.prepare(select+"WHERE "+audienceSql+" AND p.id IN ("+marks+") ORDER BY p.created_at DESC").bind(...audienceBinds,...changedIds).all();
+        feedRows = rows.results || [];
+      }
+    } else {
+      const rows = await env.DB.prepare(select+"WHERE "+audienceSql+" ORDER BY p.created_at DESC LIMIT ? OFFSET ?").bind(...audienceBinds,limit,offset).all();
+      feedRows = rows.results || [];
+    }
     const postIds = feedRows.map(row => row.id);
     const placeholders = values => values.map(() => "?").join(",");
     const [attachmentRows, musicRows] = postIds.length
@@ -1531,7 +1541,9 @@ async function route(request, env) {
         commentCount: row.comment_count
       };
     });
-    return json({ scope:followingFeedRequest?"following":"public",items });
+    const visibleIds = new Set(items.map(item=>item.id));
+    const removedIds = incremental ? changedIds.filter(id=>!visibleIds.has(id)) : [];
+    return json({ scope:followingFeedRequest?"following":"public",items,incremental,syncCursor,removedIds });
   }
 
   const savedPostMatch = path.match(/^\/v1\/saved\/([0-9a-f-]+)$/i);

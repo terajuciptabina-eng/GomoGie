@@ -748,7 +748,7 @@ async function route(request, env) {
         if (!track || typeof track.id !== "string" || !track.id || track.id.length > 200 || typeof track.title !== "string" || !track.title.trim() || track.title.length > 200) return json({ error: "validation_error", message: "A playlist track contains invalid fields." }, 400);
         if (trackIds.has(track.id)) continue; trackIds.add(track.id);
         const safeUrl = value => { if (typeof value !== "string" || value.length > 2048) return ""; try { const parsed = new URL(value); return parsed.protocol === "https:" || parsed.protocol === "http:" ? value : ""; } catch { return ""; } };
-        tracks.push({ id: track.id, title: track.title.trim(), artist: typeof track.artist === "string" ? track.artist.slice(0,160) : "", url: safeUrl(track.url), art: safeUrl(track.art), source: typeof track.source === "string" ? track.source.slice(0,80) : "", license: typeof track.license === "string" ? track.license.slice(0,160) : "", duration: Number.isFinite(Number(track.duration)) ? Math.max(0,Math.min(86400,Number(track.duration))) : 0, type: track.type === "video" ? "video" : "audio" });
+        tracks.push({ id: track.id, title: track.title.trim(), artist: typeof track.artist === "string" ? track.artist.slice(0,160) : "", stream: safeUrl(track.stream), art: safeUrl(track.art), source: typeof track.source === "string" ? track.source.slice(0,80) : "", license: typeof track.license === "string" ? track.license.slice(0,160) : "", duration: Number.isFinite(Number(track.duration)) ? Math.max(0,Math.min(86400,Number(track.duration))) : 0, mediaType: track.mediaType === "video" ? "video" : "audio" });
       }
       items.push({ id: playlist.id, name: playlist.name.trim(), tracks });
     }

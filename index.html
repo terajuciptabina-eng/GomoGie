@@ -2295,6 +2295,10 @@ async function openThread(postId){
  const isLive=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId);
  if(!isLive){alert("Replies for sample posts are preview-only.");return}
  let items=[],replyTo=null;
+ const syncReplyCount=()=>{
+  const label="◯ "+Number(post.comments||0).toLocaleString()+" replies";
+  document.querySelectorAll("[data-comment]").forEach(button=>{if(button.dataset.comment===postId)button.textContent=label});
+ };
  const layer=document.createElement("div");
  layer.className="thread-layer";
  layer.innerHTML='<section class="thread-dialog" role="dialog" aria-modal="true" aria-label="Conversation"><header class="thread-head"><h2>Conversation</h2><button class="thread-close" type="button" aria-label="Close">×</button></header><div class="thread-list" id="threadList"><div class="empty">Loading replies…</div></div><form class="thread-compose" id="threadCompose"><div class="thread-replying" id="threadReplying">Reply to this conversation</div><textarea id="threadText" maxlength="2000" placeholder="Write a reply…" required></textarea><div class="mention-suggestions" id="threadMentionSuggestions" hidden></div><button class="primary" type="submit">Reply</button></form></section>';
@@ -2328,7 +2332,7 @@ async function openThread(postId){
    const item=items.find(c=>c.id===deleteButton.dataset.threadDelete);
    if(!item||!currentUser||item.userId!==currentUser.id||!confirm("Delete your reply?"))return;
    deleteButton.disabled=true;
-   try{await apiRequest("/v1/posts/"+encodeURIComponent(postId)+"/comments",{method:"DELETE",body:JSON.stringify({commentId:item.id})});item.deleted=true;item.content="";post.comments=Math.max(0,Number(post.comments||0)-1);list.innerHTML=items.length?renderComments():'<div class="empty">No replies yet. Start the conversation.</div>'}
+   try{await apiRequest("/v1/posts/"+encodeURIComponent(postId)+"/comments",{method:"DELETE",body:JSON.stringify({commentId:item.id})});item.deleted=true;item.content="";post.comments=Math.max(0,Number(post.comments||0)-1);syncReplyCount();list.innerHTML=items.length?renderComments():'<div class="empty">No replies yet. Start the conversation.</div>'}
    catch(error){alert(error.message||"Unable to delete reply.");deleteButton.disabled=false}
   }
  });
@@ -2359,6 +2363,7 @@ async function openThread(postId){
    newItem?.scrollIntoView({block:"nearest",behavior:"smooth"});
    input.value="";replyTo=null;replying.textContent="Reply to this conversation";
    post.comments=Number(post.comments||0)+1;
+   syncReplyCount();
   }catch(error){alert(error.message)}
   finally{submit.disabled=false;submit.textContent="Reply"}
  };

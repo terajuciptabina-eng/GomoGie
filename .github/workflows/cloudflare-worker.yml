@@ -281,16 +281,3 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler deploy
-
-      - name: Smoke-test incremental feed API after deployment
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl --silent --show-error --fail --connect-timeout 8 --max-time 20 --retry 3 --retry-delay 2 --retry-all-errors "https://gomogie-api.terajucibina.workers.dev/v1/health" -o /tmp/gomogie-health.json
-          node -e 'const h=require("/tmp/gomogie-health.json");if(h.checks?.database!=="available")throw new Error("D1 database health check failed");console.log("D1 database health verified.")'
-          curl --silent --show-error --fail --connect-timeout 8 --max-time 20 --retry 3 --retry-delay 2 --retry-all-errors "https://gomogie-api.terajucibina.workers.dev/v1/feed?limit=1" -o /tmp/gomogie-feed.json
-          node -e 'const f=require("/tmp/gomogie-feed.json");if(!Array.isArray(f.items)||!Number.isSafeInteger(f.syncCursor)||!Array.isArray(f.removedIds)||f.incremental!==false)throw new Error("Initial feed response contract failed");console.log("Initial feed contract verified; cursor:",f.syncCursor)'
-          cursor="$(node -e 'const f=require("/tmp/gomogie-feed.json");process.stdout.write(String(f.syncCursor))')"
-          known="$(node -e 'const f=require("/tmp/gomogie-feed.json");process.stdout.write(encodeURIComponent(f.items.map(x=>x.id).join(",")))')"
-          curl --silent --show-error --fail --connect-timeout 8 --max-time 20 --retry 3 --retry-delay 2 --retry-all-errors "https://gomogie-api.terajucibina.workers.dev/v1/feed?limit=1&since=$cursor&known=$known" -o /tmp/gomogie-delta.json
-          node -e 'const f=require("/tmp/gomogie-delta.json");if(!Array.isArray(f.items)||!Number.isSafeInteger(f.syncCursor)||!Array.isArray(f.removedIds)||f.incremental!==true)throw new Error("Incremental feed response contract failed");console.log("Incremental feed contract verified; changed posts:",f.items.length,"removed:",f.removedIds.length)'

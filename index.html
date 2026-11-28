@@ -1276,14 +1276,14 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  <div class="install-guide-card">
   <div class="install-guide-brand"><img src="assets/brand/icon-192.png" alt=""><strong>GomoGie</strong></div>
   <h2 id="installGuideTitle">Get the best GomoGie experience</h2>
-  <p class="install-guide-intro">A quick setup helps you open GomoGie like an app and receive notifications on your iPhone.</p>
+  <p class="install-guide-intro">Add GomoGie to your Home Screen for quick access and an app-like experience.</p>
   <div class="install-guide-steps">
-   <div class="install-guide-step"><span class="install-guide-number">1</span><div><strong>Add GomoGie to your Home Screen</strong><p>In Safari, tap the Share icon, scroll down and choose <b>Add to Home Screen</b>. Keep “Open as Web App” enabled if shown, then tap Add.</p></div></div>
+   <div class="install-guide-step"><span class="install-guide-number">1</span><div><strong id="installGuideStepTitle">Add GomoGie to your Home Screen</strong><p id="installGuidePlatformSteps">Follow the installation steps for your device.</p></div></div>
    <div class="install-guide-step"><span class="install-guide-number">2</span><div><strong>Open GomoGie from its new icon</strong><p>Return to your Home Screen and launch GomoGie using the icon you just added.</p></div></div>
    <div class="install-guide-step"><span class="install-guide-number">3</span><div><strong>Create your account or sign in</strong><p>Your GomoGie account, posts and notifications stay linked to your account.</p></div></div>
    <div class="install-guide-step"><span class="install-guide-number">4</span><div><strong>Enable notifications</strong><p>Open Notifications in GomoGie and tap Enable push. Allow notifications when iPhone asks.</p></div></div>
   </div>
-  <div class="install-guide-actions"><button class="install-guide-primary" id="installGuideDone" type="button">Got it</button><button class="install-guide-secondary" id="installGuideLater" type="button">Continue in Safari for now</button></div>
+  <div class="install-guide-actions"><button class="install-guide-primary" id="installGuideInstall" type="button">Install / Add to Home Screen</button><button class="install-guide-secondary" id="installGuideDone" type="button">Continue to GomoGie</button></div>
  </div>
 </section>
 <section class="auth-layer" id="authLayer" hidden><form class="auth-dialog" id="loginForm"><button class="auth-close" type="button" id="closeAuth" aria-label="Close">×</button><h2 id="authTitle">Welcome back</h2><p id="authIntro">Log in to your GomoGie account.</p><div id="loginFields"><label>Email or username<input name="login" autocomplete="username" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><label class="remember-login"><input type="checkbox" id="rememberLogin" checked> Remember my username on this device</label></div><div id="registerFields" hidden><label>Display name<input name="displayName" autocomplete="name" maxlength="60"></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}"></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>Password (minimum 9 characters)<input name="registerPassword" type="password" autocomplete="new-password" minlength="9" maxlength="128"></label></div><div class="oauth-actions" aria-label="Social sign in"><button class="oauth-button oauth-google" id="googleSignIn" type="button"><span class="oauth-google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button><button class="oauth-button oauth-facebook" id="facebookSignIn" type="button"><span class="oauth-facebook-mark" aria-hidden="true">f</span><span>Continue with Facebook</span></button></div><div class="auth-divider"><span>or use email</span></div><p class="auth-error" id="authError" role="alert"></p><button class="primary" type="submit" id="loginSubmit">Log in</button><small id="authSwitchText">New to GomoGie? <button type="button" id="showRegister" class="auth-switch">Create account</button></small></form></section>
@@ -3989,15 +3989,43 @@ if("serviceWorker" in navigator){
 }
 function isIOSDevice(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
 function isGomoGieStandalone(){return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}
+let gomogieDeferredInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();gomogieDeferredInstallPrompt=event;});
 function showFirstVisitInstallGuide(){
- if(!isIOSDevice()||isGomoGieStandalone())return;
- let seen=false;try{seen=localStorage.getItem("gomogie-install-guide-seen-v1")==="1"}catch{}
- if(seen)return;
+ if(isGomoGieStandalone())return;
+ const params=new URLSearchParams(location.search);
+ const forceGuide=params.get("install")==="1";
+ const ios=isIOSDevice();
+ const android=/Android/i.test(navigator.userAgent||"");
  const layer=document.getElementById("installGuideLayer");if(!layer)return;
+ let seen=false;try{seen=localStorage.getItem("gomogie-install-guide-seen-v2")==="1"}catch{}
+ if(!forceGuide&&(!ios||seen))return;
+ const steps=document.getElementById("installGuidePlatformSteps");
+ const title=document.getElementById("installGuideStepTitle");
+ if(ios){
+  title.textContent="iPhone / iPad — Add to Home Screen";
+  steps.innerHTML='In Safari, tap <b>Share</b> → <b>Add to Home Screen</b>. Keep <b>Open as Web App</b> enabled if shown, then tap <b>Add</b>.';
+ }else if(android){
+  title.textContent="Android — Install GomoGie";
+  steps.innerHTML='Tap <b>Install / Add to Home Screen</b> below and confirm. If no prompt appears, open Chrome menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.';
+ }else{
+  title.textContent="Computer — Install GomoGie";
+  steps.innerHTML='In Chrome or Edge, use the install icon in the address bar, or open the browser menu and choose <b>Install GomoGie</b>.';
+ }
  layer.hidden=false;
- const dismiss=()=>{layer.hidden=true;try{localStorage.setItem("gomogie-install-guide-seen-v1","1")}catch{}};
+ const dismiss=()=>{layer.hidden=true;try{localStorage.setItem("gomogie-install-guide-seen-v2","1")}catch{}};
  document.getElementById("installGuideDone")?.addEventListener("click",dismiss,{once:true});
- document.getElementById("installGuideLater")?.addEventListener("click",dismiss,{once:true});
+ document.getElementById("installGuideInstall")?.addEventListener("click",async()=>{
+  if(gomogieDeferredInstallPrompt){
+   try{gomogieDeferredInstallPrompt.prompt();await gomogieDeferredInstallPrompt.userChoice;gomogieDeferredInstallPrompt=null;dismiss();}catch(error){console.warn("Install prompt unavailable:",error);}
+  }else{
+   steps.scrollIntoView({behavior:"smooth",block:"center"});
+   if(ios)steps.innerHTML='In Safari, tap the <b>Share</b> icon → <b>Add to Home Screen</b> → <b>Add</b>. This manual step is required by iOS.';
+   else if(android)steps.innerHTML='Open Chrome menu (⋮) → <b>Install app</b> or <b>Add to Home screen</b> → confirm.';
+   else steps.innerHTML='Open Chrome or Edge menu → <b>Install GomoGie</b> / <b>Install this site as an app</b>.';
+  }
+ },{once:true});
+ if(forceGuide){history.replaceState(null,"",location.pathname+location.hash);}
 }
 updateConnectionState();
 handleOAuthReturn().then(()=>loadGomoGieData()).then(()=>{showFirstVisitInstallGuide();startGuestAccessTimer()}).catch(error=>{console.error("GomoGie startup failed at "+appStartupStage+":",error);const detail=String(error?.message||error||"Unknown startup error");view.innerHTML='<section class="empty" role="alert"><strong>GomoGie startup failed.</strong><p>Stage: '+esc(appStartupStage)+'</p><p>'+esc(detail)+'</p><button type="button" class="primary" data-startup-retry>Retry startup</button></section>';view.querySelector("[data-startup-retry]")?.addEventListener("click",()=>{const button=view.querySelector("[data-startup-retry]");if(button)button.disabled=true;void loadGomoGieData().catch(retryError=>{console.error("GomoGie startup retry failed at "+appStartupStage+":",retryError);view.innerHTML='<section class="empty" role="alert"><strong>Startup retry failed.</strong><p>Stage: '+esc(appStartupStage)+'</p><p>'+esc(retryError?.message||retryError)+'</p></section>'})})});

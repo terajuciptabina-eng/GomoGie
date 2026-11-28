@@ -1331,7 +1331,7 @@ const API_READ_CACHE_MAX=120;
 async function apiRequest(path,options={}){
  const method=String(options.method||"GET").toUpperCase(),ttl=method==="GET"?Math.max(0,Math.min(60000,Number(options.cacheTtlMs)||0)):0;
  const cacheKey=ttl?String(currentUser?.id||"guest")+"|"+path:"";
- if(ttl){const cached=API_READ_CACHE.get(cacheKey);if(cached&&cached.expiresAt>Date.now())return cached.value;if(cached)API_READ_CACHE.delete(cacheKey);if(cached?.pending)return cached.pending}
+ if(ttl){const cached=API_READ_CACHE.get(cacheKey);if(cached?.pending)return cached.pending;if(cached&&cached.expiresAt>Date.now())return cached.value;if(cached)API_READ_CACHE.delete(cacheKey)}
  if(method!=="GET")API_READ_CACHE.clear();
  const requestOptions={...options};delete requestOptions.cacheTtlMs;
  const execute=async()=>apiRequestUncached(path,requestOptions);

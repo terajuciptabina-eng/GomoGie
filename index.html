@@ -3921,8 +3921,8 @@ function ensureCurrentUserInAccounts(){
 function refreshPublicFeedInBackground(){
  if(liveFeedRefreshPromise)return liveFeedRefreshPromise;
  liveFeedRefreshPromise=(async()=>{
-  feedLoadState="loading";feedLoadError="";
-  if(active==="home")render();
+  feedLoadState=posts.length?"loaded":"loading";feedLoadError="";
+  if(active==="home"&&!posts.length)render();
   const demoAccounts=accounts.filter(account=>account.isSynthetic);
   const demoPosts=posts.filter(post=>post.isSynthetic);
   let publicItems=[],relationshipItems=[],publicLoaded=false,relationshipLoaded=false;
@@ -3938,6 +3938,8 @@ function refreshPublicFeedInBackground(){
     joined:"GomoGie",followers:0,following:0,isSynthetic:false
    }])).values()];
    const livePosts=normalizeApiFeedItems(liveItems);
+   const previousLivePosts=posts.filter(post=>!post.isSynthetic);
+   const feedChanged=JSON.stringify(previousLivePosts)!==JSON.stringify(livePosts);
    accounts=[...liveAccounts,...demoAccounts];
    posts=[...livePosts,...demoPosts].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
    ensureCurrentUserInAccounts();
@@ -3945,8 +3947,8 @@ function refreshPublicFeedInBackground(){
    feedLoadState="loaded";feedLoadError="";
    extras();
    const handledDeepLink=handleNotificationDeepLink();
-   if(active==="home"){if(!handledDeepLink)render()}
-   else invalidateCachedHomeView();
+   if(active==="home"){if(!handledDeepLink&&feedChanged)render()}
+   else if(feedChanged)invalidateCachedHomeView();
    updateConnectionState();
    latestSnapshot={accounts:liveAccounts,posts:livePosts,items:liveItems};
   };
@@ -3986,6 +3988,10 @@ let appStartupStage="startup_not_started";
 async function loadGomoGieData(){
  appStartupStage="reset_state";
  accounts=[];posts=[];localPendingPosts=[];
+ try{
+  const cached=await localGet("last-live-feed");
+  if(cached&&Date.now()-Number(cached.savedAt||0)<7*24*60*60*1000){accounts=Array.isArray(cached.accounts)?cached.accounts:[];posts=Array.isArray(cached.posts)?cached.posts:[];feedLoadState=posts.length?"loaded":"loading"}
+ }catch(error){console.warn("Home feed cache unavailable:",error)}
  appStartupStage="restore_session_start";
  const sessionTask=restoreSession().catch(error=>console.warn("Session restore deferred:",error));
  appStartupStage="ensure_current_user";

@@ -33,6 +33,7 @@ button,.button{min-height:48px;padding:0 20px;border-radius:14px;border:1px soli
 .primary{background:var(--teal);color:#fff;border-color:var(--teal)}
 .secondary{background:#fff;color:var(--ink)}
 button:focus-visible,a:focus-visible{outline:3px solid #73cfc4;outline-offset:3px}
+.install-card.install-highlight{border:2px solid var(--teal);box-shadow:0 0 0 5px rgba(0,173,153,.12),0 14px 45px rgba(16,32,45,.08)}.install-action-note{display:none;margin:14px 0 0;padding:14px 16px;border-radius:14px;background:#eaf8f5;border:1px solid #bce8df;color:#164e48;font-size:14px;line-height:1.6}.install-action-note.visible{display:block}.install-action-note strong{display:block;margin-bottom:4px}
 .status{min-height:22px;margin:16px 0 0;color:var(--muted);font-size:13px}
 .install-card,.steps-card{margin-top:16px;padding:24px}
 h2{font-size:19px;letter-spacing:-.4px;margin:0 0 18px}
@@ -62,6 +63,7 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
 <button class="secondary" id="shareButton" type="button">Share link</button>
 </div>
 <p class="status" id="status" role="status" aria-live="polite">Checking the best installation option for this device…</p>
+<div class="install-action-note" id="installActionNote" role="status" aria-live="polite"></div>
 </section>
 <section class="install-card">
 <h2>How to add GomoGie</h2>
@@ -125,16 +127,25 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
  });
  installButton.addEventListener("click",async()=>{
    if(!deferredPrompt){
-     document.getElementById("iosInstructions").hidden=!ios;
-     document.getElementById("androidInstructions").hidden=!android;
-     if(!ios&&!android&&!/Windows|Macintosh|Linux/i.test(ua))document.getElementById("genericInstructions").hidden=false;
-     if(/Windows|Macintosh|Linux/i.test(ua))document.getElementById("desktopInstructions").hidden=false;
-     status.textContent=ios
-       ?"In Safari, tap Share → Add to Home Screen → Add."
-       :inApp
-         ?"Open this page in Safari or Chrome, then use its Share or menu option to add GomoGie."
-         :"Open your browser menu and choose Install app or Add to Home Screen.";
-     document.querySelector(".install-card").scrollIntoView({behavior:"smooth",block:"start"});
+     const note=document.getElementById("installActionNote");
+     const card=document.querySelector(".install-card");
+     let heading="",instructions="";
+     if(ios){
+       heading="Add GomoGie on iPhone / iPad";
+       instructions='This step must be done from <b>Safari</b>: tap the <b>Share</b> icon (square with an upward arrow), scroll the share sheet, choose <b>Add to Home Screen</b>, then tap <b>Add</b>. The website cannot trigger this iOS action automatically.';
+     }else if(android){
+       heading="Install GomoGie on Android";
+       instructions='In <b>Chrome</b>, tap the <b>⋮</b> menu at the top-right, choose <b>Install app</b> or <b>Add to Home screen</b>, then confirm. If Chrome shows an Install GomoGie prompt, use that instead.';
+     }else{
+       heading="Install GomoGie in your browser";
+       instructions='In <b>Chrome</b> or <b>Edge</b>, use the install icon at the right of the address bar, or open the browser menu and choose <b>Install GomoGie</b> / <b>Install this site as an app</b>.';
+     }
+     note.innerHTML="<strong>"+heading+"</strong>"+instructions;
+     note.classList.add("visible");
+     card.classList.add("install-highlight");
+     installButton.textContent="Installation steps shown";
+     status.textContent="Follow the highlighted instructions below.";
+     card.scrollIntoView({behavior:"smooth",block:"center"});
      return;
    }
    installButton.disabled=true;
@@ -144,9 +155,8 @@ footer{text-align:center;color:#82909a;font-size:12px;padding:22px 10px}
      status.textContent=choice&&choice.outcome==="accepted"?"GomoGie installation accepted.":"Installation was not completed. You can try again from your browser menu.";
    }catch(e){status.textContent="Could not open the install prompt. Please use your browser menu.";}
    deferredPrompt=null;
-   installButton.hidden=true;
    installButton.disabled=false;
- });
+ });;
  window.addEventListener("appinstalled",()=>{
    installButton.hidden=true;
    document.getElementById("installedNote").hidden=false;

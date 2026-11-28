@@ -138,6 +138,8 @@ jobs:
           assert 'path === "/v1/music/playlists"' in worker
           assert "CREATE TABLE IF NOT EXISTS music_playlists" in Path("workers/api/sql/0029_music_playlists.sql").read_text()
           assert "/v1/music/playlists" in page and "musicPlaylistStorageKey" in page
+          assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
+          assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()
           print("Validated actor-aware push, contextual in-app alerts, deep links, visibility-aware notifications and account-synced music playlists.")
           PY
 
@@ -243,6 +245,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0029_music_playlists.sql
+      - name: Add exact message identity to notifications
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          HAS_MESSAGE_ID=$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS has_column FROM pragma_table_info('notifications') WHERE name='message_id';" --json | node -e 'let input="";process.stdin.on("data",chunk=>input+=chunk);process.stdin.on("end",()=>{const result=JSON.parse(input);const row=(Array.isArray(result)?result:[]).flatMap(item=>item.results||[]).find(item=>item.has_column!==undefined);if(!row)process.exit(2);process.stdout.write(String(row.has_column));});')
+          if [ "$HAS_MESSAGE_ID" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0030_notification_message_identity.sql
+          else
+            echo "notifications.message_id already exists; skipping additive schema step."
+          fi
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

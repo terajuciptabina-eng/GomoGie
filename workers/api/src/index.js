@@ -721,11 +721,41 @@ async function route(request, env) {
   const newsPreferencesRequest = path === "/v1/news/preferences";
   const communityRequest = path === "/v1/communities" || path.startsWith("/v1/communities/");
   const publicRelationshipRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(relationships|followers|following)$/.test(path);
-  const needsAuth = !publicRelationshipRead && (communityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests");
+  const needsAuth = !publicRelationshipRead && (communityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests");
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
 
+  if (path === "/v1/music/playlists" && auth && method === "GET") {
+    const row = await env.DB.prepare("SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
+    let items = [];
+    try { const parsed = JSON.parse(row?.playlists_json || "[]"); if (Array.isArray(parsed)) items = parsed; } catch {}
+    return json({ items, updatedAt: row?.updated_at || null });
+  }
+
+  if (path === "/v1/music/playlists" && auth && method === "PUT") {
+    const input = await readJson(request, 262144);
+    if (!input || !Array.isArray(input.items) || input.items.length > 100) return json({ error: "validation_error", message: "Playlist data is invalid or too large." }, 400);
+    let totalTracks = 0;
+    const seenIds = new Set();
+    const items = [];
+    for (const playlist of input.items) {
+      if (!playlist || typeof playlist.id !== "string" || !/^[a-zA-Z0-9_-]{1,80}$/.test(playlist.id) || typeof playlist.name !== "string" || !playlist.name.trim() || playlist.name.trim().length > 60 || !Array.isArray(playlist.tracks) || playlist.tracks.length > 100 || seenIds.has(playlist.id)) return json({ error: "validation_error", message: "A playlist contains invalid fields." }, 400);
+      seenIds.add(playlist.id); totalTracks += playlist.tracks.length;
+      if (totalTracks > 500) return json({ error: "playlist_limit_exceeded", message: "A maximum of 500 tracks can be saved across your playlists." }, 400);
+      const tracks = []; const trackIds = new Set();
+      for (const track of playlist.tracks) {
+        if (!track || typeof track.id !== "string" || !track.id || track.id.length > 200 || typeof track.title !== "string" || !track.title.trim() || track.title.length > 200) return json({ error: "validation_error", message: "A playlist track contains invalid fields." }, 400);
+        if (trackIds.has(track.id)) continue; trackIds.add(track.id);
+        const safeUrl = value => { if (typeof value !== "string" || value.length > 2048) return ""; try { const parsed = new URL(value); return parsed.protocol === "https:" || parsed.protocol === "http:" ? value : ""; } catch { return ""; } };
+        tracks.push({ id: track.id, title: track.title.trim(), artist: typeof track.artist === "string" ? track.artist.slice(0,160) : "", url: safeUrl(track.url), art: safeUrl(track.art), source: typeof track.source === "string" ? track.source.slice(0,80) : "", license: typeof track.license === "string" ? track.license.slice(0,160) : "", duration: Number.isFinite(Number(track.duration)) ? Math.max(0,Math.min(86400,Number(track.duration))) : 0, type: track.type === "video" ? "video" : "audio" });
+      }
+      items.push({ id: playlist.id, name: playlist.name.trim(), tracks });
+    }
+    const updatedAt = new Date().toISOString();
+    await env.DB.prepare("INSERT INTO music_playlists (user_id,playlists_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET playlists_json=excluded.playlists_json,updated_at=excluded.updated_at").bind(auth.sub, JSON.stringify(items), updatedAt).run();
+    return json({ saved: true, items, updatedAt });
+  }
   if (path.startsWith("/v1/developer/")) {
     if (!auth) return json({ error: "unauthorized" }, 401);
     const admin = await env.DB.prepare("SELECT role FROM developer_admins WHERE user_id=?").bind(auth.sub).first();

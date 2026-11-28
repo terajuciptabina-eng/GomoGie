@@ -1,6 +1,6 @@
 const CACHE_PREFIX="gomogie-shell-";
-const CACHE_NAME=CACHE_PREFIX+"v54";
-const APP_SHELL=["./","./index.html","./install.html","./manifest.webmanifest","./assets/brand/favicon.svg","./assets/brand/apple-touch-icon.png","./assets/brand/icon-192.png","./assets/brand/icon-512.png","./assets/brand/GomoGie-wordmark-transparent.svg","./assets/brand/brand-tokens.css"];
+const CACHE_NAME=CACHE_PREFIX+"v55";
+const APP_SHELL=["./","./index.html","./assets/brand/favicon.svg","./assets/brand/icon-192.png","./assets/brand/GomoGie-wordmark-transparent.svg","./assets/brand/brand-tokens.css"];
 const scopedURL=path=>new URL(path,self.registration.scope).href;
 const normalizedDataURL=value=>{const clean=new URL(value);clean.search="";clean.hash="";return clean.href};
 self.addEventListener("install",event=>{event.waitUntil((async()=>{
@@ -34,11 +34,8 @@ self.addEventListener("fetch",event=>{
  }
  if(url.origin!==self.location.origin)return;
  if(request.mode==="navigate"||request.destination==="document"){
-  // Keep dedicated HTML routes distinct. Previously every navigation was
-  // served from index.html, so /install.html incorrectly opened the app home.
-  const relativePath=url.pathname.slice(new URL(self.registration.scope).pathname.length);
-  const pagePath=relativePath==="install.html"?"./install.html":"./index.html";
-  const key=scopedURL(pagePath),cachePromise=caches.open(CACHE_NAME);
+  // GomoGie is served as a single-page web app; document paths resolve to the main app shell.
+  const key=scopedURL("./index.html"),cachePromise=caches.open(CACHE_NAME);
   const refreshPromise=cachePromise.then(cache=>fetch(request,{cache:"no-store"}).then(async response=>{if(response.ok)await cache.put(key,response.clone());return response}));
   event.waitUntil(refreshPromise.catch(()=>{}));
   event.respondWith(cachePromise.then(cache=>cache.match(key)).then(cached=>cached||refreshPromise));

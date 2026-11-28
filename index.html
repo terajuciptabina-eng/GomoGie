@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10202d"><meta name="description" content="GomoGie — Connect. Share. Discover.">
+<meta name="theme-color" content="#10202d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="GomoGie — Connect. Share. Discover.">
 <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-icon.png?v=4">
+<meta name="apple-mobile-web-app-title" content="GomoGie">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="assets/brand/brand-tokens.css">
 <title>GomoGie — Connect. Share. Discover.</title>
 <style>
@@ -1154,6 +1157,135 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 </div>
 <button class="settings-item settings-developer-entry" id="settingsDeveloperConsole" type="button" hidden><span class="settings-item-icon">⌘</span><span><strong>Developer Console</strong><small>Platform operations and administration</small></span><span class="settings-chevron">›</span></button>
 <div class="settings-divider"></div><button class="settings-logout" id="settingsLogout" type="button">Log out</button></section></section><section class="post-edit-layer" id="postEditLayer" hidden><form class="post-edit-dialog" id="postEditForm"><div class="post-edit-heading"><h2>Edit post</h2><button class="post-edit-close" type="button" id="postEditClose" aria-label="Close">×</button></div><p class="post-edit-hint">Make changes to your post. Your media will stay attached.</p><label class="post-edit-visibility">Who can see this post?<select id="postEditVisibility" aria-label="Post visibility" hidden><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option><option value="private">Only me</option></select><span class="privacy-picker-mount" data-privacy-picker-mount="postEditVisibility"></span></label><textarea id="postEditText" maxlength="20000" placeholder="What’s happening?"></textarea><p class="post-edit-error" id="postEditError" role="alert" hidden></p><div class="post-edit-footer"><span class="post-edit-count" id="postEditCount">0 / 20,000</span><div class="post-edit-buttons"><button class="post-edit-cancel" type="button" id="postEditCancel">Cancel</button><button class="post-edit-save" type="submit" id="postEditSave">Save changes</button></div></div></form></section><section class="about-layer" id="aboutLayer" hidden><section class="about-dialog" role="dialog" aria-modal="true" aria-labelledby="aboutTitle"><button class="about-close" id="aboutClose" type="button" aria-label="Close">×</button><div class="about-top"><img src="assets/brand/GomoGie-wordmark-transparent.svg" alt="GomoGie"></div><div class="about-content"><h2 id="aboutTitle">About GomoGie</h2><p class="about-tagline">Connect. Share. Discover.</p><p class="about-description">GomoGie is a community platform where people can share moments, join conversations, discover ideas and connect with others.</p><div class="about-footer">Made for community. Built to connect.</div></div></section></section>
+<style>
+.install-guide-layer{position:fixed;inset:0;z-index:1200;background:#10202d88;display:grid;place-items:center;padding:20px;backdrop-filter:blur(5px)}
+.install-guide-layer[hidden]{display:none}
+.install-guide-card{width:min(100%,440px);max-height:min(88vh,760px);overflow:auto;background:#fff;border-radius:24px;padding:24px;box-shadow:0 24px 80px #10202d33;color:#17232d}
+.install-guide-brand{display:flex;align-items:center;gap:10px;margin-bottom:18px}.install-guide-brand img{width:42px;height:42px;object-fit:contain}.install-guide-brand strong{font-size:20px;letter-spacing:-.5px}
+.install-guide-card h2{font-size:23px;line-height:1.2;letter-spacing:-.6px;margin:0 0 8px}.install-guide-intro{color:#687981;font-size:14px;margin:0 0 20px}
+.install-guide-steps{display:grid;gap:12px;margin:0 0 20px}.install-guide-step{display:grid;grid-template-columns:34px 1fr;gap:11px;align-items:start;padding:12px;border:1px solid #e7eeee;border-radius:14px;background:#fbfdfd}.install-guide-number{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e5f6f2;color:#008b7c;font-weight:800}.install-guide-step strong{display:block;font-size:14px;margin-bottom:3px}.install-guide-step p{margin:0;color:#687981;font-size:12px;line-height:1.45}
+.install-guide-actions{display:grid;gap:9px}.install-guide-primary{width:100%;border:0;border-radius:13px;background:#008f80;color:white;font-weight:750;padding:14px}.install-guide-secondary{width:100%;border:1px solid #e4ebeb;border-radius:13px;background:#fff;color:#52636a;font-weight:650;padding:12px}
+@media(min-width:600px){.install-guide-card{padding:28px}}
+
+
+/* Connect: friend graph, request inbox and direct messages. */
+.connect-shell{padding:18px}.connect-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.connect-heading h3{margin:0}.connect-heading p{margin:5px 0 0;color:var(--muted);font-size:12px}.connect-tabs{display:flex;gap:7px;margin:18px 0 14px;border-bottom:1px solid var(--line)}.connect-tabs button{border:0;background:transparent;padding:10px 12px;color:var(--muted);font-weight:750;border-bottom:2px solid transparent}.connect-tabs button.active{color:var(--teal);border-color:var(--teal)}.connect-tabs span{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:99px;background:#e2f5f0;color:#078879;font-size:10px}.connect-search form{display:flex;gap:8px}.connect-search input{min-width:0;flex:1;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}.connect-person{display:flex;align-items:center;gap:11px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}.connect-person-meta{display:grid;gap:3px;min-width:0;flex:1}.connect-person-meta strong{font-size:13px}.connect-person-meta small,.connect-last-message,.connect-hint{font-size:11px;color:var(--muted)}.connect-person-actions{display:flex;gap:6px}.connect-action,.connect-more{border:1px solid #dcebe7;border-radius:10px;background:#eaf7f4;color:#078879;padding:8px 11px;font-size:11px;font-weight:750}.connect-action.secondary{background:#fff;color:var(--muted);border-color:var(--line)}.connect-more{background:#fff;color:var(--muted)}.connect-empty{display:grid;gap:6px;padding:28px 12px;text-align:center;color:var(--muted)}.connect-empty strong{color:var(--ink);font-size:14px}.connect-empty span{font-size:12px}.connect-subheading{margin:18px 0 4px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}.connect-pending{font-size:11px;color:var(--muted);padding:8px}.connect-request-preview{width:100%;margin:0 0 0 54px;color:var(--muted);font-size:12px}.connect-last-message{padding:0 0 10px 54px}.connect-last-message time{margin-left:8px}.connect-last-message b{float:right;color:var(--teal)}.connect-thread{min-height:120px}.connect-search[hidden]{display:none}
+@media(max-width:700px){.connect-shell{padding:15px}.connect-heading{align-items:flex-start}.connect-heading .primary{white-space:nowrap}.connect-tabs{justify-content:space-between}.connect-person{gap:9px}.connect-person-actions{margin-left:auto}.connect-action{padding:8px 9px}}
+
+.profile-actions [data-profile-friend]{min-height:40px;padding:9px 14px;border-radius:999px;border:1px solid #cfe9e3;background:#eaf7f4;color:#078879;font-weight:750}.profile-actions [data-profile-friend]:disabled{opacity:.7}
+
+.profile-actions [data-profile-message]{min-height:40px;padding:9px 14px;border-radius:999px;border:1px solid #d8e3e7;background:#f1f5f6;color:#20313a;font-weight:750}
+.pulse-page-description{margin:8px 0 0;max-width:680px}
+@media(max-width:600px){
+ .pulse-page-description{font-size:14px;line-height:1.5;margin-top:8px}
+}
+/* Shared discovery page heading: one source of truth for Pulse and Watch. */
+.discovery-header{display:grid;gap:14px;min-width:0;margin:8px 0 18px}
+.discovery-heading-copy{display:grid;gap:7px;min-width:0}
+.discovery-title{margin:0;color:var(--ink);font-size:clamp(26px,5vw,32px);font-weight:820;line-height:1.2;letter-spacing:-.035em}
+.discovery-description{margin:0;max-width:680px;color:var(--muted);font-size:14px;line-height:1.55}
+.discovery-tabs{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.discovery-tabs::-webkit-scrollbar{display:none}
+.discovery-tabs button{flex:0 0 auto;min-height:42px;padding:9px 15px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--muted);font-size:13px;font-weight:750;white-space:nowrap;transition:background .16s,border-color .16s,color .16s}
+.discovery-tabs button.selected{background:#e3f6f2;border-color:#b9e9e1;color:#008f80}
+.watch-page{gap:14px}.watch-page .discovery-header{margin:0;gap:8px}.watch-page .watch-section-tabs{margin-top:0}
+@media(max-width:600px){
+ .discovery-header{gap:12px;margin:6px 0 16px}
+ .discovery-title{font-size:26px;letter-spacing:-.04em}
+ .discovery-description{font-size:14px;line-height:1.5}
+ .discovery-tabs{gap:7px}
+ .discovery-tabs button{min-height:40px;padding:8px 13px;font-size:12px}
+}
+
+
+.music-language-label{font-size:13px;font-weight:750;color:var(--muted);margin:0 0 7px}
+.music-languages{display:flex;width:100%;flex-wrap:nowrap;gap:8px;overflow-x:auto;overflow-y:hidden;padding:4px 2px 14px;max-width:100%;min-width:0;white-space:nowrap;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x;scrollbar-width:none;scroll-snap-type:x proximity}
+.music-languages::-webkit-scrollbar{display:none}
+.music-languages .music-chip{flex:0 0 auto;scroll-snap-align:start;touch-action:pan-x}
+
+/* Canonical composer layout: reserve extra width for variable-length privacy labels. */
+.composer .compose-actions{
+ display:grid !important;
+ grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) minmax(0,1fr) !important;
+ flex-wrap:nowrap !important;
+ width:100% !important;
+ margin:12px 0 0 !important;
+ gap:5px !important;
+ align-items:stretch;
+}
+.composer .compose-actions button{
+ display:flex !important;
+ align-items:center;
+ justify-content:center;
+ gap:3px;
+ min-width:0 !important;
+ width:100%;
+ min-height:44px;
+ padding:8px 2px;
+ white-space:nowrap;
+ font-size:clamp(10px,2.8vw,12px);
+}
+.composer .compose-actions button svg{width:16px;height:16px;flex:0 0 16px}
+.composer .compose-actions button span{min-width:0;white-space:nowrap;overflow:visible;text-overflow:clip;flex:0 1 auto}
+.composer .compose-actions .composer-post-button{background:var(--ink,#10232d);color:#fff}
+@media(max-width:380px){
+ .composer .compose-actions{gap:4px !important}
+ .composer .compose-actions button{gap:2px;padding:7px 1px;font-size:10px;letter-spacing:-.2px}
+ .composer .compose-actions button svg{width:14px;height:14px;flex-basis:14px}
+}
+
+/* Shared privacy picker: identical SVG icon source in composer, editor, menu and post labels. */
+.privacy-picker-mount{display:inline-flex;align-items:center;min-width:0}
+.privacy-picker{position:relative;display:inline-flex;min-width:0}
+.privacy-picker-trigger{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 12px;border:1px solid var(--line,#dce4e7);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#17252b);font:inherit;font-weight:650;white-space:nowrap;cursor:pointer}
+.privacy-picker-current-icon,.privacy-picker-option-icon{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;flex:0 0 18px;line-height:0;color:#718087}
+.privacy-picker-current-icon .post-privacy,.privacy-picker-option-icon .post-privacy{display:inline-flex;align-items:center;justify-content:center;margin:0;padding:0;font-size:0;line-height:0;color:inherit}
+.privacy-picker-current-icon .post-privacy svg,.privacy-picker-option-icon .post-privacy svg{width:16px;height:16px;min-width:16px;flex:0 0 16px}
+.privacy-picker-current-icon .post-privacy>span,.privacy-picker-option-icon .post-privacy>span{display:none}
+.privacy-picker-current-label{font-size:13px}
+.privacy-picker-chevron{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.privacy-picker-list{position:absolute;right:0;top:calc(100% + 7px);z-index:150;display:grid;gap:2px;width:max-content;min-width:178px;padding:6px;background:#fff;border:1px solid #e1e8e9;border-radius:14px;box-shadow:0 12px 32px #10232d24}
+.privacy-picker-list[hidden]{display:none}
+.privacy-picker-option{display:grid;grid-template-columns:22px 1fr 18px;align-items:center;gap:9px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#35474d;text-align:left;font-family:inherit;font-size:13px;font-weight:600;line-height:1.2;cursor:pointer}
+.privacy-picker-option:active,.privacy-picker-option[aria-checked="true"]{background:#eaf7f5}
+.privacy-picker-check{color:#078f82;font-weight:800;text-align:center}
+.composer-visibility-control select[hidden],.post-edit-visibility select[hidden]{display:none!important}
+.composer-visibility-control .privacy-picker-trigger{min-width:136px}
+.post-edit-visibility .privacy-picker-trigger{min-width:142px}
+.post-privacy-options .privacy-option-icon .post-privacy svg{width:16px;height:16px;min-width:16px;flex:0 0 16px}
+@media(max-width:390px){.composer-visibility-control{gap:6px;padding:8px}.composer-visibility-control>span:first-child{font-size:12px}.composer-visibility-control .privacy-picker-trigger{min-width:0;padding:7px 8px;gap:5px}.composer-visibility-control .privacy-picker-current-label{font-size:12px}}
+
+/* Privacy picker: wider grid cell accommodates Public, Followers, Friends and Only me. */
+.composer .compose-actions>.composer-privacy-action{display:flex!important;align-items:stretch;justify-content:stretch;min-width:0;width:100%}
+.composer .compose-actions>.composer-privacy-action>.privacy-picker{display:flex;width:100%;min-width:0}
+.composer .compose-actions>.composer-privacy-action .privacy-picker-trigger{display:flex!important;align-items:center;justify-content:center;width:100%;min-width:0;min-height:44px;height:100%;gap:3px;padding:8px 3px;border:1px solid var(--line,#dce4e7);border-radius:999px;background:#f5f7f8;color:var(--ink,#17252b);font-family:inherit;font-size:clamp(9px,2.5vw,11px);font-weight:650;white-space:nowrap}
+.composer .compose-actions>.composer-privacy-action .privacy-picker-current-icon{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex:0 0 14px}
+.composer .compose-actions>.composer-privacy-action .privacy-picker-current-icon .post-privacy svg{width:14px;height:14px;min-width:14px;flex:0 0 14px}
+.composer .compose-actions>.composer-privacy-action .privacy-picker-current-label{display:inline-block;min-width:0;flex:0 1 auto;overflow:visible;text-overflow:clip;white-space:nowrap;font-size:inherit}
+.composer .compose-actions>.composer-privacy-action .privacy-picker-chevron{width:10px;height:10px;flex:0 0 10px}
+.composer .compose-actions>.composer-privacy-action .privacy-picker-list{right:0;left:auto;min-width:155px}
+@media(max-width:380px){
+ .composer .compose-actions{gap:4px!important}
+ .composer .compose-actions>.composer-privacy-action .privacy-picker-trigger{gap:2px;padding-inline:2px;font-size:9px;letter-spacing:-.2px}
+ .composer .compose-actions>.composer-privacy-action .privacy-picker-current-icon{width:12px;height:12px;flex-basis:12px}
+ .composer .compose-actions>.composer-privacy-action .privacy-picker-current-icon .post-privacy svg{width:12px;height:12px;min-width:12px;flex-basis:12px}
+ .composer .compose-actions>.composer-privacy-action .privacy-picker-chevron{width:9px;height:9px;flex-basis:9px}
+}
+</style>
+<section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
+ <div class="install-guide-card">
+  <div class="install-guide-brand"><img src="assets/brand/icon-192.png" alt=""><strong>GomoGie</strong></div>
+  <h2 id="installGuideTitle">Get the best GomoGie experience</h2>
+  <p class="install-guide-intro">Add GomoGie to your Home Screen for quick access and an app-like experience.</p>
+  <div class="install-guide-steps">
+   <div class="install-guide-step"><span class="install-guide-number">1</span><div><strong id="installGuideStepTitle">Add GomoGie to your Home Screen</strong><p id="installGuidePlatformSteps">Follow the installation steps for your device.</p></div></div>
+   <div class="install-guide-step"><span class="install-guide-number">2</span><div><strong>Open GomoGie from its new icon</strong><p>Return to your Home Screen and launch GomoGie using the icon you just added.</p></div></div>
+   <div class="install-guide-step"><span class="install-guide-number">3</span><div><strong>Create your account or sign in</strong><p>Your GomoGie account, posts and notifications stay linked to your account.</p></div></div>
+   <div class="install-guide-step"><span class="install-guide-number">4</span><div><strong>Enable notifications</strong><p>Open Notifications in GomoGie and tap Enable push. Allow notifications when iPhone asks.</p></div></div>
+  </div>
+  <div class="install-guide-actions"><button class="install-guide-primary" id="installGuideInstall" type="button">Install / Add to Home Screen</button><button class="install-guide-secondary" id="installGuideDone" type="button">Continue to GomoGie</button></div>
+ </div>
+</section>
 <section class="auth-layer" id="authLayer" hidden><form class="auth-dialog" id="loginForm"><button class="auth-close" type="button" id="closeAuth" aria-label="Close">×</button><h2 id="authTitle">Welcome back</h2><p id="authIntro">Log in to your GomoGie account.</p><div id="loginFields"><label>Email or username<input name="login" autocomplete="username" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><label class="remember-login"><input type="checkbox" id="rememberLogin" checked> Remember my username on this device</label></div><div id="registerFields" hidden><label>Display name<input name="displayName" autocomplete="name" maxlength="60"></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}"></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>Password (minimum 9 characters)<input name="registerPassword" type="password" autocomplete="new-password" minlength="9" maxlength="128"></label></div><div class="oauth-actions" aria-label="Social sign in"><button class="oauth-button oauth-google" id="googleSignIn" type="button"><span class="oauth-google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button><button class="oauth-button oauth-facebook" id="facebookSignIn" type="button"><span class="oauth-facebook-mark" aria-hidden="true">f</span><span>Continue with Facebook</span></button></div><div class="auth-divider"><span>or use email</span></div><p class="auth-error" id="authError" role="alert"></p><button class="primary" type="submit" id="loginSubmit">Log in</button><small id="authSwitchText">New to GomoGie? <button type="button" id="showRegister" class="auth-switch">Create account</button></small></form></section>
 <script>
 const labels={home:["⌂","Home"],pulse:["⌁","Pulse"],watch:["▷","Watch"],discover:["◎","Discover"],music:["♫","Music"],communities:["♧","Communities"],connect:["✉","Connect"],studio:["▤","Studio"],profile:["◉","Profile"]};let developerAccess=false,developerRole="",developerCapabilities=[],developerAccessUserId="";
@@ -3855,8 +3987,48 @@ if("serviceWorker" in navigator){
   }catch(error){console.warn("GomoGie update check unavailable:",error)}
  });
 }
+function isIOSDevice(){return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)}
+function isGomoGieStandalone(){return window.matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}
+let gomogieDeferredInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();gomogieDeferredInstallPrompt=event;});
+function showFirstVisitInstallGuide(){
+ if(isGomoGieStandalone())return;
+ const params=new URLSearchParams(location.search);
+ const forceGuide=params.get("install")==="1";
+ const ios=isIOSDevice();
+ const android=/Android/i.test(navigator.userAgent||"");
+ const layer=document.getElementById("installGuideLayer");if(!layer)return;
+ let seen=false;try{seen=localStorage.getItem("gomogie-install-guide-seen-v2")==="1"}catch{}
+ if(!forceGuide&&(!ios||seen))return;
+ const steps=document.getElementById("installGuidePlatformSteps");
+ const title=document.getElementById("installGuideStepTitle");
+ if(ios){
+  title.textContent="iPhone / iPad — Add to Home Screen";
+  steps.innerHTML='In Safari, tap <b>Share</b> → <b>Add to Home Screen</b>. Keep <b>Open as Web App</b> enabled if shown, then tap <b>Add</b>.';
+ }else if(android){
+  title.textContent="Android — Install GomoGie";
+  steps.innerHTML='Tap <b>Install / Add to Home Screen</b> below and confirm. If no prompt appears, open Chrome menu (⋮) and choose <b>Install app</b> or <b>Add to Home screen</b>.';
+ }else{
+  title.textContent="Computer — Install GomoGie";
+  steps.innerHTML='In Chrome or Edge, use the install icon in the address bar, or open the browser menu and choose <b>Install GomoGie</b>.';
+ }
+ layer.hidden=false;
+ const dismiss=()=>{layer.hidden=true;try{localStorage.setItem("gomogie-install-guide-seen-v2","1")}catch{}};
+ document.getElementById("installGuideDone")?.addEventListener("click",dismiss,{once:true});
+ document.getElementById("installGuideInstall")?.addEventListener("click",async()=>{
+  if(gomogieDeferredInstallPrompt){
+   try{gomogieDeferredInstallPrompt.prompt();await gomogieDeferredInstallPrompt.userChoice;gomogieDeferredInstallPrompt=null;dismiss();}catch(error){console.warn("Install prompt unavailable:",error);}
+  }else{
+   steps.scrollIntoView({behavior:"smooth",block:"center"});
+   if(ios)steps.innerHTML='In Safari, tap the <b>Share</b> icon → <b>Add to Home Screen</b> → <b>Add</b>. This manual step is required by iOS.';
+   else if(android)steps.innerHTML='Open Chrome menu (⋮) → <b>Install app</b> or <b>Add to Home screen</b> → confirm.';
+   else steps.innerHTML='Open Chrome or Edge menu → <b>Install GomoGie</b> / <b>Install this site as an app</b>.';
+  }
+ },{once:true});
+ if(forceGuide){history.replaceState(null,"",location.pathname+location.hash);}
+}
 updateConnectionState();
-handleOAuthReturn().then(()=>loadGomoGieData()).then(()=>{startGuestAccessTimer()}).catch(error=>{console.error("GomoGie startup failed at "+appStartupStage+":",error);const detail=String(error?.message||error||"Unknown startup error");view.innerHTML='<section class="empty" role="alert"><strong>GomoGie startup failed.</strong><p>Stage: '+esc(appStartupStage)+'</p><p>'+esc(detail)+'</p><button type="button" class="primary" data-startup-retry>Retry startup</button></section>';view.querySelector("[data-startup-retry]")?.addEventListener("click",()=>{const button=view.querySelector("[data-startup-retry]");if(button)button.disabled=true;void loadGomoGieData().catch(retryError=>{console.error("GomoGie startup retry failed at "+appStartupStage+":",retryError);view.innerHTML='<section class="empty" role="alert"><strong>Startup retry failed.</strong><p>Stage: '+esc(appStartupStage)+'</p><p>'+esc(retryError?.message||retryError)+'</p></section>'})})});
+handleOAuthReturn().then(()=>loadGomoGieData()).then(()=>{showFirstVisitInstallGuide();startGuestAccessTimer()}).catch(error=>{console.error("GomoGie startup failed at "+appStartupStage+":",error);const detail=String(error?.message||error||"Unknown startup error");view.innerHTML='<section class="empty" role="alert"><strong>GomoGie startup failed.</strong><p>Stage: '+esc(appStartupStage)+'</p><p>'+esc(detail)+'</p><button type="button" class="primary" data-startup-retry>Retry startup</button></section>';view.querySelector("[data-startup-retry]")?.addEventListener("click",()=>{const button=view.querySelector("[data-startup-retry]");if(button)button.disabled=true;void loadGomoGieData().catch(retryError=>{console.error("GomoGie startup retry failed at "+appStartupStage+":",retryError);view.innerHTML='<section class="empty" role="alert"><strong>Startup retry failed.</strong><p>Stage: '+esc(appStartupStage)+'</p><p>'+esc(retryError?.message||retryError)+'</p></section>'})})});
 
 
 const aboutLayer=document.getElementById("aboutLayer");

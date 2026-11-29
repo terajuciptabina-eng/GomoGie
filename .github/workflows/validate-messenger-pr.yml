@@ -22,6 +22,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check frontend inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path("index.html").read_text()
+          scripts = re.findall(r"<script>(.*?)</script>", html, re.S)
+          assert len(scripts) == 1, f"Expected one inline application script, found {len(scripts)}"
+          Path("/tmp/gomogie-inline.js").write_text(scripts[0])
+          PY
+          node --check /tmp/gomogie-inline.js
       - name: Check Cloudflare Worker syntax
         run: node --check workers/api/src/index.js
       - name: Run Messenger realtime unit tests

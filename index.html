@@ -2504,7 +2504,7 @@ async function openConversation(id,title){
   panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></header><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
   const history=document.getElementById("messageHistory");if(history)history.scrollTop=history.scrollHeight;
   hydrateChatAudio(panel);hydrateChatVideo(panel);
-  let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null;
+  let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null,threadHistoryRefreshQueued=false;
   const renderHistory=messages=>{
    const target=document.getElementById("messageHistory");if(!target)return;
    const signature=JSON.stringify(messages);
@@ -2516,7 +2516,7 @@ async function openConversation(id,title){
    if(!threadHistoryHasRendered||wasNearBottom)target.scrollTop=target.scrollHeight;
    threadHistoryHasRendered=true;
   };
-  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false,realtimePollTimer=null,realtimeGeneration=0,lastRealtimePong=0;
+  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimeConnectTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false,realtimePollTimer=null,realtimeGeneration=0,lastRealtimePong=0;
   const presenceStatus=document.getElementById("chatPresenceStatus"),presenceDot=panel.querySelector(".chat-status-dot");
   let peerOnline=false,peerTyping=false;
   const renderPresence=()=>{
@@ -2535,13 +2535,19 @@ async function openConversation(id,title){
   };
   const refreshThreadHistory=async()=>{
    if(threadDisposed||threadRequestId!==window.gomogieMessageThreadRequestId||document.visibilityState==="hidden")return;
-   if(threadHistoryRefreshPromise)return threadHistoryRefreshPromise;
+   if(threadHistoryRefreshPromise){threadHistoryRefreshQueued=true;return threadHistoryRefreshPromise}
    threadHistoryRefreshPromise=(async()=>{
     try{
      const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
      if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId)renderHistory(data.items||[]);
     }catch(error){console.warn("Messenger history sync failed",error)}
-   })().finally(()=>{threadHistoryRefreshPromise=null});
+   })().finally(()=>{
+    threadHistoryRefreshPromise=null;
+    if(threadHistoryRefreshQueued&&!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId&&document.visibilityState!=="hidden"){
+     threadHistoryRefreshQueued=false;
+     void refreshThreadHistory();
+    }else if(document.visibilityState==="hidden")threadHistoryRefreshQueued=false;
+   });
    return threadHistoryRefreshPromise;
   };
   const startRealtimeFallbackSync=()=>{
@@ -2551,7 +2557,7 @@ async function openConversation(id,title){
   const stopRealtimeFallbackSync=()=>{if(realtimePollTimer){clearInterval(realtimePollTimer);realtimePollTimer=null}};
   const closeRealtime=()=>{
    realtimeStopped=true;realtimeGeneration++;
-   if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);stopRealtimeFallbackSync();realtimeTypingActive=false;
+   if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimeConnectTimer)clearTimeout(realtimeConnectTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);stopRealtimeFallbackSync();realtimeTypingActive=false;
    if(realtimeSocket&&realtimeSocket.readyState<2){try{realtimeSocket.close(1000,"chat_closed")}catch{}}
    realtimeSocket=null;if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
   };
@@ -2571,7 +2577,16 @@ async function openConversation(id,title){
     socketUrl.protocol=socketUrl.protocol==="https:"?"wss:":"ws:";
     socketUrl.searchParams.set("ticket",ticket.ticket);
     const socket=new WebSocket(socketUrl.toString());realtimeSocket=socket;
+    realtimeConnectTimer=setTimeout(()=>{
+     realtimeConnectTimer=null;
+     if(!realtimeStopped&&generation===realtimeGeneration&&realtimeSocket===socket&&socket.readyState===WebSocket.CONNECTING){
+      console.warn("Messenger WebSocket connection timed out; retrying");
+      startRealtimeFallbackSync();
+      try{socket.close(4000,"connect_timeout")}catch{}
+     }
+    },12000);
     socket.onopen=()=>{
+     if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
      realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();
      if(realtimePing)clearInterval(realtimePing);
@@ -2596,6 +2611,7 @@ async function openConversation(id,title){
     };
     socket.onerror=event=>{console.warn("Messenger WebSocket transport error",event);try{socket.close()}catch{}};
     socket.onclose=event=>{
+     if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}

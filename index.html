@@ -2567,6 +2567,9 @@ async function openConversation(id,title){
     socket.onerror=()=>{try{socket.close()}catch{}};
     socket.onclose=()=>{
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
+     if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
+     realtimeTypingActive=false;peerOnline=false;peerTyping=false;renderPresence();
+     if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      if(realtimeSocket===socket)realtimeSocket=null;
      scheduleRealtimeReconnect();
     };

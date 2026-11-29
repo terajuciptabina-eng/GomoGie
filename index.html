@@ -1530,6 +1530,18 @@ body:has(.discover-page){overflow-y:auto!important}
  .layout:has(.discover-page){margin:0!important;padding:12px 10px 90px!important}
  .discover-page{gap:12px}
 }
+
+/* iPhone Safari Discover: let the document own vertical scrolling and clear the fixed bottom navigation. */
+@media(max-width:700px){
+ html:has(.discover-page){height:auto!important;min-height:100%;overflow-x:hidden!important;overflow-y:auto!important}
+ body:has(.discover-page){position:relative!important;display:block!important;width:100%!important;height:auto!important;min-height:100dvh!important;max-height:none!important;margin:0!important;padding:0 0 calc(112px + env(safe-area-inset-bottom))!important;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:auto!important}
+ body:has(.discover-page) .layout{position:relative!important;inset:auto!important;display:block!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:12px 10px calc(112px + env(safe-area-inset-bottom))!important;overflow:visible!important;transform:none!important}
+ body:has(.discover-page) .main,body:has(.discover-page) #view{position:relative!important;display:block!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;overflow:visible!important;transform:none!important}
+ body:has(.discover-page) .discover-page,body:has(.discover-page) .discover-list-panel,body:has(.discover-page) #discoverResults{position:relative!important;display:block!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;contain:none!important}
+ body:has(.discover-page) .discover-list-panel{padding-bottom:12px}
+ body:has(.discover-page) .discover-person{display:grid!important;min-height:76px!important;height:auto!important;overflow:visible!important}
+ body:has(.discover-page) .mobile-nav{position:fixed!important;z-index:50!important;bottom:0!important}
+}
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
  <div class="install-guide-card">

@@ -2702,7 +2702,7 @@ async function showGomoShare(url,postId=""){
    }else showGomoToast(friendlyGomoError(error),"error");
    return;
   }
-  const author=post.author||account(post.userId||post.authorId),handle=author?.username||author?.handle||"member",quotedText=String(post.content??post.text??"Original GomoGie post").replace(/^\\[\\[quote:[0-9a-f-]{36}\\]\\]\\s*/i,"").slice(0,1800);
+  const author=post.author||account(post.userId||post.authorId),handle=author?.username||author?.handle||"member",quotedText=String(post.content??post.text??"Original GomoGie post").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,"").slice(0,1800);
   const caption=layer.querySelector("#gmShareCaption")?.value.trim()||"";
   const content="[[quote:"+post.id+"]]"+String.fromCharCode(10)+(caption?caption+String.fromCharCode(10):"")+"Quoted from @"+handle+": "+quotedText;
   const mediaItems=(Array.isArray(post.mediaItems)?post.mediaItems:[]).filter(item=>item&&["image","video"].includes(item.type)&&item.id).map(item=>({type:item.type,id:item.id}));

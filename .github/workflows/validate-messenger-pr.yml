@@ -80,7 +80,7 @@ jobs:
               "voice recorder stopped during thread cleanup": "voiceRecorder.onstop=null" in frontend,
               "stale conversation fetch cannot replace a newer thread": "threadRequestId!==window.gomogieMessageThreadRequestId" in frontend,
               "stale conversation errors cannot overwrite current thread": "if(threadRequestId===window.gomogieMessageThreadRequestId&&!panel.hidden)" in frontend,
-              "realtime history response checks active thread": "threadRequestId===window.gomogieMessageThreadRequestId)renderHistory" in frontend,
+              "realtime history response checks active thread": "if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId){\n      renderHistory(messages);" in frontend,
               "video input accepts iPhone MOV and MP4": 'accept="video/mp4,video/quicktime,.mp4,.mov"' in frontend,
               "Messenger validates supported video MIME types": 'video/quicktime' in frontend and 'video/mp4' in frontend,
               "Messenger stores video in private attachment storage": 'type:item.type==="video"?"file":item.type' in frontend,

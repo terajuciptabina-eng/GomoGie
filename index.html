@@ -482,6 +482,7 @@ body.pull-releasing .top,body.pull-releasing .layout{transform:translate3d(0,0,0
 .gm-dialog-head{padding:21px 22px 8px;font-size:19px;font-weight:850;letter-spacing:-.025em}
 .gm-dialog-body{padding:8px 22px 18px;color:var(--muted,#74858d);font-size:14px;line-height:1.55}
 .gm-dialog-body textarea{display:block;width:100%;min-height:112px;margin-top:12px;padding:12px;border:1px solid #dce8e5;border-radius:13px;background:#fbfdfd;color:#172b35;font:inherit;resize:vertical}
+.gm-dialog-body #gmShareCaption{min-height:92px;max-height:180px;margin:14px 0 12px;font-size:15px;line-height:1.45}
 .gm-dialog-body textarea:focus{outline:0;border-color:#08a995;box-shadow:0 0 0 3px rgba(8,169,149,.12)}
 .gm-dialog-actions{display:flex;justify-content:flex-end;gap:9px;padding:13px 18px 17px;border-top:1px solid #edf2f1;background:#fbfdfd}
 .gm-dialog-actions button{min-width:84px;min-height:42px;padding:9px 15px;border-radius:12px;font-weight:800}
@@ -2676,7 +2677,7 @@ function showGomoDialog({title,message="",input=false,placeholder="",value="",co
 }
 async function showGomoShare(url,postId=""){
  const layer=document.createElement("div");layer.className="gm-dialog-layer";
- layer.innerHTML='<section class="gm-dialog" role="dialog" aria-modal="true" aria-label="Share this Reel"><div class="gm-dialog-head">Share this Reel</div><div class="gm-dialog-body">Choose how you want to share this on GomoGie or elsewhere.<div class="gm-share-link">'+esc(url)+'</div><div class="gm-share-actions">'+(postId?'<button class="gm-share-copy" type="button" data-gm-post>Share to GomoGie Post</button>':'')+'<button class="gm-share-copy" type="button" data-gm-copy>Copy link</button><button class="gm-share-native" type="button" data-gm-native>More options</button></div></div><div class="gm-dialog-actions"><button class="gm-dialog-cancel" type="button" data-gm-close>Close</button></div></section>';
+ layer.innerHTML='<section class="gm-dialog" role="dialog" aria-modal="true" aria-label="Share this Reel"><div class="gm-dialog-head">Share this Reel</div><div class="gm-dialog-body">Add your message before sharing. The original creator will remain credited.<textarea id="gmShareCaption" maxlength="1800" placeholder="Write something about this Reel…"></textarea><div class="gm-share-link">'+esc(url)+'</div><div class="gm-share-actions">'+(postId?'<button class="gm-share-copy" type="button" data-gm-post>Share to GomoGie Post</button>':'')+'<button class="gm-share-copy" type="button" data-gm-copy>Copy link</button><button class="gm-share-native" type="button" data-gm-native>More options</button></div></div><div class="gm-dialog-actions"><button class="gm-dialog-cancel" type="button" data-gm-close>Close</button></div></section>';
  document.body.appendChild(layer);
  const close=()=>layer.remove();
  layer.querySelector("[data-gm-close]").onclick=close;
@@ -2684,10 +2685,29 @@ async function showGomoShare(url,postId=""){
  const copyLink=async()=>{try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(url);else{const field=document.createElement("textarea");field.value=url;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Copy is unavailable on this device.")}showGomoToast("Link copied");close()}catch(error){showGomoToast(error.message||"Unable to copy link.","error")}};
  layer.querySelector("[data-gm-copy]").onclick=copyLink;
  const postButton=layer.querySelector("[data-gm-post]");
- if(postButton)postButton.onclick=async()=>{if(!currentUser){close();openAuth();return}const post=posts.find(item=>String(item.id)===String(postId))||followingFeedPosts.find(item=>String(item.id)===String(postId));if(!post){showGomoToast("This Reel is no longer available to share.","error");return}const author=account(post.authorId),quotedText=String(post.text||"A video shared on GomoGie").slice(0,2200);const content="[[quote:"+postId+"]]"+String.fromCharCode(10)+"Shared from @"+(author?.handle||author?.username||"member")+": "+quotedText;if(content.length>4900){showGomoToast("This share is too long to publish.","error");return}postButton.disabled=true;postButton.textContent="Sharing…";try{const data=await apiRequest("/v1/posts",{method:"POST",body:JSON.stringify({content,visibility:"public"})});posts.unshift({id:data.post.id,authorId:currentUser.id,type:"text",text:data.post.content,mediaUrl:"",hashtags:[],likes:0,comments:0,shares:0,createdAt:data.post.createdAt});close();showGomoToast("Reel shared to your GomoGie posts");if(active==="watch"&&document.querySelector(".reel-fullscreen-viewer"))window.gomogieWatchNeedsRender=true;else render()}catch(error){postButton.disabled=false;postButton.textContent="Share to GomoGie Post";showGomoToast(friendlyGomoError(error),"error")}};
+ if(postButton)postButton.onclick=async()=>{
+  if(!currentUser){close();openAuth();return}
+  const post=posts.find(item=>String(item.id)===String(postId))||followingFeedPosts.find(item=>String(item.id)===String(postId));
+  if(!post){showGomoToast("This Reel is no longer available to share.","error");return}
+  const author=account(post.authorId),handle=author?.handle||author?.username||"member",quotedText=String(post.text||"Original GomoGie post").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,"").slice(0,1800);
+  const caption=layer.querySelector("#gmShareCaption")?.value.trim()||"";
+  const content="[[quote:"+postId+"]]"+String.fromCharCode(10)+(caption?caption+String.fromCharCode(10):"")+"Quoted from @"+handle+": "+quotedText;
+  const mediaItems=(Array.isArray(post.mediaItems)?post.mediaItems:[]).filter(item=>item&&["image","video"].includes(item.type)&&item.id).map(item=>({type:item.type,id:item.id}));
+  const hasOriginalMedia=!!(post.mediaUrl||post.type==="image"||post.type==="video");
+  if(hasOriginalMedia&&!mediaItems.length){showGomoToast("The original media details are not ready. Please reload the Reel and try again.","error");return}
+  if(content.length>20000){showGomoToast("Your message is too long to share.","error");return}
+  postButton.disabled=true;postButton.textContent="Sharing…";
+  try{
+   const payload={content,visibility:"public",shareFromPostId:postId,...(mediaItems.length?{mediaItems}:{})};
+   const data=await apiRequest("/v1/posts",{method:"POST",body:JSON.stringify(payload)});
+   const created=data.post||{};
+   posts.unshift({id:created.id,authorId:currentUser.id,visibility:created.visibility||"public",type:created.mediaType||"text",text:created.content||content,mediaUrl:created.mediaUrl||"",mediaItems:Array.isArray(created.mediaItems)?created.mediaItems:[],thumbnailUrl:created.thumbnailUrl||"",hashtags:(content.match(/#[\p{L}\p{N}_]+/gu)||[]).map(x=>x.slice(1)),likes:0,comments:0,shares:0,createdAt:created.createdAt,isSynthetic:false});
+   close();showGomoToast("Reel shared to your GomoGie posts");
+   if(active==="watch"&&document.querySelector(".reel-fullscreen-viewer"))window.gomogieWatchNeedsRender=true;else render();
+  }catch(error){postButton.disabled=false;postButton.textContent="Share to GomoGie Post";showGomoToast(friendlyGomoError(error),"error")}
+ };
  layer.querySelector("[data-gm-native]").onclick=async()=>{try{if(navigator.share)await navigator.share({title:"GomoGie Reel",url});else await copyLink()}catch(error){if(error.name!=="AbortError")showGomoToast("Unable to open sharing options.","error")}};
 }
-
 async function openThread(postId){
  const post=posts.find(p=>p.id===postId);
  if(!post)return;

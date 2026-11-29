@@ -49,6 +49,14 @@ jobs:
               "frontend ticket request": "/realtime-ticket" in frontend,
               "frontend WebSocket": "new WebSocket(socketUrl.toString())" in frontend,
               "reconnect and cleanup": "scheduleRealtimeReconnect" in frontend and "gomogieMessageRealtimeClose" in frontend,
+              "thread switch releases media resources": "gomogieMessageThreadCleanup?.()" in frontend and "URL.revokeObjectURL(objectUrl)" in frontend,
+              "voice hydration ignores disposed thread": "if(threadDisposed||!audio.isConnected)return" in frontend,
+              "voice recorder stopped during thread cleanup": "voiceRecorder.onstop=null" in frontend,
+              "stale conversation fetch cannot replace a newer thread": "threadRequestId!==window.gomogieMessageThreadRequestId" in frontend,
+              "stale conversation errors cannot overwrite current thread": "if(threadRequestId===window.gomogieMessageThreadRequestId&&!panel.hidden)" in frontend,
+              "realtime history response checks active thread": "threadRequestId===window.gomogieMessageThreadRequestId)renderHistory" in frontend,
+              "Connect navigation disposes active thread": "window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();" in frontend,
+              "tab navigation invalidates pending thread fetch": "activeTab=tab;window.gomogieMessageThreadRequestId=" in frontend,
           }
           for label, ok in checks.items():
               print(("PASS" if ok else "FAIL") + " " + label)

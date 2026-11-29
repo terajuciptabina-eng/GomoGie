@@ -2446,15 +2446,21 @@ async function uploadMessageFile(file){
  return payload.file;
 }
 async function openConversation(id,title){
+ const threadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadRequestId=threadRequestId;
+ window.gomogieMessageThreadCleanup?.();
  window.gomogieMessageRealtimeClose?.();
  const panel=document.getElementById("messageThread");if(!panel)return;panel.hidden=false;document.querySelector(".connect-shell")?.classList.add("chat-active");document.body.classList.add("connect-chat-open");
  panel.innerHTML='<header class="chat-head"><div><h3>'+esc(title)+'</h3><small>Private conversation</small></div><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></header><div class="chat-loading">Loading conversation…</div>';
  try{
-  const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages"),items=data.items||[];
+  const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
+  if(threadRequestId!==window.gomogieMessageThreadRequestId)return;
+  const items=data.items||[];
+  let threadDisposed=false;
   const chatAudioObjectUrls=new Set();
   const hydrateChatAudio=async root=>{
+   if(threadDisposed)return;
    const audios=[...root.querySelectorAll("audio[data-message-audio-url]")];if(!audios.length)return;
-   const token=await getToken();if(!token){audios.forEach(audio=>{const button=audio.parentElement.querySelector(".chat-audio-play");if(button){button.disabled=true;button.setAttribute("aria-label","Sign in to play voice message")}});return}
+   const token=await getToken();if(threadDisposed)return;if(!token){audios.forEach(audio=>{const button=audio.parentElement.querySelector(".chat-audio-play");if(button){button.disabled=true;button.setAttribute("aria-label","Sign in to play voice message")}});return}
    await Promise.all(audios.map(async audio=>{
     const button=audio.parentElement.querySelector(".chat-audio-play");if(!button)return;
     if(!button.dataset.bound){
@@ -2473,6 +2479,7 @@ async function openConversation(id,title){
      const response=await fetch(audioUrl,{headers:{authorization:"Bearer "+token,accept:"audio/*"}});
      if(!response.ok)throw new Error("HTTP "+response.status);
      const blob=await response.blob();if(!blob.size)throw new Error("Empty audio file");
+     if(threadDisposed||!audio.isConnected)return;
      const objectUrl=URL.createObjectURL(blob);chatAudioObjectUrls.add(objectUrl);audio.src=objectUrl;audio.load();button.disabled=false;
     }catch(error){console.warn("Voice message playback failed",error);button.textContent="!";button.disabled=true;button.setAttribute("aria-label","Voice message unavailable");}
    }));
@@ -2514,7 +2521,7 @@ async function openConversation(id,title){
      realtimePing=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"ping"}))},25000);
     };
     socket.onmessage=event=>{
-     try{const message=JSON.parse(event.data);if(message.type==="message.created"&&message.conversationId===id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages").then(data=>renderHistory(data.items||[])).catch(error=>console.warn("Realtime message refresh failed",error))}
+     try{const message=JSON.parse(event.data);if(message.type==="message.created"&&message.conversationId===id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages").then(data=>{if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId)renderHistory(data.items||[])}).catch(error=>console.warn("Realtime message refresh failed",error))}
      catch(error){console.warn("Invalid realtime message event",error)}
     };
     socket.onerror=()=>{try{socket.close()}catch{}};
@@ -2536,6 +2543,23 @@ async function openConversation(id,title){
   document.getElementById("chatAttachVideo").onclick=()=>document.getElementById("chatVideoInput").click();
   document.getElementById("chatAttachFile").onclick=()=>document.getElementById("chatFileInput").click();
   const voiceButton=document.getElementById("chatRecordVoice");let voiceRecorder=null,voiceStream=null,voiceChunks=[];
+  const cleanupMessageThread=()=>{
+   if(threadDisposed)return;
+   threadDisposed=true;
+   closeRealtime();
+   if(voiceRecorder){
+    voiceRecorder.onstop=null;
+    if(voiceRecorder.state==="recording"){try{voiceRecorder.stop()}catch{}}
+    voiceRecorder=null;
+   }
+   voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceChunks=[];
+   panel.querySelectorAll("audio,video").forEach(media=>{try{media.pause();media.removeAttribute("src");media.load()}catch{}});
+   selected.forEach(releaseSelectedPreview);selected=[];
+   for(const objectUrl of chatAudioObjectUrls)URL.revokeObjectURL(objectUrl);
+   chatAudioObjectUrls.clear();
+   if(window.gomogieMessageThreadCleanup===cleanupMessageThread)delete window.gomogieMessageThreadCleanup;
+  };
+  window.gomogieMessageThreadCleanup=cleanupMessageThread;
   voiceButton.onclick=async()=>{
    if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop();voiceButton.disabled=true;voiceButton.title="Saving voice message";return}
    if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==="undefined"){showGomoToast("Voice recording is not supported by this browser.","error");return}
@@ -2558,7 +2582,7 @@ async function openConversation(id,title){
   document.getElementById("chatFileInput").onchange=e=>{addFiles(e.target.files,"file");e.target.value=""};
   preview.onclick=e=>{const b=e.target.closest("[data-remove-chat-file]");if(b){const index=Number(b.dataset.removeChatFile),removed=selected.splice(index,1)[0];if(removed)releaseSelectedPreview(removed);renderSelected()}};
   panel.addEventListener("click",async event=>{const download=event.target.closest("[data-download-message-file]");if(!download)return;download.disabled=true;try{const token=await getToken(),response=await fetch(API_BASE+download.dataset.downloadMessageFile,{headers:{authorization:"Bearer "+token}});if(!response.ok)throw new Error("Unable to download attachment.");const blob=await response.blob(),url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=download.dataset.fileName||"attachment";document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(error){alert(error.message)}finally{download.disabled=false}});
-  document.getElementById("closeMessageThread").onclick=()=>{window.gomogieMessageRealtimeClose?.();if(voiceRecorder&&voiceRecorder.state==="recording")voiceRecorder.stop();voiceStream?.getTracks().forEach(track=>track.stop());panel.hidden=true;for(const objectUrl of chatAudioObjectUrls)URL.revokeObjectURL(objectUrl);chatAudioObjectUrls.clear();document.querySelector(".connect-shell")?.classList.remove("chat-active");document.body.classList.remove("connect-chat-open")};
+  document.getElementById("closeMessageThread").onclick=()=>{window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();panel.hidden=true;document.querySelector(".connect-shell")?.classList.remove("chat-active");document.body.classList.remove("connect-chat-open")};
   input.addEventListener("input",()=>{input.style.height="auto";input.style.height=Math.min(input.scrollHeight,120)+"px"});
   form.onsubmit=async e=>{e.preventDefault();const content=input.value.trim();if(!content&&!selected.length)return;const button=form.querySelector(".chat-send-button");button.disabled=true;status.textContent="Sending…";
    try{const attachments=[];for(let index=0;index<selected.length;index++){const item=selected[index];status.textContent="Uploading "+(index+1)+"/"+selected.length;let asset;if(item.type==="image")asset=await uploadImage(item.file,"message");else if(item.type==="video")asset=await uploadVideo(item.file);else asset=await uploadMessageFile(item.file);attachments.push({type:item.type,id:asset.id,name:item.file.name})}
@@ -2567,10 +2591,11 @@ async function openConversation(id,title){
     if(window.gomogieReelReturnPending){const returnIndex=Number(window.gomogieReelReturnIndex||0);window.gomogieReelReturnPending=false;delete window.gomogieReelReturnIndex;panel.hidden=true;document.querySelector(".connect-shell")?.classList.remove("chat-active");document.body.classList.remove("connect-chat-open");active="watch";render();requestAnimationFrame(()=>requestAnimationFrame(()=>{const slide=document.querySelectorAll(".watch-slide")[returnIndex];if(slide)slide.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window}))}));return}
    }catch(error){status.textContent="";showGomoToast(friendlyGomoError(error),"error")}finally{button.disabled=false}
   };
- }catch(error){panel.innerHTML='<div class="chat-empty">'+esc(error.message)+'</div>'}
+ }catch(error){if(threadRequestId===window.gomogieMessageThreadRequestId&&!panel.hidden)panel.innerHTML='<div class="chat-empty">'+esc(error.message)+'</div'}
 }
 
 function connect(initialTab="friends",initialConversationId="",initialTitle="",initialScrollTarget=""){
+ window.gomogieMessageThreadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();
  document.body.classList.remove("connect-chat-open");
  const staleThread=document.getElementById("messageThread");if(staleThread)staleThread.hidden=true;
  const tabs=["friends","requests","messages"];
@@ -2587,7 +2612,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
   catch(error){searchResults.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
  }
  async function showTab(tab){
-  activeTab=tab;window.gomogieMessageRealtimeClose?.();const thread=document.getElementById("messageThread");if(thread)thread.hidden=true;document.body.classList.remove("connect-chat-open");document.querySelector(".connect-shell")?.classList.remove("chat-active");document.querySelectorAll("[data-connect-tab]").forEach(x=>x.classList.toggle("active",x.dataset.connectTab===tab));
+  activeTab=tab;window.gomogieMessageThreadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();const thread=document.getElementById("messageThread");if(thread)thread.hidden=true;document.body.classList.remove("connect-chat-open");document.querySelector(".connect-shell")?.classList.remove("chat-active");document.querySelectorAll("[data-connect-tab]").forEach(x=>x.classList.toggle("active",x.dataset.connectTab===tab));
   searchBox.hidden=tab!=="friends";
   content.classList.toggle("connect-messages-scroll",tab==="messages");
   content.innerHTML='<div class="empty">Loading…</div>';

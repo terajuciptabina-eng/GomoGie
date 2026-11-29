@@ -1293,7 +1293,11 @@ async function route(request, env) {
   }
   const messageFileRead=path.match(/^\/v1\/message-files\/([0-9a-f-]+)$/i);
   if(messageFileRead&&method==="GET"){
-    const asset=await env.DB.prepare("SELECT object_key,file_name,mime_type,size_bytes FROM gomogie_message_files WHERE id=?").bind(messageFileRead[1]).first();
+    const asset=await env.DB.prepare(
+      "SELECT f.object_key,f.file_name,f.mime_type,f.size_bytes FROM gomogie_message_files f WHERE f.id=? AND ("+
+      "f.owner_id=? OR EXISTS (SELECT 1 FROM gomogie_message_attachments a JOIN messages m ON m.id=a.message_id JOIN conversation_members cm ON cm.conversation_id=m.conversation_id WHERE a.file_id=f.id AND cm.user_id=?)"+
+      ")"
+    ).bind(messageFileRead[1],auth.sub,auth.sub).first();
     if(!asset||!env.MEDIA_BUCKET)return json({error:"file_not_found"},404);
     const object=await env.MEDIA_BUCKET.get(asset.object_key);if(!object)return json({error:"file_not_found"},404);
     const disposition=url.searchParams.get("download")==="1"?"attachment":"inline";

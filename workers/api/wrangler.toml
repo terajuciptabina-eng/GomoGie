@@ -12,6 +12,14 @@ database_name = "gomogie-db"
 database_id = "83f2911c-59e7-42aa-8e60-2c2db361cff1"
 migrations_dir = "sql"
 
+[[durable_objects.bindings]]
+name = "MESSAGE_ROOMS"
+class_name = "GomoGieMessageRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GomoGieMessageRoom"]
+
 [vars]
 APP_ENV = "production"
 FACEBOOK_APP_ID = "1910051400368590"

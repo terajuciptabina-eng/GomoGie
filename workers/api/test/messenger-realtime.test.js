@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { GomoGieMessageRoom } from "../src/index.js";
+
+function createRoom(socketList = []) {
+  const state = {
+    getWebSockets: () => socketList,
+    acceptWebSocket: socket => socketList.push(socket)
+  };
+  return new GomoGieMessageRoom(state, {});
+}
+
+function socketMock() {
+  return {
+    sent: [],
+    closed: [],
+    send(value) { this.sent.push(value); },
+    close(code, reason) { this.closed.push({ code, reason }); }
+  };
+}
+
+test("broadcast sends only the message-created event fields to connected sockets", async () => {
+  const first = socketMock();
+  const second = socketMock();
+  const room = createRoom([first, second]);
+  const response = await room.fetch(new Request("https://room.internal/broadcast", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      type: "message.created",
+      conversationId: "conversation-123",
+      messageId: "message-456",
+      senderId: "user-789",
+      createdAt: "2026-11-29T10:00:00.000Z",
+      privateBody: "must not be broadcast"
+    })
+  }));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { delivered: 2 });
+  for (const socket of [first, second]) {
+    assert.equal(socket.sent.length, 1);
+    const event = JSON.parse(socket.sent[0]);
+    assert.deepEqual(Object.keys(event).sort(), [
+      "conversationId", "createdAt", "messageId", "senderId", "type"
+    ]);
+    assert.equal(event.type, "message.created");
+    assert.equal(event.privateBody, undefined);
+  }
+});
+
+test("broadcast rejects malformed or unsupported events without delivery", async () => {
+  const socket = socketMock();
+  const room = createRoom([socket]);
+  for (const event of [
+    null,
+    { type: "message.deleted", conversationId: "conversation-123", messageId: "message-456", senderId: "user-789" },
+    { type: "message.created", conversationId: "", messageId: "message-456", senderId: "user-789" }
+  ]) {
+    const response = await room.fetch(new Request("https://room.internal/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(event)
+    }));
+    assert.equal(response.status, 400);
+  }
+  assert.equal(socket.sent.length, 0);
+});
+
+test("room answers heartbeat ping with pong", () => {
+  const socket = socketMock();
+  const room = createRoom([socket]);
+  room.webSocketMessage(socket, JSON.stringify({ type: "ping" }));
+  assert.equal(socket.sent.length, 1);
+  assert.equal(JSON.parse(socket.sent[0]).type, "pong");
+});
+
+test("room rejects client attempts to send arbitrary socket messages", () => {
+  const socket = socketMock();
+  const room = createRoom([socket]);
+  room.webSocketMessage(socket, JSON.stringify({ type: "message.created", body: "forged" }));
+  assert.deepEqual(socket.closed, [{ code: 1008, reason: "client_messages_not_supported" }]);
+});
+
+test("room rejects non-text and oversized client socket messages", () => {
+  const socket = socketMock();
+  const room = createRoom([socket]);
+  room.webSocketMessage(socket, new Uint8Array([1, 2, 3]));
+  assert.deepEqual(socket.closed, [{ code: 1008, reason: "unsupported_message" }]);
+});

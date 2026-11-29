@@ -1,0 +1,57 @@
+name: Validate GomoGie Messenger pull request
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "workers/api/**"
+      - ".github/workflows/validate-messenger-pr.yml"
+      - ".github/workflows/worker-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Cloudflare Worker syntax
+        run: node --check workers/api/src/index.js
+      - name: Run Messenger realtime unit tests
+        run: node --test workers/api/test/*.test.js
+      - name: Validate realtime Messenger wiring
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          worker = Path("workers/api/src/index.js").read_text()
+          frontend = Path("index.html").read_text()
+          config = Path("workers/api/wrangler.toml").read_text()
+          migration = Path("workers/api/sql/0032_realtime_message_tickets.sql").read_text()
+          worker_check = Path(".github/workflows/worker-check.yml").read_text()
+          checks = {
+              "Durable Object class": "export class GomoGieMessageRoom" in worker,
+              "single-use ticket consume": "DELETE FROM gomogie_realtime_tickets" in worker and "RETURNING user_id" in worker,
+              "membership gate": "conversation_members WHERE conversation_id=? AND user_id=?" in worker,
+              "message-created broadcast": 'type:"message.created"' in worker,
+              "websocket ping/pong": 'payload?.type === "ping"' in worker,
+              "Durable Object binding": 'name = "MESSAGE_ROOMS"' in config,
+              "SQLite Durable Object migration": 'new_sqlite_classes = ["GomoGieMessageRoom"]' in config,
+              "ticket table": "CREATE TABLE IF NOT EXISTS gomogie_realtime_tickets" in migration,
+              "no production deploy on PR": "github.event_name != 'pull_request'" in worker_check,
+              "worker check applies realtime ticket schema": "sql/0032_realtime_message_tickets.sql" in worker_check,
+              "frontend ticket request": "/realtime-ticket" in frontend,
+              "frontend WebSocket": "new WebSocket(socketUrl.toString())" in frontend,
+              "reconnect and cleanup": "scheduleRealtimeReconnect" in frontend and "gomogieMessageRealtimeClose" in frontend,
+          }
+          for label, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + " " + label)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          PY

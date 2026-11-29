@@ -37,11 +37,11 @@ jobs:
           assert len(scripts) == 1, f'Expected one inline application script, found {len(scripts)}'
           Path('/tmp/gomogie-inline.js').write_text(scripts[0])
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in html
-          share_image = 'https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v1.jpg?v=20261129-2'
+          share_image = 'https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-2'
           assert f'<meta property="og:image" content="{share_image}">' in html, 'Facebook Open Graph image must use the 1200x630 landscape JPEG'
           assert f'<meta name="twitter:image" content="{share_image}">' in html, 'Twitter card image must match the Facebook share image'
-          assert 'assets/brand/gomogie-facebook-share-v1.jpg' in html, 'Social share image reference missing'
-          assert Path('assets/brand/gomogie-facebook-share-v1.jpg').is_file(), 'Landscape social share image asset is missing'
+          assert 'assets/brand/gomogie-facebook-share-v2.jpg' in html, 'Social share image reference missing'
+          assert Path('assets/brand/gomogie-facebook-share-v2.jpg').is_file(), 'Landscape social share image asset is missing'
           assert '/v1/feed?limit=30' in html
           assert 'avatarUrl,coverUrl})' in html, 'Profile save must send both persisted media URLs'
           assert 'const media=await uploadImage(profileDraft.coverFile,"cover")' in html, 'Cover upload response must be consumed'

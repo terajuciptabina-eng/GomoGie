@@ -117,3 +117,9 @@ test("room rejects non-text and oversized client socket messages", () => {
   room.webSocketMessage(socket, new Uint8Array([1, 2, 3]));
   assert.deepEqual(socket.closed, [{ code: 1008, reason: "unsupported_message" }]);
 });
+
+test("Worker preserves the WebSocket endpoint when adding response security headers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(source, /if \(response\.webSocket\)\s*\{\s*return new Response\(null,\s*\{\s*status: 101,\s*webSocket: response\.webSocket,\s*headers: resultHeaders\s*\}\);\s*\}/s);
+});

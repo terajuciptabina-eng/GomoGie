@@ -2591,7 +2591,7 @@ async function openConversation(id,title){
     if(window.gomogieReelReturnPending){const returnIndex=Number(window.gomogieReelReturnIndex||0);window.gomogieReelReturnPending=false;delete window.gomogieReelReturnIndex;panel.hidden=true;document.querySelector(".connect-shell")?.classList.remove("chat-active");document.body.classList.remove("connect-chat-open");active="watch";render();requestAnimationFrame(()=>requestAnimationFrame(()=>{const slide=document.querySelectorAll(".watch-slide")[returnIndex];if(slide)slide.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window}))}));return}
    }catch(error){status.textContent="";showGomoToast(friendlyGomoError(error),"error")}finally{button.disabled=false}
   };
- }catch(error){panel.innerHTML='<div class="chat-empty">'+esc(error.message)+'</div>'}
+ }catch(error){if(threadRequestId===window.gomogieMessageThreadRequestId&&!panel.hidden)panel.innerHTML='<div class="chat-empty">'+esc(error.message)+'</div'}
 }
 
 function connect(initialTab="friends",initialConversationId="",initialTitle="",initialScrollTarget=""){

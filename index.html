@@ -2327,7 +2327,7 @@ function profileTile(post){
  return '<button class="profile-tile tile-text-post" data-post-open="'+esc(post.id)+'"><span class="tile-text"><span class="tile-text-label">'+(preview.isQuote?"↗ Quote repost":"Text post")+'</span><span class="tile-text-body">'+esc(preview.text||"Shared a post")+'</span>'+(preview.isQuote?'<span class="tile-quote-preview">'+esc(preview.quoteText.slice(0,110))+'</span>':"")+'</span></button>';
 }
 let discoverItems=[],discoverOffset=0,discoverHasMore=false,discoverBusy=false,discoverQuery="",discoverRequest=0;
-let discoverSection="people",discoverConnections={friends:null,followers:null,following:null},discoverConnectionBusy=false,discoverConnectionQuery="";
+let discoverSection="people",discoverConnections={friends:null,followers:null,following:null},discoverConnectionBusy=false,discoverConnectionQuery="",discoverConnectionRequest=0;
 async function loadDiscoverMembers(append=false){
  if(discoverBusy)return;
  if(!currentUser){const host=document.getElementById("discoverResults");if(host)host.innerHTML='<div class="empty">Sign in to discover GomoGie members.</div>';return}
@@ -2355,8 +2355,8 @@ async function loadDiscoverMembers(append=false){
 }
 async function loadDiscoverConnections(kind,force=false){
  if(!currentUser){openAuth();return}
- if(discoverConnectionBusy)return;
  if(!["friends","followers","following"].includes(kind))return;
+ const request=++discoverConnectionRequest;
  if(!force&&Array.isArray(discoverConnections[kind])){renderDiscoverConnections(kind);return}
  discoverConnectionBusy=true;
  const host=document.getElementById("discoverResults"),status=document.getElementById("discoverStatus");
@@ -2365,13 +2365,15 @@ async function loadDiscoverConnections(kind,force=false){
  try{
   const endpoint=kind==="friends"?"/v1/friends":"/v1/users/"+encodeURIComponent(currentUser.username)+"/"+kind;
   const data=await apiRequest(endpoint);
+  if(request!==discoverConnectionRequest)return;
   discoverConnections[kind]=Array.isArray(data.items)?data.items:[];
   renderDiscoverConnections(kind);
  }catch(error){
+  if(request!==discoverConnectionRequest)return;
   if(host)host.innerHTML='<div class="discover-empty"><strong>Unable to load '+kind+'</strong><span>'+esc(error.message||"Please try again.")+'</span><button type="button" class="discover-retry" id="discoverConnectionRetry">Try again</button></div>';
   if(status)status.textContent="";
   document.getElementById("discoverConnectionRetry")?.addEventListener("click",()=>loadDiscoverConnections(kind,true));
- }finally{discoverConnectionBusy=false}
+ }finally{if(request===discoverConnectionRequest)discoverConnectionBusy=false}
 }
 function renderDiscoverConnections(kind){
  const host=document.getElementById("discoverResults"),status=document.getElementById("discoverStatus");

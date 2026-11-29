@@ -49,6 +49,24 @@ jobs:
           assert "realtime-ticket" in frontend
           print("Validated realtime message room, one-time ticket schema and frontend WebSocket client.")
           PY
+      - name: Validate private Messenger video attachment support
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          worker = Path("workers/api/src/index.js").read_text()
+          frontend = Path("index.html").read_text()
+          checks = {
+              "iPhone MOV MIME is accepted": '"video/quicktime"' in worker,
+              "Messenger video upload has 50 MB cap": 'isVideo?50*1024*1024:20*1024*1024' in worker,
+              "private video attachments are restored as video": 'item.mime_type?.startsWith("video/")?"video":item.attachment_type' in worker,
+              "message file playback remains membership-authorized": "conversation_members cm ON cm.conversation_id=m.conversation_id WHERE a.file_id=f.id AND cm.user_id=?" in worker,
+              "Messenger video playback fetches with auth": "hydrateChatVideo" in frontend and 'authorization:"Bearer "+token' in frontend,
+          }
+          for label, ok in checks.items():
+              print(("PASS " if ok else "FAIL ") + label)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          PY
       - name: Validate push implementation and migration
         run: |
           python - <<'PY'

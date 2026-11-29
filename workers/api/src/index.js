@@ -2448,7 +2448,13 @@ export default {
       resultHeaders.set("referrer-policy", "no-referrer");
       resultHeaders.set("x-frame-options", "DENY");
       resultHeaders.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
-      // Preserve Cloudflare WebSocket upgrade responses. Re-wrapping a 101 response\n      // without its webSocket endpoint strips the upgrade and forces every client\n      // into an endless reconnect loop.\n      if (response.webSocket) {\n        return new Response(null, { status: 101, webSocket: response.webSocket, headers: resultHeaders });\n      }\n      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: resultHeaders });
+      // Preserve Cloudflare WebSocket upgrade responses. Re-wrapping a 101 response
+      // without its webSocket endpoint strips the upgrade and forces every client
+      // into an endless reconnect loop.
+      if (response.webSocket) {
+        return new Response(null, { status: 101, webSocket: response.webSocket, headers: resultHeaders });
+      }
+      return new Response(response.body, { status: response.status, statusText: response.statusText, headers: resultHeaders });
     } catch (error) {
       console.error("GomoGie API error", error);
       const detail = String(error?.message || "");

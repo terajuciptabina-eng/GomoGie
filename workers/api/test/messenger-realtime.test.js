@@ -14,6 +14,9 @@ function socketMock() {
   return {
     sent: [],
     closed: [],
+    attachment: null,
+    serializeAttachment(value) { this.attachment = value; },
+    deserializeAttachment() { return this.attachment; },
     send(value) { this.sent.push(value); },
     close(code, reason) { this.closed.push({ code, reason }); }
   };
@@ -80,6 +83,32 @@ test("room rejects client attempts to send arbitrary socket messages", () => {
   const room = createRoom([socket]);
   room.webSocketMessage(socket, JSON.stringify({ type: "message.created", body: "forged" }));
   assert.deepEqual(socket.closed, [{ code: 1008, reason: "client_messages_not_supported" }]);
+});
+
+test("room broadcasts typing events only with the authenticated socket identity", () => {
+  const sender = socketMock();
+  const recipient = socketMock();
+  sender.serializeAttachment({ userId: "user-1", conversationId: "conversation-1" });
+  recipient.serializeAttachment({ userId: "user-2", conversationId: "conversation-1" });
+  const room = createRoom([sender, recipient]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "typing.start", userId: "forged-user" }));
+  assert.equal(sender.sent.length, 0);
+  assert.equal(recipient.sent.length, 1);
+  assert.deepEqual(JSON.parse(recipient.sent[0]), {
+    type: "typing.start",
+    conversationId: "conversation-1",
+    userId: "user-1",
+    at: JSON.parse(recipient.sent[0]).at
+  });
+});
+
+test("room rejects typing events from sockets without authenticated identity", () => {
+  const sender = socketMock();
+  const recipient = socketMock();
+  const room = createRoom([sender, recipient]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "typing.start" }));
+  assert.deepEqual(sender.closed, [{ code: 1008, reason: "client_messages_not_supported" }]);
+  assert.equal(recipient.sent.length, 0);
 });
 
 test("room rejects non-text and oversized client socket messages", () => {

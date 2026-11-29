@@ -2228,7 +2228,7 @@ async function route(request, env) {
     const conversationId=messageAcknowledgeMatch[1];
     const member=await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId,auth.sub).first();
     if(!member)return json({error:"conversation_not_found"},404);
-    const input=await readJson(request),ids=Array.isArray(input?.messageIds)?[...new Set(input.messageIds.filter(value=>text(value,64))].slice(0,100):[];
+    const input=await readJson(request),ids=Array.isArray(input?.messageIds)?[...new Set(input.messageIds.filter(value=>text(value,64)))].slice(0,100):[];
     if(!ids.length)return json({acknowledged:0});
     const placeholders=ids.map(()=>"?").join(",");
     const pending=await env.DB.prepare(

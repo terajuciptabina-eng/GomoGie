@@ -769,14 +769,18 @@ async function route(request, env) {
       const recipients = await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(conversationId, auth.sub).all();
       const calleeId = recipients.results?.[0]?.user_id || "";
       if (calleeId) await env.DB.prepare("INSERT OR REPLACE INTO gomogie_call_events (call_id,conversation_id,caller_id,callee_id,media_type,status,started_at,answered_at,ended_at,updated_at) VALUES (?,?,?,?,?,'ringing',?,NULL,NULL,?)").bind(input.callId,conversationId,auth.sub,calleeId,mediaType,createdAt,createdAt).run();
-      await Promise.all((recipients.results || []).map(row => notifyPushDevices(env, row.user_id, {
-        id: "call-" + input.callId,
-        type: "call",
-        actorId: auth.sub,
-        mediaType,
-        preview: "",
-        url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
-      })));
+      await Promise.all((recipients.results || []).map(async row => {
+        const notificationId=uuid();
+        await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,row.user_id,auth.sub,"call",conversationId,createdAt).run();
+        await notifyPushDevices(env, row.user_id, {
+          id: "call-" + input.callId,
+          type: "call",
+          actorId: auth.sub,
+          mediaType,
+          preview: "",
+          url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
+        });
+      }));
       return json({ created: true, expiresAt });
     }
     if (method === "GET") {
@@ -2453,7 +2457,7 @@ async function notifyPushDevices(env,userId,notification){
   call_ended:{title:"Call ended",body:name+" ended the call."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
- for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie"},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
+ for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",actions:notification.type==="call"?[{action:"answer",title:"Answer"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
 }
 
 function validPostMusic(input){

@@ -2454,7 +2454,6 @@ async function openConversation(id,title){
   const chatAudioObjectUrls=new Set();
   const hydrateChatAudio=async root=>{
    const audios=[...root.querySelectorAll("audio[data-message-audio-url]")];if(!audios.length)return;
-   for(const objectUrl of chatAudioObjectUrls)URL.revokeObjectURL(objectUrl);chatAudioObjectUrls.clear();
    const token=await getToken();if(!token){audios.forEach(audio=>{const button=audio.parentElement.querySelector(".chat-audio-play");if(button){button.disabled=true;button.setAttribute("aria-label","Sign in to play voice message")}});return}
    await Promise.all(audios.map(async audio=>{
     const button=audio.parentElement.querySelector(".chat-audio-play");if(!button)return;

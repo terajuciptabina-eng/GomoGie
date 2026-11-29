@@ -2698,6 +2698,8 @@ async function showGomoShare(url,postId=""){
     followingFeedPosts=followingFeedPosts.filter(item=>String(item.id)!==String(postId));
     void localSet("last-live-feed",{accounts,posts,syncCursors:{...feedSyncCursors},savedAt:Date.now()}).catch(()=>{});
     void refreshPublicFeedInBackground();
+    close();
+    if(active==="watch")renderKeepingFeedPosition();
     showGomoToast("This Reel is no longer available. Your feed is being refreshed.","error");
    }else showGomoToast(friendlyGomoError(error),"error");
    return;

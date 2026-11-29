@@ -2568,7 +2568,7 @@ async function openConversation(id,title){
    realtimeStopped=true;realtimeGeneration++;
    if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimeConnectTimer)clearTimeout(realtimeConnectTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);stopRealtimeFallbackSync();realtimeTypingActive=false;
    if(realtimeSocket&&realtimeSocket.readyState<2){try{realtimeSocket.close(1000,"chat_closed")}catch{}}
-   realtimeSocket=null;if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
+   realtimeSocket=null;if(activeCall)stopVoiceCall(false);if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
   };
   window.gomogieMessageRealtimeClose=closeRealtime;
   const scheduleRealtimeReconnect=()=>{
@@ -2630,7 +2630,7 @@ async function openConversation(id,title){
      if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
-     realtimeTypingActive=false;peerOnline=false;peerTyping=false;renderPresence();
+     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);peerOnline=false;peerTyping=false;renderPresence();
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;

@@ -1279,17 +1279,24 @@ async function route(request, env) {
   }
 
   if (path === "/v1/message-files" && method === "POST") {
-    const limit=20*1024*1024,declared=Number(request.headers.get("content-length")||0);
-    if(declared>limit+65536)return json({error:"file_size_invalid",message:"Saiz fail maksimum ialah 20 MB."},413);
+    const declared=Number(request.headers.get("content-length")||0);
+    if(declared>50*1024*1024+65536)return json({error:"file_size_invalid",message:"Saiz lampiran maksimum ialah 50 MB."},413);
     if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable",message:"Cloudflare R2 belum tersedia."},503);
     const form=await request.formData(),file=form.get("file");
+    if(!(file instanceof File)||!file.size)return json({error:"unsupported_file",message:"Fail lampiran tidak sah."},415);
+    const extension=String(file.name||"").split(".").pop().toLowerCase();
+    const videoMimeByExtension={mp4:"video/mp4",mov:"video/quicktime",webm:"video/webm","3gp":"video/3gpp"};
+    const mimeType=file.type||videoMimeByExtension[extension]||"";
+    const videoTypes=new Set(["video/mp4","video/quicktime","video/webm","video/3gpp"]);
+    const isVideo=videoTypes.has(mimeType),limit=isVideo?50*1024*1024:20*1024*1024;
     const allowed=new Set(["application/pdf","text/plain","application/zip","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/msword","application/vnd.ms-excel","audio/mp4","audio/webm","audio/aac","audio/mpeg","audio/ogg"]);
-    if(!(file instanceof File)||!file.size||file.size>limit||!allowed.has(file.type))return json({error:"unsupported_file",message:"Fail yang disokong: PDF, DOC/DOCX, XLS/XLSX, TXT dan ZIP sehingga 20 MB."},415);
+    if(file.size>limit)return json({error:"file_size_invalid",message:isVideo?"Saiz video maksimum ialah 50 MB.":"Saiz fail maksimum ialah 20 MB."},413);
+    if(!isVideo&&!allowed.has(mimeType))return json({error:"unsupported_file",message:"Format fail tidak disokong."},415);
     const id=uuid(),now=new Date().toISOString(),name=String(file.name||"attachment").replace(/[^a-zA-Z0-9._ -]/g,"_").slice(0,120)||"attachment",key="users/"+auth.sub+"/messages/"+id;
-    await env.MEDIA_BUCKET.put(key,new Uint8Array(await file.arrayBuffer()),{httpMetadata:{contentType:file.type,cacheControl:"private, no-store"},customMetadata:{ownerId:auth.sub,fileName:name}});
-    try{await env.DB.prepare("INSERT INTO gomogie_message_files (id,owner_id,object_key,file_name,mime_type,size_bytes,created_at) VALUES (?,?,?,?,?,?,?)").bind(id,auth.sub,key,name,file.type,file.size,now).run()}
+    await env.MEDIA_BUCKET.put(key,new Uint8Array(await file.arrayBuffer()),{httpMetadata:{contentType:mimeType,cacheControl:"private, no-store"},customMetadata:{ownerId:auth.sub,fileName:name}});
+    try{await env.DB.prepare("INSERT INTO gomogie_message_files (id,owner_id,object_key,file_name,mime_type,size_bytes,created_at) VALUES (?,?,?,?,?,?,?)").bind(id,auth.sub,key,name,mimeType,file.size,now).run()}
     catch(error){await env.MEDIA_BUCKET.delete(key);throw error}
-    return json({file:{id,name,mimeType:file.type,size:file.size,url:"/v1/message-files/"+id}},201);
+    return json({file:{id,name,mimeType,size:file.size,url:"/v1/message-files/"+id}},201);
   }
   const messageFileRead=path.match(/^\/v1\/message-files\/([0-9a-f-]+)$/i);
   if(messageFileRead&&method==="GET"){
@@ -2122,7 +2129,7 @@ async function route(request, env) {
       const messages=[];
       for(const row of (rows.results||[]).reverse()){
         const attached=await env.DB.prepare("SELECT a.attachment_type,a.media_id,a.video_id,a.file_id,f.file_name,f.mime_type FROM gomogie_message_attachments a LEFT JOIN gomogie_message_files f ON f.id=a.file_id WHERE a.message_id=? ORDER BY a.position ASC").bind(row.id).all();
-        const attachments=(attached.results||[]).map(item=>({type:item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"?"/v1/message-files/"+item.file_id+"?download=1":null}));
+        const attachments=(attached.results||[]).map(item=>({type:item.attachment_type==="file"&&item.mime_type?.startsWith("video/")?"video":item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"&&!item.mime_type?.startsWith("video/")?"/v1/message-files/"+item.file_id+"?download=1":null}));
         messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
       return json({items:messages});

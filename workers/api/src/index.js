@@ -544,7 +544,10 @@ async function route(request, env) {
     if (!membership) return json({ error: "conversation_not_found" }, 404);
     if (!env.MESSAGE_ROOMS) return json({ error: "realtime_unavailable" }, 503);
     const roomId = env.MESSAGE_ROOMS.idFromName(realtimeSocketMatch[1]);
-    return env.MESSAGE_ROOMS.get(roomId).fetch(request);
+    const headers = new Headers(request.headers);
+    headers.set("x-gomogie-user-id", ticketRow.user_id);
+    headers.set("x-gomogie-conversation-id", realtimeSocketMatch[1]);
+    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(request, { headers }));
   }
 
   if (path === "/v1/health" && method === "GET") {
@@ -2333,13 +2336,38 @@ function postMusicPayload(row){return row?{id:row.track_id,title:row.title,artis
 
 export class GomoGieMessageRoom {
   constructor(state, env) { this.state = state; this.env = env; }
+  broadcast(payload, exceptSocket = null) {
+    const encoded = JSON.stringify(payload);
+    let delivered = 0;
+    for (const socket of this.state.getWebSockets()) {
+      if (socket === exceptSocket) continue;
+      try { socket.send(encoded); delivered++; }
+      catch { try { socket.close(1011, "delivery_failed"); } catch {} }
+    }
+    return delivered;
+  }
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket upgrade required", { status: 426 });
+      const userId = request.headers.get("x-gomogie-user-id") || "";
+      const conversationId = request.headers.get("x-gomogie-conversation-id") || "";
+      if (!text(userId, 64) || !text(conversationId, 64)) return new Response("Authenticated conversation identity required", { status: 401 });
       const pair = new WebSocketPair();
       const client = pair[0], server = pair[1];
       this.state.acceptWebSocket(server);
+      server.serializeAttachment({ userId, conversationId });
+      const peers = this.state.getWebSockets().filter(socket => socket !== server);
+      const onlinePeers = new Set();
+      for (const peer of peers) {
+        const attachment = peer.deserializeAttachment();
+        if (attachment?.userId && attachment.userId !== userId) onlinePeers.add(attachment.userId);
+      }
+      for (const peerId of onlinePeers) {
+        server.send(JSON.stringify({ type: "presence.online", conversationId, userId: peerId, at: new Date().toISOString() }));
+      }
+      if (!peers.some(socket => socket.deserializeAttachment()?.userId === userId)) {
+        this.broadcast({ type: "presence.online", conversationId, userId, at: new Date().toISOString() }, server);
+      }
       server.send(JSON.stringify({ type: "realtime.ready", at: new Date().toISOString() }));
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -2348,12 +2376,7 @@ export class GomoGieMessageRoom {
       if (!event || event.type !== "message.created" || !text(event.conversationId, 64) || !text(event.messageId, 64) || !text(event.senderId, 64)) {
         return Response.json({ error: "invalid_event" }, { status: 400 });
       }
-      const payload = JSON.stringify({ type: event.type, conversationId: event.conversationId, messageId: event.messageId, senderId: event.senderId, createdAt: event.createdAt || new Date().toISOString() });
-      let delivered = 0;
-      for (const socket of this.state.getWebSockets()) {
-        try { socket.send(payload); delivered++; }
-        catch { try { socket.close(1011, "delivery_failed"); } catch {} }
-      }
+      const delivered = this.broadcast({ type: event.type, conversationId: event.conversationId, messageId: event.messageId, senderId: event.senderId, createdAt: event.createdAt || new Date().toISOString() });
       return Response.json({ delivered });
     }
     return new Response("Not found", { status: 404 });
@@ -2362,11 +2385,22 @@ export class GomoGieMessageRoom {
     if (typeof message !== "string" || message.length > 128) { try { socket.close(1008, "unsupported_message"); } catch {} return; }
     try {
       const payload = JSON.parse(message);
+      const attachment = socket.deserializeAttachment();
       if (payload?.type === "ping") socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
-      else socket.close(1008, "client_messages_not_supported");
+      else if ((payload?.type === "typing.start" || payload?.type === "typing.stop") && attachment?.userId && attachment?.conversationId) {
+        this.broadcast({ type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() }, socket);
+      } else socket.close(1008, "client_messages_not_supported");
     } catch { try { socket.close(1008, "invalid_message"); } catch {} }
   }
-  webSocketClose() {}
+  webSocketClose(socket) {
+    const attachment = socket.deserializeAttachment();
+    if (!attachment?.userId || !attachment?.conversationId) return;
+    const peers = this.state.getWebSockets();
+    if (!peers.some(peer => peer.deserializeAttachment()?.userId === attachment.userId)) {
+      this.broadcast({ type: "presence.offline", conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() });
+      this.broadcast({ type: "typing.stop", conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() });
+    }
+  }
   webSocketError(socket) { try { socket.close(1011, "socket_error"); } catch {} }
 }
 

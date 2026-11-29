@@ -2191,18 +2191,17 @@ function watch(){
     if(reelViewerIndex<slides.length-1){const next=document.createElement("button");next.type="button";next.className="reel-fullscreen-nav reel-fullscreen-next";next.setAttribute("aria-label","Next reel");next.textContent="›";next.onclick=()=>{reelViewerIndex++;renderReel()};reelViewer.appendChild(next)}
     stage.appendChild(copy);
    };
-   const closeViewer=()=>{if(!reelViewer)return;const layer=reelViewer;reelViewer=null;layer.querySelectorAll("video").forEach(video=>{video.pause();video.removeAttribute("src");video.load()});layer.remove();const original=slides[reelViewerIndex];if(original){const video=original.querySelector("video");if(video&&original.dataset.active==="1"&&video.dataset.userPaused!=="1")playVisible(video)}};
+   const closeViewer=()=>{if(!reelViewer)return;document.removeEventListener("keydown",onKey);const layer=reelViewer;reelViewer=null;layer.querySelectorAll("video").forEach(video=>{video.pause();video.removeAttribute("src");video.load()});layer.remove();const original=slides[reelViewerIndex];if(original){const video=original.querySelector("video");if(video&&original.dataset.active==="1"&&video.dataset.userPaused!=="1")playVisible(video)}};
    close.onclick=closeViewer;
    reelViewer.addEventListener("click",event=>{
     const action=event.target.closest("[data-watch-like],[data-watch-comment],[data-watch-message],[data-watch-share],[data-watch-save],[data-watch-follow],[data-watch-reaction]");
     if(action){event.preventDefault();event.stopPropagation();const attr=[...action.attributes].find(a=>a.name.startsWith("data-watch-"));const original=slides[reelViewerIndex]?.querySelector("["+attr.name+'="'+CSS.escape(attr.value)+'"]');if(original){closeViewer();original.click()}return}
     if(event.target===reelViewer)closeViewer();
    });
-   reelViewer.addEventListener("touchstart",event=>{if(event.touches.length===1)reelViewerTouch={x:event.touches[0].clientX,y:event.touches[0].clientY}},{passive:true});
+   reelViewer.addEventListener("touchstart",event=>{if(event.touches.length===1&&!event.target.closest("button,a,input,textarea,select"))reelViewerTouch={x:event.touches[0].clientX,y:event.touches[0].clientY};else reelViewerTouch=null},{passive:true});
    reelViewer.addEventListener("touchend",event=>{if(!reelViewerTouch||!event.changedTouches.length)return;const start=reelViewerTouch,t=event.changedTouches[0];reelViewerTouch=null;const dx=t.clientX-start.x,dy=t.clientY-start.y;if(Math.abs(dy)<55||Math.abs(dy)<Math.abs(dx)*1.2)return;if(dy<0&&reelViewerIndex<slides.length-1){reelViewerIndex++;renderReel()}else if(dy>0&&reelViewerIndex>0){reelViewerIndex--;renderReel()}},{passive:true});
    const onKey=event=>{if(!reelViewer)return;if(event.key==="Escape"){event.preventDefault();closeViewer()}else if(event.key==="ArrowDown"&&reelViewerIndex<slides.length-1){reelViewerIndex++;renderReel()}else if(event.key==="ArrowUp"&&reelViewerIndex>0){reelViewerIndex--;renderReel()}};
    document.addEventListener("keydown",onKey);
-   const cleanup=closeViewer;reelViewer.addEventListener("remove",()=>document.removeEventListener("keydown",onKey),{once:true});
    renderReel();close.focus();
   };
   stream?.addEventListener("click",event=>{

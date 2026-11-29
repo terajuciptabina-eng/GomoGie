@@ -763,7 +763,7 @@ async function route(request, env) {
       const createdAt = new Date().toISOString();
       const expiresAt = new Date(Date.now() + 35000).toISOString();
       await env.DB.batch([
-        env.DB.prepare("DELETE FROM gomogie_call_invitations WHERE conversation_id=? AND expires_at<=?").bind(conversationId, createdAt),
+        env.DB.prepare("DELETE FROM gomogie_call_invitations WHERE expires_at<=?").bind(createdAt),
         env.DB.prepare("INSERT OR REPLACE INTO gomogie_call_invitations (call_id,conversation_id,caller_id,media_type,offer_sdp,created_at,expires_at) VALUES (?,?,?,?,?,?,?)").bind(input.callId, conversationId, auth.sub, mediaType, sdp, createdAt, expiresAt)
       ]);
       const recipients = await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(conversationId, auth.sub).all();

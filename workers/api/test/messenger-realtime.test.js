@@ -210,3 +210,23 @@ test("realtime tickets are rejected when the user is no longer a conversation me
   const result = await consumeRealtimeTicket(env, "conversation-123", "valid-but-unmembered");
   assert.deepEqual(result, { error: "conversation_not_found" });
 });
+
+test("Messenger inline application script parses without syntax errors", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const vm = await import("node:vm");
+  const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const match = html.match(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/i);
+  assert.ok(match, "Expected the main inline application script");
+  assert.doesNotThrow(() => new vm.Script(match[1], { filename: "GomoGie/index.html" }));
+});
+
+test("history recovery bulk-acknowledges missed incoming messages once", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /messages\\/acknowledge/);
+  assert.match(worker, /INSERT OR IGNORE INTO gomogie_message_delivery_receipts/);
+  assert.match(worker, /r\\.message_id IS NULL/);
+  assert.match(frontend, /messages\\/acknowledge/);
+  assert.match(frontend, /!message\\.deliveredAt/);
+});

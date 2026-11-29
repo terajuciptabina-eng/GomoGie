@@ -2447,7 +2447,8 @@ export class GomoGieMessageRoom {
     return new Response("Not found", { status: 404 });
   }
   webSocketMessage(socket, message) {
-    if (typeof message !== "string" || message.length > 20000) { try { socket.close(1009, "message_too_large"); } catch {} return; }
+    if (typeof message !== "string") { try { socket.close(1008, "unsupported_message"); } catch {} return; }
+    if (message.length > 20000) { try { socket.close(1009, "message_too_large"); } catch {} return; }
     try {
       const payload = JSON.parse(message);
       const attachment = socket.deserializeAttachment();
@@ -2455,11 +2456,13 @@ export class GomoGieMessageRoom {
         socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
         return;
       }
-      if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
       if (payload?.type === "typing.start" || payload?.type === "typing.stop") {
+        if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "client_messages_not_supported"); return; }
         this.broadcast({ type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() }, socket);
         return;
       }
+      if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
+      if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
       const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);
       const validSdp = value => typeof value === "string" && value.length <= 12000 && value.includes("v=0");
       const validOffer = payload?.type === "call.offer" && callId && payload.mediaType === "audio" && validSdp(payload.sdp);

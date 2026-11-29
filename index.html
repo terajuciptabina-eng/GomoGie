@@ -2507,6 +2507,8 @@ async function openConversation(id,title){
      historyRefreshQueued=false;
      const latest=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
      if(!realtimeStopped)renderHistory(latest.items||[]);
+     const undelivered=(latest.items||[]).filter(message=>message.senderId!==currentUser.id&&!message.deliveredAt&&!message.deleted).map(message=>message.id);
+     if(undelivered.length)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages/acknowledge",{method:"POST",body:JSON.stringify({messageIds:undelivered})}).catch(error=>console.warn("Recovered message delivery acknowledgement failed",error));
     }while(historyRefreshQueued&&!realtimeStopped);
    })().catch(error=>console.warn("Message history reconciliation failed",error)).finally(()=>{historyRefreshPromise=null});
    return historyRefreshPromise;
@@ -2565,7 +2567,7 @@ async function openConversation(id,title){
       const message=JSON.parse(event.data);
       if(message.conversationId===id){
        if(message.type==="message.created"){
-        if(message.senderId!==currentUser.id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages/"+encodeURIComponent(message.messageId)+"/delivered",{method:"POST",body:JSON.stringify({})}).catch(error=>console.warn("Message delivery acknowledgement failed",error));
+        
         refreshMessageHistory();
        }else if(["message.updated","message.deleted","message.delivered","message.read","message.reaction"].includes(message.type))refreshMessageHistory();
        else if(message.type==="presence.changed"&&message.userId!==currentUser.id){const label=document.getElementById("chatPresenceLabel");if(label)label.textContent=message.online?"Active in this chat":"Not active in this chat"}

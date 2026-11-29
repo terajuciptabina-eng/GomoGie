@@ -527,7 +527,7 @@ async function route(request, env) {
   const path = url.pathname;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
   if (oauthResponse) return oauthResponse;
-  const realtimeSocketMatch = path.match(/^\\/v1\\/realtime\\/conversations\\/([0-9a-f-]+)$/i);
+  const realtimeSocketMatch = path.match(/^\/v1\/realtime\\/conversations\\/([0-9a-f-]+)$/i);
   if (realtimeSocketMatch && method === "GET") {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_upgrade_required" }, 426);
     if (!corsHeaders(request, env)["access-control-allow-origin"]) return json({ error: "origin_not_allowed" }, 403);
@@ -744,7 +744,7 @@ async function route(request, env) {
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
-  const realtimeTicketMatch = path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/realtime-ticket$/i);
+  const realtimeTicketMatch = path.match(/^\/v1\/conversations\\/([0-9a-f-]+)\\/realtime-ticket$/i);
   if (realtimeTicketMatch && method === "POST" && auth) {
     const conversationId = realtimeTicketMatch[1];
     const membership = await env.DB.prepare(

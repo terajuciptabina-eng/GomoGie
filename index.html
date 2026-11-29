@@ -3436,7 +3436,7 @@ const edited=new File([blob],"gomogie-edited.mp4",{type:"video/mp4",lastModified
   if(!currentUser){openAuth();return}
   const content=composerShareOnly?"":(document.getElementById("composerText")?.value.trim()||"");composerShareOnly=false;const storedContent=content+(composerDiscoveryAttachment?"\n\n"+encodeDiscoveryAttachment(composerDiscoveryAttachment.item,composerDiscoveryAttachment.section):"");
   if(!content&&!composerMediaFiles.length&&!composerMusicTrack&&!composerDiscoveryAttachment){alert("Tulis sesuatu atau pilih Photo atau Video.");return}
-  submit.disabled=true;const original=submit.textContent;
+  submit.disabled=true;const original=submit.innerHTML;
   try{
    const mediaItems=[];
    for(let index=0;index<composerMediaFiles.length;index++){
@@ -3452,10 +3452,10 @@ const edited=new File([blob],"gomogie-edited.mp4",{type:"video/mp4",lastModified
    const live=await fetchPublicApiFeed().catch(()=>null);
    if(live){const fresh=normalizeApiFeedItems(live);const byId=new Map(fresh.map(p=>[p.id,p]));posts=posts.map(p=>byId.get(p.id)||p)}
    const input=document.getElementById("composerText");if(input){input.value="";input.style.height="";}
-   composerDiscoveryAttachment=null;composerShareOnly=false;const discoveryPreview=document.getElementById("composerDiscoveryPreview");if(discoveryPreview){discoveryPreview.hidden=true;discoveryPreview.innerHTML=""}const postButton=document.getElementById("createPost");if(postButton)postButton.querySelector("span").textContent="Post";clearPreview();if(imageInput)imageInput.value="";if(videoInput)videoInput.value="";
+   composerDiscoveryAttachment=null;composerShareOnly=false;const discoveryPreview=document.getElementById("composerDiscoveryPreview");if(discoveryPreview){discoveryPreview.hidden=true;discoveryPreview.innerHTML=""}const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Post";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Post</span>'}clearPreview();if(imageInput)imageInput.value="";if(videoInput)videoInput.value="";
    render();
   }catch(error){const uploadStatus=document.getElementById("composerUploadStatus"),uploadLabel=document.getElementById("composerUploadLabel");if(uploadStatus){uploadStatus.hidden=false;if(uploadLabel)uploadLabel.textContent=error.message||"Media upload failed. Please try again."}alert(error.message||"Post failed. Please try again.")}
-  finally{submit.disabled=false;submit.textContent=original}
+  finally{submit.disabled=false;submit.innerHTML=original}
  };
 }
 async function refreshDeveloperAccess(){
@@ -3640,8 +3640,8 @@ function bind(){
   composerDiscoveryAttachment={item,section};active="home";render();
   requestAnimationFrame(()=>{
    const field=document.getElementById("composerText"),preview=document.getElementById("composerDiscoveryPreview");
-   if(preview){preview.hidden=false;preview.innerHTML='<div class="composer-link-preview-head"><span>Attached '+(section==="watch"?"Watch":"Pulse")+' content</span><button type="button" id="removeComposerDiscovery">Remove</button></div>'+discoveryAttachmentCard(item,true)+'<div class="discovery-share-options"><button type="button" class="soft" id="shareDiscoveryOnly">Share only</button><span>or add a caption and choose Write + Share</span></div>';preview.querySelector("#removeComposerDiscovery")?.addEventListener("click",()=>{composerDiscoveryAttachment=null;preview.hidden=true;preview.innerHTML="";const postButton=document.getElementById("createPost");if(postButton)postButton.querySelector("span").textContent="Post"});preview.querySelector("#shareDiscoveryOnly")?.addEventListener("click",()=>{const postButton=document.getElementById("createPost");if(!postButton)return;composerShareOnly=true;postButton.click()})}
-   const postButton=document.getElementById("createPost");if(postButton)postButton.querySelector("span").textContent="Write + Share";
+   if(preview){preview.hidden=false;preview.innerHTML='<div class="composer-link-preview-head"><span>Attached '+(section==="watch"?"Watch":"Pulse")+' content</span><button type="button" id="removeComposerDiscovery">Remove</button></div>'+discoveryAttachmentCard(item,true)+'<div class="discovery-share-options"><button type="button" class="soft" id="shareDiscoveryOnly">Share only</button><span>or add a caption and choose Write + Share</span></div>';preview.querySelector("#removeComposerDiscovery")?.addEventListener("click",()=>{composerDiscoveryAttachment=null;preview.hidden=true;preview.innerHTML="";const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Post";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Post</span>'}});preview.querySelector("#shareDiscoveryOnly")?.addEventListener("click",()=>{const postButton=document.getElementById("createPost");if(!postButton)return;composerShareOnly=true;postButton.click()})}
+   const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Write + Share";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Write + Share</span>'}
    if(field){field.focus();field.scrollIntoView({behavior:"smooth",block:"center"})}
    showGomoToast("Choose Share only or add a caption and select Write + Share.","success")
   })

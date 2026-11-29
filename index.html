@@ -1298,6 +1298,56 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 .music-page .music-memory-group+.music-memory-group{margin-top:5px;padding-top:5px}
 .music-page .music-memory-chips{gap:4px}
 .music-page .music-sort-row{margin:4px 0 4px}
+
+/* Recent searches and artists: one horizontal swipe row per group. */
+.music-search-memory .music-memory-group .music-memory-chips,
+.music-search-memory .music-memory-group:first-child .music-memory-chips{
+ display:flex!important;
+ flex-flow:row nowrap!important;
+ align-items:center;
+ justify-content:flex-start;
+ gap:8px;
+ width:100%;
+ max-width:100%;
+ overflow-x:auto;
+ overflow-y:hidden;
+ padding:2px 1px 6px;
+ white-space:nowrap;
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+ touch-action:pan-x;
+ scrollbar-width:none;
+ scroll-snap-type:x proximity;
+}
+.music-search-memory .music-memory-group .music-memory-chips::-webkit-scrollbar{display:none}
+.music-search-memory .music-memory-group .music-memory-item{
+ display:inline-flex;
+ flex:0 0 auto;
+ flex-wrap:nowrap;
+ align-items:center;
+ width:max-content;
+ max-width:82%;
+ white-space:nowrap;
+ scroll-snap-align:start;
+}
+.music-search-memory .music-memory-group .music-memory-chip{
+ display:inline-flex;
+ flex:0 0 auto;
+ flex-wrap:nowrap;
+ max-width:min(68vw,280px);
+ white-space:nowrap;
+}
+.music-search-memory .music-memory-group .music-memory-chip span{
+ display:block;
+ min-width:0;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.music-search-memory .music-memory-group .music-memory-empty{
+ flex:0 0 auto;
+ white-space:nowrap;
+}
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
  <div class="install-guide-card">

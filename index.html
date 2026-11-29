@@ -2487,20 +2487,53 @@ async function openConversation(id,title){
    hydrateChatAudio(target);
    target.scrollTop=target.scrollHeight;
   };
-  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimePing=null;
+  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimePing=null,realtimeConnecting=false,historyRefreshPromise=null,historyRefreshQueued=false;
+  const refreshMessageHistory=()=>{
+   if(realtimeStopped)return Promise.resolve();
+   if(historyRefreshPromise){historyRefreshQueued=true;return historyRefreshPromise}
+   historyRefreshPromise=(async()=>{
+    do{
+     historyRefreshQueued=false;
+     const latest=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
+     if(!realtimeStopped)renderHistory(latest.items||[]);
+    }while(historyRefreshQueued&&!realtimeStopped);
+   })().catch(error=>console.warn("Message history reconciliation failed",error)).finally(()=>{historyRefreshPromise=null});
+   return historyRefreshPromise;
+  };
   const closeRealtime=()=>{
-   realtimeStopped=true;if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimePing)clearInterval(realtimePing);
+   realtimeStopped=true;
+   if(realtimeTimer){clearTimeout(realtimeTimer);realtimeTimer=null}
+   if(realtimePing){clearInterval(realtimePing);realtimePing=null}
+   window.removeEventListener("online",handleRealtimeOnline);
+   window.removeEventListener("pageshow",handleRealtimePageShow);
+   document.removeEventListener("visibilitychange",handleRealtimeVisibility);
    if(realtimeSocket&&realtimeSocket.readyState<2){try{realtimeSocket.close(1000,"chat_closed")}catch{}}
-   realtimeSocket=null;if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
+   realtimeSocket=null;
+   if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
   };
   window.gomogieMessageRealtimeClose=closeRealtime;
   const scheduleRealtimeReconnect=()=>{
-   if(realtimeStopped||realtimeTimer)return;
+   if(realtimeStopped||realtimeTimer||!navigator.onLine)return;
    const delay=Math.min(20000,1000*Math.pow(2,Math.min(realtimeRetry++,4)));
    realtimeTimer=setTimeout(()=>{realtimeTimer=null;connectRealtime()},delay);
   };
-  const connectRealtime=async()=>{
+  const handleRealtimeOnline=()=>{
    if(realtimeStopped)return;
+   refreshMessageHistory();
+   if(!realtimeSocket||realtimeSocket.readyState>=2)scheduleRealtimeReconnect();
+  };
+  const handleRealtimeVisibility=()=>{
+   if(realtimeStopped||document.visibilityState!=="visible")return;
+   refreshMessageHistory();
+   if(!realtimeSocket||realtimeSocket.readyState>=2)scheduleRealtimeReconnect();
+  };
+  const handleRealtimePageShow=()=>handleRealtimeVisibility();
+  window.addEventListener("online",handleRealtimeOnline);
+  window.addEventListener("pageshow",handleRealtimePageShow);
+  document.addEventListener("visibilitychange",handleRealtimeVisibility);
+  const connectRealtime=async()=>{
+   if(realtimeStopped||!navigator.onLine||realtimeConnecting||(realtimeSocket&&realtimeSocket.readyState<2))return;
+   realtimeConnecting=true;
    try{
     const ticket=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/realtime-ticket",{method:"POST",body:JSON.stringify({})});
     if(realtimeStopped)return;
@@ -2512,10 +2545,15 @@ async function openConversation(id,title){
      realtimeRetry=0;
      if(realtimePing)clearInterval(realtimePing);
      realtimePing=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"ping"}))},25000);
+     // WebSocket events are change signals, not authoritative message data.
+     // Reconcile on every successful connection to restore messages missed offline.
+     refreshMessageHistory();
     };
     socket.onmessage=event=>{
-     try{const message=JSON.parse(event.data);if(message.type==="message.created"&&message.conversationId===id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages").then(data=>renderHistory(data.items||[])).catch(error=>console.warn("Realtime message refresh failed",error))}
-     catch(error){console.warn("Invalid realtime message event",error)}
+     try{
+      const message=JSON.parse(event.data);
+      if(message.type==="message.created"&&message.conversationId===id)refreshMessageHistory();
+     }catch(error){console.warn("Invalid realtime message event",error)}
     };
     socket.onerror=()=>{try{socket.close()}catch{}};
     socket.onclose=()=>{
@@ -2524,6 +2562,7 @@ async function openConversation(id,title){
      scheduleRealtimeReconnect();
     };
    }catch(error){console.warn("Realtime connection unavailable; retrying",error);scheduleRealtimeReconnect()}
+   finally{realtimeConnecting=false}
   };
   connectRealtime();
   const form=document.getElementById("messageSendForm"),input=form.elements.content,preview=document.getElementById("messageAttachmentPreview"),status=document.getElementById("chatUploadStatus");

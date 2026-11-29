@@ -2245,14 +2245,14 @@ async function route(request, env) {
         messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt,readAt,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
       const callRows=await env.DB.prepare(
-        "SELECT c.call_id,c.media_type,c.status,c.started_at,c.updated_at,c.caller_id,c.callee_id,"+
+        "SELECT c.call_id,c.media_type,c.status,c.started_at,c.answered_at,c.ended_at,c.updated_at,c.caller_id,c.callee_id,"+
         "cu.username caller_username,cp.display_name caller_name,eu.username callee_username,ep.display_name callee_name "+
         "FROM gomogie_call_events c JOIN users cu ON cu.id=c.caller_id LEFT JOIN profiles cp ON cp.user_id=c.caller_id "+
         "JOIN users eu ON eu.id=c.callee_id LEFT JOIN profiles ep ON ep.user_id=c.callee_id "+
         "WHERE c.conversation_id=? ORDER BY c.started_at DESC LIMIT 50"
       ).bind(conversationId).all();
       const callEvents=(callRows.results||[]).map(row=>({
-        callId:row.call_id,mediaType:row.media_type,status:row.status,startedAt:row.started_at,updatedAt:row.updated_at,
+        callId:row.call_id,mediaType:row.media_type,status:row.status,startedAt:row.started_at,answeredAt:row.answered_at||null,endedAt:row.ended_at||null,updatedAt:row.updated_at,
         callerId:row.caller_id,calleeId:row.callee_id,
         caller:{username:row.caller_username,displayName:row.caller_name||row.caller_username},
         callee:{username:row.callee_username,displayName:row.callee_name||row.callee_username}

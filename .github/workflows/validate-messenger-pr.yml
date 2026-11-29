@@ -49,6 +49,9 @@ jobs:
               "frontend ticket request": "/realtime-ticket" in frontend,
               "frontend WebSocket": "new WebSocket(socketUrl.toString())" in frontend,
               "reconnect and cleanup": "scheduleRealtimeReconnect" in frontend and "gomogieMessageRealtimeClose" in frontend,
+              "thread switch releases media resources": "gomogieMessageThreadCleanup?.()" in frontend and "URL.revokeObjectURL(objectUrl)" in frontend,
+              "voice hydration ignores disposed thread": "if(threadDisposed||!audio.isConnected)return" in frontend,
+              "voice recorder stopped during thread cleanup": "voiceRecorder.onstop=null" in frontend,
           }
           for label, ok in checks.items():
               print(("PASS" if ok else "FAIL") + " " + label)

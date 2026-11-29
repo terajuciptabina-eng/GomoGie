@@ -3194,7 +3194,8 @@ function scheduleMusicYouTubeWatchdog(trackId,attempt=0,delay=14000){
   musicYouTubeWatchdogTimer=null;
   if(musicCurrent?.id!==trackId||musicYouTubeCurrentTrackId!==trackId||!musicPlaybackIntent||musicUserPaused)return;
   let state=-1;try{state=Number(musicYouTubePlayer?.getPlayerState?.()??-1)}catch{}
-  if(state===1||state===3){if(state===3)scheduleMusicYouTubeWatchdog(trackId,attempt,18000);return}
+  if(state===1)return;
+  if(state===3&&attempt===0){scheduleMusicYouTubeWatchdog(trackId,1,18000);return}
   if(attempt===0&&musicYouTubePlayerReady&&musicYouTubePlayer&&typeof musicYouTubePlayer.playVideo==="function"){
    try{musicYouTubePlayer.playVideo();musicPlayerMessage("Retrying YouTube startup…");scheduleMusicYouTubeWatchdog(trackId,1,10000);return}catch{}
   }
@@ -3263,7 +3264,7 @@ async function playMusicVideo(track,preserveMinimized=false){
    // it yet, keep the selected track and wait for onReady rather than creating a
    // second iframe/player instance.
    musicPlayerMessage("YouTube player is still preparing. Please wait a moment, then tap Play once.");
-   prepareYouTubePlayer().then(player=>{if(!player||musicCurrent?.id!==track.id||musicYouTubeCurrentTrackId!==track.id)return; if(musicYouTubePlayerReady){player.loadVideoById({videoId:track.videoId,startSeconds:0});}});
+   prepareYouTubePlayer().then(player=>{if(!player||musicCurrent?.id!==track.id||musicYouTubeCurrentTrackId!==track.id)return; if(musicYouTubePlayerReady){player.loadVideoById({videoId:track.videoId,startSeconds:0});scheduleMusicYouTubeWatchdog(track.id,0,12000);musicPlayerMessage("Video ready. Tap Resume Playback to start it.");musicResumeNeeded=true;}});
    return;
   }catch(error){console.warn("YouTube player API unavailable",error);musicResumeNeeded=true;musicPlayerMessage("YouTube player could not start. Tap Resume Playback.")}
   return;

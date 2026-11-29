@@ -3312,7 +3312,30 @@ async function refreshNotificationBadge(){
  notificationBadgeRequest=(async()=>{try{const data=await apiRequest("/v1/notifications?limit=1");notificationUnreadCount=Math.max(0,Number(data.unreadCount||0));paintNotificationBadge()}catch(error){console.warn("Notification badge refresh deferred:",error)}})();
  try{await notificationBadgeRequest}finally{notificationBadgeRequest=null}
 }
-async function hydratePostLinkPreviews(root=document){const cards=[...root.querySelectorAll("[data-link-preview]")];const seen=new Set();for(const card of cards){const href=card.dataset.linkPreview;if(!href||seen.has(href))continue;seen.add(href);try{const response=await fetch(API_BASE+"/v1/link-preview?url="+encodeURIComponent(href),{headers:{accept:"application/json"},cache:"force-cache"});if(!response.ok)continue;const data=await response.json();if(!data||!data.title)continue;document.querySelectorAll("[data-link-preview]").forEach(node=>{if(node.dataset.linkPreview!==href)return;const copy=node.querySelector(".post-link-preview-copy");if(!copy)return;copy.innerHTML='<strong>'+esc(data.title)+'</strong>'+(data.description?'<em>'+esc(data.description)+'</em>': '')+'<small>'+esc(data.hostname||new URL(href).hostname)+'</small>';if(data.image&&!node.querySelector("img")){const image=document.createElement("img");image.loading="lazy";image.referrerPolicy="no-referrer";image.src=data.image;image.alt="";node.insertBefore(image,node.firstChild)}node.classList.remove("loading")})}catch(error){console.warn("Link preview unavailable:",error)}}}
+async function hydratePostLinkPreviews(root=document){
+ const cards=[...root.querySelectorAll("[data-link-preview]")],seen=new Set();
+ for(const card of cards){
+  const href=card.dataset.linkPreview;if(!href||seen.has(href))continue;seen.add(href);
+  let fallback;
+  try{
+   const target=new URL(href),isGomoGie=target.hostname==="terajuciptabina-eng.github.io"&&target.pathname.replace(/\\/+$/,"").toLowerCase()==="/gomogie";
+   fallback=isGomoGie?{title:"GomoGie — Connect. Share. Discover.",description:"Connect with friends, share moments and discover what matters.",hostname:"terajuciptabina-eng.github.io",image:"https://terajuciptabina-eng.github.io/GomoGie/assets/brand/icon-512.png"}:{title:target.hostname,description:"Open this link to view the shared page.",hostname:target.hostname,image:""};
+   const response=await fetch(API_BASE+"/v1/link-preview?url="+encodeURIComponent(href),{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(7000)});
+   if(response.ok){const data=await response.json();if(data&&data.title)fallback={...fallback,...data,hostname:data.hostname||fallback.hostname,image:data.image||fallback.image}}
+  }catch(error){console.warn("Link preview unavailable; using a safe fallback:",error)}
+  document.querySelectorAll("[data-link-preview]").forEach(node=>{
+   if(node.dataset.linkPreview!==href)return;
+   const copy=node.querySelector(".post-link-preview-copy");if(!copy)return;
+   copy.innerHTML='<strong>'+esc(fallback.title)+'</strong>'+(fallback.description?'<em>'+esc(fallback.description)+'</em>':'')+'<small>'+esc(fallback.hostname)+'</small>';
+   if(fallback.image){
+    let image=node.querySelector("img");
+    if(!image){image=document.createElement("img");image.loading="lazy";image.referrerPolicy="no-referrer";image.alt="";node.insertBefore(image,node.firstChild)}
+    image.src=fallback.image;
+   }
+   node.classList.remove("loading");
+  });
+ }
+}
 
 let musicResults=[],musicCurrent=null,musicSearchTerm="",musicSearchBusy=false,musicDiscoveryMode=false,musicDiscoveryRequestId=0,musicAudio=null,musicDock=null,musicReopen=null,musicDockMinimized=false,musicAudioUrl="",musicQueue=[],musicQueueIndex=-1,musicQueueMode="catalog",musicGenre="all",musicShuffle=false,musicRepeat="off",musicSort="recent",musicMediaFilter="all",musicVideoBusy=false,musicYouTubePlayer=null,musicYouTubePlayerReady=false,musicYouTubePlayerInitPromise=null,musicYouTubeApiLoading=false,musicYouTubeApiReady=false,musicYouTubeCurrentTrackId=null,musicPlaybackIntent=false,musicUserPaused=false,musicResumeNeeded=false,musicYouTubeRetryTimers=[],musicYouTubeRetryTrackId=null;
 const musicGenres=["All","Pop","Rock","Alternative","Indie","Punk","Metal","Jazz","Blues","R&B","Soul","Hip-Hop","Electronic","Disco","Funk","House","Techno","Classical","Country","Folk","Reggae","Ska","Dangdut","Latin","K-Pop","J-Pop","Gospel","World","Ambient","Instrumental","Soundtrack","Acoustic"];

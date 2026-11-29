@@ -38,6 +38,7 @@ jobs:
           cache-dependency-path: workers/api/package.json
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run typecheck
+      - run: npm test
       - run: npx wrangler deploy --dry-run
 
       - name: Apply additive OAuth identity and handoff schema

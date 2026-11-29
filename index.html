@@ -2185,7 +2185,18 @@ function watch(){
     const original=slides[reelViewerIndex],copy=original.cloneNode(true);
     copy.dataset.fullscreenClone="1";copy.dataset.active="1";
     const sourceVideo=original.querySelector("video"),video=copy.querySelector("video");
-    if(video&&sourceVideo){video.removeAttribute("autoplay");video.muted=sourceVideo.muted;video.defaultMuted=sourceVideo.muted;video.playsInline=true;video.setAttribute("playsinline","");video.preload="auto";video.src=sourceVideo.currentSrc||sourceVideo.src;video.load();const attempt=video.play();if(attempt?.catch)attempt.catch(()=>{const play=copy.querySelector(".watch-play");if(play)play.style.display="grid"})}
+    if(video&&sourceVideo){
+     video.removeAttribute("autoplay");video.muted=true;video.defaultMuted=true;video.volume=1;
+     video.playsInline=true;video.setAttribute("playsinline","");video.preload="auto";video.src=sourceVideo.currentSrc||sourceVideo.src;
+     const speaker=copy.querySelector(".watch-speaker"),playButton=copy.querySelector(".watch-play");
+     const syncAudioControl=()=>{if(!speaker)return;const muted=video.muted||video.volume===0;speaker.innerHTML=videoSoundIcon(muted);speaker.setAttribute("aria-label",muted?"Enable sound":"Mute sound");speaker.setAttribute("aria-pressed",muted?"false":"true")};
+     if(speaker)speaker.onclick=event=>{event.preventDefault();event.stopPropagation();const enable=video.muted||video.volume===0;video.muted=!enable;video.defaultMuted=!enable;video.volume=1;if(enable){const result=video.play();if(result&&typeof result.then==="function")result.then(()=>setStatus(copy,"Sound on")).catch(()=>{video.muted=true;video.defaultMuted=true;syncAudioControl();setStatus(copy,"Unable to enable sound · Tap play to retry")});else setStatus(copy,"Sound enabled")}else setStatus(copy,"Muted");syncAudioControl()};
+     if(playButton)playButton.onclick=event=>{event.preventDefault();event.stopPropagation();if(video.paused){const result=video.play();if(result&&typeof result.then==="function")result.then(()=>{playButton.style.display="none";setStatus(copy,video.muted?"Playing · Tap speaker for sound":"Playing with sound")}).catch(()=>{playButton.style.display="grid";setStatus(copy,"Tap play to start video")})}else{video.pause();playButton.style.display="grid";playButton.textContent="▶";setStatus(copy,"Paused")}};
+     video.addEventListener("playing",()=>{if(playButton)playButton.style.display="none";setStatus(copy,video.muted?"Playing · Tap speaker for sound":"Playing with sound")});
+     video.addEventListener("pause",()=>{if(playButton&&!video.ended){playButton.style.display="grid";playButton.textContent="▶"}});
+     video.addEventListener("volumechange",syncAudioControl);syncAudioControl();video.load();
+     const attempt=video.play();if(attempt&&typeof attempt.catch==="function")attempt.catch(()=>{if(playButton)playButton.style.display="grid";setStatus(copy,"Tap play to start video")});
+    }
     count.textContent=(reelViewerIndex+1)+" / "+slides.length;
     if(reelViewerIndex>0){const prev=document.createElement("button");prev.type="button";prev.className="reel-fullscreen-nav reel-fullscreen-prev";prev.setAttribute("aria-label","Previous reel");prev.textContent="‹";prev.onclick=()=>{reelViewerIndex--;renderReel()};reelViewer.appendChild(prev)}
     if(reelViewerIndex<slides.length-1){const next=document.createElement("button");next.type="button";next.className="reel-fullscreen-nav reel-fullscreen-next";next.setAttribute("aria-label","Next reel");next.textContent="›";next.onclick=()=>{reelViewerIndex++;renderReel()};reelViewer.appendChild(next)}

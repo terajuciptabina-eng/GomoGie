@@ -730,6 +730,21 @@ async function route(request, env) {
     const row = await env.DB.prepare("SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
     let items = [];
     try { const parsed = JSON.parse(row?.playlists_json || "[]"); if (Array.isArray(parsed)) items = parsed; } catch {}
+    // Older cloud-sync writes omitted videoId even though the stable track ID
+    // retained it as "youtube:<11-character-id>". Restore it on read and
+    // persist the repaired snapshot so existing cross-device playlists recover.
+    let repaired = false;
+    for (const playlist of items) for (const track of (Array.isArray(playlist?.tracks) ? playlist.tracks : [])) {
+      if (track?.source === "YouTube" && !track.videoId && typeof track.id === "string") {
+        const match = track.id.match(/^youtube:([a-zA-Z0-9_-]{11})$/);
+        if (match) { track.videoId = match[1]; repaired = true; }
+      }
+    }
+    if (repaired) {
+      const updatedAt = new Date().toISOString();
+      await env.DB.prepare("UPDATE music_playlists SET playlists_json=?,updated_at=? WHERE user_id=?").bind(JSON.stringify(items), updatedAt, auth.sub).run();
+      return json({ items, updatedAt, repaired: true });
+    }
     return json({ items, updatedAt: row?.updated_at || null });
   }
 
@@ -748,7 +763,8 @@ async function route(request, env) {
         if (!track || typeof track.id !== "string" || !track.id || track.id.length > 200 || typeof track.title !== "string" || !track.title.trim() || track.title.length > 200) return json({ error: "validation_error", message: "A playlist track contains invalid fields." }, 400);
         if (trackIds.has(track.id)) continue; trackIds.add(track.id);
         const safeUrl = value => { if (typeof value !== "string" || value.length > 2048) return ""; try { const parsed = new URL(value); return parsed.protocol === "https:" || parsed.protocol === "http:" ? value : ""; } catch { return ""; } };
-        tracks.push({ id: track.id, title: track.title.trim(), artist: typeof track.artist === "string" ? track.artist.slice(0,160) : "", stream: safeUrl(track.stream), art: safeUrl(track.art), source: typeof track.source === "string" ? track.source.slice(0,80) : "", license: typeof track.license === "string" ? track.license.slice(0,160) : "", duration: Number.isFinite(Number(track.duration)) ? Math.max(0,Math.min(86400,Number(track.duration))) : 0, mediaType: track.mediaType === "video" ? "video" : "audio" });
+        const videoId = typeof track.videoId === "string" && /^[a-zA-Z0-9_-]{11}$/.test(track.videoId) ? track.videoId : (track.source === "YouTube" && typeof track.id === "string" ? (track.id.match(/^youtube:([a-zA-Z0-9_-]{11})$/)?.[1] || "") : "");
+        tracks.push({ id: track.id, title: track.title.trim(), artist: typeof track.artist === "string" ? track.artist.slice(0,160) : "", stream: safeUrl(track.stream), videoId, art: safeUrl(track.art), source: typeof track.source === "string" ? track.source.slice(0,80) : "", license: typeof track.license === "string" ? track.license.slice(0,160) : "", duration: Number.isFinite(Number(track.duration)) ? Math.max(0,Math.min(86400,Number(track.duration))) : 0, mediaType: track.mediaType === "video" ? "video" : "audio" });
       }
       items.push({ id: playlist.id, name: playlist.name.trim(), tracks });
     }

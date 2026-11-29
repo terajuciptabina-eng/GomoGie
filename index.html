@@ -4722,6 +4722,9 @@ async function openNotificationCenter(){
 document.getElementById("search").addEventListener("keydown",e=>{if(e.key==="Enter"){searchQuery=e.target.value.trim();active="pulse";render()}});document.getElementById("search").addEventListener("input",e=>{if(!e.target.value.trim()){searchQuery="";if(active==="pulse")render()}});
 document.getElementById("notify").onclick=()=>openNotificationCenter();
 function handleNotificationDeepLink(){
+ // Notification routes must wait until the saved device session has been restored.
+ // Otherwise a valid login can be mistaken for a guest during the initial startup race.
+ if(!sessionRestoreComplete)return false;
  const url=new URL(window.location.href),type=url.searchParams.get("gomogieNotification");
  if(!type)return false;
  const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"";
@@ -4953,6 +4956,7 @@ function refreshPublicFeedInBackground(){
  }).finally(()=>{liveFeedRefreshPromise=null});
  return liveFeedRefreshPromise;
 }
+let sessionRestoreComplete=false;
 let appStartupStage="startup_not_started";
 async function loadGomoGieData(){
  appStartupStage="reset_state";
@@ -4981,8 +4985,12 @@ async function loadGomoGieData(){
  appStartupStage="start_background_feed";
  const initialHomeFeedTask=refreshPublicFeedInBackground();
  void sessionTask.then(async()=>{
+  // Mark auth restoration complete before handling a notification deep link.
+  // Until this point handleNotificationDeepLink leaves the URL intact and does nothing.
+  sessionRestoreComplete=true;
   ensureCurrentUserInAccounts();
-  if(JSON.stringify(currentUser||null)!==sessionUserSignature)render();
+  const notificationHandled=handleNotificationDeepLink();
+  if(!notificationHandled&&JSON.stringify(currentUser||null)!==sessionUserSignature)render();
   syncAuthButton();
   // If auth restoration completed after the first feed request began, refresh once with
   // the restored account context so relationship posts are present without a tab switch.

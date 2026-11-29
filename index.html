@@ -2799,7 +2799,8 @@ async function openConversation(id,title){
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
     activeCall={callId:message.callId,role:"callee",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null};
     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall=null;showGomoToast("Call declined.","info");return}
-    showCallPanel(message.mediaType==="video"?"Incoming video call":"Incoming voice call",{incoming:true});startCallRingtone();
+    if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";showCallPanel("Answering incoming "+(message.mediaType==="video"?"video":"voice")+" call…",{incoming:true});void acceptVoiceCall();}
+    else{showCallPanel(message.mediaType==="video"?"Incoming video call":"Incoming voice call",{incoming:true});startCallRingtone();}
     callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     return;
    }
@@ -4754,7 +4755,7 @@ function handleNotificationDeepLink(){
  const url=new URL(window.location.href),type=url.searchParams.get("gomogieNotification");
  if(!type)return false;
  const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"";
- if(callAction==="decline")window.gomogiePendingCallAction="decline";
+ if(callAction==="decline"||callAction==="answer")window.gomogiePendingCallAction=callAction;
  ["gomogieNotification","entity","post","actor","gomogieCallAction"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}

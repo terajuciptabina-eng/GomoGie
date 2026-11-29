@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10202d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="GomoGie — Connect. Share. Discover.">
 <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
@@ -3165,7 +3166,7 @@ function prepareYouTubePlayer(){
   musicYouTubePlayer=new YT.Player(frame,{
    playerVars:{autoplay:0,controls:1,playsinline:1,rel:0,enablejsapi:1,origin:window.location.origin},
    events:{
-    onReady:()=>{musicYouTubePlayerReady=true;const playerFrame=musicYouTubePlayer?.getIframe?.();if(playerFrame){playerFrame.style.display="block";playerFrame.style.width="100%";playerFrame.style.height="100%";playerFrame.style.border="0"}if(musicCurrent?.mediaType!=="video")mediaStage.hidden=true;resolve(musicYouTubePlayer)},
+    onReady:()=>{musicYouTubePlayerReady=true;const playerFrame=musicYouTubePlayer?.getIframe?.();if(playerFrame){playerFrame.referrerPolicy="strict-origin-when-cross-origin";playerFrame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");playerFrame.style.display="block";playerFrame.style.width="100%";playerFrame.style.height="100%";playerFrame.style.border="0"}if(musicCurrent?.mediaType!=="video")mediaStage.hidden=true;resolve(musicYouTubePlayer)},
     onStateChange:onYouTubePlayerStateChange,
     onAutoplayBlocked:()=>{if(musicCurrent?.source==="YouTube"){musicResumeNeeded=true;musicPlayerMessage("Safari blocked autoplay. Tap Resume Playback once.")}},
     onError:event=>{if(musicCurrent?.source!=="YouTube"||musicCurrent?.id!==musicYouTubeCurrentTrackId)return;const code=Number(event?.data)||0;const reasons={2:"YouTube rejected this video ID or request.",5:"YouTube could not decode this video in the HTML5 player.",100:"This YouTube video is unavailable, deleted or private.",101:"The video owner does not allow playback inside GomoGie.",150:"The video owner does not allow playback inside GomoGie.",153:"YouTube did not receive the required referrer or client identification."};const reason=reasons[code]||("YouTube player error "+code+".");musicYouTubeFailedTrackIds.add(musicCurrent.id);musicResumeNeeded=false;musicPlaybackIntent=true;musicPlayerMessage(reason+" Skipping to the next playlist track…");window.setTimeout(()=>{if(musicCurrent?.id===musicYouTubeCurrentTrackId&&musicYouTubeFailedTrackIds.has(musicCurrent.id))playNextMusic(1,true)},0)}

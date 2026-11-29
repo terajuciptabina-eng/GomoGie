@@ -2127,13 +2127,39 @@ async function route(request, env) {
         "FROM messages m JOIN users u ON u.id=m.sender_id LEFT JOIN profiles p ON p.user_id=m.sender_id " +
         "WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?"
       ).bind(conversationId, limit).all();
+      const otherMember=await env.DB.prepare(
+        "SELECT user_id,last_read_at FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
+      ).bind(conversationId,auth.sub).first();
+      const previousRead=await env.DB.prepare(
+        "SELECT last_read_at FROM conversation_members WHERE conversation_id=? AND user_id=?"
+      ).bind(conversationId,auth.sub).first();
+      const unread=await env.DB.prepare(
+        "SELECT 1 AS unread FROM messages WHERE conversation_id=? AND sender_id<>? AND created_at>COALESCE(?,'1970-01-01T00:00:00.000Z') LIMIT 1"
+      ).bind(conversationId,auth.sub,previousRead?.last_read_at||null).first();
       const now = new Date().toISOString();
       await env.DB.prepare("UPDATE conversation_members SET last_read_at=? WHERE conversation_id=? AND user_id=?").bind(now, conversationId, auth.sub).run();
+      if(unread&&otherMember){
+        try{await broadcastConversationEvent(env,conversationId,{type:"message.read",readerId:auth.sub,readAt:now})}
+        catch(error){console.error("Messenger read receipt broadcast failed",conversationId,error)}
+      }
+      const orderedRows=(rows.results||[]).reverse();
+      const messageIds=orderedRows.map(row=>row.id);
+      const deliveryMap=new Map();
+      if(messageIds.length){
+        const placeholders=messageIds.map(()=>"?").join(",");
+        const deliveryRows=await env.DB.prepare(
+          "SELECT message_id,recipient_id,delivered_at FROM gomogie_message_delivery_receipts WHERE message_id IN ("+placeholders+") AND recipient_id IN (?,?)"
+        ).bind(...messageIds,auth.sub,otherMember?.user_id||auth.sub).all();
+        for(const item of deliveryRows.results||[])deliveryMap.set(item.message_id+":"+item.recipient_id,item.delivered_at);
+      }
       const messages=[];
-      for(const row of (rows.results||[]).reverse()){
+      for(const row of orderedRows){
         const attached=await env.DB.prepare("SELECT a.attachment_type,a.media_id,a.video_id,a.file_id,f.file_name,f.mime_type FROM gomogie_message_attachments a LEFT JOIN gomogie_message_files f ON f.id=a.file_id WHERE a.message_id=? ORDER BY a.position ASC").bind(row.id).all();
         const attachments=(attached.results||[]).map(item=>({type:item.attachment_type==="file"&&item.mime_type?.startsWith("video/")?"video":item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"&&!item.mime_type?.startsWith("video/")?"/v1/message-files/"+item.file_id+"?download=1":null}));
-        messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
+        const recipientId=row.sender_id===auth.sub?(otherMember?.user_id||""):auth.sub;
+        const deliveredAt=deliveryMap.get(row.id+":"+recipientId)||null;
+        const readAt=row.sender_id===auth.sub&&otherMember?.last_read_at&&otherMember.last_read_at>=row.created_at?otherMember.last_read_at:null;
+        messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt,readAt,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
       return json({items:messages});
     }
@@ -2159,12 +2185,8 @@ async function route(request, env) {
         "INSERT INTO messages (id,conversation_id,sender_id,content,media_id,status,created_at,edited_at) VALUES (?,?,?,?,NULL,'sent',?,NULL)"
       ).bind(id, conversationId, auth.sub, input.content.trim(), now).run();
       for(const item of verified)await env.DB.prepare("INSERT INTO gomogie_message_attachments (id,message_id,attachment_type,media_id,video_id,file_id,position,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(uuid(),id,item.type,item.type==="image"?item.id:null,item.type==="video"?item.id:null,item.type==="file"?item.id:null,item.position,now).run();
-      if(env.MESSAGE_ROOMS){
-        try{
-          const roomId=env.MESSAGE_ROOMS.idFromName(conversationId);
-          await env.MESSAGE_ROOMS.get(roomId).fetch("https://message-room/broadcast",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"message.created",conversationId,messageId:id,senderId:auth.sub,createdAt:now})});
-        }catch(error){console.error("Realtime message broadcast failed",conversationId,error);}
-      }
+      try{await broadcastConversationEvent(env,conversationId,{type:"message.created",messageId:id,senderId:auth.sub,createdAt:now})}
+      catch(error){console.error("Realtime message broadcast failed",conversationId,error)}
       const recipient=await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1").bind(conversationId,auth.sub).first();
       if(recipient){
         const isPendingRequest=requestRow?.status==="pending";
@@ -2174,6 +2196,31 @@ async function route(request, env) {
       }
       return json({ message: { id, conversationId, senderId: auth.sub, content: input.content.trim(), mediaId: null, status: "sent", createdAt: now } }, 201);
     }
+  }
+
+
+  const messageAcknowledgeMatch=path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/messages\\/acknowledge$/i);
+  if(messageAcknowledgeMatch&&method==="POST"){
+    const conversationId=messageAcknowledgeMatch[1];
+    const member=await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId,auth.sub).first();
+    if(!member)return json({error:"conversation_not_found"},404);
+    const input=await readJson(request);
+    const ids=Array.isArray(input?.messageIds)?[...new Set(input.messageIds.filter(value=>text(value,64)))].slice(0,100):[];
+    if(!ids.length)return json({acknowledged:0});
+    const placeholders=ids.map(()=>"?").join(",");
+    const pending=await env.DB.prepare(
+      "SELECT m.id FROM messages m LEFT JOIN gomogie_message_delivery_receipts r ON r.message_id=m.id AND r.recipient_id=? "+
+      "WHERE m.conversation_id=? AND m.sender_id<>? AND r.message_id IS NULL AND m.id IN ("+placeholders+")"
+    ).bind(auth.sub,conversationId,auth.sub,...ids).all();
+    const newIds=(pending.results||[]).map(row=>row.id);
+    if(!newIds.length)return json({acknowledged:0});
+    const deliveredAt=new Date().toISOString();
+    await env.DB.batch(newIds.map(messageId=>env.DB.prepare(
+      "INSERT OR IGNORE INTO gomogie_message_delivery_receipts (message_id,recipient_id,delivered_at) VALUES (?,?,?)"
+    ).bind(messageId,auth.sub,deliveredAt)));
+    try{await broadcastConversationEvent(env,conversationId,{type:"message.delivered",recipientId:auth.sub,deliveredAt})}
+    catch(error){console.error("Messenger delivery receipt broadcast failed",conversationId,error)}
+    return json({acknowledged:newIds.length,deliveredAt});
   }
 
   return json({ error: "not_found" }, 404);
@@ -2334,6 +2381,18 @@ function validPostMusic(input){
 function postMusicPayload(row){return row?{id:row.track_id,title:row.title,artist:row.artist,art:row.art_url,stream:row.stream_url,license:row.license,source:row.source,sourceUrl:row.source_url}:null}
 
 
+async function broadcastConversationEvent(env,conversationId,event){
+  if(!env.MESSAGE_ROOMS)return {delivered:0};
+  const roomId=env.MESSAGE_ROOMS.idFromName(conversationId);
+  const response=await env.MESSAGE_ROOMS.get(roomId).fetch("https://message-room/broadcast",{
+    method:"POST",
+    headers:{"content-type":"application/json"},
+    body:JSON.stringify({...event,conversationId})
+  });
+  if(!response.ok)throw new Error("Messenger realtime broadcast failed: "+response.status);
+  return response.json();
+}
+
 export class GomoGieMessageRoom {
   constructor(state, env) { this.state = state; this.env = env; }
   broadcast(payload, exceptSocket = null) {
@@ -2373,11 +2432,17 @@ export class GomoGieMessageRoom {
     }
     if (url.pathname === "/broadcast" && request.method === "POST") {
       const event = await request.json().catch(() => null);
-      if (!event || event.type !== "message.created" || !text(event.conversationId, 64) || !text(event.messageId, 64) || !text(event.senderId, 64)) {
-        return Response.json({ error: "invalid_event" }, { status: 400 });
+      const validBase=event&&text(event.conversationId,64);
+      const validCreated=event?.type==="message.created"&&text(event.messageId,64)&&text(event.senderId,64);
+      const validDelivered=event?.type==="message.delivered"&&text(event.recipientId,64)&&text(event.deliveredAt,40);
+      const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
+      if(!validBase||!(validCreated||validDelivered||validRead))return Response.json({error:"invalid_event"},{status:400});
+      const payload={type:event.type,conversationId:event.conversationId};
+      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt"]){
+        if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }
-      const delivered = this.broadcast({ type: event.type, conversationId: event.conversationId, messageId: event.messageId, senderId: event.senderId, createdAt: event.createdAt || new Date().toISOString() });
-      return Response.json({ delivered });
+      const delivered=this.broadcast(payload);
+      return Response.json({delivered});
     }
     return new Response("Not found", { status: 404 });
   }

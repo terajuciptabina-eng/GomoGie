@@ -2510,7 +2510,7 @@ async function openConversation(id,title){
    hydrateChatAudio(target);hydrateChatVideo(target);
    target.scrollTop=target.scrollHeight;
   };
-  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false;
+  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false,realtimePollTimer=null,realtimeGeneration=0,lastRealtimePong=0;
   const presenceStatus=document.getElementById("chatPresenceStatus"),presenceDot=panel.querySelector(".chat-status-dot");
   let peerOnline=false,peerTyping=false;
   const renderPresence=()=>{
@@ -2527,8 +2527,19 @@ async function openConversation(id,title){
    if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);
    realtimeTypingTimer=setTimeout(stopTyping,1800);
   };
+  const refreshThreadHistory=async()=>{
+   if(threadDisposed||threadRequestId!==window.gomogieMessageThreadRequestId)return;
+   try{const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId)renderHistory(data.items||[])}
+   catch(error){console.warn("Messenger history sync failed",error)}
+  };
+  const startRealtimeFallbackSync=()=>{
+   if(realtimeStopped||realtimePollTimer)return;
+   realtimePollTimer=setInterval(()=>{if(document.visibilityState!=="hidden")refreshThreadHistory()},5000);
+  };
+  const stopRealtimeFallbackSync=()=>{if(realtimePollTimer){clearInterval(realtimePollTimer);realtimePollTimer=null}};
   const closeRealtime=()=>{
-   realtimeStopped=true;if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);realtimeTypingActive=false;
+   realtimeStopped=true;realtimeGeneration++;
+   if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);stopRealtimeFallbackSync();realtimeTypingActive=false;
    if(realtimeSocket&&realtimeSocket.readyState<2){try{realtimeSocket.close(1000,"chat_closed")}catch{}}
    realtimeSocket=null;if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
   };
@@ -2539,41 +2550,54 @@ async function openConversation(id,title){
    realtimeTimer=setTimeout(()=>{realtimeTimer=null;connectRealtime()},delay);
   };
   const connectRealtime=async()=>{
-   if(realtimeStopped)return;
+   if(realtimeStopped||realtimeSocket?.readyState===WebSocket.CONNECTING||realtimeSocket?.readyState===WebSocket.OPEN)return;
+   const generation=++realtimeGeneration;
    try{
     const ticket=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/realtime-ticket",{method:"POST",body:JSON.stringify({})});
-    if(realtimeStopped)return;
+    if(realtimeStopped||generation!==realtimeGeneration)return;
     const socketUrl=new URL("/v1/realtime/conversations/"+encodeURIComponent(id),API_BASE);
     socketUrl.protocol=socketUrl.protocol==="https:"?"wss:":"ws:";
     socketUrl.searchParams.set("ticket",ticket.ticket);
     const socket=new WebSocket(socketUrl.toString());realtimeSocket=socket;
     socket.onopen=()=>{
-     realtimeRetry=0;renderPresence();
+     if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
+     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();
      if(realtimePing)clearInterval(realtimePing);
-     realtimePing=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"ping"}))},25000);
+     realtimePing=setInterval(()=>{
+      if(socket.readyState!==WebSocket.OPEN)return;
+      if(Date.now()-lastRealtimePong>55000){console.warn("Messenger realtime heartbeat timed out; reconnecting");try{socket.close(4000,"heartbeat_timeout")}catch{};return}
+      try{socket.send(JSON.stringify({type:"ping"}))}catch(error){console.warn("Messenger realtime heartbeat failed",error);try{socket.close()}catch{}}
+     },25000);
     };
     socket.onmessage=event=>{
      try{
       const message=JSON.parse(event.data);
+      if(message.type==="pong"){lastRealtimePong=Date.now();return}
       if(message.conversationId===id&&message.userId!==currentUser.id){
        if(message.type==="presence.online"){peerOnline=true;peerTyping=false;renderPresence()}
        else if(message.type==="presence.offline"){peerOnline=false;peerTyping=false;renderPresence()}
        else if(message.type==="typing.start"){peerTyping=true;renderPresence()}
        else if(message.type==="typing.stop"){peerTyping=false;renderPresence()}
       }
-      if(message.type==="message.created"&&message.conversationId===id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages").then(data=>{if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId)renderHistory(data.items||[])}).catch(error=>console.warn("Realtime message refresh failed",error));
+      if(message.type==="message.created"&&message.conversationId===id)refreshThreadHistory();
      }catch(error){console.warn("Invalid realtime message event",error)}
     };
-    socket.onerror=()=>{try{socket.close()}catch{}};
-    socket.onclose=()=>{
+    socket.onerror=event=>{console.warn("Messenger WebSocket transport error",event);try{socket.close()}catch{}};
+    socket.onclose=event=>{
+     if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
      realtimeTypingActive=false;peerOnline=false;peerTyping=false;renderPresence();
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
+     console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;
-     scheduleRealtimeReconnect();
+     startRealtimeFallbackSync();scheduleRealtimeReconnect();
     };
-   }catch(error){console.warn("Realtime connection unavailable; retrying",error);scheduleRealtimeReconnect()}
+   }catch(error){
+    if(generation!==realtimeGeneration||realtimeStopped)return;
+    console.warn("Messenger realtime ticket request failed; using fallback sync",error);
+    startRealtimeFallbackSync();scheduleRealtimeReconnect();
+   }
   };
   connectRealtime();
   const form=document.getElementById("messageSendForm"),input=form.elements.content,preview=document.getElementById("messageAttachmentPreview"),status=document.getElementById("chatUploadStatus");
@@ -2632,8 +2656,17 @@ async function openConversation(id,title){
   input.addEventListener("blur",stopTyping);
   form.onsubmit=async e=>{e.preventDefault();stopTyping();const content=input.value.trim();if(!content&&!selected.length)return;const button=form.querySelector(".chat-send-button");button.disabled=true;status.textContent="Sending…";
    try{const attachments=[];for(let index=0;index<selected.length;index++){const item=selected[index];status.textContent="Uploading "+(index+1)+"/"+selected.length;let asset;if(item.type==="image")asset=await uploadImage(item.file,"message");else asset=await uploadMessageFile(item.file);attachments.push({type:item.type==="video"?"file":item.type,id:asset.id,name:item.file.name})}
-    await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages",{method:"POST",body:JSON.stringify({content,attachments})});
-    input.value="";input.style.height="auto";selected.forEach(releaseSelectedPreview);selected=[];renderSelected();status.textContent="";const refreshed=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");renderHistory(refreshed.items||[])
+    const sent=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages",{method:"POST",body:JSON.stringify({content,attachments})});
+    if(sent?.message&&content){
+     const optimistic={...sent.message,sender:{username:currentUser.username,displayName:currentUser.displayName||currentUser.username,avatarUrl:currentUser.avatarUrl||""},attachments:[]};
+     const target=document.getElementById("messageHistory");
+     if(target&&!target.querySelector('[data-message-id="'+CSS.escape(optimistic.id)+'"]')){
+      const bubble=document.createElement("article");bubble.className="chat-bubble outgoing";bubble.dataset.messageId=optimistic.id;
+      bubble.innerHTML='<div class="chat-message-text">'+esc(optimistic.content)+'</div><footer>'+esc(optimistic.sender.displayName)+' · '+new Date(optimistic.createdAt).toLocaleString()+'</footer>';
+      target.querySelector(".chat-empty")?.remove();target.appendChild(bubble);target.scrollTop=target.scrollHeight;
+     }
+    }
+    input.value="";input.style.height="auto";selected.forEach(releaseSelectedPreview);selected=[];renderSelected();status.textContent="";await refreshThreadHistory();
     if(window.gomogieReelReturnPending){const returnIndex=Number(window.gomogieReelReturnIndex||0);window.gomogieReelReturnPending=false;delete window.gomogieReelReturnIndex;panel.hidden=true;document.querySelector(".connect-shell")?.classList.remove("chat-active");document.body.classList.remove("connect-chat-open");active="watch";render();requestAnimationFrame(()=>requestAnimationFrame(()=>{const slide=document.querySelectorAll(".watch-slide")[returnIndex];if(slide)slide.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true,view:window}))}));return}
    }catch(error){status.textContent="";showGomoToast(friendlyGomoError(error),"error")}finally{button.disabled=false}
   };

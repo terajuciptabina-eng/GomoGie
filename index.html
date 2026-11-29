@@ -1471,16 +1471,10 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  .music-page .music-sort-row select{max-width:138px}
 }
 
-/* Connect Messages: the conversation list stays inside its own card.
-   The page and the Connect header/tabs remain outside this scroll region. */
+/* Connect message list: keep the conversation list independently scrollable */
 #connectContent.connect-messages-scroll{
- box-sizing:border-box;
- width:100%;
- max-width:100%;
  max-height:min(60dvh,620px);
  min-height:220px;
- margin-top:12px;
- padding:4px 14px;
  overflow-x:hidden;
  overflow-y:auto;
  overscroll-behavior-y:contain;
@@ -1488,22 +1482,12 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  touch-action:pan-y;
  scrollbar-width:thin;
  scrollbar-color:#c7d9d8 transparent;
- background:#fff;
- border:1px solid var(--line);
- border-radius:18px;
+ padding-right:4px;
 }
 #connectContent.connect-messages-scroll::-webkit-scrollbar{width:5px}
 #connectContent.connect-messages-scroll::-webkit-scrollbar-thumb{background:#c7d9d8;border-radius:999px}
-#connectContent.connect-messages-scroll .connect-person:last-child{border-bottom:0}
 @media(max-width:700px){
- #connectContent.connect-messages-scroll{
-  width:100%;
-  max-height:58dvh;
-  min-height:200px;
-  margin-top:10px;
-  padding:3px 12px;
-  border-radius:18px;
- }
+ #connectContent.connect-messages-scroll{max-height:58dvh;min-height:200px}
 }
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">

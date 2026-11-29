@@ -2199,7 +2199,7 @@ async function route(request, env) {
   }
 
 
-  const messageAcknowledgeMatch=path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/messages\\/acknowledge$/i);
+  const messageAcknowledgeMatch=path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages\/acknowledge$/i);
   if(messageAcknowledgeMatch&&method==="POST"){
     const conversationId=messageAcknowledgeMatch[1];
     const member=await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId,auth.sub).first();

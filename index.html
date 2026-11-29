@@ -3651,7 +3651,18 @@ document.querySelectorAll("[data-select-post-privacy]").forEach(b=>b.onclick=asy
 });document.querySelectorAll("[data-quote]").forEach(b=>b.onclick=async()=>{
  const id=b.dataset.quote,post=posts.find(p=>p.id===id),author=account(post?.authorId);
  if(!post)return;if(!currentUser){openAuth();return}
- const commentary=await showGomoDialog({title:"Quote repost",message:"Add your thoughts to this post before sharing it.",input:true,placeholder:"Write your thoughts…",confirmText:"Quote",cancelText:"Cancel"});
+ const commentary=await new Promise(resolve=>{
+  const layer=document.createElement("div");layer.className="gm-dialog-layer";
+  layer.innerHTML='<section class="gm-dialog" role="dialog" aria-modal="true" aria-label="Quote repost"><div class="gm-dialog-head">Quote repost</div><div class="gm-dialog-body"><p>Add your thoughts to this post before sharing it.</p><textarea id="quoteMentionInput" maxlength="2400" placeholder="Write your thoughts…"></textarea><div class="mention-suggestions" id="quoteMentionSuggestions" hidden></div></div><div class="gm-dialog-actions"><button type="button" class="gm-dialog-cancel" data-quote-cancel>Cancel</button><button type="button" class="gm-dialog-primary" data-quote-confirm>Quote</button></div></section>';
+  document.body.appendChild(layer);
+  const field=layer.querySelector("#quoteMentionInput"),suggestions=layer.querySelector("#quoteMentionSuggestions");
+  const finish=value=>{layer.remove();resolve(value)};
+  bindMentionAutocomplete(field,suggestions);
+  layer.querySelector("[data-quote-confirm]").onclick=()=>finish(field.value.trim());
+  layer.querySelector("[data-quote-cancel]").onclick=()=>finish(null);
+  layer.addEventListener("click",event=>{if(event.target===layer)finish(null)});
+  field.focus();
+ });
  if(commentary===null)return;
  const quotedText=String(post.text||"").slice(0,2400);
  const content="[[quote:"+id+"]]"+String.fromCharCode(10)+(commentary.trim()?commentary.trim()+String.fromCharCode(10,10):"")+"Quoted from @"+(author?.handle||"member")+": "+quotedText;

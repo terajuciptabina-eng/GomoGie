@@ -2664,23 +2664,40 @@ async function openConversation(id,title){
   };
   const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   let activeCall=null,callRingTimer=null,callRingtoneTimer=null,callAudioContext=null,callSystemNotification=null;
-  const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;if(!callAudioContext)callAudioContext=new AudioContextClass();if(callAudioContext.state==="suspended")void callAudioContext.resume()}catch(error){console.warn("Unable to prepare call ringtone audio",error)}};
-  document.addEventListener("pointerdown",primeCallAudio,{once:true,capture:true});
+  const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!callAudioContext)callAudioContext=new AudioContextClass();return callAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
+  const resumeCallAudio=async()=>{
+   const context=primeCallAudio();if(!context)return false;
+   try{if(context.state==="suspended")await context.resume();return context.state==="running"}catch(error){console.warn("Call audio resume was blocked",error);return false}
+  };
+  document.addEventListener("pointerdown",()=>{void resumeCallAudio()},{capture:true});
   const stopCallRingtone=()=>{if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}};
-  const playCallRingtonePattern=()=>{
+  const playCallTonePattern=(kind)=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
    const start=callAudioContext.currentTime;
-   [[660,0],[880,.24],[660,.48]].forEach(([frequency,offset])=>{
+   const notes=kind==="waiting"?[[440,0],[480,0]]:[[660,0],[880,.24],[660,.48]];
+   notes.forEach(([frequency,offset])=>{
     const oscillator=callAudioContext.createOscillator(),gain=callAudioContext.createGain(),at=start+offset;
     oscillator.type="sine";oscillator.frequency.setValueAtTime(frequency,at);
-    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.12,at+.025);gain.gain.exponentialRampToValueAtTime(.0001,at+.17);
-    oscillator.connect(gain);gain.connect(callAudioContext.destination);oscillator.start(at);oscillator.stop(at+.19);
+    const duration=kind==="waiting"?.72:.17,peak=kind==="waiting"?.075:.12;
+    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(peak,at+.025);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    oscillator.connect(gain);gain.connect(callAudioContext.destination);oscillator.start(at);oscillator.stop(at+duration+.02);
    });
   };
-  const startCallRingtone=()=>{
-   stopCallRingtone();primeCallAudio();playCallRingtonePattern();
-   callRingtoneTimer=setInterval(playCallRingtonePattern,1800);
+  const startCallTone=async(kind)=>{
+   stopCallRingtone();
+   const play=async()=>{if(await resumeCallAudio())playCallTonePattern(kind)};
+   await play();
+   callRingtoneTimer=setInterval(()=>{void play()},kind==="waiting"?4000:1800);
   };
+  const startCallRingtone=()=>startCallTone("incoming");
+  const startCallWaitingTone=()=>startCallTone("waiting");
+  const resumeActiveCallTone=()=>{
+   if(document.visibilityState!=="visible"||!activeCall||!callRingTimer)return;
+   if(activeCall.role==="caller")void startCallWaitingTone();
+   else if(activeCall.role==="callee"&&!activeCall.peer?.connectionState?.includes("connected"))void startCallRingtone();
+  };
+  document.addEventListener("visibilitychange",resumeActiveCallTone);
+  window.addEventListener("focus",resumeActiveCallTone);
   const recordCallEvent=async(call,event)=>{try{const result=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-event",{method:"POST",body:JSON.stringify({callId:call.callId,event})});if(result.updated)await refreshThreadHistory();return result}catch(error){console.warn("Messenger call history update failed",event,error);return null}};
   const clearCallInvitation=callId=>{
    if(!callId)return;
@@ -2746,7 +2763,7 @@ async function openConversation(id,title){
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
     try{await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"POST",body:JSON.stringify({callId:call.callId,mediaType,sdp:peer.localDescription.sdp})})}catch(error){console.warn("Call push invitation could not be stored",error)}
     sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});
-    showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;
+    showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;void startCallWaitingTone();
     callRingTimer=setTimeout(()=>{if(activeCall===call){sendRealtimeEvent("call.end",{callId:call.callId});void recordCallEvent(call,"missed");stopVoiceCall(false);showGomoToast("No answer. Call ended.","info")}},35000);
    }catch(error){stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(mediaType==="video"?"Camera and microphone permission are required.":"Microphone permission is required to make a call."):"Unable to start call. Please try again.","error")}
    finally{if(!activeCall){callButton.disabled=false;videoCallButton.disabled=false}}
@@ -2806,7 +2823,7 @@ async function openConversation(id,title){
    }
    if(!activeCall||activeCall.callId!==message.callId)return;
    if(message.type==="call.answer"&&activeCall.role==="caller"&&activeCall.peer){
-    try{await activeCall.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));await addPendingCallCandidates(activeCall)}catch(error){console.warn("Call answer rejected",error);stopVoiceCall(false)}
+    try{await activeCall.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));stopCallRingtone();await addPendingCallCandidates(activeCall)}catch(error){console.warn("Call answer rejected",error);stopVoiceCall(false)}
    }else if(message.type==="call.ice"&&message.candidate){
     if(activeCall.peer?.remoteDescription){try{await activeCall.peer.addIceCandidate(new RTCIceCandidate(message.candidate))}catch(error){console.warn("Call ICE candidate rejected",error)}}
     else activeCall.remoteCandidates.push(message.candidate);

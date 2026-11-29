@@ -778,6 +778,8 @@ async function route(request, env) {
           actorId: auth.sub,
           mediaType,
           preview: "",
+          ttl: 35,
+          urgency: "high",
           url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
         });
       }));
@@ -2422,7 +2424,7 @@ async function sendWebPush(subscription,payload,env){
  const body=new Uint8Array(16+4+1+serverPublic.length+encrypted.length),view=new DataView(body.buffer);
  body.set(salt,0);view.setUint32(16,4096);body[20]=serverPublic.length;body.set(serverPublic,21);body.set(encrypted,21+serverPublic.length);
  const response=await fetch(subscription.endpoint,{method:"POST",headers:{
-  "TTL":"86400","Urgency":"normal","Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",
+  "TTL":String(Number.isInteger(payload.ttl)?Math.max(0,Math.min(payload.ttl,86400)):86400),"Urgency":["very-low","low","normal","high"].includes(payload.urgency)?payload.urgency:"normal","Content-Encoding":"aes128gcm","Content-Type":"application/octet-stream",
   "Authorization":"vapid t="+signingInput+"."+pushB64(signature)+", k="+env.VAPID_PUBLIC_KEY
  },body});
  if(response.status===404||response.status===410)return "expired";
@@ -2459,7 +2461,7 @@ async function notifyPushDevices(env,userId,notification){
   call_ended:{title:"Call ended",body:name+" ended the call."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
- for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",actions:notification.type==="call"?[{action:"answer",title:"Answer"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
+ for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",ttl:notification.ttl,urgency:notification.urgency,actions:notification.type==="call"?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
 }
 
 function validPostMusic(input){

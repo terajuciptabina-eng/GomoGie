@@ -57,7 +57,8 @@ self.addEventListener("fetch",event=>{
 self.addEventListener("push",event=>{
  let data={title:"GomoGie",body:"You have a new notification.",url:"./"};
  try{if(event.data)data={...data,...event.data.json()}}catch{}
- event.waitUntil(self.registration.showNotification(data.title||"GomoGie",{body:data.body||"You have a new notification.",icon:"./assets/brand/icon-192.png",badge:"./assets/brand/icon-192.png",data:{url:data.url||"./"},tag:data.tag||"gomogie-notification",actions:Array.isArray(data.actions)?data.actions.slice(0,2):[]}));
+ const isCall=String(data.tag||"").startsWith("call-")||String(data.title||"").startsWith("Incoming ");
+ event.waitUntil(self.registration.showNotification(data.title||"GomoGie",{body:data.body||"You have a new notification.",icon:"./assets/brand/icon-192.png",badge:"./assets/brand/icon-192.png",data:{url:data.url||"./"},tag:data.tag||"gomogie-notification",silent:false,requireInteraction:isCall,renotify:isCall,vibrate:isCall?[250,120,250,120,500]:[],actions:Array.isArray(data.actions)?data.actions.slice(0,2):[]}));
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();

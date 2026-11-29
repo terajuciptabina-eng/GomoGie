@@ -234,6 +234,8 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   assert.ok(worker.includes('["audio", "video"].includes(payload.mediaType)'));
   assert.ok(frontend.includes('id="chatVideoCall"'));
   assert.ok(frontend.includes("startCallRingtone"));
+  assert.ok(frontend.includes("startCallWaitingTone"));
+  assert.ok(frontend.includes("resumeCallAudio"));
   assert.ok(frontend.includes('video:mediaType==="video"'));
   assert.ok(frontend.includes("call-invitation"));
   assert.ok(frontend.includes("restorePendingCallInvitation"));
@@ -248,6 +250,11 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   assert.ok(frontend.includes("recordCallEvent"));
   assert.ok(frontend.includes("gomogiePendingCallAction"));
   assert.ok(serviceWorker.includes('actions:Array.isArray(data.actions)'));
+  assert.ok(serviceWorker.includes("requireInteraction:isCall"));
   assert.ok(serviceWorker.includes('event.action==="decline"'));
+  assert.ok(worker.includes('"Urgency":'));
+  assert.ok(worker.includes('ttl: 35'));
+  assert.ok(worker.includes('urgency: "high"'));
+  assert.ok(worker.includes('title:"Accept"'));
   assert.ok(callHistoryMigration.includes("CREATE TABLE IF NOT EXISTS gomogie_call_events"));
 });

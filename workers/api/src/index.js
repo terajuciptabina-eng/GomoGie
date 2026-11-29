@@ -527,6 +527,25 @@ async function route(request, env) {
   const path = url.pathname;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
   if (oauthResponse) return oauthResponse;
+  const realtimeSocketMatch = path.match(/^\\/v1\\/realtime\\/conversations\\/([0-9a-f-]+)$/i);
+  if (realtimeSocketMatch && method === "GET") {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_upgrade_required" }, 426);
+    if (!corsHeaders(request, env)["access-control-allow-origin"]) return json({ error: "origin_not_allowed" }, 403);
+    const ticket = url.searchParams.get("ticket") || "";
+    if (!text(ticket, 160)) return json({ error: "realtime_ticket_invalid" }, 401);
+    const ticketHash = await oauthSha256(ticket);
+    const ticketRow = await env.DB.prepare(
+      "DELETE FROM gomogie_realtime_tickets WHERE token_hash=? AND conversation_id=? AND expires_at>? RETURNING user_id"
+    ).bind(ticketHash, realtimeSocketMatch[1], new Date().toISOString()).first();
+    if (!ticketRow) return json({ error: "realtime_ticket_expired_or_used" }, 401);
+    const membership = await env.DB.prepare(
+      "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
+    ).bind(realtimeSocketMatch[1], ticketRow.user_id).first();
+    if (!membership) return json({ error: "conversation_not_found" }, 404);
+    if (!env.MESSAGE_ROOMS) return json({ error: "realtime_unavailable" }, 503);
+    const roomId = env.MESSAGE_ROOMS.idFromName(realtimeSocketMatch[1]);
+    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request("https://message-room/ws", request));
+  }
 
   if (path === "/v1/health" && method === "GET") {
     let database = "unavailable";
@@ -725,6 +744,21 @@ async function route(request, env) {
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
+  const realtimeTicketMatch = path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/realtime-ticket$/i);
+  if (realtimeTicketMatch && method === "POST" && auth) {
+    const conversationId = realtimeTicketMatch[1];
+    const membership = await env.DB.prepare(
+      "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
+    ).bind(conversationId, auth.sub).first();
+    if (!membership) return json({ error: "conversation_not_found" }, 404);
+    const ticket = oauthRandom(32);
+    const expiresAt = new Date(Date.now() + 60000).toISOString();
+    await env.DB.batch([
+      env.DB.prepare("DELETE FROM gomogie_realtime_tickets WHERE expires_at<=? OR user_id=?").bind(new Date().toISOString(), auth.sub),
+      env.DB.prepare("INSERT INTO gomogie_realtime_tickets (token_hash,user_id,conversation_id,expires_at,created_at) VALUES (?,?,?,?,?)").bind(await oauthSha256(ticket), auth.sub, conversationId, expiresAt, new Date().toISOString())
+    ]);
+    return json({ ticket, expiresAt, expiresIn: 60 }, 201);
+  }
 
   if (path === "/v1/music/playlists" && auth && method === "GET") {
     const row = await env.DB.prepare("SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
@@ -2111,6 +2145,12 @@ async function route(request, env) {
         "INSERT INTO messages (id,conversation_id,sender_id,content,media_id,status,created_at,edited_at) VALUES (?,?,?,?,NULL,'sent',?,NULL)"
       ).bind(id, conversationId, auth.sub, input.content.trim(), now).run();
       for(const item of verified)await env.DB.prepare("INSERT INTO gomogie_message_attachments (id,message_id,attachment_type,media_id,video_id,file_id,position,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(uuid(),id,item.type,item.type==="image"?item.id:null,item.type==="video"?item.id:null,item.type==="file"?item.id:null,item.position,now).run();
+      if(env.MESSAGE_ROOMS){
+        try{
+          const roomId=env.MESSAGE_ROOMS.idFromName(conversationId);
+          await env.MESSAGE_ROOMS.get(roomId).fetch("https://message-room/broadcast",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"message.created",conversationId,messageId:id,senderId:auth.sub,createdAt:now})});
+        }catch(error){console.error("Realtime message broadcast failed",conversationId,error);}
+      }
       const recipient=await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1").bind(conversationId,auth.sub).first();
       if(recipient){
         const isPendingRequest=requestRow?.status==="pending";
@@ -2278,6 +2318,46 @@ function validPostMusic(input){
  return {id:String(input.id||"").slice(0,180),title,artist,art:safeAsset(input.art),stream:url.href,license,source:String(input.source||"").slice(0,80),sourceUrl:safeAsset(input.sourceUrl)};
 }
 function postMusicPayload(row){return row?{id:row.track_id,title:row.title,artist:row.artist,art:row.art_url,stream:row.stream_url,license:row.license,source:row.source,sourceUrl:row.source_url}:null}
+
+
+export class GomoGieMessageRoom {
+  constructor(state, env) { this.state = state; this.env = env; }
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/ws" && request.method === "GET") {
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket upgrade required", { status: 426 });
+      const pair = new WebSocketPair();
+      const client = pair[0], server = pair[1];
+      this.state.acceptWebSocket(server);
+      server.send(JSON.stringify({ type: "realtime.ready", at: new Date().toISOString() }));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (url.pathname === "/broadcast" && request.method === "POST") {
+      const event = await request.json().catch(() => null);
+      if (!event || event.type !== "message.created" || !text(event.conversationId, 64) || !text(event.messageId, 64) || !text(event.senderId, 64)) {
+        return Response.json({ error: "invalid_event" }, { status: 400 });
+      }
+      const payload = JSON.stringify({ type: event.type, conversationId: event.conversationId, messageId: event.messageId, senderId: event.senderId, createdAt: event.createdAt || new Date().toISOString() });
+      let delivered = 0;
+      for (const socket of this.state.getWebSockets()) {
+        try { socket.send(payload); delivered++; }
+        catch { try { socket.close(1011, "delivery_failed"); } catch {} }
+      }
+      return Response.json({ delivered });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+  webSocketMessage(socket, message) {
+    if (typeof message !== "string" || message.length > 128) { try { socket.close(1008, "unsupported_message"); } catch {} return; }
+    try {
+      const payload = JSON.parse(message);
+      if (payload?.type === "ping") socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
+      else socket.close(1008, "client_messages_not_supported");
+    } catch { try { socket.close(1008, "invalid_message"); } catch {} }
+  }
+  webSocketClose() {}
+  webSocketError(socket) { try { socket.close(1011, "socket_error"); } catch {} }
+}
 
 export default {
   async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}})()); },

@@ -2163,10 +2163,10 @@ async function route(request, env) {
       const deliveryMap=new Map(),reactionMap=new Map();
       if(messageIds.length){
         const [deliveryRows,reactionRows]=await Promise.all([
-          env.DB.prepare("SELECT message_id,delivered_at FROM gomogie_message_delivery_receipts WHERE message_id IN ("+placeholders+") AND recipient_id=?").bind(...messageIds,otherMember?.user_id||"").all(),
+          env.DB.prepare("SELECT message_id,recipient_id,delivered_at FROM gomogie_message_delivery_receipts WHERE message_id IN ("+placeholders+") AND recipient_id IN (?,?)").bind(...messageIds,auth.sub,otherMember?.user_id||auth.sub).all(),
           env.DB.prepare("SELECT message_id,reaction,COUNT(*) AS count,MAX(CASE WHEN user_id=? THEN 1 ELSE 0 END) AS mine FROM gomogie_message_reactions WHERE message_id IN ("+placeholders+") GROUP BY message_id,reaction").bind(auth.sub,...messageIds).all()
         ]);
-        for(const item of deliveryRows.results||[])deliveryMap.set(item.message_id,item.delivered_at);
+        for(const item of deliveryRows.results||[])deliveryMap.set(item.message_id+":"+item.recipient_id,item.delivered_at);
         for(const item of reactionRows.results||[]){if(!reactionMap.has(item.message_id))reactionMap.set(item.message_id,[]);reactionMap.get(item.message_id).push({reaction:item.reaction,count:Number(item.count||0),mine:Boolean(item.mine)});}
       }
       const messages=[];
@@ -2177,7 +2177,7 @@ async function route(request, env) {
           attachments=(attached.results||[]).map(item=>({type:item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"?"/v1/message-files/"+item.file_id+"?download=1":null}));
         }
         const readAt=row.sender_id===auth.sub&&otherMember?.last_read_at&&otherMember.last_read_at>=row.created_at?otherMember.last_read_at:null;
-        messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.deleted_at?"":row.content,deleted:Boolean(row.deleted_at),mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt:row.sender_id===auth.sub?(deliveryMap.get(row.id)||null):null,readAt,replyTo:row.reply_to_message_id?{id:row.reply_to_message_id,content:row.reply_deleted_at?"":(row.reply_content||""),deleted:Boolean(row.reply_deleted_at)}:null,reactions:reactionMap.get(row.id)||[],sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
+        messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.deleted_at?"":row.content,deleted:Boolean(row.deleted_at),mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt:deliveryMap.get(row.id+":"+(row.sender_id===auth.sub?(otherMember?.user_id||""):auth.sub))||null,readAt,replyTo:row.reply_to_message_id?{id:row.reply_to_message_id,content:row.reply_deleted_at?"":(row.reply_content||""),deleted:Boolean(row.reply_deleted_at)}:null,reactions:reactionMap.get(row.id)||[],sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
       return json({items:messages});
     }
@@ -2221,6 +2221,27 @@ async function route(request, env) {
       }
       return json({ message: { id, conversationId, senderId: auth.sub, content: input.content.trim(), mediaId: null, status: "sent", createdAt: now } }, 201);
     }
+  }
+
+  const messageAcknowledgeMatch=path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages\/acknowledge$/i);
+  if(messageAcknowledgeMatch&&method==="POST"){
+    const conversationId=messageAcknowledgeMatch[1];
+    const member=await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId,auth.sub).first();
+    if(!member)return json({error:"conversation_not_found"},404);
+    const input=await readJson(request),ids=Array.isArray(input?.messageIds)?[...new Set(input.messageIds.filter(value=>text(value,64))].slice(0,100):[];
+    if(!ids.length)return json({acknowledged:0});
+    const placeholders=ids.map(()=>"?").join(",");
+    const pending=await env.DB.prepare(
+      "SELECT m.id FROM messages m LEFT JOIN gomogie_message_deletions d ON d.message_id=m.id "+
+      "LEFT JOIN gomogie_message_delivery_receipts r ON r.message_id=m.id AND r.recipient_id=? "+
+      "WHERE m.conversation_id=? AND m.sender_id<>? AND d.message_id IS NULL AND r.message_id IS NULL AND m.id IN ("+placeholders+")"
+    ).bind(auth.sub,conversationId,auth.sub,...ids).all();
+    const newIds=(pending.results||[]).map(row=>row.id);
+    if(!newIds.length)return json({acknowledged:0});
+    const now=new Date().toISOString();
+    await env.DB.batch(newIds.map(messageId=>env.DB.prepare("INSERT OR IGNORE INTO gomogie_message_delivery_receipts (message_id,recipient_id,delivered_at) VALUES (?,?,?)").bind(messageId,auth.sub,now)));
+    await broadcastConversationEvent(env,conversationId,{type:"message.delivered",recipientId:auth.sub,deliveredAt:now});
+    return json({acknowledged:newIds.length,deliveredAt:now});
   }
 
   const messageActionMatch=path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages\/([0-9a-f-]+)(?:\/(delivered|reactions))?$/i);

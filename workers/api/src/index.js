@@ -747,6 +747,51 @@ async function route(request, env) {
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
+  const callInvitationMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/call-invitation$/i);
+  if (callInvitationMatch && auth) {
+    const conversationId = callInvitationMatch[1];
+    const membership = await env.DB.prepare(
+      "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
+    ).bind(conversationId, auth.sub).first();
+    if (!membership) return json({ error: "conversation_not_found" }, 404);
+    if (method === "POST") {
+      const input = await readJson(request);
+      const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId);
+      const mediaType = input?.mediaType === "video" ? "video" : input?.mediaType === "audio" ? "audio" : "";
+      const sdp = typeof input?.sdp === "string" ? input.sdp : "";
+      if (!callId || !mediaType || sdp.length > 12000 || !sdp.includes("v=0")) return json({ error: "invalid_call_invitation" }, 400);
+      const createdAt = new Date().toISOString();
+      const expiresAt = new Date(Date.now() + 35000).toISOString();
+      await env.DB.batch([
+        env.DB.prepare("DELETE FROM gomogie_call_invitations WHERE expires_at<=?").bind(createdAt),
+        env.DB.prepare("INSERT OR REPLACE INTO gomogie_call_invitations (call_id,conversation_id,caller_id,media_type,offer_sdp,created_at,expires_at) VALUES (?,?,?,?,?,?,?)").bind(input.callId, conversationId, auth.sub, mediaType, sdp, createdAt, expiresAt)
+      ]);
+      const recipients = await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(conversationId, auth.sub).all();
+      await Promise.all((recipients.results || []).map(row => notifyPushDevices(env, row.user_id, {
+        id: "call-" + input.callId,
+        type: "call",
+        actorId: auth.sub,
+        mediaType,
+        preview: "",
+        url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
+      })));
+      return json({ created: true, expiresAt });
+    }
+    if (method === "GET") {
+      const now = new Date().toISOString();
+      const invitation = await env.DB.prepare(
+        "SELECT call_id AS callId,caller_id AS callerId,media_type AS mediaType,offer_sdp AS sdp,expires_at AS expiresAt FROM gomogie_call_invitations WHERE conversation_id=? AND caller_id<>? AND expires_at>? ORDER BY created_at DESC LIMIT 1"
+      ).bind(conversationId, auth.sub, now).first();
+      return json({ invitation: invitation || null });
+    }
+    if (method === "DELETE") {
+      const input = await readJson(request);
+      const callId = typeof input?.callId === "string" ? input.callId : "";
+      if (!callId) return json({ error: "call_id_required" }, 400);
+      await env.DB.prepare("DELETE FROM gomogie_call_invitations WHERE conversation_id=? AND call_id=?").bind(conversationId, callId).run();
+      return json({ deleted: true });
+    }
+  }
   const realtimeTicketMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/realtime-ticket$/i);
   if (realtimeTicketMatch && method === "POST" && auth) {
     const conversationId = realtimeTicketMatch[1];
@@ -2355,7 +2400,8 @@ async function notifyPushDevices(env,userId,notification){
   new_post:{title:"New post from "+name,body:preview||"Your followed account shared a new post."},
   message:{title:"New message from "+name,body:preview||"You received a new message."},
   message_request:{title:"Message request from "+name,body:preview||"You received a message request."},
-  message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."}
+  message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."},
+  call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
  for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie"},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
@@ -2465,13 +2511,13 @@ export class GomoGieMessageRoom {
       if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
       const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);
       const validSdp = value => typeof value === "string" && value.length <= 12000 && value.includes("v=0");
-      const validOffer = payload?.type === "call.offer" && callId && payload.mediaType === "audio" && validSdp(payload.sdp);
+      const validOffer = payload?.type === "call.offer" && callId && ["audio", "video"].includes(payload.mediaType) && validSdp(payload.sdp);
       const validAnswer = payload?.type === "call.answer" && callId && validSdp(payload.sdp);
       const validCandidate = payload?.type === "call.ice" && callId && payload.candidate && typeof payload.candidate.candidate === "string" && payload.candidate.candidate.length <= 4000;
       const validEnd = ["call.end", "call.reject", "call.busy"].includes(payload?.type) && callId;
       if (!(validOffer || validAnswer || validCandidate || validEnd)) { socket.close(1008, "invalid_call_signal"); return; }
       const event = { type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, callId: payload.callId };
-      if (validOffer) { event.mediaType = "audio"; event.sdp = payload.sdp; }
+      if (validOffer) { event.mediaType = payload.mediaType; event.sdp = payload.sdp; }
       if (validAnswer) event.sdp = payload.sdp;
       if (validCandidate) {
         event.candidate = {

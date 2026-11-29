@@ -2447,14 +2447,41 @@ export class GomoGieMessageRoom {
     return new Response("Not found", { status: 404 });
   }
   webSocketMessage(socket, message) {
-    if (typeof message !== "string" || message.length > 128) { try { socket.close(1008, "unsupported_message"); } catch {} return; }
+    if (typeof message !== "string") { try { socket.close(1008, "unsupported_message"); } catch {} return; }
+    if (message.length > 20000) { try { socket.close(1009, "message_too_large"); } catch {} return; }
     try {
       const payload = JSON.parse(message);
       const attachment = socket.deserializeAttachment();
-      if (payload?.type === "ping") socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
-      else if ((payload?.type === "typing.start" || payload?.type === "typing.stop") && attachment?.userId && attachment?.conversationId) {
+      if (payload?.type === "ping") {
+        socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
+        return;
+      }
+      if (payload?.type === "typing.start" || payload?.type === "typing.stop") {
+        if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "client_messages_not_supported"); return; }
         this.broadcast({ type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() }, socket);
-      } else socket.close(1008, "client_messages_not_supported");
+        return;
+      }
+      if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
+      if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
+      const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);
+      const validSdp = value => typeof value === "string" && value.length <= 12000 && value.includes("v=0");
+      const validOffer = payload?.type === "call.offer" && callId && payload.mediaType === "audio" && validSdp(payload.sdp);
+      const validAnswer = payload?.type === "call.answer" && callId && validSdp(payload.sdp);
+      const validCandidate = payload?.type === "call.ice" && callId && payload.candidate && typeof payload.candidate.candidate === "string" && payload.candidate.candidate.length <= 4000;
+      const validEnd = ["call.end", "call.reject", "call.busy"].includes(payload?.type) && callId;
+      if (!(validOffer || validAnswer || validCandidate || validEnd)) { socket.close(1008, "invalid_call_signal"); return; }
+      const event = { type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, callId: payload.callId };
+      if (validOffer) { event.mediaType = "audio"; event.sdp = payload.sdp; }
+      if (validAnswer) event.sdp = payload.sdp;
+      if (validCandidate) {
+        event.candidate = {
+          candidate: payload.candidate.candidate,
+          sdpMid: typeof payload.candidate.sdpMid === "string" ? payload.candidate.sdpMid.slice(0, 256) : null,
+          sdpMLineIndex: Number.isInteger(payload.candidate.sdpMLineIndex) ? payload.candidate.sdpMLineIndex : null,
+          usernameFragment: typeof payload.candidate.usernameFragment === "string" ? payload.candidate.usernameFragment.slice(0, 256) : null
+        };
+      }
+      this.broadcast(event, socket);
     } catch { try { socket.close(1008, "invalid_message"); } catch {} }
   }
   webSocketClose(socket) {

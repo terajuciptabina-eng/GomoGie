@@ -1564,6 +1564,41 @@ async function route(request, env) {
     return json({ scope:followingFeedRequest?"following":"public",items,incremental,syncCursor,removedIds });
   }
 
+  const postReadMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)$/i);
+  if (postReadMatch && method === "GET") {
+    const post = await env.DB.prepare(
+      "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,u.status AS user_status,pr.display_name,pr.avatar_url,pr.cover_url " +
+      "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
+      "WHERE p.id=? AND p.status='published'"
+    ).bind(postReadMatch[1]).first();
+    if (!post || post.user_status !== "active") return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
+    let canView = post.user_id === auth.sub || post.visibility === "public";
+    if (!canView && post.visibility === "followers") {
+      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first();
+      canView = !!relation;
+    }
+    if (!canView && post.visibility === "friends") {
+      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(auth.sub,post.user_id,post.user_id,auth.sub).first();
+      canView = !!relation;
+    }
+    if (!canView) return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
+    const attachments = await env.DB.prepare(
+      "SELECT media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id=? ORDER BY position ASC"
+    ).bind(post.id).all();
+    const mediaItems = (attachments.results || []).map(item => ({
+      type:item.media_type,
+      id:item.media_type === "image" ? item.media_id : item.video_id,
+      url:item.media_type === "image" ? mediaUrl(item.media_id) : videoUrl(item.video_id),
+      position:item.position
+    }));
+    return json({post:{
+      id:post.id,userId:post.user_id,content:post.content,visibility:post.visibility,status:"published",
+      mediaType:mediaItems[0]?.type || "text",mediaUrl:mediaItems[0]?.url || "",mediaItems,
+      commentsEnabled:Boolean(post.comments_enabled),createdAt:post.created_at,
+      author:{id:post.user_id,username:post.username,displayName:post.display_name || post.username,avatarUrl:post.avatar_url || "",coverUrl:post.cover_url || ""}
+    }});
+  }
+
   const savedPostMatch = path.match(/^\/v1\/saved\/([0-9a-f-]+)$/i);
   if(path==="/v1/saved"&&method==="GET"){
     const rows=await env.DB.prepare(

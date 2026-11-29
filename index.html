@@ -2925,7 +2925,7 @@ document.querySelectorAll("[data-select-post-privacy]").forEach(b=>b.onclick=asy
   const layer=document.createElement("div");layer.className="profile-photo-viewer";layer.setAttribute("role","dialog");layer.setAttribute("aria-modal","true");layer.setAttribute("aria-label","Profile photo viewer");
   const image=document.createElement("img");image.src=source;image.alt=profilePhoto.alt||"Profile photo";image.draggable=false;
   const closeButton=document.createElement("button");closeButton.type="button";closeButton.className="profile-photo-viewer-close";closeButton.setAttribute("aria-label","Close photo");closeButton.textContent="×";
-  const caption=document.createElement("div");caption.className="profile-photo-viewer-caption";caption.textContent=a.displayName||a.handle||"Profile photo";
+  const caption=document.createElement("div");caption.className="profile-photo-viewer-caption";const photoAccount=accounts.find(account=>account.id===selectedProfileId)||(currentUser&&accounts.find(account=>account.id===currentUser.id));caption.textContent=photoAccount?.displayName||photoAccount?.handle||"Profile photo";
   layer.append(image,closeButton,caption);document.body.appendChild(layer);
   const previousOverflow=document.body.style.overflow;document.body.style.overflow="hidden";
   let closed=false;

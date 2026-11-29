@@ -1510,6 +1510,25 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 @media(max-width:700px){
  #connectContent.connect-messages-scroll{max-height:58dvh;min-height:200px}
 }
+
+/* Discover layout source fix: one fixed shell and one independently scrollable list. */
+@media(max-width:700px){
+ .layout:has(.discover-page){display:block;overflow:hidden}
+ .layout:has(.discover-page) .main,.layout:has(.discover-page) #view{display:flex;flex-direction:column;overflow:hidden}
+ .discover-page{display:flex;flex-direction:column;gap:12px;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;overflow:hidden}
+ .discover-page>.discover-header,.discover-page>.discover-tabs,.discover-page>.discover-connection-tools{flex:0 0 auto}
+ .discover-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}
+ .discover-tab{width:100%;min-width:0;min-height:42px}
+ .discover-connection-tools{display:flex;align-items:stretch;gap:8px;width:100%;min-width:0;height:44px;flex:0 0 44px}
+ .discover-connection-tools input{width:0;min-width:0;min-height:44px;height:44px;flex:1 1 auto;box-sizing:border-box}
+ .discover-connection-tools button{width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;display:grid;place-items:center}
+ .discover-list-panel{display:flex;flex:1 1 0;width:100%;min-width:0;min-height:0;max-height:none;height:auto;overflow:hidden;box-sizing:border-box}
+ .discover-list-panel .discover-results-heading{flex:0 0 auto}
+ .discover-list-panel #discoverResults{display:block;flex:1 1 0;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin}
+ .discover-list-panel #discoverResults::-webkit-scrollbar{width:5px}
+ .discover-list-panel #discoverResults::-webkit-scrollbar-thumb{background:#c7d9d8;border-radius:999px}
+ .discover-list-panel .discover-more{flex:0 0 auto}
+}
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
  <div class="install-guide-card">
@@ -3089,7 +3108,7 @@ function renderDiscoverConnections(kind){
 function discoverPage(){
  const tabs=[["people","People"],["friends","Friends"],["followers","Followers"],["following","Following"]];
  const connectionTab=discoverSection!=="people";
- view.innerHTML='<section class="discover-page"><header class="discover-header"><div class="discovery-heading-copy"><span class="discover-eyebrow">FIND YOUR COMMUNITY</span><h1 class="discovery-title">Discover people</h1><p class="discovery-description">Meet GomoGie members, follow their updates or manage your social circle.</p></div><button type="button" class="discover-communities-link" id="discoverCommunitiesButton">♧ Explore communities</button></header><nav class="discover-tabs" aria-label="Discover connections">'+tabs.map(([key,label])=>'<button type="button" class="discover-tab '+(discoverSection===key?'active':'')+'" data-discover-tab="'+key+'" aria-pressed="'+(discoverSection===key?'true':'false')+'">'+label+'</button>').join("")+'</nav>'+(connectionTab?'<div class="discover-connection-tools"><input id="discoverConnectionSearch" type="search" placeholder="Search '+discoverSection+' by name or username" value="'+esc(discoverConnectionQuery)+'" autocomplete="off"><button type="button" id="discoverConnectionRefresh" aria-label="Refresh '+discoverSection+'">↻</button></div><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+({friends:"Your friends",followers:"Your followers",following:"People you follow"}[discoverSection])+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span></div><div id="discoverResults"></div></section>':'<form class="discover-search" id="discoverSearchForm"><span aria-hidden="true">⌕</span><input id="discoverSearchInput" name="q" maxlength="60" value="'+esc(discoverQuery)+'" placeholder="Search by name or username" autocomplete="off"><button type="submit">Search</button></form><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+(discoverQuery?'Search results':'Suggested members')+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span><button type="button" id="discoverRefresh" class="discover-refresh">Refresh suggestions</button></div><div id="discoverResults"></div><button type="button" class="discover-more" id="discoverMore" hidden>Load more people</button></section>')+'</section>';
+ view.innerHTML='<section class="discover-page"><header class="discover-header"><div class="discovery-heading-copy"><span class="discover-eyebrow">FIND YOUR COMMUNITY</span><h1 class="discovery-title">Discover people</h1><p class="discovery-description">Meet GomoGie members, follow their updates or manage your social circle.</p></div><button type="button" class="discover-communities-link" id="discoverCommunitiesButton">♧ Explore communities</button></header><nav class="discover-tabs" aria-label="Discover connections">'+tabs.map(([key,label])=>'<button type="button" class="discover-tab '+(discoverSection===key?'active':'')+'" data-discover-tab="'+key+'" aria-pressed="'+(discoverSection===key?'true':'false')+'">'+label+'</button>').join("")+'</nav>'+(connectionTab?'<div class="discover-connection-tools"><input id="discoverConnectionSearch" type="search" placeholder="Search '+discoverSection+' by name or username" value="'+esc(discoverConnectionQuery)+'" autocomplete="off"><button type="button" id="discoverConnectionRefresh" aria-label="Refresh '+discoverSection+'">↻</button></div><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+({friends:"Your friends",followers:"Your followers",following:"People you follow"}[discoverSection])+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span></div><div id="discoverResults"></div></section>':'<form class="discover-connection-tools" id="discoverSearchForm"><input id="discoverSearchInput" name="q" type="search" maxlength="60" value=''+esc(discoverQuery)+'' placeholder="Search by name or username" autocomplete="off"><button type="submit" aria-label="Search members">⌕</button></form><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+(discoverQuery?'Search results':'Suggested members')+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span><button type="button" id="discoverRefresh" class="discover-refresh">Refresh suggestions</button></div><div id="discoverResults"></div><button type="button" class="discover-more" id="discoverMore" hidden>Load more people</button></section>')+'</section>';
  document.querySelectorAll("[data-discover-tab]").forEach(button=>button.addEventListener("click",()=>{
   discoverSection=button.dataset.discoverTab;discoverConnectionQuery="";discoverPage();
  }));

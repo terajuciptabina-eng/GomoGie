@@ -2074,9 +2074,9 @@ async function route(request, env) {
   if (path === "/v1/conversations" && method === "GET") {
     const rows = await env.DB.prepare(
       "SELECT c.id,c.type,c.title,c.created_at,other.user_id AS other_id,u.username,p.display_name,p.avatar_url," +
-      "(SELECT m.content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message," +
-      "(SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at," +
-      "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id AND m.sender_id<>? AND m.created_at>COALESCE(mine.last_read_at,'1970-01-01T00:00:00.000Z')) AS unread_count " +
+      "(SELECT m.content FROM messages m WHERE m.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM gomogie_message_deletions d WHERE d.message_id=m.id) ORDER BY m.created_at DESC LIMIT 1) AS last_message," +
+      "(SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM gomogie_message_deletions d WHERE d.message_id=m.id) ORDER BY m.created_at DESC LIMIT 1) AS last_message_at," +
+      "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id AND m.sender_id<>? AND m.created_at>COALESCE(mine.last_read_at,'1970-01-01T00:00:00.000Z') AND NOT EXISTS (SELECT 1 FROM gomogie_message_deletions d WHERE d.message_id=m.id)) AS unread_count " +
       "FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=? " +
       "JOIN conversation_members other ON other.conversation_id=c.id AND other.user_id<>? " +
       "JOIN users u ON u.id=other.user_id AND u.status='active' LEFT JOIN profiles p ON p.user_id=other.user_id " +
@@ -2484,7 +2484,7 @@ export class GomoGieMessageRoom {
   webSocketClose(socket) {
     const attachment=socket.deserializeAttachment?.()||{},userId=attachment.userId;
     if(!userId)return;
-    const stillOnline=this.state.getWebSockets().some(other=>(other.deserializeAttachment?.()||{}).userId===userId);
+    const stillOnline=this.state.getWebSockets().some(other=>other!==socket&&(other.deserializeAttachment?.()||{}).userId===userId);
     if(!stillOnline)this.broadcast({type:"presence.changed",conversationId:attachment.conversationId,userId,online:false,at:new Date().toISOString()},userId);
   }
   webSocketError(socket) { try { socket.close(1011, "socket_error"); } catch {} }

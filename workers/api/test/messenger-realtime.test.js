@@ -97,7 +97,7 @@ test("Messenger client reconciles authoritative history after reconnect and fore
   assert.match(source, /const refreshMessageHistory=\(\)=>/);
   assert.match(source, /historyRefreshPromise/);
   assert.match(source, /historyRefreshQueued/);
-  assert.match(source, /refreshMessageHistory\(\);[\s\S]{0,220}on every successful connection/);
+  assert.match(source, /onopen=\(\)=>\{[\s\S]{0,700}refreshMessageHistory\(\)/);
   assert.match(source, /addEventListener\("online",handleRealtimeOnline\)/);
   assert.match(source, /addEventListener\("pageshow",handleRealtimePageShow\)/);
   assert.match(source, /addEventListener\("visibilitychange",handleRealtimeVisibility\)/);

@@ -1925,9 +1925,11 @@ function discoveryAttachmentCard(data,composer=false){
  const pool=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems,...viralVideoItems],liveItem=pool.find(item=>String(item?.id)===String(data.id))||{};
  const item={...data,...liveItem,id:data.id,title:liveItem.title||data.title,summary:liveItem.summary||data.summary,source_name:liveItem.source_name||data.source_name||"GomoGie",image_url:liveItem.image_url||data.image_url||data.thumbnail_url||"",body_text:liveItem.body_text||data.body_text||"",canonical_url:liveItem.canonical_url||data.canonical_url||"",content_type:liveItem.content_type||data.content_type||(isWatch?"video":"article")};
  let nativeCard=viralNewsCard(item,section);
- nativeCard=nativeCard.replace(/<button type="button" class="viral-news-share"[\\s\\S]*?<\\/button>/,"");
+ const shareButtonStart=nativeCard.indexOf('<button type="button" class="viral-news-share"');
+ if(shareButtonStart>=0){const shareButtonEnd=nativeCard.indexOf("</button>",shareButtonStart);if(shareButtonEnd>=0)nativeCard=nativeCard.slice(0,shareButtonStart)+nativeCard.slice(shareButtonEnd+9)}
  const openLink='<a class="viral-news-open-original" href="'+esc(href)+'">Open in '+(isWatch?"Watch":"Pulse")+' ↗</a>';
- nativeCard=nativeCard.replace(/<\\/div><\\/article>$/,openLink+'</div></article>');
+ const cardEnd=nativeCard.lastIndexOf("</div></article>");
+ if(cardEnd>=0)nativeCard=nativeCard.slice(0,cardEnd)+openLink+nativeCard.slice(cardEnd);
  return '<div class="discovery-post-attachment discovery-post-attachment-native'+(composer?' composer-discovery-attachment':'')+'" role="link" tabindex="0" data-discovery-open="'+section+'" data-discovery-id="'+esc(data.id)+'">'+nativeCard+'</div>';
 }
 function postCard(p){

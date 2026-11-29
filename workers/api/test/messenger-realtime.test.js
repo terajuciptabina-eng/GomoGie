@@ -224,9 +224,9 @@ test("history recovery bulk-acknowledges missed incoming messages once", async (
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(worker, /messages\\/acknowledge/);
-  assert.match(worker, /INSERT OR IGNORE INTO gomogie_message_delivery_receipts/);
-  assert.match(worker, /r\\.message_id IS NULL/);
-  assert.match(frontend, /messages\\/acknowledge/);
-  assert.match(frontend, /!message\\.deliveredAt/);
+  assert.ok(worker.includes("messages\\/acknowledge"));
+  assert.ok(worker.includes("INSERT OR IGNORE INTO gomogie_message_delivery_receipts"));
+  assert.ok(worker.includes("r.message_id IS NULL"));
+  assert.ok(frontend.includes("messages\\/acknowledge"));
+  assert.ok(frontend.includes("!message.deliveredAt"));
 });

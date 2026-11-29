@@ -25,6 +25,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Run Worker unit and realtime regression tests
+        working-directory: workers/api
+        run: npm test
       - name: Validate Worker and VAPID generator syntax
         run: |
           node --check workers/api/src/index.js
@@ -39,6 +42,7 @@ jobs:
           migration = Path("workers/api/sql/0032_realtime_message_tickets.sql").read_text()
           frontend = Path("index.html").read_text()
           assert "export class GomoGieMessageRoom" in worker
+          assert "webSocket: response.webSocket" in worker, "Worker response wrapper must preserve WebSocket upgrades."
           assert 'path.match(/^\\/v1\\/realtime\\/conversations' in worker
           assert "DELETE FROM gomogie_realtime_tickets" in worker
           assert "message.created" in worker and "getWebSockets()" in worker

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GomoGieMessageRoom } from "../src/index.js";
+import { GomoGieMessageRoom, consumeRealtimeTicket } from "../src/index.js";
 
 function createRoom(socketList = []) {
   const state = {
@@ -174,4 +174,39 @@ test("Messenger frontend wires reply, edit, delete, reaction, typing and receipt
     "typing.start", "typing.stop", "/delivered", "message.read", "message.updated",
     "chatPresenceLabel", "replyToMessageId"
   ]) assert.ok(source.includes(token), "Missing Messenger UI integration: " + token);
+});
+
+test("realtime tickets are consumed once and require current conversation membership", async () => {
+  let available = true, membershipChecks = 0;
+  const env = { DB: { prepare(sql) {
+    return { bind() { return this; }, async first() {
+      if (sql.includes("DELETE FROM gomogie_realtime_tickets")) {
+        if (!available) return null;
+        available = false;
+        return { user_id: "verified-user" };
+      }
+      if (sql.includes("FROM conversation_members")) {
+        membershipChecks++;
+        return { member: 1 };
+      }
+      return null;
+    }};
+  }}};
+  const first = await consumeRealtimeTicket(env, "conversation-123", "one-time-ticket");
+  assert.deepEqual(first, { userId: "verified-user" });
+  const replay = await consumeRealtimeTicket(env, "conversation-123", "one-time-ticket");
+  assert.deepEqual(replay, { error: "realtime_ticket_expired_or_used" });
+  assert.equal(membershipChecks, 1);
+});
+
+test("realtime tickets are rejected when the user is no longer a conversation member", async () => {
+  const env = { DB: { prepare(sql) {
+    return { bind() { return this; }, async first() {
+      if (sql.includes("DELETE FROM gomogie_realtime_tickets")) return { user_id: "removed-user" };
+      if (sql.includes("FROM conversation_members")) return null;
+      return null;
+    }};
+  }}};
+  const result = await consumeRealtimeTicket(env, "conversation-123", "valid-but-unmembered");
+  assert.deepEqual(result, { error: "conversation_not_found" });
 });

@@ -24,6 +24,8 @@ jobs:
           node-version: 22
       - name: Check Cloudflare Worker syntax
         run: node --check workers/api/src/index.js
+      - name: Run Messenger realtime unit tests
+        run: node --test workers/api/test/*.test.js
       - name: Validate realtime Messenger wiring
         run: |
           python - <<'PY'

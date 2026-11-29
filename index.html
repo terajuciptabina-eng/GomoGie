@@ -2670,7 +2670,9 @@ async function openConversation(id,title){
    try{if(context.state==="suspended")await context.resume();return context.state==="running"}catch(error){console.warn("Call audio resume was blocked",error);return false}
   };
   document.addEventListener("pointerdown",()=>{void resumeCallAudio()},{capture:true});
-  const stopCallRingtone=()=>{if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}};
+  let callToneGeneration=0;
+  const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}};
+  const callToneIsActive=kind=>!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
   const playCallTonePattern=(kind)=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
    const start=callAudioContext.currentTime;
@@ -2685,16 +2687,18 @@ async function openConversation(id,title){
   };
   const startCallTone=async(kind)=>{
    stopCallRingtone();
-   const play=async()=>{if(await resumeCallAudio())playCallTonePattern(kind)};
+   const generation=callToneGeneration;
+   const play=async()=>{if(generation!==callToneGeneration||!callToneIsActive(kind))return;if(await resumeCallAudio()&&generation===callToneGeneration&&callToneIsActive(kind))playCallTonePattern(kind)};
    await play();
-   callRingtoneTimer=setInterval(()=>{void play()},kind==="waiting"?4000:1800);
+   if(generation!==callToneGeneration||!callToneIsActive(kind))return;
+   callRingtoneTimer=setInterval(()=>{if(generation!==callToneGeneration||!callToneIsActive(kind)){stopCallRingtone();return}void play()},kind==="waiting"?4000:1800);
   };
   const startCallRingtone=()=>startCallTone("incoming");
   const startCallWaitingTone=()=>startCallTone("waiting");
   const resumeActiveCallTone=()=>{
-   if(document.visibilityState!=="visible"||!activeCall||!callRingTimer)return;
+   if(document.visibilityState!=="visible"||!activeCall||activeCall.status!=="ringing"||!callRingTimer)return;
    if(activeCall.role==="caller")void startCallWaitingTone();
-   else if(activeCall.role==="callee"&&!activeCall.peer?.connectionState?.includes("connected"))void startCallRingtone();
+   else if(activeCall.role==="callee")void startCallRingtone();
   };
   document.addEventListener("visibilitychange",resumeActiveCallTone);
   window.addEventListener("focus",resumeActiveCallTone);
@@ -2711,7 +2715,7 @@ async function openConversation(id,title){
   };
   const stopVoiceCall=(notify=false)=>{
    if(!activeCall)return;
-   const ended=activeCall;activeCall=null;stopCallRingtone();
+   const ended=activeCall;ended.status="ended";activeCall=null;stopCallRingtone();
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    if(callSystemNotification){try{callSystemNotification.close()}catch{}callSystemNotification=null}
    if(notify&&ended.callId){sendRealtimeEvent("call.end",{callId:ended.callId});void recordCallEvent(ended,"ended")}
@@ -2735,6 +2739,7 @@ async function openConversation(id,title){
    peer.onconnectionstatechange=()=>{
     if(activeCall!==call)return;
     if(peer.connectionState==="connected"){
+     call.status="connected";
      if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
      stopCallRingtone();clearCallInvitation(call.callId);
      showCallPanel(call.mediaType==="video"?"Video call connected":"Voice call connected",{connected:true});
@@ -2757,19 +2762,22 @@ async function openConversation(id,title){
    try{
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    const call={callId:crypto.randomUUID(),role:"caller",mediaType,localStream,peer:null,remoteCandidates:[]};activeCall=call;
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[]};activeCall=call;
     if(mediaType==="video"){localVideo.srcObject=localStream;localVideo.play().catch(error=>console.warn("Local video preview deferred",error))}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
     try{await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"POST",body:JSON.stringify({callId:call.callId,mediaType,sdp:peer.localDescription.sdp})})}catch(error){console.warn("Call push invitation could not be stored",error)}
+    call.status="ringing";
+    callRingTimer=setTimeout(()=>{if(activeCall===call&&call.status==="ringing"){sendRealtimeEvent("call.end",{callId:call.callId});void recordCallEvent(call,"missed");stopVoiceCall(false);showGomoToast("No answer. Call ended.","info")}},35000);
     sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});
     showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;void startCallWaitingTone();
-    callRingTimer=setTimeout(()=>{if(activeCall===call){sendRealtimeEvent("call.end",{callId:call.callId});void recordCallEvent(call,"missed");stopVoiceCall(false);showGomoToast("No answer. Call ended.","info")}},35000);
    }catch(error){stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(mediaType==="video"?"Camera and microphone permission are required.":"Microphone permission is required to make a call."):"Unable to start call. Please try again.","error")}
    finally{if(!activeCall){callButton.disabled=false;videoCallButton.disabled=false}}
   };
   const acceptVoiceCall=async()=>{
-   const call=activeCall;if(!call||call.role!=="callee"||!call.remoteSdp)return;
+   const call=activeCall;if(!call||call.role!=="callee"||!call.remoteSdp||call.status!=="ringing")return;
+   call.status="connecting";stopCallRingtone();
+   if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    callAccept.disabled=true;callReject.disabled=true;
    try{
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
@@ -2814,7 +2822,7 @@ async function openConversation(id,title){
    if(message.type==="call.offer"){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
-    activeCall={callId:message.callId,role:"callee",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null};
+    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null};
     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall=null;showGomoToast("Call declined.","info");return}
     if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";showCallPanel("Answering incoming "+(message.mediaType==="video"?"video":"voice")+" call…",{incoming:true});void acceptVoiceCall();}
     else{showCallPanel(message.mediaType==="video"?"Incoming video call":"Incoming voice call",{incoming:true});startCallRingtone();}
@@ -2823,7 +2831,9 @@ async function openConversation(id,title){
    }
    if(!activeCall||activeCall.callId!==message.callId)return;
    if(message.type==="call.answer"&&activeCall.role==="caller"&&activeCall.peer){
-    try{await activeCall.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));stopCallRingtone();await addPendingCallCandidates(activeCall)}catch(error){console.warn("Call answer rejected",error);stopVoiceCall(false)}
+    activeCall.status="connecting";stopCallRingtone();
+    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+    try{await activeCall.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));await addPendingCallCandidates(activeCall)}catch(error){console.warn("Call answer rejected",error);stopVoiceCall(false)}
    }else if(message.type==="call.ice"&&message.candidate){
     if(activeCall.peer?.remoteDescription){try{await activeCall.peer.addIceCandidate(new RTCIceCandidate(message.candidate))}catch(error){console.warn("Call ICE candidate rejected",error)}}
     else activeCall.remoteCandidates.push(message.candidate);

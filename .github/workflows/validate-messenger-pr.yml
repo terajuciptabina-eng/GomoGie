@@ -43,6 +43,7 @@ jobs:
           from pathlib import Path
           worker = Path("workers/api/src/index.js").read_text()
           frontend = Path("index.html").read_text()
+          service_worker = Path("sw.js").read_text()
           config = Path("workers/api/wrangler.toml").read_text()
           migration = Path("workers/api/sql/0032_realtime_message_tickets.sql").read_text()
           worker_check = Path(".github/workflows/worker-check.yml").read_text()

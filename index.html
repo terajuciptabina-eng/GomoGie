@@ -4796,7 +4796,7 @@ document.addEventListener("click",async e=>{
  try{
   let person=mentionProfiles.get(normalized)||accounts.find(a=>String(a.username||a.handle||"").toLowerCase()===normalized);
   if(!person?.id||String(person.username||person.handle||"").toLowerCase()!==normalized){
-   const data=await apiRequest("/v1/users/search?scope=mentions&q="+encodeURIComponent(username));
+   const data=await apiRequest("/v1/users/search?q="+encodeURIComponent(username));
    person=(data.items||[]).find(x=>String(x.username||"").toLowerCase()===normalized);
   }
   if(!person?.id||String(person.username||person.handle||"").toLowerCase()!==normalized){

@@ -161,3 +161,35 @@ test("Messenger receipts require conversation membership and are wired end-to-en
   assert.ok(frontend.includes('"message.delivered","message.read"'));
   assert.ok(schema.includes("PRIMARY KEY(message_id, recipient_id)"));
 });
+
+test("room relays authenticated voice-call signaling without trusting client identity", () => {
+  const sender = socketMock();
+  const recipient = socketMock();
+  sender.serializeAttachment({ userId: "caller-1", conversationId: "conversation-1" });
+  recipient.serializeAttachment({ userId: "callee-1", conversationId: "conversation-1" });
+  const room = createRoom([sender, recipient]);
+  const sdp = "v=0\\r\\no=- 1 1 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0";
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.offer", callId: "call-12345678-1234", mediaType: "audio", sdp, userId: "forged-user" }));
+  assert.equal(sender.sent.length, 0);
+  assert.equal(recipient.sent.length, 1);
+  assert.deepEqual(JSON.parse(recipient.sent[0]), {
+    type: "call.offer", conversationId: "conversation-1", userId: "caller-1",
+    callId: "call-12345678-1234", mediaType: "audio", sdp
+  });
+});
+
+test("room rejects malformed, oversized and unsupported call signaling", () => {
+  const sender = socketMock();
+  const recipient = socketMock();
+  sender.serializeAttachment({ userId: "caller-1", conversationId: "conversation-1" });
+  const room = createRoom([sender, recipient]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.offer", callId: "bad", mediaType: "audio", sdp: "v=0" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+  sender.closed.length = 0;
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.offer", callId: "call-12345678-1234", mediaType: "video", sdp: "v=0" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+  sender.closed.length = 0;
+  room.webSocketMessage(sender, "x".repeat(20001));
+  assert.deepEqual(sender.closed.at(-1), { code: 1009, reason: "message_too_large" });
+  assert.equal(recipient.sent.length, 0);
+});

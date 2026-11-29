@@ -56,7 +56,7 @@ test("broadcast rejects malformed or unsupported events without delivery", async
   const room = createRoom([socket]);
   for (const event of [
     null,
-    { type: "message.deleted", conversationId: "conversation-123", messageId: "message-456", senderId: "user-789" },
+    { type: "message.unsupported", conversationId: "conversation-123", messageId: "message-456", senderId: "user-789" },
     { type: "message.created", conversationId: "", messageId: "message-456", senderId: "user-789" }
   ]) {
     const response = await room.fetch(new Request("https://room.internal/broadcast", {

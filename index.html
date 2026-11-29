@@ -2206,7 +2206,7 @@ function watch(){
    close.onclick=closeViewer;
    reelViewer.addEventListener("click",event=>{
     const action=event.target.closest("[data-watch-like],[data-watch-comment],[data-watch-message],[data-watch-share],[data-watch-save],[data-watch-follow],[data-watch-reaction]");
-    if(action){event.preventDefault();event.stopPropagation();const attr=[...action.attributes].find(a=>a.name.startsWith("data-watch-"));const original=slides[reelViewerIndex]?.querySelector("["+attr.name+'="'+CSS.escape(attr.value)+'"]');if(original){closeViewer();original.click()}return}
+    if(action){event.preventDefault();event.stopPropagation();const attr=[...action.attributes].find(a=>a.name.startsWith("data-watch-"));const original=slides[reelViewerIndex]?.querySelector("["+attr.name+'="'+CSS.escape(attr.value)+'"]');if(original){const isMessage=action.hasAttribute("data-watch-message");if(isMessage)closeViewer();original.click()}return}
     if(event.target===reelViewer)closeViewer();
    });
    reelViewer.addEventListener("touchstart",event=>{if(event.touches.length===1&&!event.target.closest("button,a,input,textarea,select"))reelViewerTouch={x:event.touches[0].clientX,y:event.touches[0].clientY};else reelViewerTouch=null},{passive:true});

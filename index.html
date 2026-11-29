@@ -2647,7 +2647,7 @@ async function openConversation(id,title){
   const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   let activeCall=null,callRingTimer=null,callRingtoneTimer=null,callAudioContext=null,callSystemNotification=null;
   const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;if(!callAudioContext)callAudioContext=new AudioContextClass();if(callAudioContext.state==="suspended")void callAudioContext.resume()}catch(error){console.warn("Unable to prepare call ringtone audio",error)}};
-  panel.addEventListener("pointerdown",primeCallAudio,{once:true,capture:true});
+  document.addEventListener("pointerdown",primeCallAudio,{once:true,capture:true});
   const stopCallRingtone=()=>{if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}};
   const playCallRingtonePattern=()=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
@@ -2670,7 +2670,7 @@ async function openConversation(id,title){
   };
   const showCallPanel=(message,{incoming=false,connected=false}={})=>{
    callPanel.hidden=false;callState.textContent=message;callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
-   const video=activeCall?.mediaType==="video";callMedia.hidden=!video;
+   const video=activeCall?.mediaType==="video";callMedia.hidden=!video||!activeCall?.localStream;
    callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;
   };
   const stopVoiceCall=(notify=false)=>{

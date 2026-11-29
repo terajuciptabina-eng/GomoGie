@@ -227,6 +227,7 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0034_messenger_call_invitations.sql", import.meta.url), "utf8");
+  const callHistoryMigration = await readFile(new URL("../sql/0035_messenger_call_history.sql", import.meta.url), "utf8");
   assert.ok(worker.includes("callInvitationMatch"));
   assert.ok(worker.includes("gomogie_call_invitations"));
   assert.ok(worker.includes('call:{title:"Incoming "'));
@@ -239,4 +240,14 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   assert.ok(frontend.includes("callSwitchCamera"));
   assert.ok(serviceWorker.includes('self.addEventListener("push"'));
   assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS gomogie_call_invitations"));
+  assert.ok(worker.includes("callEventMatch"));
+  assert.ok(worker.includes("gomogie_call_events"));
+  assert.ok(worker.includes('type:"call.history"'));
+  assert.ok(worker.includes("call_missed"));
+  assert.ok(frontend.includes("callEventMarkup"));
+  assert.ok(frontend.includes("recordCallEvent"));
+  assert.ok(frontend.includes("gomogiePendingCallAction"));
+  assert.ok(serviceWorker.includes('actions:Array.isArray(data.actions)'));
+  assert.ok(serviceWorker.includes('event.action==="decline"'));
+  assert.ok(callHistoryMigration.includes("CREATE TABLE IF NOT EXISTS gomogie_call_events"));
 });

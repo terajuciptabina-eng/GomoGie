@@ -767,14 +767,20 @@ async function route(request, env) {
         env.DB.prepare("INSERT OR REPLACE INTO gomogie_call_invitations (call_id,conversation_id,caller_id,media_type,offer_sdp,created_at,expires_at) VALUES (?,?,?,?,?,?,?)").bind(input.callId, conversationId, auth.sub, mediaType, sdp, createdAt, expiresAt)
       ]);
       const recipients = await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(conversationId, auth.sub).all();
-      await Promise.all((recipients.results || []).map(row => notifyPushDevices(env, row.user_id, {
-        id: "call-" + input.callId,
-        type: "call",
-        actorId: auth.sub,
-        mediaType,
-        preview: "",
-        url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
-      })));
+      const calleeId = recipients.results?.[0]?.user_id || "";
+      if (calleeId) await env.DB.prepare("INSERT OR REPLACE INTO gomogie_call_events (call_id,conversation_id,caller_id,callee_id,media_type,status,started_at,answered_at,ended_at,updated_at) VALUES (?,?,?,?,?,'ringing',?,NULL,NULL,?)").bind(input.callId,conversationId,auth.sub,calleeId,mediaType,createdAt,createdAt).run();
+      await Promise.all((recipients.results || []).map(async row => {
+        const notificationId=uuid();
+        await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,row.user_id,auth.sub,"call",conversationId,createdAt).run();
+        await notifyPushDevices(env, row.user_id, {
+          id: "call-" + input.callId,
+          type: "call",
+          actorId: auth.sub,
+          mediaType,
+          preview: "",
+          url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
+        });
+      }));
       return json({ created: true, expiresAt });
     }
     if (method === "GET") {
@@ -791,6 +797,38 @@ async function route(request, env) {
       await env.DB.prepare("DELETE FROM gomogie_call_invitations WHERE conversation_id=? AND call_id=?").bind(conversationId, callId).run();
       return json({ deleted: true });
     }
+  }
+  const callEventMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/call-event$/i);
+  if (callEventMatch && auth && method === "POST") {
+    const conversationId = callEventMatch[1], input = await readJson(request);
+    const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId) ? input.callId : "";
+    const event = ["answered","declined","missed","ended"].includes(input?.event) ? input.event : "";
+    if (!callId || !event) return json({ error:"invalid_call_event" },400);
+    const call = await env.DB.prepare("SELECT call_id,caller_id,callee_id,status,media_type FROM gomogie_call_events WHERE call_id=? AND conversation_id=?").bind(callId,conversationId).first();
+    if (!call) return json({ error:"call_not_found" },404);
+    const isCaller=call.caller_id===auth.sub,isCallee=call.callee_id===auth.sub;
+    if (!isCaller&&!isCallee) return json({ error:"conversation_not_found" },404);
+    if ((event==="answered"||event==="declined")&&!isCallee) return json({ error:"call_event_forbidden" },403);
+    if (event==="missed"&&call.status!=="ringing") return json({ updated:false,status:call.status });
+    if (event==="ended"&&!["ringing","answered"].includes(call.status)) return json({ updated:false,status:call.status });
+    const nextStatus=event==="answered"?"answered":event==="declined"?"declined":event==="missed"?"missed":"ended";
+    const now=new Date().toISOString();
+    const transition=event==="answered"
+      ? await env.DB.prepare("UPDATE gomogie_call_events SET status='answered',answered_at=?,updated_at=? WHERE call_id=? AND status='ringing'").bind(now,now,callId).run()
+      : event==="declined"
+        ? await env.DB.prepare("UPDATE gomogie_call_events SET status='declined',ended_at=?,updated_at=? WHERE call_id=? AND status='ringing'").bind(now,now,callId).run()
+        : event==="missed"
+          ? await env.DB.prepare("UPDATE gomogie_call_events SET status='missed',ended_at=?,updated_at=? WHERE call_id=? AND status='ringing'").bind(now,now,callId).run()
+          : await env.DB.prepare("UPDATE gomogie_call_events SET status='ended',ended_at=?,updated_at=? WHERE call_id=? AND status IN ('ringing','answered')").bind(now,now,callId).run();
+    if (!Number(transition?.meta?.changes||0)) return json({ updated:false,status:call.status });
+    const recipientId=event==="missed"?call.callee_id:(auth.sub===call.caller_id?call.callee_id:call.caller_id);
+    const notificationActorId=event==="missed"?call.caller_id:auth.sub;
+    const type=event==="answered"?"call_answered":event==="declined"?"call_declined":event==="missed"?"call_missed":"call_ended";
+    const notificationId=uuid();
+    await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,recipientId,notificationActorId,type,conversationId,now).run();
+    await notifyPushDevices(env,recipientId,{id:notificationId,actorId:notificationActorId,type,mediaType:call.media_type,url:"./?gomogieNotification="+type+"&entity="+encodeURIComponent(conversationId)});
+    try{await broadcastConversationEvent(env,conversationId,{type:"call.history",callId,status:nextStatus})}catch(error){console.warn("Messenger call history broadcast deferred",callId,error)}
+    return json({updated:true,status:nextStatus,notificationId});
   }
   const realtimeTicketMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/realtime-ticket$/i);
   if (realtimeTicketMatch && method === "POST" && auth) {
@@ -2206,7 +2244,20 @@ async function route(request, env) {
         const readAt=row.sender_id===auth.sub&&otherMember?.last_read_at&&otherMember.last_read_at>=row.created_at?otherMember.last_read_at:null;
         messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt,readAt,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
-      return json({items:messages});
+      const callRows=await env.DB.prepare(
+        "SELECT c.call_id,c.media_type,c.status,c.started_at,c.answered_at,c.ended_at,c.updated_at,c.caller_id,c.callee_id,"+
+        "cu.username caller_username,cp.display_name caller_name,eu.username callee_username,ep.display_name callee_name "+
+        "FROM gomogie_call_events c JOIN users cu ON cu.id=c.caller_id LEFT JOIN profiles cp ON cp.user_id=c.caller_id "+
+        "JOIN users eu ON eu.id=c.callee_id LEFT JOIN profiles ep ON ep.user_id=c.callee_id "+
+        "WHERE c.conversation_id=? ORDER BY c.started_at DESC LIMIT 50"
+      ).bind(conversationId).all();
+      const callEvents=(callRows.results||[]).map(row=>({
+        callId:row.call_id,mediaType:row.media_type,status:row.status,startedAt:row.started_at,answeredAt:row.answered_at||null,endedAt:row.ended_at||null,updatedAt:row.updated_at,
+        callerId:row.caller_id,calleeId:row.callee_id,
+        caller:{username:row.caller_username,displayName:row.caller_name||row.caller_username},
+        callee:{username:row.callee_username,displayName:row.callee_name||row.callee_username}
+      }));
+      return json({items:messages,callEvents});
     }
     if (method === "POST") {
       const requestRow=await env.DB.prepare("SELECT requester_id,status FROM gomogie_message_requests WHERE conversation_id=?").bind(conversationId).first();
@@ -2380,7 +2431,7 @@ async function sendWebPush(subscription,payload,env){
 }
 function notificationDeepLink(notification){
  const params=new URLSearchParams();params.set("gomogieNotification",notification.type||"");
- if(["message","message_request","message_request_accepted"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
+ if(["message","message_request","message_request_accepted","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
  else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
  return "./?"+params.toString();
@@ -2401,10 +2452,14 @@ async function notifyPushDevices(env,userId,notification){
   message:{title:"New message from "+name,body:preview||"You received a new message."},
   message_request:{title:"Message request from "+name,body:preview||"You received a message request."},
   message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."},
-  call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie."}
+  call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie."},
+  call_answered:{title:"Call answered",body:name+" answered your call."},
+  call_declined:{title:"Call declined",body:name+" declined your call."},
+  call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},
+  call_ended:{title:"Call ended",body:name+" ended the call."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
- for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie"},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
+ for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",actions:notification.type==="call"?[{action:"answer",title:"Answer"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
 }
 
 function validPostMusic(input){
@@ -2482,9 +2537,10 @@ export class GomoGieMessageRoom {
       const validCreated=event?.type==="message.created"&&text(event.messageId,64)&&text(event.senderId,64);
       const validDelivered=event?.type==="message.delivered"&&text(event.recipientId,64)&&text(event.deliveredAt,40);
       const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
-      if(!validBase||!(validCreated||validDelivered||validRead))return Response.json({error:"invalid_event"},{status:400});
+      const validCallHistory=event?.type==="call.history"&&text(event.callId,64)&&["answered","declined","missed","ended"].includes(event.status);
+      if(!validBase||!(validCreated||validDelivered||validRead||validCallHistory))return Response.json({error:"invalid_event"},{status:400});
       const payload={type:event.type,conversationId:event.conversationId};
-      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt"]){
+      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status"]){
         if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }
       const delivered=this.broadcast(payload);

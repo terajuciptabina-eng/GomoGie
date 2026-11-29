@@ -3617,7 +3617,14 @@ async function developerPage(){
  }
 }
 function bind(){
- if(!view.dataset.newsModeDelegationBound){view.dataset.newsModeDelegationBound="1";view.addEventListener("click",event=>{const button=event.target.closest("[data-news-mode]");if(!button||!view.contains(button))return;const mode=button.dataset.newsMode;if(!["for-you","global","archive"].includes(mode))return;event.preventDefault();event.stopImmediatePropagation();newsMode=mode;pulseVisibleCount=12;pulseHasMore=true;render();if((mode==="global"&&!viralNewsGlobalItems.length)||(mode==="archive"&&!viralNewsArchiveItems.length))void refreshViralNewsInBackground()},true)}
+ document.querySelectorAll("#view [data-news-mode]").forEach(button=>{button.onclick=event=>{event.preventDefault();const mode=button.dataset.newsMode;if(!["for-you","global","archive"].includes(mode))return;
+  // A shared-post deep link must not override a tab the user explicitly selected.
+  discoveryDeepLinkScrollPending=false;
+  if(/^#pulse-/.test(location.hash))history.replaceState(null,"",location.pathname+location.search);
+  active="pulse";newsMode=mode;newsContentFilter="all";searchQuery="";pulseVisibleCount=12;pulseHasMore=true;
+  render();
+  if((mode==="global"&&!viralNewsGlobalItems.length)||(mode==="archive"&&!viralNewsArchiveItems.length))void refreshViralNewsInBackground();
+ }});
  document.querySelectorAll(".viral-news-card").forEach(card=>{
   const id=card.dataset.newsId;
   const reader=card.querySelector(".viral-news-reader");

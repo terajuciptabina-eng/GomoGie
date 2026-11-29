@@ -88,3 +88,17 @@ test("room rejects non-text and oversized client socket messages", () => {
   room.webSocketMessage(socket, new Uint8Array([1, 2, 3]));
   assert.deepEqual(socket.closed, [{ code: 1008, reason: "unsupported_message" }]);
 });
+
+test("Messenger client reconciles authoritative history after reconnect and foreground recovery", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(source, /const refreshMessageHistory=\(\)=>/);
+  assert.match(source, /historyRefreshPromise/);
+  assert.match(source, /historyRefreshQueued/);
+  assert.match(source, /refreshMessageHistory\(\);[\s\S]{0,220}on every successful connection/);
+  assert.match(source, /addEventListener\("online",handleRealtimeOnline\)/);
+  assert.match(source, /addEventListener\("pageshow",handleRealtimePageShow\)/);
+  assert.match(source, /addEventListener\("visibilitychange",handleRealtimeVisibility\)/);
+  assert.match(source, /removeEventListener\("online",handleRealtimeOnline\)/);
+  assert.match(source, /if\(realtimeStopped\|\|!navigator\.onLine\|\|realtimeConnecting/);
+});

@@ -62,7 +62,7 @@ self.addEventListener("push",event=>{
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
  const targetUrl=new URL(event.notification.data?.url||"./",self.registration.scope);
- if(event.action==="decline")targetUrl.searchParams.set("gomogieCallAction","decline");
+ if(event.action==="decline"||event.action==="answer")targetUrl.searchParams.set("gomogieCallAction",event.action);
  const target=targetUrl.href;
  event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{
   for(const client of clients){if(client.url.startsWith(self.location.origin)&&"focus"in client)return client.focus().then(()=>client.navigate?client.navigate(target):client)}

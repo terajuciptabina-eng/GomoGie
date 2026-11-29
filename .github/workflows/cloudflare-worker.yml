@@ -133,7 +133,9 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           worker = Path("sw.js").read_text()
-          assert 'new URL(event.notification.data?.url||"./",self.registration.scope).href' in worker
+          assert 'const targetUrl=new URL(event.notification.data?.url||"./",self.registration.scope);' in worker
+          assert 'const target=targetUrl.href;' in worker
+          assert 'targetUrl.searchParams.set("gomogieCallAction",event.action)' in worker
           print("Validated notification navigation remains inside the GomoGie Pages scope.")
           PY
 

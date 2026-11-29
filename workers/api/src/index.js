@@ -826,6 +826,7 @@ async function route(request, env) {
     const notificationId=uuid();
     await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,recipientId,auth.sub,type,conversationId,now).run();
     await notifyPushDevices(env,recipientId,{id:notificationId,actorId:auth.sub,type,mediaType:call.media_type,url:"./?gomogieNotification="+type+"&entity="+encodeURIComponent(conversationId)});
+    try{await broadcastConversationEvent(env,conversationId,{type:"call.history",callId,status:nextStatus})}catch(error){console.warn("Messenger call history broadcast deferred",callId,error)}
     return json({updated:true,status:nextStatus,notificationId});
   }
   const realtimeTicketMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/realtime-ticket$/i);
@@ -2535,9 +2536,10 @@ export class GomoGieMessageRoom {
       const validCreated=event?.type==="message.created"&&text(event.messageId,64)&&text(event.senderId,64);
       const validDelivered=event?.type==="message.delivered"&&text(event.recipientId,64)&&text(event.deliveredAt,40);
       const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
-      if(!validBase||!(validCreated||validDelivered||validRead))return Response.json({error:"invalid_event"},{status:400});
+      const validCallHistory=event?.type==="call.history"&&text(event.callId,64)&&["answered","declined","missed","ended"].includes(event.status);
+      if(!validBase||!(validCreated||validDelivered||validRead||validCallHistory))return Response.json({error:"invalid_event"},{status:400});
       const payload={type:event.type,conversationId:event.conversationId};
-      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt"]){
+      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status"]){
         if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }
       const delivered=this.broadcast(payload);

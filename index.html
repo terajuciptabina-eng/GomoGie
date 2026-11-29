@@ -1889,11 +1889,12 @@ if(!document.documentElement.dataset.privacyPickerEvents){
 
 function postCard(p){
  const a=account(p.authorId)||{id:p.authorId,handle:"member",displayName:"GomoGie member",avatarUrl:""};
- const isLiked=liked.has(p.id),quoteMatch=String(p.text||"").match(/^\[\[quote:([0-9a-f-]{36})\]\]\s*/i),quoteId=quoteMatch?.[1],quotePost=quoteId?posts.find(x=>x.id===quoteId):null,displayText=String(p.text||"").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,""),quotedTextMatch=displayText.match(/(?:^|\n)Quoted from @[^:]+:\s*([\s\S]*)$/),quoteBody=quotePost?.text||quotedTextMatch?.[1]||"Original post",mainText=quotedTextMatch?displayText.slice(0,quotedTextMatch.index).trim():displayText;
+ const isLiked=liked.has(p.id),quoteMatch=String(p.text||"").match(/^\[\[quote:([0-9a-f-]{36})\]\]\s*/i),quoteId=quoteMatch?.[1],quotePost=quoteId?[...posts,...followingFeedPosts].find(x=>String(x.id)===String(quoteId)):null,displayText=String(p.text||"").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,""),quotedTextMatch=displayText.match(/(?:^|\n)(?:Quoted|Shared) from @[^:]+:\s*([\s\S]*)$/),quoteBody=quotePost?.text||quotedTextMatch?.[1]||"Original post",mainText=quotedTextMatch?displayText.slice(0,quotedTextMatch.index).trim():displayText;
  const fallbackMedia="https://images.pexels.com/photos/1571460/pexels-photo-1571460.jpeg?auto=compress&cs=tinysrgb&w=1200";
  const media=renderPostMediaGallery(p);
  const soundtrack=p.music?'<button type="button" class="post-soundtrack" data-post-soundtrack="'+esc(p.id)+'" aria-label="Play attached music" aria-pressed="false" title="'+esc([p.music.title,p.music.artist,p.music.license,p.music.source].filter(Boolean).join(" · "))+'"><span class="post-soundtrack-status" aria-hidden="true">♫</span></button>':"";
- const quote=quoteId?'<div class="quoted-post"><strong>↗ Quoted post</strong><p>'+esc(quoteBody)+'</p><button type="button" data-open-quoted="'+esc(quoteId)+'">View original post</button></div>':"";
+ const quoteMedia=quotePost?renderPostMediaGallery(quotePost):"";
+ const quote=quoteId?'<div class="quoted-post"><strong>↗ Quoted post</strong><p>'+esc(quoteBody)+'</p>'+(quoteMedia?'<div class="post-media-stage quoted-post-media">'+quoteMedia+'</div>':'')+'<button type="button" data-open-quoted="'+esc(quoteId)+'">View original post</button></div>':"";
  const tags=[...new Set([...(p.hashtags||[]),...(displayText.match(/#[\p{L}\p{N}_]+/gu)||[]).map(x=>x.slice(1))])];
  return '<article class="card" id="post-'+esc(p.id)+'"><div class="post-head" data-open-profile="'+esc(a.id)+'" style="cursor:pointer"><img class="avatar" src="'+esc(a.avatarUrl||"")+'" alt=""><div class="meta"><div class="name">'+esc(a.displayName||a.handle||"GomoGie member")+' </div><div class="handle">@'+esc(a.handle||"member")+'</div>'+postPrivacyMarkup(p.visibility)+(a.isSynthetic?'<span class="synthetic-label">DEMO ACCOUNT</span>':'')+'</div>'+(!p.isSynthetic&&currentUser&&currentUser.id===p.authorId?'<details class="post-menu"><summary aria-label="Post options" title="Post options">•••</summary><div class="post-menu-panel"><button type="button" class="post-menu-edit" data-edit-post="'+esc(p.id)+'"><span>✎</span> Edit post</button><button type="button" class="post-menu-privacy" data-change-post-privacy="'+esc(p.id)+'" aria-expanded="false"><span>◎</span> Change privacy <span class="privacy-menu-chevron">›</span></button><div class="post-privacy-options" data-privacy-options-for="'+esc(p.id)+'" hidden><button type="button" data-select-post-privacy="'+esc(p.id)+'" data-privacy="public"><span class="privacy-option-icon">'+postPrivacyMarkup("public")+'</span> Public</button><button type="button" data-select-post-privacy="'+esc(p.id)+'" data-privacy="followers"><span class="privacy-option-icon">'+postPrivacyMarkup("followers")+'</span> Followers</button><button type="button" data-select-post-privacy="'+esc(p.id)+'" data-privacy="friends"><span class="privacy-option-icon">'+postPrivacyMarkup("friends")+'</span> Friends</button><button type="button" data-select-post-privacy="'+esc(p.id)+'" data-privacy="private"><span class="privacy-option-icon">'+postPrivacyMarkup("private")+'</span> Only me</button></div><button type="button" class="post-menu-delete" data-delete-post="'+esc(p.id)+'"><span>⌫</span> Delete post</button></div></details>':'')+'</div><div class="post-text">'+postTextHtml(mainText)+' '+tags.map(h=>'<button class="topic-inline" type="button" data-topic="'+esc(h)+'">#'+esc(h)+'</button>').join(" ")+'</div>'+quote+postLinkPreview(mainText)+(media?'<div class="post-media-stage">'+media+soundtrack+'</div>':soundtrack)+'<div class="post-actions"><button class="'+(isLiked?'liked':'')+'" data-like="'+esc(p.id)+'">'+(isLiked?'♥':'♡')+' '+(Number(p.likes||0)+(isLiked?1:0)).toLocaleString()+'</button><button data-comment="'+esc(p.id)+'">◯ '+Number(p.comments||0)+' replies</button><button data-repost="'+esc(p.id)+'">↻ Repost</button><button data-quote="'+esc(p.id)+'">↗ Quote</button><button data-share="'+esc(p.id)+'">Share</button><button data-save="'+esc(p.id)+'">'+(savedPosts.has(p.id)?"▣ Saved":"⌑ Save")+'</button></div><div class="post-footer">'+(p.isSynthetic?'<span class="synthetic-post-note">Synthetic demo post · Sample engagement</span>':'GomoGie live post')+'</div></article>';
 }
@@ -2063,8 +2064,23 @@ function showFeedRenderFailure(error){
  const retry=view.querySelector("[data-feed-retry]");
  if(retry)retry.onclick=()=>{retry.disabled=true;void refreshPublicFeedInBackground()};
 }
+function dedupeRecentDuplicateShares(items){
+ const seenIds=new Set(),seenShares=new Map(),now=Date.now();
+ return items.filter(post=>{
+  if(!post||!post.id||seenIds.has(post.id))return false;
+  seenIds.add(post.id);
+  const match=String(post.text||"").match(/^\[\[quote:([0-9a-f-]{36})\]\]/i);
+  if(!match)return true;
+  const key=String(post.authorId||"")+":"+match[1]+":"+String(post.text||"").trim();
+  const created=Date.parse(post.createdAt||"");
+  const previous=seenShares.get(key);
+  if(previous&&Number.isFinite(created)&&Number.isFinite(previous)&&Math.abs(created-previous)<=10*60*1000)return false;
+  seenShares.set(key,Number.isFinite(created)?created:now);
+  return true;
+ });
+}
 function feed(){
- const visible=feedMode==="following"?followingFeedPosts:posts;
+ const visible=dedupeRecentDuplicateShares(feedMode==="following"?followingFeedPosts:posts);
  const emptyState=feedLoadState==="loading"?'<div class="empty" role="status" aria-live="polite">Loading posts…</div>':feedLoadState==="error"?'<div class="empty" role="alert">Unable to load posts. '+esc(feedLoadError||"Please try again.")+'<div style="margin-top:12px"><button type="button" class="primary" data-feed-retry>Retry loading posts</button></div></div>':'<div class="empty">'+(feedMode==="following"?"No posts from your friends or accounts you follow yet.":"No posts yet. Be the first to share something on GomoGie.")+'</div>';
  try{
   const tabs='<div class="feed-tabs" role="tablist" aria-label="Feed type"><button type="button" data-feed-mode="for-you" class="'+(feedMode==="for-you"?"selected":"")+'" role="tab" aria-selected="'+(feedMode==="for-you"?"true":"false")+'">For You</button><button type="button" data-feed-mode="following" class="'+(feedMode==="following"?"selected":"")+'" role="tab" aria-selected="'+(feedMode==="following"?"true":"false")+'">Following</button></div>';
@@ -2687,21 +2703,14 @@ async function showGomoShare(url,postId=""){
  const postButton=layer.querySelector("[data-gm-post]");
  if(postButton)postButton.onclick=async()=>{
   if(!currentUser){close();openAuth();return}
-  let post;
-  try{
-   const fresh=await apiRequest("/v1/posts/"+encodeURIComponent(postId));
-   post=fresh?.post;
-   if(!post?.id)throw new Error("Post ini tidak lagi tersedia.");
-  }catch(error){
-   if(error.status===404){
-    posts=posts.filter(item=>String(item.id)!==String(postId));
-    followingFeedPosts=followingFeedPosts.filter(item=>String(item.id)!==String(postId));
-    void localSet("last-live-feed",{accounts,posts,syncCursors:{...feedSyncCursors},savedAt:Date.now()}).catch(()=>{});
-    void refreshPublicFeedInBackground();
-    close();
-    if(active==="watch")renderKeepingFeedPosition();
-    showGomoToast("This Reel is no longer available. Your feed is being refreshed.","error");
-   }else showGomoToast(friendlyGomoError(error),"error");
+  if(postButton.dataset.busy==="1")return;
+  postButton.dataset.busy="1";
+  postButton.disabled=true;
+  postButton.textContent="Sharing…";
+  const post=posts.find(item=>String(item.id)===String(postId))||followingFeedPosts.find(item=>String(item.id)===String(postId));
+  if(!post?.id){
+   postButton.dataset.busy="0";postButton.disabled=false;postButton.textContent="Share to GomoGie Post";
+   showGomoToast("Reel details are not loaded yet. Close and reopen Share, then try again.","error");
    return;
   }
   const author=post.author||account(post.userId||post.authorId),handle=author?.username||author?.handle||"member",quotedText=String(post.content??post.text??"Original GomoGie post").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,"").slice(0,1800);
@@ -2711,7 +2720,6 @@ async function showGomoShare(url,postId=""){
   const hasOriginalMedia=mediaItems.length>0||!!(post.mediaUrl||post.mediaType==="image"||post.mediaType==="video");
   if(hasOriginalMedia&&!mediaItems.length){showGomoToast("The original media details are not ready. Please reload the Reel and try again.","error");return}
   if(content.length>20000){showGomoToast("Your message is too long to share.","error");return}
-  postButton.disabled=true;postButton.textContent="Sharing…";
   try{
    const payload={content,visibility:"public",shareFromPostId:post.id,...(mediaItems.length?{mediaItems}:{})};
    const data=await apiRequest("/v1/posts",{method:"POST",body:JSON.stringify(payload)});
@@ -2720,7 +2728,7 @@ async function showGomoShare(url,postId=""){
    close();showGomoToast("Reel shared to your GomoGie posts");
    if(active==="watch"&&document.querySelector(".reel-fullscreen-viewer"))window.gomogieWatchNeedsRender=true;else render();
   }catch(error){
-   postButton.disabled=false;postButton.textContent="Share to GomoGie Post";
+   postButton.dataset.busy="0";postButton.disabled=false;postButton.textContent="Share to GomoGie Post";
    if(error.status===404&&error.code==="share_source_unavailable"){
     posts=posts.filter(item=>String(item.id)!==String(postId));
     followingFeedPosts=followingFeedPosts.filter(item=>String(item.id)!==String(postId));

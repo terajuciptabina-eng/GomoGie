@@ -123,3 +123,41 @@ test("Worker preserves the WebSocket endpoint when adding response security head
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.match(source, /if \(response\.webSocket\)\s*\{\s*return new Response\(null,\s*\{\s*status: 101,\s*webSocket: response\.webSocket,\s*headers: resultHeaders\s*\}\);\s*\}/s);
 });
+
+test("room broadcasts delivery and read receipts without message content", async () => {
+  const socket = socketMock();
+  const room = createRoom([socket]);
+  const events = [
+    { type: "message.delivered", conversationId: "conversation-1", recipientId: "recipient-1", deliveredAt: "2026-11-29T10:00:00.000Z", content: "must not leak" },
+    { type: "message.read", conversationId: "conversation-1", readerId: "reader-1", readAt: "2026-11-29T10:01:00.000Z", content: "must not leak" }
+  ];
+  for (const event of events) {
+    const response = await room.fetch(new Request("https://room.internal/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(event)
+    }));
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(socket.sent.map(JSON.parse), [
+    { type: "message.delivered", conversationId: "conversation-1", recipientId: "recipient-1", deliveredAt: "2026-11-29T10:00:00.000Z" },
+    { type: "message.read", conversationId: "conversation-1", readerId: "reader-1", readAt: "2026-11-29T10:01:00.000Z" }
+  ]);
+});
+
+test("Messenger receipts require conversation membership and are wired end-to-end", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const schema = await readFile(new URL("../sql/0033_messenger_delivery_receipts.sql", import.meta.url), "utf8");
+  assert.ok(worker.includes("messageAcknowledgeMatch=path.match"));
+  assert.ok(worker.includes("conversation_members WHERE conversation_id=? AND user_id=?"));
+  assert.ok(worker.includes("m.sender_id<>?"));
+  assert.ok(worker.includes("INSERT OR IGNORE INTO gomogie_message_delivery_receipts"));
+  assert.ok(worker.includes("message.read"));
+  assert.ok(worker.includes("deliveredAt,readAt"));
+  assert.ok(frontend.includes("/messages/acknowledge"));
+  assert.ok(frontend.includes("messageReceiptMarkup"));
+  assert.ok(frontend.includes('"message.delivered","message.read"'));
+  assert.ok(schema.includes("PRIMARY KEY(message_id, recipient_id)"));
+});

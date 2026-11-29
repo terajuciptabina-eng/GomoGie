@@ -24,11 +24,11 @@ Working branch: `feature/phase-41-messenger-full`.
 ## Implementation sequence
 
 ### 41A — Realtime reliability
-- Reconcile authoritative message history after initial socket connection, reconnect, and return from offline/background.
-- Deduplicate concurrent history refreshes and coalesce bursts of message-created events.
-- Make socket lifecycle cleanup safe when a conversation closes while ticket acquisition is pending.
-- Add bounded reconnect backoff with online/visibility awareness; avoid background retry storms.
-- Add tests for room event validation and client lifecycle helpers where they can be isolated.
+- [x] Reconcile authoritative message history after initial socket connection, reconnect, and return from offline/background.
+- [x] Deduplicate concurrent history refreshes and coalesce bursts of message-created events.
+- [x] Make socket lifecycle cleanup safe when a conversation closes while ticket acquisition is pending.
+- [x] Add bounded reconnect backoff with online/visibility awareness; avoid background retry storms.
+- [x] Add source-level regression coverage for reconnect reconciliation, online/foreground recovery and cleanup. Existing room event tests retained.
 
 ### 41B — Two-account delivery verification
 - Verify membership and single-use ticket behavior.

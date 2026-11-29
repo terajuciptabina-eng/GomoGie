@@ -1654,7 +1654,8 @@ async function route(request, env) {
       mentionRecipients=[...byName.values()].filter(x=>x.id!==auth.sub);
     }
     const id=uuid(),now=new Date().toISOString();
-    const shareFromPostId=text(input.shareFromPostId,64);
+    const shareFromPostId=typeof input.shareFromPostId==="string"?input.shareFromPostId.trim().slice(0,64):"";
+    if(shareFromPostId&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(shareFromPostId))return json({error:"invalid_share_source",message:"The original post reference is invalid. Please reopen the Reel and try again."},400);
     let shareSource=null;
     if(shareFromPostId){
       shareSource=await env.DB.prepare("SELECT p.id,p.user_id,p.visibility,p.status,u.status AS user_status FROM posts p JOIN users u ON u.id=p.user_id WHERE p.id=?").bind(shareFromPostId).first();

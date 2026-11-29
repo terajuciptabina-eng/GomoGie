@@ -57,11 +57,13 @@ self.addEventListener("fetch",event=>{
 self.addEventListener("push",event=>{
  let data={title:"GomoGie",body:"You have a new notification.",url:"./"};
  try{if(event.data)data={...data,...event.data.json()}}catch{}
- event.waitUntil(self.registration.showNotification(data.title||"GomoGie",{body:data.body||"You have a new notification.",icon:"./assets/brand/icon-192.png",badge:"./assets/brand/icon-192.png",data:{url:data.url||"./"},tag:data.tag||"gomogie-notification"}));
+ event.waitUntil(self.registration.showNotification(data.title||"GomoGie",{body:data.body||"You have a new notification.",icon:"./assets/brand/icon-192.png",badge:"./assets/brand/icon-192.png",data:{url:data.url||"./"},tag:data.tag||"gomogie-notification",actions:Array.isArray(data.actions)?data.actions.slice(0,2):[]}));
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
- const target=new URL(event.notification.data?.url||"./",self.registration.scope).href;
+ const targetUrl=new URL(event.notification.data?.url||"./",self.registration.scope);
+ if(event.action==="decline")targetUrl.searchParams.set("gomogieCallAction","decline");
+ const target=targetUrl.href;
  event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{
   for(const client of clients){if(client.url.startsWith(self.location.origin)&&"focus"in client)return client.focus().then(()=>client.navigate?client.navigate(target):client)}
   return self.clients.openWindow(target);

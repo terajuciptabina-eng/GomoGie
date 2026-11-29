@@ -69,6 +69,7 @@ jobs:
               "video input accepts iPhone MOV and MP4": 'accept="video/mp4,video/quicktime,.mp4,.mov"' in frontend,
               "Messenger validates supported video MIME types": 'video/quicktime' in frontend and 'video/mp4' in frontend,
               "Messenger stores video in private attachment storage": 'type:item.type==="video"?"file":item.type' in frontend,
+              "Messenger video attachments use private message-file upload, not public post-video upload": 'else asset=await uploadMessageFile(item.file)' in frontend and 'else if(item.type==="video")asset=await uploadVideo' not in frontend,
               "Messenger video playback uses authenticated fetch": 'data-message-video-url' in frontend and "hydrateChatVideo" in frontend and 'authorization:"Bearer "+token' in frontend,
               "video attachment preview uses MIME type": 'attachment.mimeType?.startsWith("video/")' in frontend,
               "message file endpoint permits MOV video": 'video/quicktime' in worker,

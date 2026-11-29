@@ -1366,7 +1366,7 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  .music-page .music-search{display:flex;gap:6px;margin:5px 0}
  .music-page .music-search input{height:40px;min-height:40px;padding:8px 10px;font-size:13px}
  .music-page .music-search button{min-height:40px;padding:7px 13px;font-size:12px}
- .music-page .music-search-memory{display:block;margin:0 0 4px;padding:6px 8px;border-radius:12px}
+ .music-page .music-search-memory{margin:0 0 4px;padding:6px 8px;border-radius:12px}.music-page .music-search-memory[hidden]{display:none!important}
  .music-page .music-memory-group{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:5px}
  .music-page .music-memory-heading{min-width:0;margin:0;font-size:10px;line-height:1.15}
  .music-page .music-memory-heading span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1391,7 +1391,7 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 @media(max-width:390px){
  .music-page .music-filter-row>.music-language-label{flex-basis:58px;width:58px}
  .music-page .music-memory-group{grid-template-columns:82px minmax(0,1fr)}
- .music-page .music-page .music-sort-row select{max-width:138px}
+ .music-page .music-sort-row select{max-width:138px}
 }
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">

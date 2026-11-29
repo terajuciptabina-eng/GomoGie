@@ -3700,7 +3700,7 @@ function openAccountSettings(){
 function closeAccountSettings(){const layer=document.getElementById("settingsLayer");if(layer)layer.hidden=true}
 // Capture the profile overflow action globally because the profile view is rebuilt dynamically.
 document.addEventListener("click",function(event){const trigger=event.target.closest("#profileMore");if(!trigger)return;event.preventDefault();event.stopImmediatePropagation();openAccountSettings()},true);
-document.getElementById("accountMenuButton").onclick=()=>{if(!currentUser){openAuth("login");return}openAccountSettings()};
+document.getElementById("accountMenuButton").onclick=()=>{if(!currentUser){openAuth("login");return}active="profile";selectedProfileId=currentUser.id;profileTab="posts";editingProfile=false;profileDraft={};render()};
 document.getElementById("settingsViewProfile").onclick=()=>{if(!currentUser)return;closeAccountSettings();active="profile";selectedProfileId=currentUser.id;profileTab="posts";editingProfile=false;render()};
 document.getElementById("settingsDeveloperConsole").onclick=()=>{if(!currentUser||!developerAccess||developerAccessUserId!==currentUser.id)return;closeAccountSettings();active="developer";render()};
 document.getElementById("closeSettings").onclick=closeAccountSettings;

@@ -1349,6 +1349,50 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  white-space:nowrap;
 }
 
+
+/* Mobile one-screen Music layout: compact rows, retain every control and horizontal swipe. */
+@media(max-width:700px){
+ .music-page{padding:4px 0 96px!important}
+ .music-page .music-hero{padding:12px 16px;margin:0 0 7px;border-radius:16px}
+ .music-page .music-hero h1{font-size:20px;line-height:1.15;margin:0 0 3px}
+ .music-page .music-hero p{font-size:11px;line-height:1.25}
+ .music-page .music-section-title{font-size:15px;line-height:1.2;margin:6px 0 3px}
+ .music-page #musicStatus{font-size:11px;line-height:1.25;margin:0 0 5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+ .music-page .music-filter-row{display:flex;align-items:center;gap:7px;min-width:0;margin:3px 0}
+ .music-page .music-filter-row>.music-language-label{flex:0 0 66px;width:66px;margin:0;font-size:11px;line-height:1.1}
+ .music-page .music-media-filters,.music-page .music-languages,.music-page .music-genres{display:flex;flex:1 1 0;min-width:0;width:0;max-width:100%;gap:5px;margin:0;padding:1px 1px 4px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+ .music-page .music-media-filters::-webkit-scrollbar,.music-page .music-languages::-webkit-scrollbar,.music-page .music-genres::-webkit-scrollbar{display:none}
+ .music-page .music-filter-row .music-chip{flex:0 0 auto;min-height:34px;padding:6px 10px;font-size:11px;line-height:1.1;border-radius:10px}
+ .music-page .music-search{display:flex;gap:6px;margin:5px 0}
+ .music-page .music-search input{height:40px;min-height:40px;padding:8px 10px;font-size:13px}
+ .music-page .music-search button{min-height:40px;padding:7px 13px;font-size:12px}
+ .music-page .music-search-memory{display:block;margin:0 0 4px;padding:6px 8px;border-radius:12px}
+ .music-page .music-memory-group{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:5px}
+ .music-page .music-memory-heading{min-width:0;margin:0;font-size:10px;line-height:1.15}
+ .music-page .music-memory-heading span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .music-page .music-memory-clear{font-size:10px;padding:2px}
+ .music-page .music-memory-group+.music-memory-group{margin-top:4px;padding-top:4px}
+ .music-page .music-search-memory .music-memory-chips{min-width:0;gap:5px;padding:1px 0 3px}
+ .music-page .music-memory-item{max-width:78%}
+ .music-page .music-memory-chip{max-width:100%;min-height:28px;padding:5px 8px;font-size:10px}
+ .music-page .music-memory-empty{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:10px}
+ .music-page .music-sort-row{margin:4px 0 4px;gap:6px;font-size:11px}
+ .music-page .music-sort-row select{height:32px;max-width:155px;padding:5px 8px;font-size:11px}
+ .music-page .music-results-scroll{max-height:24svh;height:auto;padding-bottom:4px}
+ .music-page .music-results-scroll .music-list{gap:5px}
+ .music-page .music-results-scroll #musicResults{margin-top:4px!important}
+ .music-page .music-track{gap:7px;padding:6px;border-radius:12px}
+ .music-page .music-art{width:42px;height:42px;flex-basis:42px}
+ .music-page .music-track-copy strong{font-size:11px}
+ .music-page .music-track-copy small{font-size:9px;margin-top:2px}
+ .music-page .music-play{width:34px;height:34px;flex-basis:34px;font-size:14px}
+ .music-page .music-section-title:not(:first-of-type){margin-top:8px}
+}
+@media(max-width:390px){
+ .music-page .music-filter-row>.music-language-label{flex-basis:58px;width:58px}
+ .music-page .music-memory-group{grid-template-columns:82px minmax(0,1fr)}
+ .music-page .music-page .music-sort-row select{max-width:138px}
+}
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">
  <div class="install-guide-card">

@@ -559,6 +559,7 @@ async function route(request, env) {
     const roomId = env.MESSAGE_ROOMS.idFromName(realtimeSocketMatch[1]);
     const roomHeaders = new Headers(request.headers);
     roomHeaders.set("x-gomogie-user-id", ticketRow.user_id);
+    roomHeaders.set("x-gomogie-conversation-id", realtimeSocketMatch[1]);
     return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(request, { headers: roomHeaders }));
   }
 
@@ -1308,7 +1309,12 @@ async function route(request, env) {
   }
   const messageFileRead=path.match(/^\/v1\/message-files\/([0-9a-f-]+)$/i);
   if(messageFileRead&&method==="GET"){
-    const asset=await env.DB.prepare("SELECT object_key,file_name,mime_type,size_bytes FROM gomogie_message_files WHERE id=?").bind(messageFileRead[1]).first();
+    const asset=await env.DB.prepare(
+      "SELECT f.object_key,f.file_name,f.mime_type,f.size_bytes FROM gomogie_message_files f WHERE f.id=? AND ("+
+      "f.owner_id=? OR EXISTS (SELECT 1 FROM gomogie_message_attachments a JOIN messages m ON m.id=a.message_id "+
+      "JOIN conversation_members cm ON cm.conversation_id=m.conversation_id AND cm.user_id=? "+
+      "LEFT JOIN gomogie_message_deletions d ON d.message_id=m.id WHERE a.file_id=f.id AND d.message_id IS NULL))"
+    ).bind(messageFileRead[1],auth.sub,auth.sub).first();
     if(!asset||!env.MEDIA_BUCKET)return json({error:"file_not_found"},404);
     const object=await env.MEDIA_BUCKET.get(asset.object_key);if(!object)return json({error:"file_not_found"},404);
     const disposition=url.searchParams.get("download")==="1"?"attachment":"inline";
@@ -2216,8 +2222,9 @@ async function route(request, env) {
     const conversationId=messageActionMatch[1],messageId=messageActionMatch[2],action=(messageActionMatch[3]||"").toLowerCase();
     const member=await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId,auth.sub).first();
     if(!member)return json({error:"conversation_not_found"},404);
-    const message=await env.DB.prepare("SELECT id,sender_id,created_at FROM messages WHERE id=? AND conversation_id=?").bind(messageId,conversationId).first();
+    const message=await env.DB.prepare("SELECT m.id,m.sender_id,m.created_at,d.deleted_at FROM messages m LEFT JOIN gomogie_message_deletions d ON d.message_id=m.id WHERE m.id=? AND m.conversation_id=?").bind(messageId,conversationId).first();
     if(!message)return json({error:"message_not_found"},404);
+    if(message.deleted_at)return json({error:"message_deleted"},410);
     if(action==="delivered"&&method==="POST"){
       if(message.sender_id===auth.sub)return json({error:"cannot_ack_own_message"},400);
       const now=new Date().toISOString();
@@ -2434,15 +2441,17 @@ export class GomoGieMessageRoom {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
-      const userId=request.headers.get("x-gomogie-user-id")||"";
-      if(!text(userId,64))return new Response("Authenticated socket identity required",{status:401});
+      const userId=request.headers.get("x-gomogie-user-id")||"",conversationId=request.headers.get("x-gomogie-conversation-id")||"";
+      if(!text(userId,64)||!text(conversationId,64))return new Response("Authenticated socket identity required",{status:401});
       const pair = new WebSocketPair();
       const client = pair[0], server = pair[1];
-      const alreadyOnline=this.state.getWebSockets().some(socket=>(socket.deserializeAttachment?.()||{}).userId===userId);
+      const existing=this.state.getWebSockets().map(socket=>({socket,attachment:socket.deserializeAttachment?.()||{}}));
+      const alreadyOnline=existing.some(item=>item.attachment.userId===userId);
       this.state.acceptWebSocket(server);
-      server.serializeAttachment({userId,lastTypingAt:0});
-      server.send(JSON.stringify({ type: "realtime.ready", at: new Date().toISOString() }));
-      if(!alreadyOnline)this.broadcast({type:"presence.changed",userId,online:true,at:new Date().toISOString()},userId);
+      server.serializeAttachment({userId,conversationId,lastTypingAt:0});
+      server.send(JSON.stringify({type:"realtime.ready",at:new Date().toISOString()}));
+      for(const item of existing)if(item.attachment.userId&&item.attachment.userId!==userId)server.send(JSON.stringify({type:"presence.changed",conversationId,userId:item.attachment.userId,online:true,at:new Date().toISOString()}));
+      if(!alreadyOnline)this.broadcast({type:"presence.changed",conversationId,userId,online:true,at:new Date().toISOString()},userId);
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === "/broadcast" && request.method === "POST") {
@@ -2468,7 +2477,7 @@ export class GomoGieMessageRoom {
         const now=Date.now();
         if(payload.type==="typing.start"&&now-Number(attachment.lastTypingAt||0)<700)return;
         socket.serializeAttachment({...attachment,lastTypingAt:payload.type==="typing.start"?now:Number(attachment.lastTypingAt||0)});
-        this.broadcast({type:payload.type,senderId:userId,at:new Date(now).toISOString()},userId);
+        this.broadcast({type:payload.type,conversationId:attachment.conversationId,senderId:userId,at:new Date(now).toISOString()},userId);
       }else socket.close(1008, "client_messages_not_supported");
     } catch { try { socket.close(1008, "invalid_message"); } catch {} }
   }
@@ -2476,7 +2485,7 @@ export class GomoGieMessageRoom {
     const attachment=socket.deserializeAttachment?.()||{},userId=attachment.userId;
     if(!userId)return;
     const stillOnline=this.state.getWebSockets().some(other=>(other.deserializeAttachment?.()||{}).userId===userId);
-    if(!stillOnline)this.broadcast({type:"presence.changed",userId,online:false,at:new Date().toISOString()},userId);
+    if(!stillOnline)this.broadcast({type:"presence.changed",conversationId:attachment.conversationId,userId,online:false,at:new Date().toISOString()},userId);
   }
   webSocketError(socket) { try { socket.close(1011, "socket_error"); } catch {} }
 }

@@ -2395,7 +2395,7 @@ export class GomoGieMessageRoom {
   webSocketClose(socket) {
     const attachment = socket.deserializeAttachment();
     if (!attachment?.userId || !attachment?.conversationId) return;
-    const peers = this.state.getWebSockets();
+    const peers = this.state.getWebSockets().filter(peer => peer !== socket);
     if (!peers.some(peer => peer.deserializeAttachment()?.userId === attachment.userId)) {
       this.broadcast({ type: "presence.offline", conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() });
       this.broadcast({ type: "typing.stop", conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() });

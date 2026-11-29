@@ -2152,7 +2152,7 @@ let discoveryDeepLinkScrollPending=true;
 function scheduleDiscoveryDeepLinkScroll(){const target=getDiscoveryDeepLink();if(!target||!discoveryDeepLinkScrollPending)return;requestAnimationFrame(()=>{const card=[...document.querySelectorAll(".viral-news-card[data-news-id]")].find(node=>node.dataset.newsId===target.id);if(card){discoveryDeepLinkScrollPending=false;card.scrollIntoView({behavior:"smooth",block:"center"});card.classList.add("discovery-deep-link-target");setTimeout(()=>card.classList.remove("discovery-deep-link-target"),2400)}})}
 function pulse(){
  const q=searchQuery.toLowerCase().replace(/^#/,"");
- const deepTarget=getDiscoveryDeepLink();let newsSourceList=newsMode==="global"?viralNewsGlobalItems:newsMode==="archive"?viralNewsArchiveItems:viralNewsItems;if(deepTarget?.section==="pulse"){const targetItem=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems].find(item=>String(item?.id)===deepTarget.id);if(targetItem){if(viralNewsGlobalItems.includes(targetItem))newsMode="global";else if(viralNewsArchiveItems.includes(targetItem))newsMode="archive";else newsMode="for-you";newsSourceList=newsMode==="global"?viralNewsGlobalItems:newsMode==="archive"?viralNewsArchiveItems:viralNewsItems}}
+ const deepTarget=getDiscoveryDeepLink();let newsSourceList=newsMode==="global"?viralNewsGlobalItems:newsMode==="archive"?viralNewsArchiveItems:viralNewsItems;if(deepTarget?.section==="pulse"){const targetId=deepTarget.id;const archivedTarget=viralNewsArchiveItems.find(item=>String(item?.id)===targetId);const globalTarget=viralNewsGlobalItems.find(item=>String(item?.id)===targetId);const personalTarget=viralNewsItems.find(item=>String(item?.id)===targetId);const targetItem=archivedTarget||globalTarget||personalTarget;if(targetItem){if(archivedTarget)newsMode="archive";else if(globalTarget)newsMode="global";else newsMode="for-you";newsSourceList=newsMode==="global"?viralNewsGlobalItems:newsMode==="archive"?viralNewsArchiveItems:viralNewsItems}}
  // Pulse is an editorial reading feed. Video and documentary items belong exclusively to Watch.
  if(!["all","article","entertainment"].includes(newsContentFilter))newsContentFilter="all";
  const pulseArticles=newsSourceList.filter(item=>item&&(item.content_type||"article")==="article"&&!item.embed_url&&!item.video_url);
@@ -3646,7 +3646,8 @@ function bind(){
    const field=document.getElementById("composerText"),preview=document.getElementById("composerDiscoveryPreview");
    if(preview){preview.hidden=false;preview.innerHTML='<div class="composer-link-preview-head"><span>Attached '+(section==="watch"?"Watch":"Pulse")+' content</span><button type="button" id="removeComposerDiscovery">Remove</button></div>'+discoveryAttachmentCard(item,true)+'<div class="discovery-share-options"><button type="button" class="soft" id="shareDiscoveryOnly">Share only</button><span>or add a caption and choose Write + Share</span></div>';preview.querySelector("#removeComposerDiscovery")?.addEventListener("click",()=>{composerDiscoveryAttachment=null;preview.hidden=true;preview.innerHTML="";const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Post";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Post</span>'}});preview.querySelector("#shareDiscoveryOnly")?.addEventListener("click",()=>{const postButton=document.getElementById("createPost");if(!postButton)return;composerShareOnly=true;postButton.click()})}
    const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Write + Share";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Write + Share</span>'}
-   if(field){field.focus();field.scrollIntoView({behavior:"smooth",block:"center"})}
+   if(field){try{field.focus({preventScroll:true})}catch{field.focus()}}
+   window.scrollTo(0,0);if(document.scrollingElement)document.scrollingElement.scrollTop=0;view.scrollTop=0
    showGomoToast("Choose Share only or add a caption and select Write + Share.","success")
   })
  });
@@ -3656,8 +3657,11 @@ document.querySelectorAll("[data-discovery-open]").forEach(attachment=>{
    if(!id)return;
    discoveryDeepLinkScrollPending=true;active=section;
    history.pushState(null,"",location.pathname+location.search+"#"+section+"-"+encodeURIComponent(id));
-   const pool=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems,...viralVideoItems];
-   let original=pool.find(item=>String(item?.id)===String(id));
+   const archiveMatch=viralNewsArchiveItems.find(item=>String(item?.id)===String(id));
+   const globalMatch=viralNewsGlobalItems.find(item=>String(item?.id)===String(id));
+   const personalMatch=viralNewsItems.find(item=>String(item?.id)===String(id));
+   const videoMatch=viralVideoItems.find(item=>String(item?.id)===String(id));
+   let original=section==="watch"?videoMatch:(archiveMatch||globalMatch||personalMatch);
    if(!original){
     let snapshot=null;try{snapshot=JSON.parse(decodeURIComponent(attachment.dataset.discoverySnapshot||""))}catch{}
     if(snapshot&&String(snapshot.id)===String(id)){

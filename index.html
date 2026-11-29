@@ -772,6 +772,24 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 .connect-empty strong{font-size:15px;color:var(--ink)}
 .connect-empty span{max-width:300px;font-size:13px;line-height:1.5;color:var(--muted)}
 
+/* Connect tabs use the same single-page scroll viewport as Discover. */
+@media(max-width:700px){
+ body:not(.connect-chat-open) .layout:has(.connect-shell){
+  position:fixed;inset:calc(58px + env(safe-area-inset-top)) 0 calc(64px + env(safe-area-inset-bottom)) 0;
+  width:100%;height:auto;min-height:0;max-height:none;margin:0;padding:12px 10px 12px;
+  display:block;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y
+ }
+ body:not(.connect-chat-open) .layout:has(.connect-shell) .main,
+ body:not(.connect-chat-open) .layout:has(.connect-shell) #view{
+  position:relative;display:block;width:100%;height:auto;min-width:0;min-height:0;max-width:100%;
+  margin:0;padding:0;overflow:visible
+ }
+ body:not(.connect-chat-open) .layout:has(.connect-shell) .connect-shell,
+ body:not(.connect-chat-open) .layout:has(.connect-shell) #connectContent{
+  height:auto;min-height:0;max-height:none;overflow:visible
+ }
+}
 @media(max-width:700px){
  html{scroll-padding-top:68px}
  .layout{width:100%;max-width:100%;min-width:0;display:block;margin:10px auto;padding:0 12px calc(94px + env(safe-area-inset-bottom))}.main, #view, .watch-page{min-width:0;max-width:100%}
@@ -1490,25 +1508,6 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  .music-page .music-filter-row>.music-language-label{flex-basis:58px;width:58px}
  .music-page .music-memory-group{grid-template-columns:82px minmax(0,1fr)}
  .music-page .music-sort-row select{max-width:138px}
-}
-
-/* Connect message list: keep the conversation list independently scrollable */
-#connectContent.connect-messages-scroll{
- max-height:min(60dvh,620px);
- min-height:220px;
- overflow-x:hidden;
- overflow-y:auto;
- overscroll-behavior-y:contain;
- -webkit-overflow-scrolling:touch;
- touch-action:pan-y;
- scrollbar-width:thin;
- scrollbar-color:#c7d9d8 transparent;
- padding-right:4px;
-}
-#connectContent.connect-messages-scroll::-webkit-scrollbar{width:5px}
-#connectContent.connect-messages-scroll::-webkit-scrollbar-thumb{background:#c7d9d8;border-radius:999px}
-@media(max-width:700px){
- #connectContent.connect-messages-scroll{max-height:58dvh;min-height:200px}
 }
 
 </style>
@@ -2966,7 +2965,6 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
  async function showTab(tab){
   activeTab=tab;window.gomogieMessageThreadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();const thread=document.getElementById("messageThread");if(thread)thread.hidden=true;document.body.classList.remove("connect-chat-open");document.querySelector(".connect-shell")?.classList.remove("chat-active");document.querySelectorAll("[data-connect-tab]").forEach(x=>x.classList.toggle("active",x.dataset.connectTab===tab));
   searchBox.hidden=tab!=="friends";
-  content.classList.toggle("connect-messages-scroll",tab==="messages");
   content.innerHTML='<div class="empty">Loading…</div>';
   try{
    if(tab==="friends"){

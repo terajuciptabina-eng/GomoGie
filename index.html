@@ -2472,7 +2472,7 @@ async function openConversation(id,title){
     voiceRecorder=new MediaRecorder(voiceStream,mimeType?{mimeType}:undefined);voiceChunks=[];
     voiceRecorder.ondataavailable=event=>{if(event.data?.size)voiceChunks.push(event.data)};
     voiceRecorder.onstop=()=>{
-     const type=voiceRecorder.mimeType||"audio/webm",extension=type.includes("mp4")?"m4a":type.includes("mpeg")?"mp3":type.includes("ogg")?"ogg":"webm";
+     const type=(voiceRecorder.mimeType||"audio/webm").split(";")[0],extension=type.includes("mp4")?"m4a":type.includes("mpeg")?"mp3":type.includes("ogg")?"ogg":"webm";
      const file=new File(voiceChunks,"voice-message-"+Date.now()+"."+extension,{type});
      addFiles([file],"file");voiceStream?.getTracks().forEach(track=>track.stop());voiceStream=null;voiceRecorder=null;voiceChunks=[];
      voiceButton.disabled=false;voiceButton.classList.remove("is-recording");voiceButton.title="Record voice message";voiceButton.setAttribute("aria-label","Record voice message");status.textContent="";

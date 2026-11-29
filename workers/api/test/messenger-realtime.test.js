@@ -193,3 +193,22 @@ test("room rejects malformed, oversized and unsupported call signaling", () => {
   assert.deepEqual(sender.closed.at(-1), { code: 1009, reason: "message_too_large" });
   assert.equal(recipient.sent.length, 0);
 });
+
+test("room relays voice-call answers, ICE candidates and end events with socket identity", () => {
+  const sender = socketMock();
+  const recipient = socketMock();
+  sender.serializeAttachment({ userId: "callee-1", conversationId: "conversation-2" });
+  const room = createRoom([sender, recipient]);
+  const callId = "call-87654321-4321";
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.answer", callId, sdp: "v=0\\r\\no=- 2 2 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0" }));
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.ice", callId, candidate: { candidate: "candidate:1 1 UDP 1 192.0.2.1 1234 typ host", sdpMid: "0", sdpMLineIndex: 0, usernameFragment: "abcd" } }));
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.end", callId }));
+  assert.equal(recipient.sent.length, 3);
+  const [answer, ice, ended] = recipient.sent.map(JSON.parse);
+  assert.equal(answer.type, "call.answer");
+  assert.equal(answer.userId, "callee-1");
+  assert.equal(answer.sdp.startsWith("v=0"), true);
+  assert.deepEqual(ice.candidate, { candidate: "candidate:1 1 UDP 1 192.0.2.1 1234 typ host", sdpMid: "0", sdpMLineIndex: 0, usernameFragment: "abcd" });
+  assert.deepEqual(ended, { type: "call.end", conversationId: "conversation-2", userId: "callee-1", callId });
+  assert.equal(JSON.stringify(recipient.sent).includes("private"), false);
+});

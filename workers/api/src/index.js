@@ -1630,7 +1630,7 @@ async function route(request, env) {
 
   if (path === "/v1/posts" && method === "POST") {
     const input = await readJson(request);
-    const requestedMedia=Array.isArray(input?.mediaItems)?input.mediaItems:(input?.mediaId?[{type:"image",id:input.mediaId}]:input?.videoId?[{type:"video",id:input.videoId}]:[]);
+    let requestedMedia=Array.isArray(input?.mediaItems)?input.mediaItems:(input?.mediaId?[{type:"image",id:input.mediaId}]:input?.videoId?[{type:"video",id:input.videoId}]:[]);
     if (!input || typeof input.content !== "string" || input.content.length > 20000 ||
         (!input.content.trim() && !requestedMedia.length)) return json({error:"validation_error",message:"Tulis kandungan atau lampirkan media."},400);
     if(requestedMedia.length>10||requestedMedia.some(item=>!item||!["image","video"].includes(item.type)||!text(item.id,64))||new Set(requestedMedia.map(item=>item.id)).size!==requestedMedia.length)return json({error:"invalid_post_media",message:"Pilih maksimum 10 media yang sah dan elakkan fail berulang."},400);
@@ -1669,6 +1669,11 @@ async function route(request, env) {
         canShareSource=!!relation;
       }
       if(!canShareSource)return json({error:"share_source_forbidden",message:"You do not have permission to share this original post."},403);
+      // The server owns the source-of-truth attachment list. A share must not silently become text-only because the client cache omitted media.
+      if(!requestedMedia.length){
+        const sourceAttachments=await env.DB.prepare("SELECT media_type,media_id,video_id FROM gomogie_post_attachments WHERE post_id=? ORDER BY position ASC").bind(shareSource.id).all();
+        requestedMedia=(sourceAttachments.results||[]).map(item=>({type:item.media_type,id:item.media_type==="image"?item.media_id:item.video_id}));
+      }
     }
     const verifiedMedia=[];
     for(const [position,item] of requestedMedia.entries()){

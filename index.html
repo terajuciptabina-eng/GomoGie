@@ -2716,8 +2716,6 @@ async function showGomoShare(url,postId=""){
   const author=post.author||account(post.userId||post.authorId),handle=author?.username||author?.handle||"member",quotedText=String(post.content??post.text??"Original GomoGie post").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,"").slice(0,1800);
   const caption=layer.querySelector("#gmShareCaption")?.value.trim()||"";
   const content="[[quote:"+post.id+"]]"+String.fromCharCode(10)+(caption?caption+String.fromCharCode(10):"")+"Quoted from @"+handle+": "+quotedText;
-  const mediaItems=(Array.isArray(post.mediaItems)?post.mediaItems:[]).filter(item=>item&&["image","video"].includes(item.type)&&item.id).map(item=>({type:item.type,id:item.id}));
-  const hasOriginalMedia=mediaItems.length>0||!!(post.mediaUrl||post.mediaType==="image"||post.mediaType==="video");
   if(content.length>20000){showGomoToast("Your message is too long to share.","error");return}
   try{
    const payload={content,visibility:"public",shareFromPostId:post.id};
@@ -2733,6 +2731,8 @@ async function showGomoShare(url,postId=""){
     followingFeedPosts=followingFeedPosts.filter(item=>String(item.id)!==String(postId));
     void localSet("last-live-feed",{accounts,posts,syncCursors:{...feedSyncCursors},savedAt:Date.now()}).catch(()=>{});
     void refreshPublicFeedInBackground();
+    close();
+    if(active==="watch")renderKeepingFeedPosition();
     showGomoToast("This Reel is no longer available. Your feed is being refreshed.","error");
    }else showGomoToast(friendlyGomoError(error),"error");
   }

@@ -747,7 +747,7 @@ async function route(request, env) {
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
-  const callInvitationMatch = path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/call-invitation$/i);
+  const callInvitationMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/call-invitation$/i);
   if (callInvitationMatch && auth) {
     const conversationId = callInvitationMatch[1];
     const membership = await env.DB.prepare(

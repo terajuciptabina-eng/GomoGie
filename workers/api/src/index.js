@@ -810,7 +810,7 @@ async function route(request, env) {
     if (!isCaller&&!isCallee) return json({ error:"conversation_not_found" },404);
     if ((event==="answered"||event==="declined")&&!isCallee) return json({ error:"call_event_forbidden" },403);
     if (event==="missed"&&call.status!=="ringing") return json({ updated:false,status:call.status });
-    if (event==="ended"&&call.status!=="answered") return json({ updated:false,status:call.status });
+    if (event==="ended"&&!["ringing","answered"].includes(call.status)) return json({ updated:false,status:call.status });
     const nextStatus=event==="answered"?"answered":event==="declined"?"declined":event==="missed"?"missed":"ended";
     const now=new Date().toISOString();
     const transition=event==="answered"
@@ -819,7 +819,7 @@ async function route(request, env) {
         ? await env.DB.prepare("UPDATE gomogie_call_events SET status='declined',ended_at=?,updated_at=? WHERE call_id=? AND status='ringing'").bind(now,now,callId).run()
         : event==="missed"
           ? await env.DB.prepare("UPDATE gomogie_call_events SET status='missed',ended_at=?,updated_at=? WHERE call_id=? AND status='ringing'").bind(now,now,callId).run()
-          : await env.DB.prepare("UPDATE gomogie_call_events SET status='ended',ended_at=?,updated_at=? WHERE call_id=? AND status='answered'").bind(now,now,callId).run();
+          : await env.DB.prepare("UPDATE gomogie_call_events SET status='ended',ended_at=?,updated_at=? WHERE call_id=? AND status IN ('ringing','answered')").bind(now,now,callId).run();
     if (!Number(transition?.meta?.changes||0)) return json({ updated:false,status:call.status });
     const recipientId=event==="missed"?call.callee_id:(auth.sub===call.caller_id?call.callee_id:call.caller_id);
     const notificationActorId=event==="missed"?call.caller_id:auth.sub;

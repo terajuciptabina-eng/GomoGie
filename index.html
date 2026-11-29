@@ -3318,7 +3318,7 @@ async function hydratePostLinkPreviews(root=document){
   const href=card.dataset.linkPreview;if(!href||seen.has(href))continue;seen.add(href);
   let fallback;
   try{
-   const target=new URL(href),isGomoGie=target.hostname==="terajuciptabina-eng.github.io"&&target.pathname.replace(/\\/+$/,"").toLowerCase()==="/gomogie";
+   const target=new URL(href),isGomoGie=target.hostname==="terajuciptabina-eng.github.io"&&target.pathname.replace(/\/+$/,"").toLowerCase()==="/gomogie";
    fallback=isGomoGie?{title:"GomoGie — Connect. Share. Discover.",description:"Connect with friends, share moments and discover what matters.",hostname:"terajuciptabina-eng.github.io",image:"https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v1.jpg?v=20261129-2"}:{title:target.hostname,description:"Open this link to view the shared page.",hostname:target.hostname,image:""};
    const response=await fetch(API_BASE+"/v1/link-preview?url="+encodeURIComponent(href),{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(7000)});
    if(response.ok){const data=await response.json();if(data&&data.title)fallback={...fallback,...data,hostname:data.hostname||fallback.hostname,image:data.image||fallback.image}}

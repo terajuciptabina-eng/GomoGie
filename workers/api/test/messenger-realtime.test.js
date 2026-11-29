@@ -171,7 +171,7 @@ test("Messenger frontend wires reply, edit, delete, reaction, typing and receipt
   const source = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   for (const token of [
     "data-chat-reply=", "data-chat-edit=", "data-chat-delete=", "data-chat-reaction=",
-    "typing.start", "typing.stop", "/delivered", "message.read", "message.updated",
+    "typing.start", "typing.stop", "/messages/acknowledge", "message.read", "message.updated",
     "chatPresenceLabel", "replyToMessageId"
   ]) assert.ok(source.includes(token), "Missing Messenger UI integration: " + token);
 });

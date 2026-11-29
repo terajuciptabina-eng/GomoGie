@@ -2687,24 +2687,46 @@ async function showGomoShare(url,postId=""){
  const postButton=layer.querySelector("[data-gm-post]");
  if(postButton)postButton.onclick=async()=>{
   if(!currentUser){close();openAuth();return}
-  const post=posts.find(item=>String(item.id)===String(postId))||followingFeedPosts.find(item=>String(item.id)===String(postId));
-  if(!post){showGomoToast("This Reel is no longer available to share.","error");return}
-  const author=account(post.authorId),handle=author?.handle||author?.username||"member",quotedText=String(post.text||"Original GomoGie post").replace(/^\[\[quote:[0-9a-f-]{36}\]\]\s*/i,"").slice(0,1800);
+  let post;
+  try{
+   const fresh=await apiRequest("/v1/posts/"+encodeURIComponent(postId));
+   post=fresh?.post;
+   if(!post?.id)throw new Error("Post ini tidak lagi tersedia.");
+  }catch(error){
+   if(error.status===404){
+    posts=posts.filter(item=>String(item.id)!==String(postId));
+    followingFeedPosts=followingFeedPosts.filter(item=>String(item.id)!==String(postId));
+    void localSet("last-live-feed",{accounts,posts,syncCursors:{...feedSyncCursors},savedAt:Date.now()}).catch(()=>{});
+    void refreshPublicFeedInBackground();
+    showGomoToast("This Reel is no longer available. Your feed is being refreshed.","error");
+   }else showGomoToast(friendlyGomoError(error),"error");
+   return;
+  }
+  const author=post.author||account(post.userId||post.authorId),handle=author?.username||author?.handle||"member",quotedText=String(post.content??post.text??"Original GomoGie post").replace(/^\\[\\[quote:[0-9a-f-]{36}\\]\\]\\s*/i,"").slice(0,1800);
   const caption=layer.querySelector("#gmShareCaption")?.value.trim()||"";
-  const content="[[quote:"+postId+"]]"+String.fromCharCode(10)+(caption?caption+String.fromCharCode(10):"")+"Quoted from @"+handle+": "+quotedText;
+  const content="[[quote:"+post.id+"]]"+String.fromCharCode(10)+(caption?caption+String.fromCharCode(10):"")+"Quoted from @"+handle+": "+quotedText;
   const mediaItems=(Array.isArray(post.mediaItems)?post.mediaItems:[]).filter(item=>item&&["image","video"].includes(item.type)&&item.id).map(item=>({type:item.type,id:item.id}));
-  const hasOriginalMedia=!!(post.mediaUrl||post.type==="image"||post.type==="video");
+  const hasOriginalMedia=mediaItems.length>0||!!(post.mediaUrl||post.mediaType==="image"||post.mediaType==="video");
   if(hasOriginalMedia&&!mediaItems.length){showGomoToast("The original media details are not ready. Please reload the Reel and try again.","error");return}
   if(content.length>20000){showGomoToast("Your message is too long to share.","error");return}
   postButton.disabled=true;postButton.textContent="Sharing…";
   try{
-   const payload={content,visibility:"public",shareFromPostId:postId,...(mediaItems.length?{mediaItems}:{})};
+   const payload={content,visibility:"public",shareFromPostId:post.id,...(mediaItems.length?{mediaItems}:{})};
    const data=await apiRequest("/v1/posts",{method:"POST",body:JSON.stringify(payload)});
    const created=data.post||{};
    posts.unshift({id:created.id,authorId:currentUser.id,visibility:created.visibility||"public",type:created.mediaType||"text",text:created.content||content,mediaUrl:created.mediaUrl||"",mediaItems:Array.isArray(created.mediaItems)?created.mediaItems:[],thumbnailUrl:created.thumbnailUrl||"",hashtags:(content.match(/#[\p{L}\p{N}_]+/gu)||[]).map(x=>x.slice(1)),likes:0,comments:0,shares:0,createdAt:created.createdAt,isSynthetic:false});
    close();showGomoToast("Reel shared to your GomoGie posts");
    if(active==="watch"&&document.querySelector(".reel-fullscreen-viewer"))window.gomogieWatchNeedsRender=true;else render();
-  }catch(error){postButton.disabled=false;postButton.textContent="Share to GomoGie Post";showGomoToast(friendlyGomoError(error),"error")}
+  }catch(error){
+   postButton.disabled=false;postButton.textContent="Share to GomoGie Post";
+   if(error.status===404&&error.code==="share_source_unavailable"){
+    posts=posts.filter(item=>String(item.id)!==String(postId));
+    followingFeedPosts=followingFeedPosts.filter(item=>String(item.id)!==String(postId));
+    void localSet("last-live-feed",{accounts,posts,syncCursors:{...feedSyncCursors},savedAt:Date.now()}).catch(()=>{});
+    void refreshPublicFeedInBackground();
+    showGomoToast("This Reel is no longer available. Your feed is being refreshed.","error");
+   }else showGomoToast(friendlyGomoError(error),"error");
+  }
  };
  layer.querySelector("[data-gm-native]").onclick=async()=>{try{if(navigator.share)await navigator.share({title:"GomoGie Reel",url});else await copyLink()}catch(error){if(error.name!=="AbortError")showGomoToast("Unable to open sharing options.","error")}};
 }

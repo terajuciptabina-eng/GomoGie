@@ -215,7 +215,7 @@ test("Messenger inline application script parses without syntax errors", async (
   const { readFile } = await import("node:fs/promises");
   const vm = await import("node:vm");
   const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const match = html.match(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/i);
+  const match = html.match(/<script\b[^>]*>([\s\S]*?)<\/script>/i);
   assert.ok(match, "Expected the main inline application script");
   assert.doesNotThrow(() => new vm.Script(match[1], { filename: "GomoGie/index.html" }));
 });

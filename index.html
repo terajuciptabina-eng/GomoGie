@@ -2454,7 +2454,7 @@ async function openConversation(id,title){
  try{
   const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
   if(threadRequestId!==window.gomogieMessageThreadRequestId)return;
-  const items=data.items||[];
+  const items=data.items||[],callEvents=data.callEvents||[];
   let threadDisposed=false;
   const chatAudioObjectUrls=new Set();
   const hydrateChatAudio=async root=>{
@@ -2502,21 +2502,31 @@ async function openConversation(id,title){
   };
   const attachmentMarkup=attachment=>attachment.type==="image"?'<a class="chat-image-attachment" href="'+esc(attachment.url)+'" target="_blank" rel="noopener"><img loading="lazy" src="'+esc(attachment.url)+'" alt="Attached image"></a>':(attachment.type==="video"||attachment.mimeType?.startsWith("video/"))?'<video class="chat-video-attachment" controls playsinline preload="metadata" data-message-video-url="'+esc(attachment.url)+'"></video>':attachment.mimeType?.startsWith("audio/")?'<div class="chat-audio-attachment"><button type="button" class="chat-audio-play" aria-label="Play voice message" disabled>▶</button><audio preload="none" data-message-audio-url="'+esc(attachment.url)+'"></audio></div>':'<button type="button" class="chat-file-attachment" data-download-message-file="'+esc(attachment.downloadUrl||attachment.url)+'" data-file-name="'+esc(attachment.name||"Download file")+'"><span class="chat-file-icon">↧</span><span><strong>'+esc(attachment.name||"Attached file")+'</strong><small>Download attachment</small></span></button>';
   const messageReceiptMarkup=message=>message.senderId===currentUser.id?' · <span class="chat-delivery-status" aria-label="Message status">'+(message.readAt?"Read":message.deliveredAt?"Delivered":"Sent")+'</span>':"";
+  const callEventMarkup=event=>{
+   const direction=event.callerId===currentUser.id?"outgoing":"incoming";
+   const media=event.mediaType==="video"?"Video":"Voice";
+   const labels={ringing:"Calling…",answered:"Answered",declined:"Declined",missed:"Missed call",ended:"Call ended"};
+   const label=event.status==="missed"?"Missed "+media.toLowerCase()+" call":media+" call · "+(labels[event.status]||"Call update");
+   const peer=direction==="outgoing"?event.callee?.displayName:event.caller?.displayName;
+   return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
+  };
   panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call">☎</button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><video id="chatLocalVideo" autoplay muted playsinline></video></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden>Accept</button><button type="button" id="chatCallReject" hidden>Decline</button><button type="button" id="chatCallMute" hidden>Mute mic</button><button type="button" id="chatCallCamera" hidden>Turn camera off</button><button type="button" id="chatCallSwitchCamera" hidden>Switch camera</button><button type="button" id="chatCallEnd" hidden>End call</button></div><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
   const history=document.getElementById("messageHistory");if(history)history.scrollTop=history.scrollHeight;
   hydrateChatAudio(panel);hydrateChatVideo(panel);
   let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null,threadHistoryRefreshQueued=false;
-  const renderHistory=messages=>{
+  const renderHistory=(messages,callEvents=[])=>{
    const target=document.getElementById("messageHistory");if(!target)return;
-   const signature=JSON.stringify(messages);
+   const signature=JSON.stringify([messages,callEvents]);
    if(signature===lastThreadHistorySignature)return;
    const wasNearBottom=target.scrollHeight-target.scrollTop-target.clientHeight<100;
    lastThreadHistorySignature=signature;
    target.innerHTML=messages.length?messages.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>';
+   if(callEvents.length)target.insertAdjacentHTML("beforeend",callEvents.slice().reverse().map(callEventMarkup).join(""));
    hydrateChatAudio(target);hydrateChatVideo(target);
    if(!threadHistoryHasRendered||wasNearBottom)target.scrollTop=target.scrollHeight;
    threadHistoryHasRendered=true;
   };
+  renderHistory(items,callEvents);
   let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimeConnectTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false,realtimePollTimer=null,realtimeGeneration=0,lastRealtimePong=0;
   const presenceStatus=document.getElementById("chatPresenceStatus"),presenceDot=panel.querySelector(".chat-status-dot");
   let peerOnline=false,peerTyping=false;
@@ -2542,7 +2552,7 @@ async function openConversation(id,title){
      const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
      const messages=data.items||[];
      if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId){
-      renderHistory(messages);
+      renderHistory(messages,data.callEvents||[]);
       const undelivered=messages.filter(message=>message.senderId!==currentUser.id&&!message.deliveredAt).map(message=>message.id);
       if(undelivered.length){
        try{await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages/acknowledge",{method:"POST",body:JSON.stringify({messageIds:undelivered})})}
@@ -2663,6 +2673,7 @@ async function openConversation(id,title){
    stopCallRingtone();primeCallAudio();playCallRingtonePattern();
    callRingtoneTimer=setInterval(playCallRingtonePattern,1800);
   };
+  const recordCallEvent=(call,event)=>apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-event",{method:"POST",body:JSON.stringify({callId:call.callId,event})}).catch(error=>console.warn("Messenger call history update failed",event,error));
   const clearCallInvitation=callId=>{
    if(!callId)return;
    void apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"DELETE",body:JSON.stringify({callId})}).catch(error=>console.warn("Unable to clear call invitation",error));
@@ -2678,7 +2689,7 @@ async function openConversation(id,title){
    const ended=activeCall;activeCall=null;stopCallRingtone();
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    if(callSystemNotification){try{callSystemNotification.close()}catch{}callSystemNotification=null}
-   if(notify&&ended.callId)sendRealtimeEvent("call.end",{callId:ended.callId});
+   if(notify&&ended.callId){sendRealtimeEvent("call.end",{callId:ended.callId});void recordCallEvent(ended,"ended")}
    clearCallInvitation(ended.callId);
    try{ended.peer?.close()}catch{}
    ended.localStream?.getTracks().forEach(track=>track.stop());
@@ -2728,7 +2739,7 @@ async function openConversation(id,title){
     try{await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"POST",body:JSON.stringify({callId:call.callId,mediaType,sdp:peer.localDescription.sdp})})}catch(error){console.warn("Call push invitation could not be stored",error)}
     sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});
     showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;
-    callRingTimer=setTimeout(()=>{if(activeCall===call){sendRealtimeEvent("call.end",{callId:call.callId});stopVoiceCall(false);showGomoToast("No answer. Call ended.","info")}},35000);
+    callRingTimer=setTimeout(()=>{if(activeCall===call){sendRealtimeEvent("call.end",{callId:call.callId});void recordCallEvent(call,"missed");stopVoiceCall(false);showGomoToast("No answer. Call ended.","info")}},35000);
    }catch(error){stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(mediaType==="video"?"Camera and microphone permission are required.":"Microphone permission is required to make a call."):"Unable to start call. Please try again.","error")}
    finally{if(!activeCall){callButton.disabled=false;videoCallButton.disabled=false}}
   };
@@ -2744,6 +2755,7 @@ async function openConversation(id,title){
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
     sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});
+    void recordCallEvent(call,"answered");
     clearCallInvitation(call.callId);stopCallRingtone();
     showCallPanel("Connecting…");callEnd.hidden=false;
    }catch(error){sendRealtimeEvent("call.reject",{callId:call.callId});stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(call.mediaType==="video"?"Camera and microphone permission are required to answer.":"Microphone permission is required to answer."):"Unable to answer this call.","error")}
@@ -2763,7 +2775,7 @@ async function openConversation(id,title){
   callButton.onclick=()=>startVoiceCall("audio");
   videoCallButton.onclick=()=>startVoiceCall("video");
   callAccept.onclick=acceptVoiceCall;
-  callReject.onclick=()=>{if(activeCall){sendRealtimeEvent("call.reject",{callId:activeCall.callId});stopVoiceCall(false)}};
+  callReject.onclick=()=>{if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
   callEnd.onclick=()=>stopVoiceCall(true);
   callMute.onclick=()=>{
    const track=activeCall?.localStream?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;callMute.textContent=track.enabled?"Mute mic":"Unmute mic";
@@ -2778,8 +2790,9 @@ async function openConversation(id,title){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
     activeCall={callId:message.callId,role:"callee",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null};
+    if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall=null;showGomoToast("Call declined.","info");return}
     showCallPanel(message.mediaType==="video"?"Incoming video call":"Incoming voice call",{incoming:true});startCallRingtone();
-    callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId){sendRealtimeEvent("call.reject",{callId:message.callId});stopVoiceCall(false)}},35000);
+    callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     return;
    }
    if(!activeCall||activeCall.callId!==message.callId)return;
@@ -4670,6 +4683,11 @@ function notificationAction(type,context={}){
  if(type==="message_request")return {verb:"sent you a message request",icon:"✉"};
  if(type==="message_request_accepted")return {verb:"accepted your message request",icon:"✓"};
  if(type==="message")return {verb:"sent you a message",icon:"✉"};
+ if(type==="call")return {verb:"is calling you",icon:"☎"};
+ if(type==="call_answered")return {verb:"answered your call",icon:"☎"};
+ if(type==="call_declined")return {verb:"declined your call",icon:"☎"};
+ if(type==="call_missed")return {verb:"missed your call",icon:"☎"};
+ if(type==="call_ended")return {verb:"ended the call",icon:"☎"};
  return {verb:"has an update for you",icon:"•"};
 }
 async function openPushSettings(){
@@ -4715,7 +4733,7 @@ async function openNotificationCenter(){
   catch(error){alert(error.message||"Unable to clear notification.");clearButton.disabled=false}
   return;
  }
- const row=e.target.closest("[data-notification-id]");if(!row)return;const id=row.dataset.notificationId,type=row.dataset.notificationType,entity=row.dataset.notificationEntity,postId=row.dataset.notificationPost,actor=row.dataset.notificationActor,n=items.find(x=>x.id===id),actorName=n?.actor?.displayName||n?.actor?.username||"Messages";if(n&&!n.isRead){try{await apiRequest("/v1/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH"});n.isRead=true;unreadCount=Math.max(0,unreadCount-1);notificationUnreadCount=unreadCount;paintNotificationBadge();renderList();}catch(error){alert(error.message);return}}close();const openConnectDestination=(tab,conversationId="",title="",scrollTarget="")=>{active="connect";nav();connect(tab,conversationId,title,scrollTarget);bind()};if(type==="message"||type==="message_request_accepted"){openConnectDestination("messages",entity,actorName);return}if(type==="message_request"){openConnectDestination("requests","","","connect-message-requests");return}if(type==="friend_request"){openConnectDestination("requests","","","connect-friend-requests");return}if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return}if(postId||entity){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+(postId||entity));if(target)target.scrollIntoView({behavior:"smooth",block:"center"})})}};
+ const row=e.target.closest("[data-notification-id]");if(!row)return;const id=row.dataset.notificationId,type=row.dataset.notificationType,entity=row.dataset.notificationEntity,postId=row.dataset.notificationPost,actor=row.dataset.notificationActor,n=items.find(x=>x.id===id),actorName=n?.actor?.displayName||n?.actor?.username||"Messages";if(n&&!n.isRead){try{await apiRequest("/v1/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH"});n.isRead=true;unreadCount=Math.max(0,unreadCount-1);notificationUnreadCount=unreadCount;paintNotificationBadge();renderList();}catch(error){alert(error.message);return}}close();const openConnectDestination=(tab,conversationId="",title="",scrollTarget="")=>{active="connect";nav();connect(tab,conversationId,title,scrollTarget);bind()};if(type==="message"||type==="message_request_accepted"||["call_answered","call_declined","call_missed","call_ended"].includes(type)){openConnectDestination("messages",entity,actorName);return}if(type==="message_request"){openConnectDestination("requests","","","connect-message-requests");return}if(type==="friend_request"){openConnectDestination("requests","","","connect-friend-requests");return}if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return}if(postId||entity){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+(postId||entity));if(target)target.scrollIntoView({behavior:"smooth",block:"center"})})}};
  try{await load()}catch(error){list.innerHTML='<div class="notification-empty"><strong>Couldn’t load notifications</strong><span>'+esc(error.message)+'</span></div>'}
  notificationPollTimer=window.setInterval(()=>{if(document.visibilityState==="visible")load().catch(error=>console.warn("Notification center refresh deferred:",error))},12000);
 }
@@ -4727,11 +4745,12 @@ function handleNotificationDeepLink(){
  if(!sessionRestoreComplete)return false;
  const url=new URL(window.location.href),type=url.searchParams.get("gomogieNotification");
  if(!type)return false;
- const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"";
- ["gomogieNotification","entity","post","actor"].forEach(key=>url.searchParams.delete(key));
+ const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"";
+ if(callAction==="decline")window.gomogiePendingCallAction="decline";
+ ["gomogieNotification","entity","post","actor","gomogieCallAction"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}
- if(type==="message"||type==="message_request_accepted"){active="connect";nav();connect("messages",entity,"");bind();return true}
+ if(type==="message"||type==="message_request_accepted"||["call_answered","call_declined","call_missed","call_ended"].includes(type)){active="connect";nav();connect("messages",entity,"");bind();return true}
  if(type==="message_request"){active="connect";nav();connect("requests","","","connect-message-requests");bind();return true}
  if(type==="friend_request"){active="connect";nav();connect("requests","","","connect-friend-requests");bind();return true}
  if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return true}

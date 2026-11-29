@@ -1619,12 +1619,37 @@ async function route(request, env) {
       mentionRecipients=[...byName.values()].filter(x=>x.id!==auth.sub);
     }
     const id=uuid(),now=new Date().toISOString();
+    const shareFromPostId=text(input.shareFromPostId,64);
+    let shareSource=null;
+    if(shareFromPostId){
+      shareSource=await env.DB.prepare("SELECT p.id,p.user_id,p.visibility,p.status,u.status AS user_status FROM posts p JOIN users u ON u.id=p.user_id WHERE p.id=?").bind(shareFromPostId).first();
+      if(!shareSource||shareSource.status!=="published"||shareSource.user_status!=="active")return json({error:"share_source_unavailable",message:"The original post is no longer available to share."},404);
+      let canShareSource=shareSource.user_id===auth.sub||shareSource.visibility==="public";
+      if(!canShareSource&&shareSource.visibility==="followers"){
+        const relation=await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,shareSource.user_id).first();
+        canShareSource=!!relation;
+      }
+      if(!canShareSource&&shareSource.visibility==="friends"){
+        const relation=await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(auth.sub,shareSource.user_id,shareSource.user_id,auth.sub).first();
+        canShareSource=!!relation;
+      }
+      if(!canShareSource)return json({error:"share_source_forbidden",message:"You do not have permission to share this original post."},403);
+    }
     const verifiedMedia=[];
     for(const [position,item] of requestedMedia.entries()){
-      const asset=item.type==="image"
-        ? await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND owner_id=? AND purpose='post' AND status='ready'").bind(item.id,auth.sub).first()
-        : await env.DB.prepare("SELECT id FROM gomogie_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(item.id,auth.sub).first();
-      if(!asset)return json({error:item.type+"_not_found",message:"Salah satu media tidak ditemui, belum siap atau bukan milik akaun ini."},404);
+      let asset=null;
+      if(shareSource){
+        const attached=await env.DB.prepare("SELECT id FROM gomogie_post_attachments WHERE post_id=? AND media_type=? AND (media_id=? OR video_id=?)").bind(shareSource.id,item.type,item.id,item.id).first();
+        if(!attached)return json({error:"invalid_shared_media",message:"Shared media must belong to the selected original post."},400);
+        asset=item.type==="image"
+          ? await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND purpose='post' AND status='ready'").bind(item.id).first()
+          : await env.DB.prepare("SELECT id FROM gomogie_video_assets WHERE id=? AND status='ready'").bind(item.id).first();
+      }else{
+        asset=item.type==="image"
+          ? await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND owner_id=? AND purpose='post' AND status='ready'").bind(item.id,auth.sub).first()
+          : await env.DB.prepare("SELECT id FROM gomogie_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(item.id,auth.sub).first();
+      }
+      if(!asset)return json({error:item.type+"_not_found",message:"Salah satu media tidak ditemui, belum siap atau tidak tersedia untuk dikongsi."},404);
       verifiedMedia.push({type:item.type,id:asset.id,position});
     }
     const statements=[env.DB.prepare("INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,auth.sub,input.content.trim(),visibility,"published",input.commentsEnabled===false?0:1,now,now)];

@@ -4786,6 +4786,20 @@ function refreshPublicFeedInBackground(){
  }).finally(()=>{liveFeedRefreshPromise=null});
  return liveFeedRefreshPromise;
 }
+// Resume synchronization is event-driven: no interval polling and no full-feed reload.
+let feedResumeSyncBound=false;
+function resumeFeedDeltaSync(){
+ if(document.visibilityState!=="visible"||!navigator.onLine||liveFeedRefreshPromise||feedLoadState!=="loaded")return;
+ if(!feedSyncCursors.public)return;
+ void refreshFeedDelta().catch(error=>console.warn("Feed resume sync deferred:",error));
+}
+if(!feedResumeSyncBound){
+ feedResumeSyncBound=true;
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")resumeFeedDeltaSync()});
+ window.addEventListener("focus",resumeFeedDeltaSync);
+ window.addEventListener("pageshow",resumeFeedDeltaSync);
+ window.addEventListener("online",resumeFeedDeltaSync);
+}
 let appStartupStage="startup_not_started";
 async function loadGomoGieData(){
  appStartupStage="reset_state";

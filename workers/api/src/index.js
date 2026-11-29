@@ -544,7 +544,7 @@ async function route(request, env) {
     if (!membership) return json({ error: "conversation_not_found" }, 404);
     if (!env.MESSAGE_ROOMS) return json({ error: "realtime_unavailable" }, 503);
     const roomId = env.MESSAGE_ROOMS.idFromName(realtimeSocketMatch[1]);
-    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request("https://message-room/ws", request));
+    return env.MESSAGE_ROOMS.get(roomId).fetch(request);
   }
 
   if (path === "/v1/health" && method === "GET") {
@@ -2324,7 +2324,7 @@ export class GomoGieMessageRoom {
   constructor(state, env) { this.state = state; this.env = env; }
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname === "/ws" && request.method === "GET") {
+    if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket upgrade required", { status: 426 });
       const pair = new WebSocketPair();
       const client = pair[0], server = pair[1];

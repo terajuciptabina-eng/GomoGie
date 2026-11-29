@@ -521,6 +521,19 @@ async function handleOAuthRoute(request, env, url, method, path) {
   return null;
 }
 
+async function broadcastConversationEvent(env, conversationId, event) {
+  if (!env.MESSAGE_ROOMS) return;
+  try {
+    const roomId = env.MESSAGE_ROOMS.idFromName(conversationId);
+    await env.MESSAGE_ROOMS.get(roomId).fetch("https://message-room/broadcast", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ ...event, conversationId })
+    });
+  } catch (error) {
+    console.error("Messenger realtime broadcast failed", conversationId, event?.type, error);
+  }
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
   const method = request.method;
@@ -544,7 +557,9 @@ async function route(request, env) {
     if (!membership) return json({ error: "conversation_not_found" }, 404);
     if (!env.MESSAGE_ROOMS) return json({ error: "realtime_unavailable" }, 503);
     const roomId = env.MESSAGE_ROOMS.idFromName(realtimeSocketMatch[1]);
-    return env.MESSAGE_ROOMS.get(roomId).fetch(request);
+    const roomHeaders = new Headers(request.headers);
+    roomHeaders.set("x-gomogie-user-id", ticketRow.user_id);
+    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(request, { headers: roomHeaders }));
   }
 
   if (path === "/v1/health" && method === "GET") {
@@ -2109,17 +2124,48 @@ async function route(request, env) {
     if (method === "GET") {
       const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 50)));
       const rows = await env.DB.prepare(
-        "SELECT m.id,m.conversation_id,m.sender_id,m.content,m.media_id,m.status,m.created_at,m.edited_at,u.username,p.display_name,p.avatar_url " +
+        "SELECT m.id,m.conversation_id,m.sender_id,m.content,m.media_id,m.status,m.created_at,m.edited_at,u.username,p.display_name,p.avatar_url," +
+        "d.deleted_at,r.reply_to_message_id,parent.content AS reply_content,pd.deleted_at AS reply_deleted_at " +
         "FROM messages m JOIN users u ON u.id=m.sender_id LEFT JOIN profiles p ON p.user_id=m.sender_id " +
+        "LEFT JOIN gomogie_message_deletions d ON d.message_id=m.id " +
+        "LEFT JOIN gomogie_message_replies r ON r.message_id=m.id " +
+        "LEFT JOIN messages parent ON parent.id=r.reply_to_message_id " +
+        "LEFT JOIN gomogie_message_deletions pd ON pd.message_id=parent.id " +
         "WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?"
       ).bind(conversationId, limit).all();
       const now = new Date().toISOString();
+      const otherMember = await env.DB.prepare(
+        "SELECT user_id,last_read_at FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
+      ).bind(conversationId, auth.sub).first();
+      const previousRead = await env.DB.prepare(
+        "SELECT last_read_at FROM conversation_members WHERE conversation_id=? AND user_id=?"
+      ).bind(conversationId, auth.sub).first();
+      const unread = await env.DB.prepare(
+        "SELECT 1 AS unread FROM messages WHERE conversation_id=? AND sender_id<>? AND created_at>COALESCE(?,'1970-01-01T00:00:00.000Z') LIMIT 1"
+      ).bind(conversationId, auth.sub, previousRead?.last_read_at || null).first();
       await env.DB.prepare("UPDATE conversation_members SET last_read_at=? WHERE conversation_id=? AND user_id=?").bind(now, conversationId, auth.sub).run();
+      if (unread && otherMember) await broadcastConversationEvent(env, conversationId, { type: "message.read", readerId: auth.sub, readAt: now });
+      const orderedRows=(rows.results||[]).reverse();
+      const messageIds=orderedRows.map(row=>row.id);
+      const placeholders=messageIds.map(()=>"?").join(",");
+      const deliveryMap=new Map(),reactionMap=new Map();
+      if(messageIds.length){
+        const [deliveryRows,reactionRows]=await Promise.all([
+          env.DB.prepare("SELECT message_id,delivered_at FROM gomogie_message_delivery_receipts WHERE message_id IN ("+placeholders+") AND recipient_id=?").bind(...messageIds,otherMember?.user_id||"").all(),
+          env.DB.prepare("SELECT message_id,reaction,COUNT(*) AS count,MAX(CASE WHEN user_id=? THEN 1 ELSE 0 END) AS mine FROM gomogie_message_reactions WHERE message_id IN ("+placeholders+") GROUP BY message_id,reaction").bind(auth.sub,...messageIds).all()
+        ]);
+        for(const item of deliveryRows.results||[])deliveryMap.set(item.message_id,item.delivered_at);
+        for(const item of reactionRows.results||[]){if(!reactionMap.has(item.message_id))reactionMap.set(item.message_id,[]);reactionMap.get(item.message_id).push({reaction:item.reaction,count:Number(item.count||0),mine:Boolean(item.mine)});}
+      }
       const messages=[];
-      for(const row of (rows.results||[]).reverse()){
-        const attached=await env.DB.prepare("SELECT a.attachment_type,a.media_id,a.video_id,a.file_id,f.file_name,f.mime_type FROM gomogie_message_attachments a LEFT JOIN gomogie_message_files f ON f.id=a.file_id WHERE a.message_id=? ORDER BY a.position ASC").bind(row.id).all();
-        const attachments=(attached.results||[]).map(item=>({type:item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"?"/v1/message-files/"+item.file_id+"?download=1":null}));
-        messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
+      for(const row of orderedRows){
+        let attachments=[];
+        if(!row.deleted_at){
+          const attached=await env.DB.prepare("SELECT a.attachment_type,a.media_id,a.video_id,a.file_id,f.file_name,f.mime_type FROM gomogie_message_attachments a LEFT JOIN gomogie_message_files f ON f.id=a.file_id WHERE a.message_id=? ORDER BY a.position ASC").bind(row.id).all();
+          attachments=(attached.results||[]).map(item=>({type:item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"?"/v1/message-files/"+item.file_id+"?download=1":null}));
+        }
+        const readAt=row.sender_id===auth.sub&&otherMember?.last_read_at&&otherMember.last_read_at>=row.created_at?otherMember.last_read_at:null;
+        messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.deleted_at?"":row.content,deleted:Boolean(row.deleted_at),mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt:row.sender_id===auth.sub?(deliveryMap.get(row.id)||null):null,readAt,replyTo:row.reply_to_message_id?{id:row.reply_to_message_id,content:row.reply_deleted_at?"":(row.reply_content||""),deleted:Boolean(row.reply_deleted_at)}:null,reactions:reactionMap.get(row.id)||[],sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
       return json({items:messages});
     }
@@ -2132,6 +2178,13 @@ async function route(request, env) {
       const input = await readJson(request);
       const attachments=Array.isArray(input?.attachments)?input.attachments:[];
       if (!input || (typeof input.content!=="string") || input.content.length>4000 || (!input.content.trim()&&!attachments.length) || attachments.length>10) return json({ error: "validation_error", message: "Tulis mesej atau lampirkan fail (maksimum 10 lampiran)." }, 400);
+      let replyToMessageId=null;
+      if(input.replyToMessageId){
+        replyToMessageId=text(input.replyToMessageId,64)?input.replyToMessageId:null;
+        if(!replyToMessageId)return json({error:"invalid_reply_target"},400);
+        const parent=await env.DB.prepare("SELECT m.id FROM messages m LEFT JOIN gomogie_message_deletions d ON d.message_id=m.id WHERE m.id=? AND m.conversation_id=? AND d.message_id IS NULL").bind(replyToMessageId,conversationId).first();
+        if(!parent)return json({error:"reply_target_not_found"},404);
+      }
       const id = uuid(), now = new Date().toISOString();
       const verified=[];
       for(const [position,item] of attachments.entries()){
@@ -2145,12 +2198,8 @@ async function route(request, env) {
         "INSERT INTO messages (id,conversation_id,sender_id,content,media_id,status,created_at,edited_at) VALUES (?,?,?,?,NULL,'sent',?,NULL)"
       ).bind(id, conversationId, auth.sub, input.content.trim(), now).run();
       for(const item of verified)await env.DB.prepare("INSERT INTO gomogie_message_attachments (id,message_id,attachment_type,media_id,video_id,file_id,position,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(uuid(),id,item.type,item.type==="image"?item.id:null,item.type==="video"?item.id:null,item.type==="file"?item.id:null,item.position,now).run();
-      if(env.MESSAGE_ROOMS){
-        try{
-          const roomId=env.MESSAGE_ROOMS.idFromName(conversationId);
-          await env.MESSAGE_ROOMS.get(roomId).fetch("https://message-room/broadcast",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"message.created",conversationId,messageId:id,senderId:auth.sub,createdAt:now})});
-        }catch(error){console.error("Realtime message broadcast failed",conversationId,error);}
-      }
+      if(replyToMessageId)await env.DB.prepare("INSERT INTO gomogie_message_replies (message_id,reply_to_message_id,created_at) VALUES (?,?,?)").bind(id,replyToMessageId,now).run();
+      await broadcastConversationEvent(env,conversationId,{type:"message.created",messageId:id,senderId:auth.sub,createdAt:now});
       const recipient=await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1").bind(conversationId,auth.sub).first();
       if(recipient){
         const isPendingRequest=requestRow?.status==="pending";
@@ -2159,6 +2208,55 @@ async function route(request, env) {
         try{await notifyPushDevices(env,recipient.user_id,{id,actorId:auth.sub,type:isPendingRequest?"message_request":"message",preview,entityId:conversationId});}catch(error){console.error("New message push notification failed",conversationId,error);}
       }
       return json({ message: { id, conversationId, senderId: auth.sub, content: input.content.trim(), mediaId: null, status: "sent", createdAt: now } }, 201);
+    }
+  }
+
+  const messageActionMatch=path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages\/([0-9a-f-]+)(?:\/(delivered|reactions))?$/i);
+  if(messageActionMatch){
+    const conversationId=messageActionMatch[1],messageId=messageActionMatch[2],action=(messageActionMatch[3]||"").toLowerCase();
+    const member=await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId,auth.sub).first();
+    if(!member)return json({error:"conversation_not_found"},404);
+    const message=await env.DB.prepare("SELECT id,sender_id,created_at FROM messages WHERE id=? AND conversation_id=?").bind(messageId,conversationId).first();
+    if(!message)return json({error:"message_not_found"},404);
+    if(action==="delivered"&&method==="POST"){
+      if(message.sender_id===auth.sub)return json({error:"cannot_ack_own_message"},400);
+      const now=new Date().toISOString();
+      await env.DB.prepare("INSERT OR IGNORE INTO gomogie_message_delivery_receipts (message_id,recipient_id,delivered_at) VALUES (?,?,?)").bind(messageId,auth.sub,now).run();
+      const receipt=await env.DB.prepare("SELECT delivered_at FROM gomogie_message_delivery_receipts WHERE message_id=? AND recipient_id=?").bind(messageId,auth.sub).first();
+      await broadcastConversationEvent(env,conversationId,{type:"message.delivered",messageId,recipientId:auth.sub,deliveredAt:receipt?.delivered_at||now});
+      return json({delivered:true,deliveredAt:receipt?.delivered_at||now});
+    }
+    if(action==="reactions"&&(method==="POST"||method==="DELETE")){
+      const input=await readJson(request),reaction=String(input?.reaction||"");
+      const allowed=new Set(["👍","❤️","😂","😮","😢","🙏"]);
+      if(!allowed.has(reaction))return json({error:"invalid_reaction"},400);
+      if(method==="POST"){
+        await env.DB.prepare("INSERT OR IGNORE INTO gomogie_message_reactions (message_id,user_id,reaction,created_at) VALUES (?,?,?,?)").bind(messageId,auth.sub,reaction,new Date().toISOString()).run();
+      }else{
+        await env.DB.prepare("DELETE FROM gomogie_message_reactions WHERE message_id=? AND user_id=? AND reaction=?").bind(messageId,auth.sub,reaction).run();
+      }
+      await broadcastConversationEvent(env,conversationId,{type:"message.reaction",messageId,actorId:auth.sub,reaction});
+      return json({updated:true});
+    }
+    if(!action&&method==="PATCH"){
+      const input=await readJson(request),content=typeof input?.content==="string"?input.content.trim():"";
+      if(!content||content.length>4000)return json({error:"validation_error",message:"Mesej mesti mengandungi teks (maksimum 4,000 aksara)."},400);
+      if(message.sender_id!==auth.sub)return json({error:"message_not_found"},404);
+      const age=Date.now()-new Date(message.created_at).getTime();
+      if(!Number.isFinite(age)||age>15*60*1000)return json({error:"edit_window_expired",message:"Mesej hanya boleh diedit dalam 15 minit selepas dihantar."},409);
+      const now=new Date().toISOString();
+      const updated=await env.DB.prepare("UPDATE messages SET content=?,edited_at=? WHERE id=? AND conversation_id=? AND sender_id=? AND NOT EXISTS (SELECT 1 FROM gomogie_message_deletions WHERE message_id=messages.id)").bind(content,now,messageId,conversationId,auth.sub).run();
+      if(!Number(updated?.meta?.changes||0))return json({error:"message_not_editable"},409);
+      await broadcastConversationEvent(env,conversationId,{type:"message.updated",messageId,actorId:auth.sub,editedAt:now});
+      return json({updated:true,message:{id:messageId,content,editedAt:now}});
+    }
+    if(!action&&method==="DELETE"){
+      if(message.sender_id!==auth.sub)return json({error:"message_not_found"},404);
+      const now=new Date().toISOString();
+      const result=await env.DB.prepare("INSERT OR IGNORE INTO gomogie_message_deletions (message_id,deleted_by,deleted_at) VALUES (?,?,?)").bind(messageId,auth.sub,now).run();
+      if(!Number(result?.meta?.changes||0))return json({deleted:true,messageId});
+      await broadcastConversationEvent(env,conversationId,{type:"message.deleted",messageId,actorId:auth.sub,deletedAt:now});
+      return json({deleted:true,messageId});
     }
   }
 
@@ -2322,28 +2420,40 @@ function postMusicPayload(row){return row?{id:row.track_id,title:row.title,artis
 
 export class GomoGieMessageRoom {
   constructor(state, env) { this.state = state; this.env = env; }
+  broadcast(payload, excludeUserId = "") {
+    let delivered = 0;
+    for (const socket of this.state.getWebSockets()) {
+      try {
+        const attachment=socket.deserializeAttachment?.()||{};
+        if(excludeUserId&&attachment.userId===excludeUserId)continue;
+        socket.send(JSON.stringify(payload)); delivered++;
+      } catch { try { socket.close(1011, "delivery_failed"); } catch {} }
+    }
+    return delivered;
+  }
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("WebSocket upgrade required", { status: 426 });
+      const userId=request.headers.get("x-gomogie-user-id")||"";
+      if(!text(userId,64))return new Response("Authenticated socket identity required",{status:401});
       const pair = new WebSocketPair();
       const client = pair[0], server = pair[1];
+      const alreadyOnline=this.state.getWebSockets().some(socket=>(socket.deserializeAttachment?.()||{}).userId===userId);
       this.state.acceptWebSocket(server);
+      server.serializeAttachment({userId,lastTypingAt:0});
       server.send(JSON.stringify({ type: "realtime.ready", at: new Date().toISOString() }));
+      if(!alreadyOnline)this.broadcast({type:"presence.changed",userId,online:true,at:new Date().toISOString()},userId);
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === "/broadcast" && request.method === "POST") {
       const event = await request.json().catch(() => null);
-      if (!event || event.type !== "message.created" || !text(event.conversationId, 64) || !text(event.messageId, 64) || !text(event.senderId, 64)) {
-        return Response.json({ error: "invalid_event" }, { status: 400 });
+      const allowed=new Set(["message.created","message.updated","message.deleted","message.delivered","message.read","message.reaction"]);
+      if (!event || !allowed.has(event.type) || !text(event.conversationId,64)) return Response.json({ error: "invalid_event" }, { status: 400 });
+      const payload={type:event.type,conversationId:event.conversationId};
+      for(const key of ["messageId","senderId","actorId","recipientId","readerId","reaction","createdAt","editedAt","deletedAt","deliveredAt","readAt"]){
+        if(typeof event[key]==="string"&&event[key].length<=200)payload[key]=event[key];
       }
-      const payload = JSON.stringify({ type: event.type, conversationId: event.conversationId, messageId: event.messageId, senderId: event.senderId, createdAt: event.createdAt || new Date().toISOString() });
-      let delivered = 0;
-      for (const socket of this.state.getWebSockets()) {
-        try { socket.send(payload); delivered++; }
-        catch { try { socket.close(1011, "delivery_failed"); } catch {} }
-      }
-      return Response.json({ delivered });
+      return Response.json({ delivered:this.broadcast(payload) });
     }
     return new Response("Not found", { status: 404 });
   }
@@ -2352,10 +2462,22 @@ export class GomoGieMessageRoom {
     try {
       const payload = JSON.parse(message);
       if (payload?.type === "ping") socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
-      else socket.close(1008, "client_messages_not_supported");
+      else if(payload?.type==="typing.start"||payload?.type==="typing.stop"){
+        const attachment=socket.deserializeAttachment?.()||{},userId=attachment.userId;
+        if(!text(userId,64)){socket.close(1008,"socket_identity_missing");return}
+        const now=Date.now();
+        if(payload.type==="typing.start"&&now-Number(attachment.lastTypingAt||0)<700)return;
+        socket.serializeAttachment({...attachment,lastTypingAt:payload.type==="typing.start"?now:Number(attachment.lastTypingAt||0)});
+        this.broadcast({type:payload.type,senderId:userId,at:new Date(now).toISOString()},userId);
+      }else socket.close(1008, "client_messages_not_supported");
     } catch { try { socket.close(1008, "invalid_message"); } catch {} }
   }
-  webSocketClose() {}
+  webSocketClose(socket) {
+    const attachment=socket.deserializeAttachment?.()||{},userId=attachment.userId;
+    if(!userId)return;
+    const stillOnline=this.state.getWebSockets().some(other=>(other.deserializeAttachment?.()||{}).userId===userId);
+    if(!stillOnline)this.broadcast({type:"presence.changed",userId,online:false,at:new Date().toISOString()},userId);
+  }
   webSocketError(socket) { try { socket.close(1011, "socket_error"); } catch {} }
 }
 

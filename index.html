@@ -2823,10 +2823,10 @@ async function openConversation(id,title){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
     activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null};
-    if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall=null;showGomoToast("Call declined.","info");return}
+    if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall.status="ended";activeCall=null;stopCallRingtone();showGomoToast("Call declined.","info");return}
+    callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId&&activeCall.status==="ringing"){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";showCallPanel("Answering incoming "+(message.mediaType==="video"?"video":"voice")+" call…",{incoming:true});void acceptVoiceCall();}
     else{showCallPanel(message.mediaType==="video"?"Incoming video call":"Incoming voice call",{incoming:true});startCallRingtone();}
-    callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     return;
    }
    if(!activeCall||activeCall.callId!==message.callId)return;

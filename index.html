@@ -5087,6 +5087,8 @@ async function refreshGomoGie(){
 }
 document.addEventListener("touchstart",e=>{
  if(document.body.classList.contains("watch-reels-fullscreen")||document.body.classList.contains("connect-chat-open")||isRefreshing||window.scrollY>0||!e.touches||e.touches.length!==1)return;
+ /* Connect and Discover scroll inside their own fixed viewport; do not run the body pull transform there. */
+ if(e.target.closest(".layout:has(.connect-shell),.layout:has(.discover-page)"))return;
  if(e.target.closest(".composer-music-picker,input,textarea,select,button,a,[role=button],[contenteditable=true],.connect-thread,.chat-composer"))return;
  refreshStartY=e.touches[0].clientY;pullDistance=0;pullArmed=true;pullActive=false;
  document.body.classList.remove("pull-releasing");

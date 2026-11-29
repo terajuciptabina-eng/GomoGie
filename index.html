@@ -1249,6 +1249,10 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 .discovery-share-options{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 0}
 .discovery-share-options button{font-weight:750}
 .discovery-share-options span{font-size:12px;color:var(--muted,#71808b)}
+</style><style>
+.viral-news-snapshot-status{display:block;margin:0 0 8px;padding:8px 12px;border-radius:10px;background:#fff3df;color:#8a5a12;font-size:12px;font-weight:800}
+.discovery-tabs,.news-mode-tabs{position:relative;z-index:3;pointer-events:auto}
+.discovery-tabs button,.news-mode-tabs button{position:relative;z-index:4;pointer-events:auto;touch-action:manipulation}
 </style></head>
 <body>
 <div class="connection-notice" id="connectionNotice" role="status" aria-live="polite">You are offline. Showing your last loaded feed.</div>
@@ -1939,7 +1943,7 @@ function discoveryAttachmentCard(data,composer=false){
  const openLink='<a class="viral-news-open-original" href="'+esc(href)+'">Open in '+(isWatch?"Watch":"Pulse")+' ↗</a>';
  const cardEnd=nativeCard.lastIndexOf("</div></article>");
  if(cardEnd>=0)nativeCard=nativeCard.slice(0,cardEnd)+openLink+nativeCard.slice(cardEnd);
- return '<div class="discovery-post-attachment discovery-post-attachment-native'+(composer?' composer-discovery-attachment':'')+'" role="link" tabindex="0" data-discovery-open="'+section+'" data-discovery-id="'+esc(data.id)+'">'+nativeCard+'</div>';
+ return '<div class="discovery-post-attachment discovery-post-attachment-native'+(composer?' composer-discovery-attachment':'')+'" role="link" tabindex="0" data-discovery-open="'+section+'" data-discovery-id="'+esc(data.id)+'" data-discovery-snapshot="'+esc(encodeURIComponent(JSON.stringify(data)))+'">'+(data.shared_snapshot_unavailable?'<div class="viral-news-snapshot-status">Saved shared copy · original unavailable</div>':'')+nativeCard+'</div>';
 }
 function postCard(p){
  const a=account(p.authorId)||{id:p.authorId,handle:"member",displayName:"GomoGie member",avatarUrl:""};const parsedDiscovery=parseDiscoveryAttachment(p.text);p={...p,text:parsedDiscovery.text};const discoveryCard=discoveryAttachmentCard(parsedDiscovery.attachment);
@@ -3613,7 +3617,7 @@ async function developerPage(){
  }
 }
 function bind(){
- document.querySelectorAll("[data-news-mode]").forEach(b=>b.onclick=()=>{newsMode=b.dataset.newsMode;pulseVisibleCount=12;pulseHasMore=true;render()});
+ if(!view.dataset.newsModeDelegationBound){view.dataset.newsModeDelegationBound="1";view.addEventListener("click",event=>{const button=event.target.closest("[data-news-mode]");if(!button||!view.contains(button))return;const mode=button.dataset.newsMode;if(!["for-you","global","archive"].includes(mode))return;event.preventDefault();event.stopImmediatePropagation();newsMode=mode;pulseVisibleCount=12;pulseHasMore=true;render();if((mode==="global"&&!viralNewsGlobalItems.length)||(mode==="archive"&&!viralNewsArchiveItems.length))void refreshViralNewsInBackground()},true)}
  document.querySelectorAll(".viral-news-card").forEach(card=>{
   const id=card.dataset.newsId;
   const reader=card.querySelector(".viral-news-reader");
@@ -3652,7 +3656,18 @@ document.querySelectorAll("[data-discovery-open]").forEach(attachment=>{
    if(!id)return;
    discoveryDeepLinkScrollPending=true;active=section;
    history.pushState(null,"",location.pathname+location.search+"#"+section+"-"+encodeURIComponent(id));
-   if(section==="watch"){watchSectionMode="discovery";watchNewsVisibleCount=100}else{newsMode="for-you";newsContentFilter="all";pulseVisibleCount=30}
+   const pool=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems,...viralVideoItems];
+   let original=pool.find(item=>String(item?.id)===String(id));
+   if(!original){
+    let snapshot=null;try{snapshot=JSON.parse(decodeURIComponent(attachment.dataset.discoverySnapshot||""))}catch{}
+    if(snapshot&&String(snapshot.id)===String(id)){
+     original={...snapshot,shared_snapshot_unavailable:true};
+     if(section==="watch")viralVideoItems=[original,...viralVideoItems.filter(item=>String(item?.id)!==String(id))];
+     else viralNewsArchiveItems=[original,...viralNewsArchiveItems.filter(item=>String(item?.id)!==String(id))];
+    }
+   }
+   if(section==="watch"){watchSectionMode="discovery";watchNewsVisibleCount=100}
+   else{newsMode=original&&viralNewsArchiveItems.includes(original)?"archive":original&&viralNewsGlobalItems.includes(original)?"global":"for-you";newsContentFilter="all";pulseVisibleCount=30}
    render()
   };
   attachment.addEventListener("click",event=>{

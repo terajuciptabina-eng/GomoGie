@@ -521,6 +521,20 @@ async function handleOAuthRoute(request, env, url, method, path) {
   return null;
 }
 
+export async function consumeRealtimeTicket(env, conversationId, ticket) {
+  if (!text(ticket, 160)) return { error: "realtime_ticket_invalid" };
+  const ticketHash = await oauthSha256(ticket);
+  const ticketRow = await env.DB.prepare(
+    "DELETE FROM gomogie_realtime_tickets WHERE token_hash=? AND conversation_id=? AND expires_at>? RETURNING user_id"
+  ).bind(ticketHash, conversationId, new Date().toISOString()).first();
+  if (!ticketRow) return { error: "realtime_ticket_expired_or_used" };
+  const membership = await env.DB.prepare(
+    "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
+  ).bind(conversationId, ticketRow.user_id).first();
+  if (!membership) return { error: "conversation_not_found" };
+  return { userId: ticketRow.user_id };
+}
+
 async function broadcastConversationEvent(env, conversationId, event) {
   if (!env.MESSAGE_ROOMS) return;
   try {
@@ -545,20 +559,12 @@ async function route(request, env) {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_upgrade_required" }, 426);
     if (!corsHeaders(request, env)["access-control-allow-origin"]) return json({ error: "origin_not_allowed" }, 403);
     const ticket = url.searchParams.get("ticket") || "";
-    if (!text(ticket, 160)) return json({ error: "realtime_ticket_invalid" }, 401);
-    const ticketHash = await oauthSha256(ticket);
-    const ticketRow = await env.DB.prepare(
-      "DELETE FROM gomogie_realtime_tickets WHERE token_hash=? AND conversation_id=? AND expires_at>? RETURNING user_id"
-    ).bind(ticketHash, realtimeSocketMatch[1], new Date().toISOString()).first();
-    if (!ticketRow) return json({ error: "realtime_ticket_expired_or_used" }, 401);
-    const membership = await env.DB.prepare(
-      "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
-    ).bind(realtimeSocketMatch[1], ticketRow.user_id).first();
-    if (!membership) return json({ error: "conversation_not_found" }, 404);
+    const consumed = await consumeRealtimeTicket(env, realtimeSocketMatch[1], ticket);
+    if (consumed.error) return json({ error: consumed.error }, consumed.error === "conversation_not_found" ? 404 : 401);
     if (!env.MESSAGE_ROOMS) return json({ error: "realtime_unavailable" }, 503);
     const roomId = env.MESSAGE_ROOMS.idFromName(realtimeSocketMatch[1]);
     const roomHeaders = new Headers(request.headers);
-    roomHeaders.set("x-gomogie-user-id", ticketRow.user_id);
+    roomHeaders.set("x-gomogie-user-id", consumed.userId);
     roomHeaders.set("x-gomogie-conversation-id", realtimeSocketMatch[1]);
     return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(request, { headers: roomHeaders }));
   }

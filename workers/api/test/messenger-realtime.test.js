@@ -187,11 +187,18 @@ test("room rejects malformed, oversized and unsupported call signaling", () => {
   assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
   sender.closed.length = 0;
   room.webSocketMessage(sender, JSON.stringify({ type: "call.offer", callId: "call-12345678-1234", mediaType: "video", sdp: "v=0" }));
+  assert.equal(recipient.sent.length, 1);
+  assert.deepEqual(JSON.parse(recipient.sent[0]), {
+    type: "call.offer", conversationId: "conversation-1", userId: "caller-1",
+    callId: "call-12345678-1234", mediaType: "video", sdp: "v=0"
+  });
+  sender.closed.length = 0;
+  room.webSocketMessage(sender, JSON.stringify({ type: "call.offer", callId: "call-87654321-4321", mediaType: "screen", sdp: "v=0" }));
   assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
   sender.closed.length = 0;
   room.webSocketMessage(sender, "x".repeat(20001));
   assert.deepEqual(sender.closed.at(-1), { code: 1009, reason: "message_too_large" });
-  assert.equal(recipient.sent.length, 0);
+  assert.equal(recipient.sent.length, 1);
 });
 
 test("room relays voice-call answers, ICE candidates and end events with socket identity", () => {
@@ -211,4 +218,25 @@ test("room relays voice-call answers, ICE candidates and end events with socket 
   assert.deepEqual(ice.candidate, { candidate: "candidate:1 1 UDP 1 192.0.2.1 1234 typ host", sdpMid: "0", sdpMLineIndex: 0, usernameFragment: "abcd" });
   assert.deepEqual(ended, { type: "call.end", conversationId: "conversation-2", userId: "callee-1", callId });
   assert.equal(JSON.stringify(recipient.sent).includes("private"), false);
+});
+
+ 
+test("Messenger video calling, incoming alerts and invitation recovery are wired end-to-end", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0034_messenger_call_invitations.sql", import.meta.url), "utf8");
+  assert.ok(worker.includes("callInvitationMatch"));
+  assert.ok(worker.includes("gomogie_call_invitations"));
+  assert.ok(worker.includes('call:{title:"Incoming "'));
+  assert.ok(worker.includes('["audio", "video"].includes(payload.mediaType)'));
+  assert.ok(frontend.includes('id="chatVideoCall"'));
+  assert.ok(frontend.includes("startCallRingtone"));
+  assert.ok(frontend.includes('video:mediaType==="video"'));
+  assert.ok(frontend.includes("call-invitation"));
+  assert.ok(frontend.includes("restorePendingCallInvitation"));
+  assert.ok(frontend.includes("callSwitchCamera"));
+  assert.ok(serviceWorker.includes('self.addEventListener("push"'));
+  assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS gomogie_call_invitations"));
 });

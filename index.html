@@ -1923,7 +1923,7 @@ function discoveryAttachmentCard(data,composer=false){
  if(!data)return "";
  const isWatch=data.section==="watch",section=isWatch?"watch":"pulse",href=location.origin+location.pathname+"#"+section+"-"+encodeURIComponent(data.id);
  const pool=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems,...viralVideoItems],liveItem=pool.find(item=>String(item?.id)===String(data.id))||{};
- const item={...data,...liveItem,id:data.id,title:liveItem.title||data.title,summary:liveItem.summary||data.summary,source_name:liveItem.source_name||data.source_name||"GomoGie",image_url:liveItem.image_url||data.image_url||data.thumbnail_url||"",body_text:liveItem.body_text||data.body_text||"",canonical_url:liveItem.canonical_url||data.canonical_url||"",content_type:liveItem.content_type||data.content_type||(isWatch?"video":"article")};
+ const item={...data,...liveItem,id:data.id,title:liveItem.title||data.title,summary:liveItem.summary||data.summary,source_name:liveItem.source_name||data.source_name||data.source||"GomoGie",image_url:liveItem.image_url||data.image_url||data.thumbnail_url||data.imageUrl||"",body_text:liveItem.body_text||data.body_text||"",canonical_url:liveItem.canonical_url||data.canonical_url||"",content_type:liveItem.content_type||data.content_type||(isWatch?"video":"article")};
  let nativeCard=viralNewsCard(item,section);
  const shareButtonStart=nativeCard.indexOf('<button type="button" class="viral-news-share"');
  if(shareButtonStart>=0){const shareButtonEnd=nativeCard.indexOf("</button>",shareButtonStart);if(shareButtonEnd>=0)nativeCard=nativeCard.slice(0,shareButtonStart)+nativeCard.slice(shareButtonEnd+9)}
@@ -3646,7 +3646,7 @@ document.querySelectorAll("[data-discovery-open]").forEach(attachment=>{
    render()
   };
   attachment.addEventListener("click",event=>{
-   if(event.target.closest("button,summary,details input,a:not(.viral-news-open-original)"))return;
+   if(event.target.closest("button,details,a:not(.viral-news-open-original)"))return;
    event.preventDefault();openOriginal()
   });
   attachment.addEventListener("keydown",event=>{

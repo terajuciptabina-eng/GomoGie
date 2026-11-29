@@ -2506,7 +2506,7 @@ async function openConversation(id,title){
    const direction=event.callerId===currentUser.id?"outgoing":"incoming";
    const media=event.mediaType==="video"?"Video":"Voice";
    const labels={ringing:"Calling…",answered:"Answered",declined:"Declined",missed:"Missed call",ended:"Call ended"};
-   const label=event.status==="missed"?"Missed "+media.toLowerCase()+" call":media+" call · "+(labels[event.status]||"Call update");
+   const label=event.status==="missed"?"Missed "+media.toLowerCase()+" call":(direction==="outgoing"?"Outgoing ":"Incoming ")+media.toLowerCase()+" call · "+(labels[event.status]||"Call update");
    const peer=direction==="outgoing"?event.callee?.displayName:event.caller?.displayName;
    return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
   };
@@ -2578,7 +2578,9 @@ async function openConversation(id,title){
    realtimeStopped=true;realtimeGeneration++;
    if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimeConnectTimer)clearTimeout(realtimeConnectTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);stopRealtimeFallbackSync();realtimeTypingActive=false;
    if(realtimeSocket&&realtimeSocket.readyState<2){try{realtimeSocket.close(1000,"chat_closed")}catch{}}
-   realtimeSocket=null;if(activeCall)stopVoiceCall(false);if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
+   realtimeSocket=null;
+   if(activeCall){const closingCall=activeCall;void recordCallEvent(closingCall,closingCall.peer?.connectionState==="connected"?"ended":"missed");stopVoiceCall(false)}
+   if(window.gomogieMessageRealtimeClose===closeRealtime)delete window.gomogieMessageRealtimeClose;
   };
   window.gomogieMessageRealtimeClose=closeRealtime;
   const scheduleRealtimeReconnect=()=>{
@@ -2645,6 +2647,7 @@ async function openConversation(id,title){
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;
+     if(activeCall){const interruptedCall=activeCall;void recordCallEvent(interruptedCall,interruptedCall.peer?.connectionState==="connected"?"ended":"missed");stopVoiceCall(false)}
      startRealtimeFallbackSync();scheduleRealtimeReconnect();
     };
    }catch(error){

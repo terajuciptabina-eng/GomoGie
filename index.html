@@ -1511,23 +1511,23 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  #connectContent.connect-messages-scroll{max-height:58dvh;min-height:200px}
 }
 
-/* Discover layout source fix: one fixed shell and one independently scrollable list. */
+/* Discover lists: keep the original panel styling, but use normal page scrolling. */
+.layout:has(.discover-page){position:relative!important;inset:auto!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important}
+.layout:has(.discover-page) .main,.layout:has(.discover-page) #view{height:auto!important;min-height:0!important;overflow:visible!important}
+.discover-page{display:flex;flex-direction:column;gap:12px;width:100%;height:auto!important;min-width:0;min-height:0;max-width:100%;max-height:none!important;overflow:visible!important}
+.discover-page>.discover-header,.discover-page>.discover-tabs,.discover-page>.discover-connection-tools{flex:0 0 auto}
+.discover-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}
+.discover-tab{width:100%;min-width:0;min-height:42px}
+.discover-connection-tools{display:flex;align-items:stretch;gap:8px;width:100%;min-width:0;height:44px;flex:0 0 44px}
+.discover-connection-tools input{width:0;min-width:0;min-height:44px;height:44px;flex:1 1 auto;box-sizing:border-box}
+.discover-connection-tools button{width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;display:grid;place-items:center}
+.discover-list-panel{display:flex;flex-direction:column;flex:0 0 auto;width:100%;min-width:0;min-height:0;max-height:none!important;height:auto!important;overflow:visible!important;box-sizing:border-box;touch-action:auto}
+.discover-list-panel #discoverResults{display:block;flex:0 0 auto;min-width:0;min-height:0;overflow:visible!important;overscroll-behavior:auto;touch-action:auto}
+.discover-list-panel .discover-more{flex:0 0 auto}
 @media(max-width:700px){
- .layout:has(.discover-page){display:block;overflow:hidden}
- .layout:has(.discover-page) .main,.layout:has(.discover-page) #view{display:flex;flex-direction:column;overflow:hidden}
- .discover-page{display:flex;flex-direction:column;gap:12px;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;overflow:hidden}
- .discover-page>.discover-header,.discover-page>.discover-tabs,.discover-page>.discover-connection-tools{flex:0 0 auto}
- .discover-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center}
- .discover-tab{width:100%;min-width:0;min-height:42px}
- .discover-connection-tools{display:flex;align-items:stretch;gap:8px;width:100%;min-width:0;height:44px;flex:0 0 44px}
- .discover-connection-tools input{width:0;min-width:0;min-height:44px;height:44px;flex:1 1 auto;box-sizing:border-box}
- .discover-connection-tools button{width:44px;min-width:44px;height:44px;min-height:44px;flex:0 0 44px;display:grid;place-items:center}
- .discover-list-panel{display:flex;flex:1 1 0;width:100%;min-width:0;min-height:0;max-height:none;height:auto;overflow:hidden;box-sizing:border-box}
- .discover-list-panel .discover-results-heading{flex:0 0 auto}
- .discover-list-panel #discoverResults{display:block;flex:1 1 0;min-width:0;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin}
- .discover-list-panel #discoverResults::-webkit-scrollbar{width:5px}
- .discover-list-panel #discoverResults::-webkit-scrollbar-thumb{background:#c7d9d8;border-radius:999px}
- .discover-list-panel .discover-more{flex:0 0 auto}
+ .layout:has(.discover-page){display:block!important;margin:0!important;padding:12px 10px 8px!important}
+ .layout:has(.discover-page) .main,.layout:has(.discover-page) #view{display:block!important;width:100%;max-width:100%;margin:0;padding:0}
+ .discover-page{gap:12px}
 }
 </style>
 <section class="install-guide-layer" id="installGuideLayer" hidden role="dialog" aria-modal="true" aria-labelledby="installGuideTitle">

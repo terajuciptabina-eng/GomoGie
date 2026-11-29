@@ -30,6 +30,25 @@ jobs:
           node --check workers/api/src/index.js
           node --check workers/api/scripts/generate-vapid.mjs
           node --check workers/api/scripts/configure-vapid.mjs
+      - name: Validate realtime Messenger Durable Object and ticket flow
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          worker = Path("workers/api/src/index.js").read_text()
+          config = Path("workers/api/wrangler.toml").read_text()
+          migration = Path("workers/api/sql/0032_realtime_message_tickets.sql").read_text()
+          frontend = Path("index.html").read_text()
+          assert "export class GomoGieMessageRoom" in worker
+          assert 'path.match(/^\\/v1\\/realtime\\/conversations' in worker
+          assert "DELETE FROM gomogie_realtime_tickets" in worker
+          assert "message.created" in worker and "getWebSockets()" in worker
+          assert 'name = "MESSAGE_ROOMS"' in config
+          assert 'class_name = "GomoGieMessageRoom"' in config
+          assert 'new_sqlite_classes = ["GomoGieMessageRoom"]' in config
+          assert "CREATE TABLE IF NOT EXISTS gomogie_realtime_tickets" in migration
+          assert "realtime-ticket" in frontend
+          print("Validated realtime message room, one-time ticket schema and frontend WebSocket client.")
+          PY
       - name: Validate push implementation and migration
         run: |
           python - <<'PY'
@@ -263,6 +282,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0031_incremental_feed_changes.sql
+      - name: Apply realtime Messenger ticket schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0032_realtime_message_tickets.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

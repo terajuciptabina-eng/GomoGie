@@ -15,7 +15,9 @@ function socketMock() {
     sent: [],
     closed: [],
     send(value) { this.sent.push(value); },
-    close(code, reason) { this.closed.push({ code, reason }); }
+    close(code, reason) { this.closed.push({ code, reason }); },
+    deserializeAttachment() { return this.attachment || {}; },
+    serializeAttachment(value) { this.attachment = value; }
   };
 }
 
@@ -101,4 +103,75 @@ test("Messenger client reconciles authoritative history after reconnect and fore
   assert.match(source, /addEventListener\("visibilitychange",handleRealtimeVisibility\)/);
   assert.match(source, /removeEventListener\("online",handleRealtimeOnline\)/);
   assert.match(source, /if\(realtimeStopped\|\|!navigator\.onLine\|\|realtimeConnecting/);
+});
+test("room broadcasts only allowlisted Messenger event fields", async () => {
+  const first = socketMock();
+  const room = createRoom([first]);
+  const response = await room.fetch(new Request("https://room.internal/broadcast", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      type: "message.delivered",
+      conversationId: "conversation-123",
+      messageId: "message-456",
+      recipientId: "user-789",
+      deliveredAt: "2026-11-29T10:00:00.000Z",
+      content: "private message body must never be broadcast"
+    })
+  }));
+  assert.equal(response.status, 200);
+  const event = JSON.parse(first.sent[0]);
+  assert.deepEqual(event, {
+    type: "message.delivered",
+    conversationId: "conversation-123",
+    messageId: "message-456",
+    recipientId: "user-789",
+    deliveredAt: "2026-11-29T10:00:00.000Z"
+  });
+  assert.equal(event.content, undefined);
+});
+
+test("typing events use the authenticated socket identity and exclude the sender", () => {
+  const sender = socketMock();
+  const recipient = socketMock();
+  sender.attachment = { userId: "verified-sender", conversationId: "conversation-123", lastTypingAt: 0 };
+  recipient.attachment = { userId: "verified-recipient", conversationId: "conversation-123" };
+  const room = createRoom([sender, recipient]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "typing.start", senderId: "spoofed-user" }));
+  assert.equal(sender.sent.length, 0);
+  assert.equal(recipient.sent.length, 1);
+  assert.deepEqual(JSON.parse(recipient.sent[0]), {
+    type: "typing.start",
+    conversationId: "conversation-123",
+    senderId: "verified-sender",
+    at: JSON.parse(recipient.sent[0]).at
+  });
+});
+
+test("Messenger API and schema guard membership, delivery receipts, reactions, replies and tombstones", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const schema = await readFile(new URL("../sql/0033_messenger_interactions.sql", import.meta.url), "utf8");
+  assert.match(worker, /messageActionMatch=path\.match/);
+  assert.match(worker, /conversation_members WHERE conversation_id=\? AND user_id=\?/);
+  assert.match(worker, /gomogie_message_delivery_receipts/);
+  assert.match(worker, /gomogie_message_reactions/);
+  assert.match(worker, /gomogie_message_replies/);
+  assert.match(worker, /gomogie_message_deletions/);
+  assert.match(worker, /edit_window_expired/);
+  assert.match(worker, /messageFileRead&&method==="GET"/);
+  assert.match(worker, /JOIN conversation_members cm ON cm\.conversation_id=m\.conversation_id AND cm\.user_id=\?/);
+  assert.match(schema, /PRIMARY KEY\(message_id,recipient_id\)/);
+  assert.match(schema, /PRIMARY KEY\(message_id,user_id,reaction\)/);
+  assert.match(schema, /CHECK\(message_id <> reply_to_message_id\)/);
+});
+
+test("Messenger frontend wires reply, edit, delete, reaction, typing and receipt flows", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  for (const token of [
+    "data-chat-reply=", "data-chat-edit=", "data-chat-delete=", "data-chat-reaction=",
+    "typing.start", "typing.stop", "/delivered", "message.read", "message.updated",
+    "chatPresenceLabel", "replyToMessageId"
+  ]) assert.ok(source.includes(token), "Missing Messenger UI integration: " + token);
 });

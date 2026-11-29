@@ -2446,12 +2446,15 @@ async function uploadMessageFile(file){
  return payload.file;
 }
 async function openConversation(id,title){
+ const threadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadRequestId=threadRequestId;
  window.gomogieMessageThreadCleanup?.();
  window.gomogieMessageRealtimeClose?.();
  const panel=document.getElementById("messageThread");if(!panel)return;panel.hidden=false;document.querySelector(".connect-shell")?.classList.add("chat-active");document.body.classList.add("connect-chat-open");
  panel.innerHTML='<header class="chat-head"><div><h3>'+esc(title)+'</h3><small>Private conversation</small></div><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></header><div class="chat-loading">Loading conversation…</div>';
  try{
-  const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages"),items=data.items||[];
+  const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
+  if(threadRequestId!==window.gomogieMessageThreadRequestId)return;
+  const items=data.items||[];
   let threadDisposed=false;
   const chatAudioObjectUrls=new Set();
   const hydrateChatAudio=async root=>{
@@ -2518,7 +2521,7 @@ async function openConversation(id,title){
      realtimePing=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"ping"}))},25000);
     };
     socket.onmessage=event=>{
-     try{const message=JSON.parse(event.data);if(message.type==="message.created"&&message.conversationId===id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages").then(data=>renderHistory(data.items||[])).catch(error=>console.warn("Realtime message refresh failed",error))}
+     try{const message=JSON.parse(event.data);if(message.type==="message.created"&&message.conversationId===id)apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages").then(data=>{if(!threadDisposed&&threadRequestId===window.gomogieMessageThreadRequestId)renderHistory(data.items||[])}).catch(error=>console.warn("Realtime message refresh failed",error))}
      catch(error){console.warn("Invalid realtime message event",error)}
     };
     socket.onerror=()=>{try{socket.close()}catch{}};
@@ -2592,6 +2595,7 @@ async function openConversation(id,title){
 }
 
 function connect(initialTab="friends",initialConversationId="",initialTitle="",initialScrollTarget=""){
+ window.gomogieMessageThreadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();
  document.body.classList.remove("connect-chat-open");
  const staleThread=document.getElementById("messageThread");if(staleThread)staleThread.hidden=true;
  const tabs=["friends","requests","messages"];
@@ -2608,7 +2612,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
   catch(error){searchResults.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
  }
  async function showTab(tab){
-  activeTab=tab;window.gomogieMessageRealtimeClose?.();const thread=document.getElementById("messageThread");if(thread)thread.hidden=true;document.body.classList.remove("connect-chat-open");document.querySelector(".connect-shell")?.classList.remove("chat-active");document.querySelectorAll("[data-connect-tab]").forEach(x=>x.classList.toggle("active",x.dataset.connectTab===tab));
+  activeTab=tab;window.gomogieMessageThreadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadCleanup?.();window.gomogieMessageRealtimeClose?.();const thread=document.getElementById("messageThread");if(thread)thread.hidden=true;document.body.classList.remove("connect-chat-open");document.querySelector(".connect-shell")?.classList.remove("chat-active");document.querySelectorAll("[data-connect-tab]").forEach(x=>x.classList.toggle("active",x.dataset.connectTab===tab));
   searchBox.hidden=tab!=="friends";
   content.classList.toggle("connect-messages-scroll",tab==="messages");
   content.innerHTML='<div class="empty">Loading…</div>';

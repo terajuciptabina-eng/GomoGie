@@ -2506,7 +2506,7 @@ async function openConversation(id,title){
    const direction=event.callerId===currentUser.id?"outgoing":"incoming";
    const media=event.mediaType==="video"?"Video":"Voice";
    const labels={ringing:"Calling…",answered:"Answered",declined:"Declined",missed:"Missed call",ended:"Call ended"};
-   const label=event.status==="missed"?"Missed "+media.toLowerCase()+" call":(direction==="outgoing"?"Outgoing ":"Incoming ")+media.toLowerCase()+" call · "+(labels[event.status]||"Call update");
+   const label=event.status==="missed"?"Missed "+media.toLowerCase()+" call":(direction==="outgoing"?"Outgoing ":"Incoming ")+media.toLowerCase()+" call · "+(event.status==="ended"&&event.answeredAt?"Answered · Ended":labels[event.status]||"Call update");
    const peer=direction==="outgoing"?event.callee?.displayName:event.caller?.displayName;
    return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
   };

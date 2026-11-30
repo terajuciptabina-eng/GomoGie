@@ -4297,7 +4297,7 @@ function onYouTubePlayerStateChange(event){
    musicPlayerMessage("Checking automatic YouTube pause…");
    musicYouTubePauseCandidateTimer=window.setTimeout(()=>{
     musicYouTubePauseCandidateTimer=null;
-    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
+    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer)return;
     musicYouTubeTrackSwitching=false;
     revealYouTubeDockAfterAutomaticPause(pausedTrackId);
    },1800);

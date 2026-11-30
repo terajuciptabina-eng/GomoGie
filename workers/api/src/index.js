@@ -900,7 +900,7 @@ async function route(request, env) {
     const row = await env.DB.prepare("SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
     let items = [];
     try { const parsed = JSON.parse(row?.playlists_json || "[]"); if (Array.isArray(parsed)) items = parsed; } catch {}
-    const ownershipRows=await env.DB.prepare("SELECT playlist_id FROM music_playlist_ownership WHERE owner_user_id=? AND ownership_status='verified'").bind(auth.sub).all();
+    const ownershipRows=await env.DB.prepare("SELECT po.playlist_id FROM music_playlist_ownership po JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id WHERE po.owner_user_id=? AND po.ownership_status='verified'").bind(auth.sub).all();
     const ownedIds=new Set((ownershipRows.results||[]).map(item=>item.playlist_id));
     const foreignPrivacyRows=await env.DB.prepare("SELECT DISTINCT playlist_id FROM music_playlist_privacy WHERE user_id<>?").bind(auth.sub).all();
     const foreignPrivacyIds=new Set((foreignPrivacyRows.results||[]).map(item=>item.playlist_id));
@@ -933,8 +933,11 @@ async function route(request, env) {
     const existing=await env.DB.prepare("SELECT owner_user_id,ownership_status FROM music_playlist_ownership WHERE playlist_id=?").bind(input.id).first();
     if(existing) return json({error:"playlist_id_already_registered"},409);
     const now=new Date().toISOString();
-    await env.DB.prepare("INSERT INTO music_playlist_ownership (playlist_id,owner_user_id,ownership_status,created_at) VALUES (?,?, 'verified', ?)").bind(input.id,auth.sub,now).run();
-    return json({registered:true,ownerId:auth.sub},201);
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO music_playlist_ownership (playlist_id,owner_user_id,ownership_status,created_at) VALUES (?,?, 'verified', ?)").bind(input.id,auth.sub,now),
+      env.DB.prepare("INSERT INTO music_playlist_privacy (user_id,playlist_id,visibility,share_token,updated_at) VALUES (?,?, 'private','',?)").bind(auth.sub,input.id,now)
+    ]);
+    return json({registered:true,ownerId:auth.sub,visibility:"private"},201);
   }
 
   if (path === "/v1/music/playlists" && auth && method === "PUT") {
@@ -960,9 +963,9 @@ async function route(request, env) {
     // Immutable server-side ownership prevents a client/cache from importing
     // another account's playlist by simply assigning its own ownerId.
     for (const playlist of items) {
-      const ownership=await env.DB.prepare("SELECT owner_user_id,ownership_status FROM music_playlist_ownership WHERE playlist_id=?").bind(playlist.id).first();
-      if (!ownership || ownership.owner_user_id!==auth.sub || ownership.ownership_status!=="verified") {
-        return json({error:"playlist_owner_mismatch",message:"Playlist ownership must be registered by its creator before it can be saved."},403);
+      const ownership=await env.DB.prepare("SELECT po.owner_user_id,po.ownership_status,pp.user_id AS privacy_owner FROM music_playlist_ownership po LEFT JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id WHERE po.playlist_id=?").bind(playlist.id).first();
+      if (!ownership || ownership.owner_user_id!==auth.sub || ownership.ownership_status!=="verified" || ownership.privacy_owner!==auth.sub) {
+        return json({error:"playlist_owner_mismatch",message:"Playlist ownership and privacy records must both confirm the authenticated owner."},403);
       }
     }
     // Playlist visibility is intentionally excluded from this whole-document write.

@@ -753,7 +753,7 @@ async function route(request, env) {
   const newsPreferencesRequest = path === "/v1/news/preferences";
   const communityRequest = path === "/v1/communities" || path.startsWith("/v1/communities/");
   const publicRelationshipRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(relationships|followers|following)$/.test(path);
-  const publicProfileRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/profile$/.test(path);
+  const publicProfileRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(profile|mentions)$/.test(path);
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const needsAuth = optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
@@ -2185,6 +2185,45 @@ async function route(request, env) {
     })) });
   }
 
+  const profileMentionsMatch = path.match(/^\/v1\/users\/([a-zA-Z0-9_]{3,24})\/mentions$/);
+  if (profileMentionsMatch && method === "GET") {
+    const target = await env.DB.prepare("SELECT id,username FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind(profileMentionsMatch[1]).first();
+    if (!target) return json({error:"user_not_found",message:"Profile tidak ditemui."},404);
+    const viewerId = auth?.sub || "";
+    const isSelf = !!viewerId && viewerId === target.id;
+    let isFollower = false, isFriend = false;
+    if (viewerId && !isSelf) {
+      const [followRelation, friendRelation] = await Promise.all([
+        env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(viewerId,target.id).first(),
+        env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(viewerId,target.id,target.id,viewerId).first()
+      ]);
+      isFollower = !!followRelation; isFriend = !!friendRelation;
+    }
+    const rows = await env.DB.prepare(
+      "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,pr.cover_url," +
+      "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count," +
+      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count " +
+      "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
+      "WHERE p.user_id<>? AND p.status='published' AND u.status='active' AND instr(lower(p.content),lower(?))>0 AND " +
+      "(p.visibility='public' OR (?=1 AND p.visibility='followers') OR (?=1 AND p.visibility='friends') OR (?=1 AND p.visibility='private')) " +
+      "ORDER BY p.created_at DESC LIMIT 100"
+    ).bind(target.id,"@"+target.username,isFollower?1:0,isFriend?1:0,isSelf?1:0).all();
+    const postRows = rows.results || [];
+    const postIds = postRows.map(row=>row.id);
+    const marks = postIds.map(()=>"?").join(",");
+    const [attachmentRows,musicRows] = postIds.length ? await Promise.all([
+      env.DB.prepare("SELECT post_id,media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id IN ("+marks+") ORDER BY post_id,position ASC").bind(...postIds).all(),
+      env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url FROM gomogie_post_music WHERE post_id IN ("+marks+")").bind(...postIds).all()
+    ]) : [{results:[]},{results:[]}];
+    const attachmentsByPost = new Map();
+    for (const item of attachmentRows.results || []) { if (!attachmentsByPost.has(item.post_id)) attachmentsByPost.set(item.post_id,[]); attachmentsByPost.get(item.post_id).push(item); }
+    const musicByPost = new Map((musicRows.results||[]).map(item=>[item.post_id,item]));
+    const items = postRows.map(row=>{
+      const mediaItems=(attachmentsByPost.get(row.id)||[]).map(item=>({type:item.media_type,id:item.media_type==="image"?item.media_id:item.video_id,url:item.media_type==="image"?mediaUrl(item.media_id):videoUrl(item.video_id),position:item.position}));
+      return {id:row.id,content:row.content,visibility:row.visibility,createdAt:row.created_at,commentsEnabled:Boolean(row.comments_enabled),author:{id:row.user_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||"",coverUrl:row.cover_url||""},mediaType:mediaItems[0]?.type||"text",mediaUrl:mediaItems[0]?.url||"",mediaItems,music:postMusicPayload(musicByPost.get(row.id)||null),reactionCount:Number(row.reaction_count||0),commentCount:Number(row.comment_count||0)};
+    });
+    return json({items});
+  }
   const profileReadMatch = path.match(/^\/v1\/users\/([a-zA-Z0-9_]{3,24})\/profile$/);
   if (profileReadMatch && method === "GET") {
     const target = await env.DB.prepare(

@@ -2727,13 +2727,20 @@ async function openConversation(id,title){
   const playCallTonePattern=(kind)=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
    const start=callAudioContext.currentTime;
-   const notes=kind==="waiting"?[[440,0],[480,0]]:[[660,0],[880,.24],[660,.48]];
+   // A fuller, longer two-burst ringtone; keep caller-side ringback distinct.
+   const notes=kind==="waiting"?[[440,0],[480,.08],[440,.78],[480,.86]]:[[740,0],[988,.34],[740,.82],[988,1.16]];
    notes.forEach(([frequency,offset])=>{
-    const oscillator=callAudioContext.createOscillator(),gain=callAudioContext.createGain(),at=start+offset;
-    oscillator.type="sine";oscillator.frequency.setValueAtTime(frequency,at);
-    const duration=kind==="waiting"?.72:.17,peak=kind==="waiting"?.16:.26;
-    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(peak,at+.025);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
-    oscillator.connect(gain);gain.connect(callAudioContext.destination);oscillator.start(at);oscillator.stop(at+duration+.02);
+    const at=start+offset,duration=kind==="waiting"?.62:.3;
+    const oscillator=callAudioContext.createOscillator(),gain=callAudioContext.createGain();
+    const harmonic=callAudioContext.createOscillator(),harmonicGain=callAudioContext.createGain();
+    oscillator.type=kind==="waiting"?"sine":"triangle";
+    oscillator.frequency.setValueAtTime(frequency,at);
+    harmonic.type="sine";harmonic.frequency.setValueAtTime(frequency*2,at);
+    gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(kind==="waiting"?.2:.58,at+.035);gain.gain.setValueAtTime(kind==="waiting"?.2:.58,at+duration*.62);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    harmonicGain.gain.setValueAtTime(.0001,at);harmonicGain.gain.exponentialRampToValueAtTime(kind==="waiting"?.035:.12,at+.035);harmonicGain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    oscillator.connect(gain);gain.connect(callAudioContext.destination);
+    harmonic.connect(harmonicGain);harmonicGain.connect(callAudioContext.destination);
+    oscillator.start(at);harmonic.start(at);oscillator.stop(at+duration+.025);harmonic.stop(at+duration+.025);
    });
   };
   const startCallTone=async(kind)=>{

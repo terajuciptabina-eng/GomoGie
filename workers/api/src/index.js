@@ -850,6 +850,24 @@ async function route(request, env) {
     return json({ ticket, expiresAt, expiresIn: 60 }, 201);
   }
 
+  const musicPlaylistVisibilityMatch = path.match(/^\/v1\/music\/playlists\/([a-zA-Z0-9_-]{1,80})\/visibility$/);
+  if (musicPlaylistVisibilityMatch && method === "PATCH") {
+    if (!auth) return json({error:"unauthorized"},401);
+    const input = await readJson(request,4096);
+    if (!input || !["public","private"].includes(input.visibility)) return json({error:"validation_error",message:"Visibility must be public or private."},400);
+    const row = await env.DB.prepare("SELECT playlists_json FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
+    if (!row) return json({error:"playlist_not_found"},404);
+    let items=[]; try { const parsed=JSON.parse(row.playlists_json||"[]"); if(Array.isArray(parsed))items=parsed; } catch {}
+    const playlist=items.find(p=>p?.id===musicPlaylistVisibilityMatch[1]);
+    if (!playlist) return json({error:"playlist_not_found"},404);
+    playlist.visibility=input.visibility;
+    playlist.shareToken=input.visibility==="public"
+      ? (typeof playlist.shareToken==="string" && /^plshare-[a-f0-9]{36}$/.test(playlist.shareToken) ? playlist.shareToken : "plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join(""))
+      : "";
+    const updatedAt=new Date().toISOString();
+    await env.DB.prepare("UPDATE music_playlists SET playlists_json=?,updated_at=? WHERE user_id=?").bind(JSON.stringify(items),updatedAt,auth.sub).run();
+    return json({saved:true,playlist:{id:playlist.id,visibility:playlist.visibility,shareToken:playlist.shareToken},updatedAt});
+  }
   if (path === "/v1/music/playlists/public" && method === "GET") {
     const rows = await env.DB.prepare(
       "SELECT mp.user_id,mp.playlists_json,u.username FROM music_playlists mp LEFT JOIN users u ON u.id=mp.user_id ORDER BY mp.updated_at DESC LIMIT 500"

@@ -2592,7 +2592,7 @@ async function publishAdminDiscoveryPosts(env) {
   if (!admin) return { skipped: "admin_account_unavailable", shared: 0 };
   let shared = 0;
   const candidates = await env.DB.prepare(
-    "SELECT n.id,n.title,n.summary,n.body_text,n.image_url,n.canonical_url,n.category,n.region_code,n.published_at,n.content_type,n.embed_url,n.video_url,n.thumbnail_url,s.name AS source_name,s.language AS language,(SELECT COUNT(*) FROM gomogie_news_items t WHERE t.category=n.category AND julianday(t.published_at)>=julianday('now','-12 hours')) AS trend_score FROM gomogie_news_items n JOIN gomogie_news_sources s ON s.id=n.source_id WHERE n.status='published' ORDER BY n.published_at DESC LIMIT 120"
+    "SELECT n.id,n.title,n.summary,n.body_text,n.image_url,n.canonical_url,n.category,n.region_code,n.published_at,n.content_type,n.embed_url,s.name AS source_name,s.language AS language,(SELECT COUNT(*) FROM gomogie_news_items t WHERE t.category=n.category AND julianday(t.published_at)>=julianday('now','-12 hours')) AS trend_score FROM gomogie_news_items n JOIN gomogie_news_sources s ON s.id=n.source_id WHERE n.status='published' ORDER BY n.published_at DESC LIMIT 120"
   ).all();
   const rows = candidates.results || [];
   const latestArticle = rows.find(x => (x.content_type || "article") === "article" && !x.embed_url);

@@ -4521,7 +4521,7 @@ async function loadPublicMusicPlaylists(){
  musicPublicPlaylistsLoadPromise=(async()=>{
   try{
    const data=await apiRequest("/v1/music/playlists/public");
-   const items=(Array.isArray(data.items)?data.items:[]).filter(p=>p&&p.owner?.id!==currentUser?.id&&typeof p.shareToken==="string"&&/^plshare-[a-f0-9]{36}$/.test(p.shareToken)&&Array.isArray(p.tracks));
+   const items=(Array.isArray(data.items)?data.items:[]).filter(p=>p&&p.visibility==="public"&&p.owner?.id!==currentUser?.id&&typeof p.shareToken==="string"&&/^plshare-[a-f0-9]{36}$/.test(p.shareToken)&&Array.isArray(p.tracks));
    const snapshot=JSON.stringify(items);
    if(snapshot!==musicPublicPlaylistsSnapshot){
     musicPublicPlaylists=items;

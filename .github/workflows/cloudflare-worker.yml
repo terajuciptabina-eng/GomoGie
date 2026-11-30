@@ -187,6 +187,9 @@ jobs:
           assert "Playlist could not sync to the server" in page
           assert "Only the original playlist owner can change privacy." in page
           assert 'p?.visibility!=="public"' in worker and 'plshare-[a-f0-9]{36}' in worker
+          assert 'musicPlaylistVisibilityMatch' in worker and 'method === "PATCH"' in worker, "Playlist privacy must use a dedicated authenticated endpoint."
+          assert 'SELECT playlists_json FROM music_playlists WHERE user_id=?' in worker, "Privacy endpoint must update only the authenticated owner's playlist record."
+          assert '"/v1/music/playlists/"+encodeURIComponent(id)+"/visibility"' in page, "Frontend must use the dedicated privacy endpoint."
           assert 'visibility:"public",shareToken:p.shareToken' in worker, "Public discovery API must label only verified public entries for the client filter."
           assert 'p?.visibility==="public" && p?.shareToken===publicMusicPlaylistMatch[1]' in worker
           assert 'CACHE_NAME=CACHE_PREFIX+"v56"' in sw

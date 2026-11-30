@@ -81,6 +81,14 @@ jobs:
           assert "status='deleted'" in api and 'c.status IN (\'published\',\'deleted\')' in api, 'Deleted replies must preserve nested conversation context'
           assert 'data-quote="' in html and '[[quote:' in html, 'Quote repost UI and source marker missing'
           assert 'data-topic="' in html and 'Trending topics' not in html, 'Topic discovery controls missing'
+          assert 'data-profile-tab="posts"' in html and 'data-profile-tab="reels"' in html and 'data-profile-tab="mentions"' in html, 'Profile must expose Posts, Videos and Mentions tabs'
+          assert '(mine?\'<button data-profile-tab="saved"' in html, 'Saved tab must only render on the owner profile'
+          assert 'loadProfileMentions(profileAccount)' in html and 'profileMentionsByUser' in html, 'Profile Mentions tab must load and render its own feed'
+          assert 'profileTab==="mentions"' in html and 'No mentions yet.' in html, 'Mentions tab must have its own empty state'
+          assert 'profileMentionsByUser.clear()' in html, 'Mention feed cache must clear when the user signs out'
+          assert 'profileMentionsMatch' in api and 'instr(lower(p.content),lower(?))>0' in api, 'Mentions endpoint must query posts that mention the selected user'
+          assert '(profile|mentions)' in api, 'Mentions endpoint must use the optional-auth profile read path'
+          assert 'p.visibility=\'public\'' in api and 'p.visibility=\'friends\'' in api and 'p.visibility=\'followers\'' in api, 'Mentions feed must enforce post visibility rules'
           print('Extracted application script and verified Cloudflare feed integration.')
           PY
           node -e 'const fs = require("node:fs"); const vm = require("node:vm"); new vm.Script(fs.readFileSync("/tmp/gomogie-inline.js", "utf8"), { filename: "gomogie-inline.js" }); console.log("Validated browser classic-script syntax.");'

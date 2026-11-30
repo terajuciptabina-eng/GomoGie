@@ -113,6 +113,7 @@ jobs:
           assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'
           assert 'musicPublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Public playlists must render inside the existing My Playlists list with playback only.'
           assert 'p.owner?.id!==currentUser?.id' in html, 'Own public playlists must not be duplicated in the shared playlist list.'
+          assert 'p.visibility==="public"' in html, 'Private playlists must be filtered from public discovery on the client.'
           print('Validated PWA registration, manifest and iOS/Android icons.')
           PY
 

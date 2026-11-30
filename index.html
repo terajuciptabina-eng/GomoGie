@@ -4472,14 +4472,15 @@ async function loadMusicPlaylists(force=false){
    if(currentUser?.id!==userId||generation!==musicPlaylistLoadGeneration)return;
    if(data?.ownerId!==userId)throw new Error("Playlist response account does not match the verified session. Playlist data was blocked.");
    const remote=Array.isArray(data.items)?data.items:[];
+   let playlistDataChanged=false;
    const wasReady=musicPlaylistSyncReady&&musicPlaylistSyncUserId===userId;
    if(musicPlaylistLocalRevision!==revisionAtStart){
     const saved=await apiRequest("/v1/music/playlists",{method:"PUT",body:JSON.stringify({items:musicPlaylists})});
     musicPlaylistSyncUpdatedAt=saved.updatedAt||data.updatedAt||"";
    }else if(remote.length||data.updatedAt){
     const nextPlaylists=remote.map(playlist=>({...playlist,ownerId:userId}));
-    const changed=JSON.stringify(nextPlaylists)!==JSON.stringify(musicPlaylists);
-    if(changed){
+    playlistDataChanged=JSON.stringify(nextPlaylists)!==JSON.stringify(musicPlaylists);
+    if(playlistDataChanged){
      musicPlaylists=nextPlaylists;
      try{localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,JSON.stringify(musicPlaylists))}catch{}
     }
@@ -4495,7 +4496,7 @@ async function loadMusicPlaylists(force=false){
     musicPlaylistSyncUpdatedAt="";
    }
    musicPlaylistSyncUserId=userId;musicPlaylistSyncReady=true;
-   if(changed||!wasReady){renderMusicPlaylists();updateMusicPlaylistButton();}
+   if(playlistDataChanged||!wasReady){renderMusicPlaylists();updateMusicPlaylistButton();}
   }catch(error){
    musicPlaylistSyncReady=false;console.warn("Playlist cloud load failed:",error);
    musicPlayerMessage("Could not load cloud playlists. Your saved device copy is kept; try again when online.");

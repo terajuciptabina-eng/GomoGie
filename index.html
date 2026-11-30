@@ -4283,14 +4283,23 @@ function onYouTubePlayerStateChange(event){
    musicPlayerMessage("YouTube paused playback. Checking for an automatic pause…");
    const pausedTrackId=musicCurrent.id;
    window.setTimeout(()=>{
-    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicPlaybackIntent||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
-    // An automatic pause can indicate a YouTube ad/player transition. Reveal
-    // the video dock so the user can see the player and its available controls.
-    if(musicDockMinimized||musicDock.hidden){
-     musicDockMinimized=false;musicDock.hidden=false;
-     if(musicReopen)musicReopen.hidden=true;
-     updateMusicDock();
+    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
+    // YouTube can pause its own player during an ad transition. Restore the
+    // complete video surface even when the dock was minimized or its stage
+    // was independently hidden.
+    musicDockMinimized=false;
+    musicDock.hidden=false;
+    musicDock.classList.add("youtube-compact-mode");
+    const stage=musicDock.querySelector("#musicDockMediaStage");
+    const ytHost=musicDock.querySelector("#musicDockYoutube");
+    if(stage)stage.hidden=false;
+    if(ytHost){
+     ytHost.hidden=false;
+     const frame=musicYouTubePlayer.getIframe?.();
+     if(frame){frame.hidden=false;frame.style.display="block";frame.style.width="100%";frame.style.height="200px";frame.style.minHeight="200px";frame.style.maxHeight="200px";frame.style.opacity="1";frame.style.pointerEvents="auto"}
     }
+    if(musicReopen)musicReopen.hidden=true;
+    updateMusicDock();
     musicPlayerMessage("YouTube playback paused automatically. Check the video player.");
    },500);
   }

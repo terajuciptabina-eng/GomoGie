@@ -90,6 +90,7 @@ jobs:
           assert manifest['start_url'].startswith('./')
           html = Path('index.html').read_text()
           worker = Path('sw.js').read_text()
+          api = Path('workers/api/src/index.js').read_text()
           assert 'apple-touch-icon' in html
           assert 'navigator.serviceWorker.register("./sw.js"' in html
           assert 'updateViaCache:"none"' in html, 'Service worker script must bypass intermediary HTTP cache'

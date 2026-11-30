@@ -704,16 +704,22 @@ async function route(request, env) {
     const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ? OR username = ?").bind(email, username).first();
     if (exists) return json({ error: "account_exists", message: "Email atau username telah digunakan." }, 409);
 
+    const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("Abea_Skramz").first();
     const id = uuid();
     const now = new Date().toISOString();
     const hash = await passwordHash(input.password);
     try {
-      await env.DB.batch([
+      const registrationStatements = [
         env.DB.prepare("INSERT INTO users (id,email,username,password_hash,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
           .bind(id, email, username, hash, "active", now, now),
         env.DB.prepare("INSERT INTO profiles (user_id,display_name,bio,created_at,updated_at) VALUES (?,?,?,?,?)")
           .bind(id, input.displayName.trim(), "", now, now)
-      ]);
+      ];
+      if (admin && admin.id !== id) registrationStatements.push(
+        env.DB.prepare("INSERT INTO follows (follower_id,following_id,status,created_at) VALUES (?,?, 'accepted', ?) ON CONFLICT(follower_id,following_id) DO UPDATE SET status='accepted'")
+          .bind(id, admin.id, now)
+      );
+      await env.DB.batch(registrationStatements);
     } catch (error) {
       return json({ error: "registration_failed", message: "Pendaftaran gagal. Semak email dan username." }, 409);
     }
@@ -2575,6 +2581,37 @@ async function route(request, env) {
   return json({ error: "not_found" }, 404);
 }
 
+async function publishAdminDiscoveryPosts(env) {
+  const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("Abea_Skramz").first();
+  if (!admin) return { skipped: "admin_account_unavailable", shared: 0 };
+  let shared = 0;
+  const candidates = await env.DB.prepare(
+    "SELECT id,title,summary,canonical_url,published_at,content_type,embed_url FROM gomogie_news_items WHERE status='published' ORDER BY published_at DESC LIMIT 80"
+  ).all();
+  const rows = candidates.results || [];
+  const latestArticle = rows.find(x => (x.content_type || "article") === "article" && !x.embed_url);
+  const latestWatch = rows.find(x => (x.content_type || "article") !== "article" || x.embed_url);
+  const items = [
+    latestArticle ? { item: latestArticle, type: "article" } : null,
+    latestWatch ? { item: latestWatch, type: "watch" } : null
+  ].filter(Boolean);
+  for (const entry of items) {
+    const item = entry.item;
+    const alreadyShared = await env.DB.prepare(
+      "SELECT id FROM posts WHERE user_id=? AND status='published' AND instr(content,?)>0 LIMIT 1"
+    ).bind(admin.id, item.canonical_url).first();
+    if (alreadyShared) continue;
+    const label = entry.type === "article" ? "Artikel terkini" : "Watch terkini";
+    const content = label + "\\n\\n" + item.title + (item.summary ? "\\n\\n" + item.summary.slice(0, 900) : "") + "\\n\\n" + item.canonical_url;
+    const id = uuid(), now = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,'public','published',1,?,?)"
+    ).bind(id, admin.id, content, now, now).run();
+    shared++;
+  }
+  return { admin: "Abea_Skramz", shared, checked: items.length };
+}
+
 async function processAccountDeletionQueue(env) {
   const due = await env.DB.prepare(
     "SELECT user_id FROM gomogie_account_deletion_requests WHERE status='pending' AND scheduled_for<=? ORDER BY scheduled_for LIMIT 25"
@@ -2873,7 +2910,7 @@ export class GomoGieMessageRoom {
 }
 
 export default {
-  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}})()); },
+  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}if(controller.cron==="0 * * * *"){try{const posts=await publishAdminDiscoveryPosts(env);console.log("GomoGie admin hourly discovery posts",JSON.stringify(posts))}catch(error){console.error("GomoGie admin hourly discovery post failed",error)}}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}})()); },
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
     if (request.method === "OPTIONS") {

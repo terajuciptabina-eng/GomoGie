@@ -983,9 +983,19 @@ async function route(request, env) {
     // The dedicated privacy table remains the sole source of truth.
     const contentItems=items.map(({visibility,shareToken,...playlist})=>({...playlist,visibility:"private",shareToken:""}));
     const updatedAt = new Date().toISOString();
+    const publicRows=await env.DB.prepare("SELECT pp.playlist_id,mp.playlists_json FROM music_playlist_privacy pp LEFT JOIN music_playlists mp ON mp.user_id=pp.user_id WHERE pp.user_id=? AND pp.visibility='public'").bind(auth.sub).all();
+    const previousPublic=new Map();
+    for(const row of (publicRows.results||[])){
+      let previous=[];try{previous=JSON.parse(row.playlists_json||"[]")}catch{}
+      const oldPlaylist=Array.isArray(previous)?previous.find(item=>item?.id===row.playlist_id):null;
+      previousPublic.set(row.playlist_id,new Set((Array.isArray(oldPlaylist?.tracks)?oldPlaylist.tracks:[]).map(track=>track?.id).filter(Boolean)));
+    }
     await env.DB.prepare("INSERT INTO music_playlists (user_id,playlists_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET playlists_json=excluded.playlists_json,updated_at=excluded.updated_at").bind(auth.sub, JSON.stringify(contentItems), updatedAt).run();
-    const publicCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM music_playlist_privacy WHERE user_id=? AND visibility='public'").bind(auth.sub).first();
-    if(Number(publicCount?.total||0)>0){try{await broadcastMusicPlaylistChange(env,auth.sub,"tracks")}catch(error){console.warn("Public playlist track-change broadcast failed:",error)}}
+    const hasNewPublicTrack=contentItems.some(playlist=>{
+      const previousIds=previousPublic.get(playlist.id);
+      return previousIds&&playlist.tracks.some(track=>!previousIds.has(track.id));
+    });
+    if(hasNewPublicTrack){try{await broadcastMusicPlaylistChange(env,auth.sub,"tracks")}catch(error){console.warn("Public playlist track-change broadcast failed:",error)}}
     return json({ saved: true, items, updatedAt });
   }
   if (path.startsWith("/v1/developer/")) {

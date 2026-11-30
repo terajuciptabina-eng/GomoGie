@@ -4,8 +4,8 @@ CREATE TABLE IF NOT EXISTS music_playlist_privacy (
   visibility TEXT NOT NULL CHECK (visibility IN ('public','private')),
   share_token TEXT NOT NULL DEFAULT '',
   updated_at TEXT NOT NULL,
-  PRIMARY KEY (user_id, playlist_id),
- );
+  PRIMARY KEY (user_id, playlist_id)
+);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_music_playlist_privacy_share_token ON music_playlist_privacy(share_token) WHERE share_token <> '';
 
 -- Preserve existing Public playlists once, but make this table the authority thereafter.

@@ -4490,6 +4490,7 @@ async function loadMusicPlaylists(force=false){
     // Never restore a playlist from device storage when this account has no
     // server record: the same browser/device may be used by another account.
     if(musicPlaylists.length){
+     playlistDataChanged=true;
      musicPlaylists=[];
      try{localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,"[]")}catch{}
     }

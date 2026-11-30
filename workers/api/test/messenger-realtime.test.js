@@ -252,6 +252,9 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   assert.ok(serviceWorker.includes('actions:Array.isArray(data.actions)'));
   assert.ok(serviceWorker.includes("requireInteraction:isCall"));
   assert.ok(serviceWorker.includes('event.action==="decline"'));
+  assert.ok(serviceWorker.includes('targetUrl.searchParams.set("gomogieCallAction",event.action)'));
+  assert.ok(worker.includes("ce.status='ringing'"));
+  assert.ok(worker.includes('actions:notification.type==="call"?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]'));
   assert.ok(worker.includes('"Urgency":'));
   assert.ok(worker.includes('ttl: 35'));
   assert.ok(worker.includes('urgency: "high"'));

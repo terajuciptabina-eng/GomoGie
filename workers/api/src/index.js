@@ -790,7 +790,7 @@ async function route(request, env) {
     if (method === "GET") {
       const now = new Date().toISOString();
       const invitation = await env.DB.prepare(
-        "SELECT call_id AS callId,caller_id AS callerId,media_type AS mediaType,offer_sdp AS sdp,expires_at AS expiresAt FROM gomogie_call_invitations WHERE conversation_id=? AND caller_id<>? AND expires_at>? ORDER BY created_at DESC LIMIT 1"
+        "SELECT ci.call_id AS callId,ci.caller_id AS callerId,ci.media_type AS mediaType,ci.offer_sdp AS sdp,ci.expires_at AS expiresAt FROM gomogie_call_invitations ci WHERE ci.conversation_id=? AND ci.caller_id<>? AND ci.expires_at>? AND EXISTS (SELECT 1 FROM gomogie_call_events ce WHERE ce.call_id=ci.call_id AND ce.conversation_id=ci.conversation_id AND ce.status='ringing') ORDER BY ci.created_at DESC LIMIT 1"
       ).bind(conversationId, auth.sub, now).first();
       return json({ invitation: invitation || null });
     }

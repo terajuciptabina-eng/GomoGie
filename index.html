@@ -4587,19 +4587,27 @@ function renderMusicPlaylists(){
    const userId=currentUser?.id||"",id=b.dataset.playlistPublicTap,p=musicPlaylists.find(x=>x.id===id);
    if(!userId||musicPlaylistSyncUserId!==userId||!musicPlaylistSyncReady){musicPlayerMessage("Playlist is still syncing. Wait a moment, then try again.");return}
    if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can change privacy.");return}
-   const previous={visibility:p.visibility,shareToken:p.shareToken},makePublic=p.visibility!=="public"||!p.shareToken;
+   const makePublic=p.visibility!=="public"||!p.shareToken;
    b.dataset.busy="1";b.disabled=true;
-   if(makePublic){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}
-   else{p.visibility="private";p.shareToken=""}
-   renderMusicPlaylists();
-   const result=await saveMusicPlaylists();
-   const current=musicPlaylists.find(x=>x.id===id);
-   if(result?.saved===false){
-    if(current){current.visibility=previous.visibility;current.shareToken=previous.shareToken}
-    renderMusicPlaylists();musicPlayerMessage("Could not update playlist privacy. Check your connection and try again.");return;
+   try{
+    const result=await apiRequest("/v1/music/playlists/"+encodeURIComponent(id)+"/visibility",{method:"PATCH",body:JSON.stringify({visibility:makePublic?"public":"private"})});
+    if(!result?.saved||result.playlist?.id!==id||result.playlist.visibility!==(makePublic?"public":"private"))throw new Error("Server did not confirm the requested privacy state.");
+    p.visibility=result.playlist.visibility;p.shareToken=result.playlist.shareToken||"";
+    musicPlaylistLocalRevision++;
+    musicPlaylistSyncUpdatedAt=result.updatedAt||musicPlaylistSyncUpdatedAt;
+    try{localStorage.setItem(musicPlaylistStorageKey(),JSON.stringify(musicPlaylists))}catch{}
+    musicPublicPlaylists=musicPublicPlaylists.filter(item=>item.id!==id);
+    musicPublicPlaylistsSnapshot="";
+    renderMusicPlaylists();
+    void loadPublicMusicPlaylists();
+    musicPlayerMessage(makePublic?"Playlist is now Public.":"Playlist is now Private.");
+   }catch(error){
+    console.warn("Playlist privacy update failed:",error);
+    musicPlayerMessage("Privacy update failed. The server did not confirm the change.");
+   }finally{
+    const currentButton=root.querySelector('[data-playlist-public-tap="'+CSS.escape(id)+'"]');
+    if(currentButton){currentButton.disabled=false;delete currentButton.dataset.busy}
    }
-   renderMusicPlaylists();
-   musicPlayerMessage(makePublic?"Playlist is now Public.":"Playlist is now Private.");
   });
  }
  root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=async()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.copyPlaylist);if(!p)return;try{await navigator.clipboard.writeText(musicPlaylistShareUrl(p));musicPlayerMessage("Public playlist link copied.")}catch{musicPlayerMessage(musicPlaylistShareUrl(p))}});

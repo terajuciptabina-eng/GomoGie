@@ -176,7 +176,7 @@ jobs:
           assert "profileMentionsMatch" in worker and "instr(lower(p.content),lower(?))>0" in worker, "Profile Mentions tab must have a server-backed feed."
           assert "EXISTS (SELECT 1 FROM comments mc WHERE mc.post_id=p.id" in worker, "Mentions feed must include posts where the user is mentioned in replies."
           assert "mentionComments:commentsByPost.get(row.id)||[]" in worker, "Mentions API must return reply mention context."
-          assert "mentionPattern.test(comment.content||\"\")" in worker, "Mentions feed must match complete usernames, not partial username substrings."
+          assert "mentionPattern.test(comment.content || \"\")" in worker, "Mentions feed must match complete usernames, not partial username substrings."
           assert "vf.follower_id=? AND vf.following_id=p.user_id" in worker and "fr.requester_id=? AND fr.recipient_id=p.user_id" in worker, "Mentions feed must respect the mentioned post author visibility rules."
           assert "const publicProfileRead = method === \"GET\" && /^\\/v1\\/users\\/[a-zA-Z0-9_]{3,24}\\/(profile|mentions)$/.test(path);" in worker, "Mentions read must follow the optional-auth profile privacy path."
           assert '"comment", id, now' in worker, "Comment alerts must reference the exact comment."

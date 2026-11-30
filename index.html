@@ -4554,8 +4554,9 @@ function renderMusicPlaylists(){
  const sharedToken=new URLSearchParams(location.search).get("playlist");
  if(sharedToken){if(root.dataset.sharedToken!==sharedToken){root.dataset.sharedToken=sharedToken;void openSharedMusicPlaylist(sharedToken)}return}
  delete root.dataset.sharedToken;
- if(musicExpandedPlaylistId&&!musicPlaylists.some(p=>p.id===musicExpandedPlaylistId))musicExpandedPlaylistId=null;
- root.innerHTML=musicPlaylists.length?musicPlaylists.map(p=>{
+ const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id):[];
+ if(musicExpandedPlaylistId&&!ownedPlaylists.some(p=>p.id===musicExpandedPlaylistId))musicExpandedPlaylistId=null;
+ root.innerHTML=ownedPlaylists.length?ownedPlaylists.map(p=>{
   const tracks=p.tracks||[],cover=tracks.find(t=>t.art)?.art,expanded=musicExpandedPlaylistId===p.id,isPublic=p.visibility==="public"&&!!p.shareToken;
   return '<article class="music-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+

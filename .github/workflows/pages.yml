@@ -115,6 +115,7 @@ jobs:
           assert 'musicPublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Public playlists must render inside the existing My Playlists list with playback only.'
           assert 'p.owner?.id!==currentUser?.id' in html, 'Own public playlists must not be duplicated in the shared playlist list.'
           assert 'p.visibility==="public"' in html, 'Private playlists must be filtered from public discovery on the client.'
+          assert "const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id):[]" in html, "Do not render cached private playlists until the signed-in owner account has synced."
           print('Validated PWA registration, manifest and iOS/Android icons.')
           PY
 

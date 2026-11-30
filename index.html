@@ -4278,15 +4278,14 @@ function onYouTubePlayerStateChange(event){
  }else if(event.data===1){clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
  else if(event.data===2){
   musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
-  if(musicUserPaused||!musicPlaybackIntent){musicResumeNeeded=false}
+  if(musicUserPaused){musicResumeNeeded=false}
   else{
-   musicPlayerMessage("YouTube paused playback. Checking for an automatic pause…");
+   musicPlayerMessage("YouTube paused playback. Restoring video player…");
    const pausedTrackId=musicCurrent.id;
-   window.setTimeout(()=>{
-    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
-    // YouTube can pause its own player during an ad transition. Restore the
-    // complete video surface even when the dock was minimized or its stage
-    // was independently hidden.
+   const revealPausedYouTubeVideo=()=>{
+    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused)return;
+    // Do not use musicPlaybackIntent as a gate: YouTube ad transitions can
+    // clear playback intent even though the user did not pause the video.
     musicDockMinimized=false;
     musicDock.hidden=false;
     musicDock.classList.add("youtube-compact-mode");
@@ -4295,13 +4294,17 @@ function onYouTubePlayerStateChange(event){
     if(stage)stage.hidden=false;
     if(ytHost){
      ytHost.hidden=false;
-     const frame=musicYouTubePlayer.getIframe?.();
+     ytHost.style.display="block";
+     const frame=musicYouTubePlayer?.getIframe?.();
      if(frame){frame.hidden=false;frame.style.display="block";frame.style.width="100%";frame.style.height="200px";frame.style.minHeight="200px";frame.style.maxHeight="200px";frame.style.opacity="1";frame.style.pointerEvents="auto"}
     }
     if(musicReopen)musicReopen.hidden=true;
     updateMusicDock();
+    musicDock.hidden=false;
     musicPlayerMessage("YouTube playback paused automatically. Check the video player.");
-   },500);
+   };
+   revealPausedYouTubeVideo();
+   window.setTimeout(revealPausedYouTubeVideo,350);
   }
   if(typeof reloadAfterPlaybackStops==="function")window.setTimeout(reloadAfterPlaybackStops,1200)
  }else if(event.data===5){musicPlayerMessage("Video ready. Press Play if playback does not start.")}

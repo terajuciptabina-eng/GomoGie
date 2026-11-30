@@ -85,6 +85,8 @@ jobs:
           assert '(mine?\'<button data-profile-tab="saved"' in html, 'Saved tab must only render on the owner profile'
           assert 'loadProfileMentions(profileAccount)' in html and 'profileMentionsByUser' in html, 'Profile Mentions tab must load and render its own feed'
           assert 'profileTab==="mentions"' in html and 'No mentions yet.' in html, 'Mentions tab must have its own empty state'
+          assert 'mentionComments:Array.isArray(item.mentionComments)?item.mentionComments:[]' in html, 'Mentions feed must preserve reply mention context'
+          assert 'Mentioned in a reply' in html and 'data-comment=' in html, 'Mentions feed must display reply mentions and link to the conversation'
           assert 'profileMentionsByUser.clear()' in html, 'Mention feed cache must clear when the user signs out'
           assert 'function findPostById(postId)' in html, 'Post actions must resolve posts from every active feed and profile cache'
           assert '...Array.from(profilePostsByUser.values())' in html and '...Array.from(profileMentionsByUser.values())' in html, 'Post lookup must include profile and mentions caches'

@@ -2201,7 +2201,7 @@ async function route(request, env) {
       "(instr(lower(p.content),lower(?))>0 OR EXISTS (SELECT 1 FROM comments mc WHERE mc.post_id=p.id AND mc.status='published' AND instr(lower(mc.content),lower(?))>0)) AND " +
       "(p.visibility='public' OR (?<>'' AND p.user_id=?) OR (?<>'' AND p.visibility='followers' AND EXISTS (SELECT 1 FROM follows vf WHERE vf.follower_id=? AND vf.following_id=p.user_id AND vf.status='accepted')) OR (?<>'' AND p.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id))))) " +
       "ORDER BY p.created_at DESC LIMIT 100"
-    ).bind(target.id,mentionToken,mentionToken,viewerId,viewerId,viewerId,viewerId,viewerId,viewerId).all();
+    ).bind(target.id,mentionToken,mentionToken,viewerId,viewerId,viewerId,viewerId,viewerId,viewerId,viewerId).all();
     const candidateRows = rows.results || [];
     const candidateIds = candidateRows.map(row=>row.id);
     if (!candidateIds.length) return json({items:[]});

@@ -4458,7 +4458,7 @@ async function loadMusicPlaylists(force=false){
 }
 function isMusicTrackInAnyPlaylist(track){return !!track&&musicPlaylists.some(playlist=>(playlist.tracks||[]).some(item=>item&&item.id===track.id))}
 function updateMusicPlaylistButton(){const button=musicDock?.querySelector("#musicDockAddPlaylist");if(button)button.hidden=!musicCurrent||isMusicTrackInAnyPlaylist(musicCurrent)}
-function createMusicPlaylist(){const input=document.getElementById("musicPlaylistName"),name=(input?.value||"").trim();if(!name){musicPlayerMessage("Enter a playlist name.");return}musicPlaylists.push({id:"pl-"+Date.now().toString(36),name,tracks:[]});saveMusicPlaylists();input.value="";renderMusicPlaylists()}
+function createMusicPlaylist(){const input=document.getElementById("musicPlaylistName"),name=(input?.value||"").trim();if(!name){musicPlayerMessage("Enter a playlist name.");return}musicPlaylists.push({id:"pl-"+Date.now().toString(36),name,tracks:[],visibility:"private",shareToken:""});saveMusicPlaylists();input.value="";renderMusicPlaylists()}
 function addMusicToPlaylist(track,id){const p=musicPlaylists.find(x=>x.id===id);if(!p||!track)return;p.tracks=p.tracks||[];if(p.tracks.some(x=>x.id===track.id)){musicPlayerMessage("Already in playlist.");return}p.tracks.push(track);saveMusicPlaylists();renderMusicPlaylists();renderMusicResults();updateMusicPlaylistButton();musicPlayerMessage("Added to "+p.name)}
 function playMusicPlaylist(id){const p=musicPlaylists.find(x=>x.id===id);if(!p?.tracks?.length){musicPlayerMessage("This playlist is empty.");return}musicPlaybackIntent=true;musicUserPaused=false;musicResumeNeeded=false;musicQueue=p.tracks.slice();musicQueueMode="playlist";musicQueueIndex=0;playMusic(0)}
 let musicPendingPlaylistTrack=null;

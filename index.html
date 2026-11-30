@@ -4449,7 +4449,7 @@ function saveMusicPlaylists(){
    const data=await apiRequest("/v1/music/playlists",{method:"PUT",body:JSON.stringify({items:JSON.parse(snapshot)})});
    if(currentUser?.id===userId&&musicPlaylistSyncUserId===userId)musicPlaylistSyncUpdatedAt=data.updatedAt||musicPlaylistSyncUpdatedAt;
    return data;
-  }).catch(error=>{console.warn("Playlist cloud sync failed:",error);musicPlayerMessage("Playlist could not sync to the server. Your device copy is retained; retry after checking your connection.");throw error});
+  }).catch(error=>{console.warn("Playlist cloud sync failed:",error);musicPlayerMessage("Playlist could not sync to the server. Your device copy is retained; retry after checking your connection.");return {saved:false,error}});
   return musicPlaylistSyncPromise;
  }
  return Promise.resolve({saved:false,localOnly:true,revision});
@@ -4558,9 +4558,10 @@ function renderMusicPlaylists(){
   if(makePublic){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}
   else{p.visibility="private";p.shareToken=""}
   b.disabled=true;renderMusicPlaylists();
-  try{await saveMusicPlaylists();musicPlayerMessage(makePublic?"Playlist is now Public.":"Playlist is now Private.")}
-  catch(error){const current=musicPlaylists.find(x=>x.id===p.id);if(current){current.visibility=previous.visibility;current.shareToken=previous.shareToken}renderMusicPlaylists()}
-  finally{const current=document.querySelector('[data-playlist-public-tap="'+CSS.escape(p.id)+'"]');if(current)current.disabled=false}
+  const result=await saveMusicPlaylists();
+  if(result?.saved===false){const current=musicPlaylists.find(x=>x.id===p.id);if(current){current.visibility=previous.visibility;current.shareToken=previous.shareToken}renderMusicPlaylists();return}
+  musicPlayerMessage(makePublic?"Playlist is now Public.":"Playlist is now Private.");
+  const current=document.querySelector('[data-playlist-public-tap="'+CSS.escape(p.id)+'"]');if(current)current.disabled=false
  });
  root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=async()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.copyPlaylist);if(!p)return;try{await navigator.clipboard.writeText(musicPlaylistShareUrl(p));musicPlayerMessage("Public playlist link copied.")}catch{musicPlayerMessage(musicPlaylistShareUrl(p))}});
  root.querySelectorAll("[data-play-pl-track]").forEach(b=>{b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playPlTrack);if(p){musicQueue=p.tracks.slice();musicQueueMode="playlist";musicQueueIndex=Number(b.dataset.trackIndex);playMusic(musicQueueIndex)}}});

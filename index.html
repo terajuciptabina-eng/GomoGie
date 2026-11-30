@@ -4289,23 +4289,18 @@ function onYouTubePlayerStateChange(event){
   musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
   if(musicUserPaused){musicResumeNeeded=false}
   else{
+   // Treat every non-user PAUSED event as a possible automatic YouTube ad pause,
+   // including pauses immediately after Next. Wait briefly so normal track-load
+   // transitions can resume and cancel this candidate.
    const pausedTrackId=musicCurrent.id;
-   if(musicYouTubeTrackSwitching){
-    // Defer the transition pause: if playback resumes, discard it; if it
-    // remains paused, treat it as the ad/player transition and reveal dock.
-    if(musicYouTubePauseCandidateTimer)clearTimeout(musicYouTubePauseCandidateTimer);
-    musicPlayerMessage("Checking YouTube pause after track change…");
-    musicYouTubePauseCandidateTimer=window.setTimeout(()=>{
-     musicYouTubePauseCandidateTimer=null;
-     if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
-     musicYouTubeTrackSwitching=false;
-     revealYouTubeDockAfterAutomaticPause(pausedTrackId);
-    },1800);
-   }else{
-    musicPlayerMessage("YouTube playback paused. Restoring video player…");
+   if(musicYouTubePauseCandidateTimer)clearTimeout(musicYouTubePauseCandidateTimer);
+   musicPlayerMessage("Checking automatic YouTube pause…");
+   musicYouTubePauseCandidateTimer=window.setTimeout(()=>{
+    musicYouTubePauseCandidateTimer=null;
+    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
+    musicYouTubeTrackSwitching=false;
     revealYouTubeDockAfterAutomaticPause(pausedTrackId);
-    window.setTimeout(()=>revealYouTubeDockAfterAutomaticPause(pausedTrackId),350);
-   }
+   },1800);
   }
   if(typeof reloadAfterPlaybackStops==="function")window.setTimeout(reloadAfterPlaybackStops,1200)
  }else if(event.data===5){musicPlayerMessage("Video ready. Press Play if playback does not start.")}

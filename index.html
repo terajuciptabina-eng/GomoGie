@@ -4504,8 +4504,7 @@ function renderMusicPlaylists(){
   return '<article class="music-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+
    '<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-playlist="'+esc(p.id)+'" aria-expanded="'+expanded+'" aria-label="'+(expanded?'Hide':'Show')+' tracks in '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong><small>'+tracks.length+' tracks <span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button>'+
-   '<div class="music-playlist-actions"><button data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button><button data-delete-playlist="'+esc(p.id)+'" aria-label="Delete '+esc(p.name)+'">Delete</button></div></div>'+
-   '<div class="music-playlist-sharing '+(isPublic?'is-public':'is-private')+'"><button type="button" class="music-playlist-visibility-state" data-playlist-public-tap="'+esc(p.id)+'" aria-label="Change playlist visibility">'+(isPublic?'Public':'Private')+'</button></div>'+
+   '<div class="music-playlist-actions"><button data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button><button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Make playlist private':'Make playlist public')+'" title="'+(isPublic?'Public playlist — tap to make private':'Private playlist — tap to make public')+'"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg></button><button data-delete-playlist="'+esc(p.id)+'" aria-label="Delete '+esc(p.name)+'">Delete</button></div></div>'+
    '<div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+
    (tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button data-play-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button><button data-remove-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Remove '+esc(t.title)+'">×</button></div>').join(""):'<p class="music-empty">This playlist is empty. Add tracks from Explore music.</p>')+
    '</div></article>';
@@ -5381,11 +5380,18 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 @media(prefers-reduced-motion:reduce){.settings-detail,.settings-detail summary:after,.settings-profile-view{transition:none}}
 </style>
 <style id="music-public-playlist-sharing">
-.music-playlist-sharing{display:flex;align-items:center;justify-content:flex-end;min-width:0;margin:10px 0 0;padding:0;border:0;background:transparent}
-.music-playlist-visibility-state{appearance:none;border:0;background:transparent;padding:4px 0;color:#7b898d;font:inherit;font-size:12px;line-height:1;font-weight:800;cursor:pointer}
-.music-playlist-sharing.is-public .music-playlist-visibility-state{color:#079b8d}
-.music-playlist-visibility-state:active{opacity:.65}
-.music-playlist-visibility-state:focus-visible{outline:2px solid #08a795;outline-offset:4px;border-radius:4px}
-@media(prefers-reduced-motion:reduce){.music-playlist-visibility-state{transition:none}}
+.music-playlist-sharing{display:none!important}
+.music-playlist-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:8px;margin:0}
+.music-playlist-actions button{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:38px;box-sizing:border-box}
+.music-playlist-actions button[data-play-playlist]{width:38px;min-width:38px;padding:0;border:0;border-radius:50%;background:#078f82;color:#fff;font-size:16px}
+.music-playlist-actions button.music-playlist-share-action{width:38px;min-width:38px;padding:0;border:1px solid #dce9e6;border-radius:50%;background:#f2faf8;color:#7b8d8a}
+.music-playlist-actions button.music-playlist-share-action.is-public{border-color:#b7e7dc;background:#e3f7f1;color:#078f82}
+.music-playlist-share-action svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.music-playlist-actions button[data-delete-playlist]{min-width:72px;height:38px;padding:0 12px;border-radius:999px}
+.music-playlist-actions button:focus-visible{outline:3px solid #8ce0d4;outline-offset:2px}
+.music-playlist-track-title small{display:block;color:var(--muted);font-size:11px;font-weight:500}
+.music-playlist-track-title{flex:1 1 auto;width:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:420px){.music-playlist-actions{gap:6px}.music-playlist-actions button[data-play-playlist],.music-playlist-actions button.music-playlist-share-action{width:35px;min-width:35px;height:35px}.music-playlist-actions button[data-delete-playlist]{min-width:62px;height:35px;padding:0 9px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){.music-playlist-actions button{transition:none}}
 </style>
 </body></html>

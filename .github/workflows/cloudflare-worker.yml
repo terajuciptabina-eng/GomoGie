@@ -155,7 +155,12 @@ jobs:
           assert "staleVideoSource" in worker, "Video mode must inspect every active video source"
           assert "feedItemCount" in worker and "acceptedCount" in worker and "upsertChanges" in worker
           assert "gomogie_news_source_runs" in worker and "gomogie_news_source_runs" in diagnostics
-          assert 'crons = ["*/15 * * * *"]' in config
+          assert 'crons = ["*/15 * * * *", "0 * * * *"]' in config
+          assert 'bind("Abea_Skramz")' in worker, "Registration and publisher must target the designated admin account."
+          assert 'INSERT INTO follows (follower_id,following_id,status,created_at)' in worker, "New registrations must follow the admin."
+          assert 'publishAdminDiscoveryPosts(env)' in worker and 'controller.cron==="0 * * * *"' in worker, "Admin discovery publishing must run hourly only."
+          assert "instr(content,?)>0" in worker, "Hourly publisher must avoid reposting the same source URL."
+          assert "VALUES (?,?,?,'public','published',1,?,?)" in worker, "Admin discovery posts must be public and published."
           print("Validated 8 video sources, active-source refresh, per-source diagnostics and 15-minute Cron.")
           PY
 

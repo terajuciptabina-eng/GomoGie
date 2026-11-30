@@ -535,7 +535,7 @@ async function route(request, env) {
     const headers = new Headers(request.headers);
     headers.set("x-gomogie-user-id", "public-listener");
     headers.set("x-gomogie-conversation-id", "public-music-playlists");
-    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(request, { headers }));
+    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(new URL("/music", request.url), request, { headers }));
   }
   const realtimeSocketMatch = path.match(/^\/v1\/realtime\/conversations\/([0-9a-f-]+)$/i);
   if (realtimeSocketMatch && method === "GET") {

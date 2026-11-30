@@ -2731,7 +2731,7 @@ async function openConversation(id,title){
    notes.forEach(([frequency,offset])=>{
     const oscillator=callAudioContext.createOscillator(),gain=callAudioContext.createGain(),at=start+offset;
     oscillator.type="sine";oscillator.frequency.setValueAtTime(frequency,at);
-    const duration=kind==="waiting"?.72:.17,peak=kind==="waiting"?.075:.12;
+    const duration=kind==="waiting"?.72:.17,peak=kind==="waiting"?.16:.26;
     gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(peak,at+.025);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
     oscillator.connect(gain);gain.connect(callAudioContext.destination);oscillator.start(at);oscillator.stop(at+duration+.02);
    });

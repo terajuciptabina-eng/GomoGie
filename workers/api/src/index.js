@@ -2592,30 +2592,52 @@ async function publishAdminDiscoveryPosts(env) {
   if (!admin) return { skipped: "admin_account_unavailable", shared: 0 };
   let shared = 0;
   const candidates = await env.DB.prepare(
-    "SELECT id,title,summary,canonical_url,published_at,content_type,embed_url FROM gomogie_news_items WHERE status='published' ORDER BY published_at DESC LIMIT 80"
+    "SELECT n.id,n.title,n.summary,n.body_text,n.image_url,n.canonical_url,n.category,n.region_code,n.published_at,n.content_type,n.embed_url,n.video_url,n.thumbnail_url,s.name AS source_name,s.language AS language,(SELECT COUNT(*) FROM gomogie_news_items t WHERE t.category=n.category AND julianday(t.published_at)>=julianday('now','-12 hours')) AS trend_score FROM gomogie_news_items n JOIN gomogie_news_sources s ON s.id=n.source_id WHERE n.status='published' ORDER BY n.published_at DESC LIMIT 120"
   ).all();
   const rows = candidates.results || [];
   const latestArticle = rows.find(x => (x.content_type || "article") === "article" && !x.embed_url);
   const latestWatch = rows.find(x => (x.content_type || "article") !== "article" || x.embed_url);
   const items = [
-    latestArticle ? { item: latestArticle, type: "article" } : null,
-    latestWatch ? { item: latestWatch, type: "watch" } : null
+    latestArticle ? { item: latestArticle, section: "pulse" } : null,
+    latestWatch ? { item: latestWatch, section: "watch" } : null
   ].filter(Boolean);
   for (const entry of items) {
     const item = entry.item;
+    const snapshot = {
+      section: entry.section,
+      id: String(item.id || ""),
+      title: String(item.title || "").slice(0, 240),
+      summary: String(item.summary || "").slice(0, 1200),
+      source_name: String(item.source_name || "GomoGie").slice(0, 120),
+      image_url: String(item.image_url || item.thumbnail_url || "").slice(0, 2000),
+      thumbnail_url: String(item.thumbnail_url || "").slice(0, 2000),
+      canonical_url: String(item.canonical_url || "").slice(0, 2000),
+      published_at: String(item.published_at || "").slice(0, 64),
+      region_code: String(item.region_code || "").slice(0, 8),
+      category: String(item.category || "").slice(0, 80),
+      language: String(item.language || "").slice(0, 8),
+      content_type: String(item.content_type || (entry.section === "watch" ? "video" : "article")).slice(0, 32),
+      embed_url: String(item.embed_url || "").slice(0, 2000),
+      video_url: String(item.video_url || "").slice(0, 2000),
+      body_text: String(item.body_text || "").slice(0, 5000),
+      trendScore: Number.isFinite(Number(item.trend_score)) ? Number(item.trend_score) : 0
+    };
+    if (!snapshot.id) continue;
+    // Match the exact Share only composer format so the normal post renderer displays
+    // the native Pulse/Watch card and deep-links back into GomoGie discovery.
+    const encoded = encodeURIComponent(JSON.stringify(snapshot));
+    const marker = "[[gomogie-discovery:" + encoded + "]]";
     const alreadyShared = await env.DB.prepare(
       "SELECT id FROM posts WHERE user_id=? AND status='published' AND instr(content,?)>0 LIMIT 1"
-    ).bind(admin.id, item.canonical_url).first();
+    ).bind(admin.id, marker).first();
     if (alreadyShared) continue;
-    const label = entry.type === "article" ? "Artikel terkini" : "Watch terkini";
-    const content = label + "\n\n" + item.title + (item.summary ? "\n\n" + item.summary.slice(0, 900) : "") + "\n\n" + item.canonical_url;
     const id = uuid(), now = new Date().toISOString();
     await env.DB.prepare(
       "INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,'public','published',1,?,?)"
-    ).bind(id, admin.id, content, now, now).run();
+    ).bind(id, admin.id, marker, now, now).run();
     shared++;
   }
-  return { admin: "Abea_Skramz", shared, checked: items.length };
+  return { admin: "Abea_Skramz", shared, checked: items.length, format: "native_discovery_share" };
 }
 
 async function processAccountDeletionQueue(env) {

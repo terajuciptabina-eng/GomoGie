@@ -203,6 +203,13 @@ jobs:
           assert "await appRegistration.update()" in page
           assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
           assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()
+          assert "JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id" in worker
+          assert 'INSERT INTO music_playlist_privacy (user_id,playlist_id,visibility,share_token,updated_at)' in worker
+          assert 'ownership.privacy_owner!==auth.sub' in worker
+          fail_closed = Path("workers/api/sql/0039_music_playlist_fail_closed.sql").read_text()
+          assert "ownership_status = 'quarantined'" in fail_closed
+          assert "own.user_id = music_playlist_ownership.owner_user_id" in fail_closed
+          assert "foreign_record.user_id <> music_playlist_ownership.owner_user_id" in fail_closed
           print("Validated actor-aware push, contextual in-app alerts, deep links, visibility-aware notifications and account-synced music playlists.")
           PY
 
@@ -368,6 +375,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0038_music_playlist_ownership_reconcile.sql
+      - name: Fail closed for legacy playlists without owner privacy proof
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0039_music_playlist_fail_closed.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

@@ -852,11 +852,11 @@ async function route(request, env) {
 
   const publicMusicPlaylistMatch = path.match(/^\/v1\/music\/playlists\/public\/([a-zA-Z0-9_-]{10,100})$/);
   if (publicMusicPlaylistMatch && method === "GET") {
-    const rows = await env.DB.prepare("SELECT user_id,playlists_json FROM music_playlists").all();
+    const rows = await env.DB.prepare("SELECT user_id,playlists_json,updated_at FROM music_playlists").all();
     for (const row of (rows.results || [])) {
       let items=[]; try { items=JSON.parse(row.playlists_json||"[]"); } catch {}
       const playlist=Array.isArray(items)?items.find(p=>p?.visibility==="public" && p?.shareToken===publicMusicPlaylistMatch[1]):null;
-      if (playlist) return json({ playlist:{id:playlist.id,name:playlist.name,tracks:Array.isArray(playlist.tracks)?playlist.tracks:[],ownerId:row.user_id,cover:(playlist.tracks||[]).find(t=>t?.art)?.art||""} });
+      if (playlist) return json({ playlist:{id:playlist.id,name:playlist.name,tracks:Array.isArray(playlist.tracks)?playlist.tracks:[],ownerId:row.user_id,cover:(playlist.tracks||[]).find(t=>t?.art)?.art||""},updatedAt:row.updated_at||null });
     }
     return json({error:"playlist_not_found"},404);
   }

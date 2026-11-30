@@ -4550,19 +4550,30 @@ function renderMusicPlaylists(){
  root.querySelectorAll("[data-toggle-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.togglePlaylist;musicExpandedPlaylistId=musicExpandedPlaylistId===id?null:id;renderMusicPlaylists()});
  root.querySelectorAll("[data-play-playlist]").forEach(b=>b.onclick=()=>playMusicPlaylist(b.dataset.playPlaylist));
  root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.deletePlaylist,p=musicPlaylists.find(item=>item.id===id);if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the playlist owner can delete this playlist.");return}musicPlaylists=musicPlaylists.filter(p=>p.id!==id);if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;saveMusicPlaylists();renderMusicPlaylists()});
- root.querySelectorAll("[data-playlist-public-tap]").forEach(b=>b.onclick=async()=>{
-  if(!currentUser?.id||musicPlaylistSyncUserId!==currentUser.id){musicPlayerMessage("Sign in to manage playlist privacy.");return}
-  const p=musicPlaylists.find(x=>x.id===b.dataset.playlistPublicTap);
-  if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can change privacy.");return}
-  const previous={visibility:p.visibility,shareToken:p.shareToken},makePublic=p.visibility!=="public"||!p.shareToken;
-  if(makePublic){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}
-  else{p.visibility="private";p.shareToken=""}
-  b.disabled=true;renderMusicPlaylists();
-  const result=await saveMusicPlaylists();
-  if(result?.saved===false){const current=musicPlaylists.find(x=>x.id===p.id);if(current){current.visibility=previous.visibility;current.shareToken=previous.shareToken}renderMusicPlaylists();return}
-  musicPlayerMessage(makePublic?"Playlist is now Public.":"Playlist is now Private.");
-  const current=document.querySelector('[data-playlist-public-tap="'+CSS.escape(p.id)+'"]');if(current)current.disabled=false
- });
+ if(!root.dataset.privacyHandlerBound){
+  root.dataset.privacyHandlerBound="1";
+  root.addEventListener("click",async event=>{
+   const b=event.target instanceof Element?event.target.closest("[data-playlist-public-tap]"):null;
+   if(!b||!root.contains(b)||b.dataset.busy==="1")return;
+   event.preventDefault();event.stopPropagation();
+   const userId=currentUser?.id||"",id=b.dataset.playlistPublicTap,p=musicPlaylists.find(x=>x.id===id);
+   if(!userId||musicPlaylistSyncUserId!==userId||!musicPlaylistSyncReady){musicPlayerMessage("Playlist is still syncing. Wait a moment, then try again.");return}
+   if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can change privacy.");return}
+   const previous={visibility:p.visibility,shareToken:p.shareToken},makePublic=p.visibility!=="public"||!p.shareToken;
+   b.dataset.busy="1";b.disabled=true;
+   if(makePublic){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}
+   else{p.visibility="private";p.shareToken=""}
+   renderMusicPlaylists();
+   const result=await saveMusicPlaylists();
+   const current=musicPlaylists.find(x=>x.id===id);
+   if(result?.saved===false){
+    if(current){current.visibility=previous.visibility;current.shareToken=previous.shareToken}
+    renderMusicPlaylists();musicPlayerMessage("Could not update playlist privacy. Check your connection and try again.");return;
+   }
+   renderMusicPlaylists();
+   musicPlayerMessage(makePublic?"Playlist is now Public.":"Playlist is now Private.");
+  });
+ }
  root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=async()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.copyPlaylist);if(!p)return;try{await navigator.clipboard.writeText(musicPlaylistShareUrl(p));musicPlayerMessage("Public playlist link copied.")}catch{musicPlayerMessage(musicPlaylistShareUrl(p))}});
  root.querySelectorAll("[data-play-pl-track]").forEach(b=>{b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playPlTrack);if(p){musicQueue=p.tracks.slice();musicQueueMode="playlist";musicQueueIndex=Number(b.dataset.trackIndex);playMusic(musicQueueIndex)}}});
  root.querySelectorAll("[data-remove-pl-track]").forEach(b=>b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.removePlTrack);if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the playlist owner can remove songs.");return}if(p){p.tracks.splice(Number(b.dataset.trackIndex),1);saveMusicPlaylists();renderMusicPlaylists()}});

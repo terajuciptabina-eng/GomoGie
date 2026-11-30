@@ -28,4 +28,4 @@ OAUTH_FRONTEND_URL = "https://terajuciptabina-eng.github.io/GomoGie/"
 ALLOW_REGISTRATION = "true"
 
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/15 * * * *", "0 * * * *"]

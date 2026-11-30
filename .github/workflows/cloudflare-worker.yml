@@ -159,7 +159,7 @@ jobs:
           assert 'bind("Abea_Skramz")' in worker, "Registration and publisher must target the designated admin account."
           assert 'INSERT INTO follows (follower_id,following_id,status,created_at)' in worker, "New registrations must follow the admin."
           assert 'publishAdminDiscoveryPosts(env)' in worker and 'controller.cron==="0 * * * *"' in worker, "Admin discovery publishing must run hourly only."
-          assert '"[[gomogie-discovery:" + encoded + "]]"' in worker, "Admin must use the exact native Share only discovery attachment marker."
+          assert 'const marker = "[[gomogie-discovery:" + encoded + "]]";' in worker, "Admin must use the exact native Share only discovery attachment marker."
           assert 'section: entry.section' in worker and 'entry.section === "watch" ? "video" : "article"' in worker, "Admin shared posts must retain Pulse/Watch routing and content type."
           assert "instr(content,?)>0" in worker and "bind(admin.id, marker)" in worker, "Hourly publisher must avoid reposting the same native discovery share."
           assert "VALUES (?,?,?,'public','published',1,?,?)" in worker, "Admin discovery shares must be public and published."

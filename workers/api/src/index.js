@@ -2116,7 +2116,7 @@ async function route(request, env) {
   if (path === "/v1/search" && method === "GET") {
     const q=(url.searchParams.get("q")||"").trim().slice(0,100);
     if(q.length<2)return json({query:q,people:[],posts:[],pulse:[],watch:[]});
-    const pattern="%"+q.replace(/[\\%_]/g,"\\  if (path === "/v1/users/search" && method === "GET") {")+"%";
+    const pattern="%"+q.replace(/[%_\\]/g," ")+"%";
     const [peopleRows,postRows,newsRows]=await Promise.all([
       env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND (u.username LIKE ? ESCAPE '\\\\' OR p.display_name LIKE ? ESCAPE '\\\\') ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 12").bind(pattern,pattern,q.replace(/^@/,"")).all(),
       env.DB.prepare("SELECT po.id,po.user_id,po.content,po.visibility,po.created_at,u.username,p.display_name,p.avatar_url FROM posts po JOIN users u ON u.id=po.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE po.status='published' AND po.content LIKE ? ESCAPE '\\\\' AND (po.visibility='public' OR po.user_id=? OR (po.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=po.user_id AND f.status='accepted')) OR (po.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=po.user_id) OR (fr.recipient_id=? AND fr.requester_id=po.user_id))))) ORDER BY po.created_at DESC LIMIT 20").bind(pattern,auth.sub,auth.sub,auth.sub,auth.sub).all(),

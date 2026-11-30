@@ -181,6 +181,11 @@ jobs:
           assert 'path === "/v1/music/playlists"' in worker
           assert "CREATE TABLE IF NOT EXISTS music_playlists" in Path("workers/api/sql/0029_music_playlists.sql").read_text()
           assert "/v1/music/playlists" in page and "musicPlaylistStorageKey" in page
+          assert "musicPlaylistSyncUpdatedAt" in page and "data.updatedAt===musicPlaylistSyncUpdatedAt" in page
+          assert "musicPlaylistRefreshTimer=window.setInterval" in page and "},3000)" in page
+          assert "data.updatedAt" in page and "SELECT user_id,playlists_json,updated_at FROM music_playlists" in worker
+          assert "Playlist could not sync to the server" in page
+          assert "Only the original playlist owner can change privacy." in page
           assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
           assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()
           print("Validated actor-aware push, contextual in-app alerts, deep links, visibility-aware notifications and account-synced music playlists.")

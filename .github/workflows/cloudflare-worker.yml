@@ -181,7 +181,7 @@ jobs:
           assert 'path === "/v1/music/playlists"' in worker
           assert "CREATE TABLE IF NOT EXISTS music_playlists" in Path("workers/api/sql/0029_music_playlists.sql").read_text()
           assert "/v1/music/playlists" in page and "musicPlaylistStorageKey" in page
-          assert "musicPlaylistSyncUpdatedAt" in page and "data.updatedAt===musicPlaylistSyncUpdatedAt" in page
+          assert "musicPlaylistSyncUpdatedAt" in page and "data.updatedAt===musicPlaylistSyncUpdatedAt" not in page
           assert "musicPlaylistRefreshTimer=window.setInterval" in page and "},3000)" in page
           assert "data.updatedAt" in page and "SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?" in worker
           assert "Playlist could not sync to the server" in page

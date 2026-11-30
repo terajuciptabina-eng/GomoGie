@@ -3926,7 +3926,7 @@ async function hydratePostLinkPreviews(root=document){
  }
 }
 
-let musicResults=[],musicCurrent=null,musicSearchTerm="",musicSearchBusy=false,musicDiscoveryMode=false,musicDiscoveryRequestId=0,musicAudio=null,musicDock=null,musicReopen=null,musicDockMinimized=false,musicAudioUrl="",musicQueue=[],musicQueueIndex=-1,musicQueueMode="catalog",musicGenre="all",musicShuffle=false,musicRepeat="off",musicSort="recent",musicMediaFilter="all",musicVideoBusy=false,musicYouTubePlayer=null,musicYouTubePlayerReady=false,musicYouTubePlayerInitPromise=null,musicYouTubeApiLoading=false,musicYouTubeApiReady=false,musicYouTubeCurrentTrackId=null,musicPlaybackIntent=false,musicUserPaused=false,musicResumeNeeded=false,musicYouTubeRetryTimers=[],musicYouTubeRetryTrackId=null,musicYouTubeTrackSwitching=false,musicYouTubeTrackSwitchTimer=null;
+let musicResults=[],musicCurrent=null,musicSearchTerm="",musicSearchBusy=false,musicDiscoveryMode=false,musicDiscoveryRequestId=0,musicAudio=null,musicDock=null,musicReopen=null,musicDockMinimized=false,musicAudioUrl="",musicQueue=[],musicQueueIndex=-1,musicQueueMode="catalog",musicGenre="all",musicShuffle=false,musicRepeat="off",musicSort="recent",musicMediaFilter="all",musicVideoBusy=false,musicYouTubePlayer=null,musicYouTubePlayerReady=false,musicYouTubePlayerInitPromise=null,musicYouTubeApiLoading=false,musicYouTubeApiReady=false,musicYouTubeCurrentTrackId=null,musicPlaybackIntent=false,musicUserPaused=false,musicResumeNeeded=false,musicYouTubeRetryTimers=[],musicYouTubeRetryTrackId=null,musicYouTubeTrackSwitching=false,musicYouTubeTrackSwitchTimer=null,musicYouTubePauseCandidateTimer=null;
 const musicGenres=["All","Pop","Rock","Alternative","Indie","Punk","Metal","Jazz","Blues","R&B","Soul","Hip-Hop","Electronic","Disco","Funk","House","Techno","Classical","Country","Folk","Reggae","Ska","Dangdut","Latin","K-Pop","J-Pop","Gospel","World","Ambient","Instrumental","Soundtrack","Acoustic"];
 const musicLanguages=[{id:"all",label:"All languages"},{id:"english",label:"English"},{id:"malay",label:"Malay"},{id:"indonesian",label:"Indonesian"},{id:"tamil",label:"Tamil"},{id:"mandarin",label:"Mandarin"},{id:"hindi",label:"Hindi"},{id:"korean",label:"Korean"},{id:"japanese",label:"Japanese"},{id:"spanish",label:"Spanish"},{id:"arabic",label:"Arabic"},{id:"filipino",label:"Filipino"},{id:"thai",label:"Thai"},{id:"vietnamese",label:"Vietnamese"},{id:"portuguese",label:"Portuguese"},{id:"french",label:"French"},{id:"german",label:"German"},{id:"turkish",label:"Turkish"},{id:"bengali",label:"Bengali"},{id:"urdu",label:"Urdu"},{id:"russian",label:"Russian"}];
 let musicLanguage="all",musicInitialSuggestionsStarted=false;
@@ -4270,44 +4270,42 @@ function scheduleYouTubeResumeRetries(trackId){
  clearYouTubeResumeRetries();
  musicYouTubeRetryTrackId=trackId;
 }
+function revealYouTubeDockAfterAutomaticPause(trackId){
+ if(!musicCurrent||musicCurrent.id!==trackId||musicYouTubeCurrentTrackId!==trackId||musicUserPaused)return;
+ musicDockMinimized=false;musicDock.hidden=false;musicDock.classList.add("youtube-compact-mode");
+ const stage=musicDock.querySelector("#musicDockMediaStage"),ytHost=musicDock.querySelector("#musicDockYoutube");
+ if(stage)stage.hidden=false;
+ if(ytHost){ytHost.hidden=false;ytHost.style.display="block";const frame=musicYouTubePlayer?.getIframe?.();if(frame){frame.hidden=false;frame.style.display="block";frame.style.width="100%";frame.style.height="200px";frame.style.minHeight="200px";frame.style.maxHeight="200px";frame.style.opacity="1";frame.style.pointerEvents="auto"}}
+ if(musicReopen)musicReopen.hidden=true;updateMusicDock();musicDock.hidden=false;
+ musicPlayerMessage("YouTube playback paused automatically. Check the video player.");
+}
 function onYouTubePlayerStateChange(event){
  if(event.target!==musicYouTubePlayer||!musicCurrent||musicCurrent.id!==musicYouTubeCurrentTrackId)return;
  if(event.data===0){
   if(musicRepeat==="one"){try{event.target.seekTo(0,true);event.target.playVideo()}catch{musicResumeNeeded=true;musicPlayerMessage("Video ended. Tap Resume Playback to replay.")};return}
   playNextMusic(1,true);
- }else if(event.data===1){musicYouTubeTrackSwitching=false;if(musicYouTubeTrackSwitchTimer){clearTimeout(musicYouTubeTrackSwitchTimer);musicYouTubeTrackSwitchTimer=null}clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
+ }else if(event.data===1){if(musicYouTubePauseCandidateTimer){clearTimeout(musicYouTubePauseCandidateTimer);musicYouTubePauseCandidateTimer=null}musicYouTubeTrackSwitching=false;if(musicYouTubeTrackSwitchTimer){clearTimeout(musicYouTubeTrackSwitchTimer);musicYouTubeTrackSwitchTimer=null}clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
  else if(event.data===2){
   musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
-  if(musicYouTubeTrackSwitching){
-   musicResumeNeeded=false;
-   musicPlayerMessage("Switching YouTube video…");
-  }else if(musicUserPaused){musicResumeNeeded=false}
+  if(musicUserPaused){musicResumeNeeded=false}
   else{
-   musicPlayerMessage("YouTube paused playback. Restoring video player…");
    const pausedTrackId=musicCurrent.id;
-   const revealPausedYouTubeVideo=()=>{
-    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused)return;
-    // Do not use musicPlaybackIntent as a gate: YouTube ad transitions can
-    // clear playback intent even though the user did not pause the video.
-    musicDockMinimized=false;
-    musicDock.hidden=false;
-    musicDock.classList.add("youtube-compact-mode");
-    const stage=musicDock.querySelector("#musicDockMediaStage");
-    const ytHost=musicDock.querySelector("#musicDockYoutube");
-    if(stage)stage.hidden=false;
-    if(ytHost){
-     ytHost.hidden=false;
-     ytHost.style.display="block";
-     const frame=musicYouTubePlayer?.getIframe?.();
-     if(frame){frame.hidden=false;frame.style.display="block";frame.style.width="100%";frame.style.height="200px";frame.style.minHeight="200px";frame.style.maxHeight="200px";frame.style.opacity="1";frame.style.pointerEvents="auto"}
-    }
-    if(musicReopen)musicReopen.hidden=true;
-    updateMusicDock();
-    musicDock.hidden=false;
-    musicPlayerMessage("YouTube playback paused automatically. Check the video player.");
-   };
-   revealPausedYouTubeVideo();
-   window.setTimeout(revealPausedYouTubeVideo,350);
+   if(musicYouTubeTrackSwitching){
+    // Defer the transition pause: if playback resumes, discard it; if it
+    // remains paused, treat it as the ad/player transition and reveal dock.
+    if(musicYouTubePauseCandidateTimer)clearTimeout(musicYouTubePauseCandidateTimer);
+    musicPlayerMessage("Checking YouTube pause after track change…");
+    musicYouTubePauseCandidateTimer=window.setTimeout(()=>{
+     musicYouTubePauseCandidateTimer=null;
+     if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
+     musicYouTubeTrackSwitching=false;
+     revealYouTubeDockAfterAutomaticPause(pausedTrackId);
+    },1800);
+   }else{
+    musicPlayerMessage("YouTube playback paused. Restoring video player…");
+    revealYouTubeDockAfterAutomaticPause(pausedTrackId);
+    window.setTimeout(()=>revealYouTubeDockAfterAutomaticPause(pausedTrackId),350);
+   }
   }
   if(typeof reloadAfterPlaybackStops==="function")window.setTimeout(reloadAfterPlaybackStops,1200)
  }else if(event.data===5){musicPlayerMessage("Video ready. Press Play if playback does not start.")}

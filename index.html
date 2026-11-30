@@ -4276,7 +4276,26 @@ function onYouTubePlayerStateChange(event){
   if(musicRepeat==="one"){try{event.target.seekTo(0,true);event.target.playVideo()}catch{musicResumeNeeded=true;musicPlayerMessage("Video ended. Tap Resume Playback to replay.")};return}
   playNextMusic(1,true);
  }else if(event.data===1){clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
- else if(event.data===2){musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();if(musicUserPaused||!musicPlaybackIntent){musicResumeNeeded=false}else{musicPlayerMessage("YouTube paused playback. Waiting for YouTube to finish any ad or player transition…")};if(typeof reloadAfterPlaybackStops==="function")window.setTimeout(reloadAfterPlaybackStops,1200)}else if(event.data===5){musicPlayerMessage("Video ready. Press Play if playback does not start.")}
+ else if(event.data===2){
+  musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
+  if(musicUserPaused||!musicPlaybackIntent){musicResumeNeeded=false}
+  else{
+   musicPlayerMessage("YouTube paused playback. Checking for an automatic pause…");
+   const pausedTrackId=musicCurrent.id;
+   window.setTimeout(()=>{
+    if(!musicCurrent||musicCurrent.id!==pausedTrackId||musicYouTubeCurrentTrackId!==pausedTrackId||musicUserPaused||!musicPlaybackIntent||!musicYouTubePlayer||musicYouTubePlayer.getPlayerState?.()!==2)return;
+    // An automatic pause can indicate a YouTube ad/player transition. Reveal
+    // the video dock so the user can see the player and its available controls.
+    if(musicDockMinimized||musicDock.hidden){
+     musicDockMinimized=false;musicDock.hidden=false;
+     if(musicReopen)musicReopen.hidden=true;
+     updateMusicDock();
+    }
+    musicPlayerMessage("YouTube playback paused automatically. Check the video player.");
+   },500);
+  }
+  if(typeof reloadAfterPlaybackStops==="function")window.setTimeout(reloadAfterPlaybackStops,1200)
+ }else if(event.data===5){musicPlayerMessage("Video ready. Press Play if playback does not start.")}
  else if(event.data===3){musicPlayerMessage("Buffering video…")}
 }
 async function playMusicVideo(track,preserveMinimized=false){

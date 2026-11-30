@@ -861,36 +861,36 @@ async function route(request, env) {
     let items=[]; try { const parsed=JSON.parse(row.playlists_json||"[]"); if(Array.isArray(parsed))items=parsed; } catch {}
     const playlist=items.find(p=>p?.id===musicPlaylistVisibilityMatch[1]);
     if (!playlist) return json({error:"playlist_not_found"},404);
-    playlist.visibility=input.visibility;
-    playlist.shareToken=input.visibility==="public"
-      ? (typeof playlist.shareToken==="string" && /^plshare-[a-f0-9]{36}$/.test(playlist.shareToken) ? playlist.shareToken : "plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join(""))
+    const shareToken=input.visibility==="public"
+      ? (await env.DB.prepare("SELECT share_token FROM music_playlist_privacy WHERE user_id=? AND playlist_id=?").bind(auth.sub,playlist.id).first())?.share_token
+        || "plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")
       : "";
     const updatedAt=new Date().toISOString();
-    await env.DB.prepare("UPDATE music_playlists SET playlists_json=?,updated_at=? WHERE user_id=?").bind(JSON.stringify(items),updatedAt,auth.sub).run();
-    return json({saved:true,playlist:{id:playlist.id,visibility:playlist.visibility,shareToken:playlist.shareToken},updatedAt});
+    await env.DB.prepare("INSERT INTO music_playlist_privacy (user_id,playlist_id,visibility,share_token,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id,playlist_id) DO UPDATE SET visibility=excluded.visibility,share_token=excluded.share_token,updated_at=excluded.updated_at")
+      .bind(auth.sub,playlist.id,input.visibility,shareToken,updatedAt).run();
+    return json({saved:true,playlist:{id:playlist.id,visibility:input.visibility,shareToken},updatedAt});
   }
   if (path === "/v1/music/playlists/public" && method === "GET") {
     const rows = await env.DB.prepare(
-      "SELECT mp.user_id,mp.playlists_json,u.username FROM music_playlists mp LEFT JOIN users u ON u.id=mp.user_id ORDER BY mp.updated_at DESC LIMIT 500"
+      "SELECT pp.user_id,pp.playlist_id,pp.share_token,mp.playlists_json,mp.updated_at,u.username FROM music_playlist_privacy pp JOIN music_playlists mp ON mp.user_id=pp.user_id LEFT JOIN users u ON u.id=pp.user_id WHERE pp.visibility='public' ORDER BY pp.updated_at DESC LIMIT 500"
     ).all();
     const items=[];
     for (const row of (rows.results || [])) {
       let playlists=[]; try { playlists=JSON.parse(row.playlists_json||"[]"); } catch {}
-      for (const p of (Array.isArray(playlists)?playlists:[])) {
-        if (p?.visibility!=="public" || typeof p.shareToken!=="string" || !/^plshare-[a-f0-9]{36}$/.test(p.shareToken)) continue;
-        items.push({id:p.id,name:p.name,tracks:Array.isArray(p.tracks)?p.tracks:[],visibility:"public",shareToken:p.shareToken,owner:{id:row.user_id,username:row.username||"member"},updatedAt:row.updated_at||null});
-      }
+      const p=(Array.isArray(playlists)?playlists:[]).find(item=>item?.id===row.playlist_id);
+      if (!p || typeof row.share_token!=="string" || !/^plshare-[a-f0-9]{36}$/.test(row.share_token)) continue;
+      items.push({id:p.id,name:p.name,tracks:Array.isArray(p.tracks)?p.tracks:[],visibility:"public",shareToken:row.share_token,owner:{id:row.user_id,username:row.username||"member"},updatedAt:row.updated_at||null});
     }
     items.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
     return json({items:items.slice(0,100)});
   }
   const publicMusicPlaylistMatch = path.match(/^\/v1\/music\/playlists\/public\/([a-zA-Z0-9_-]{10,100})$/);
   if (publicMusicPlaylistMatch && method === "GET") {
-    const rows = await env.DB.prepare("SELECT user_id,playlists_json,updated_at FROM music_playlists").all();
-    for (const row of (rows.results || [])) {
-      let items=[]; try { items=JSON.parse(row.playlists_json||"[]"); } catch {}
-      const playlist=Array.isArray(items)?items.find(p=>p?.visibility==="public" && p?.shareToken===publicMusicPlaylistMatch[1]):null;
-      if (playlist) return json({ playlist:{id:playlist.id,name:playlist.name,tracks:Array.isArray(playlist.tracks)?playlist.tracks:[],ownerId:row.user_id,cover:(playlist.tracks||[]).find(t=>t?.art)?.art||""},updatedAt:row.updated_at||null });
+    const row=await env.DB.prepare("SELECT pp.user_id,pp.playlist_id,pp.share_token,mp.playlists_json,mp.updated_at FROM music_playlist_privacy pp JOIN music_playlists mp ON mp.user_id=pp.user_id WHERE pp.visibility='public' AND pp.share_token=?").bind(publicMusicPlaylistMatch[1]).first();
+    if(row){
+      let items=[];try{items=JSON.parse(row.playlists_json||"[]")}catch{}
+      const playlist=Array.isArray(items)?items.find(p=>p?.id===row.playlist_id):null;
+      if(playlist)return json({playlist:{id:playlist.id,name:playlist.name,tracks:Array.isArray(playlist.tracks)?playlist.tracks:[],ownerId:row.user_id,cover:(playlist.tracks||[]).find(t=>t?.art)?.art||""},updatedAt:row.updated_at||null});
     }
     return json({error:"playlist_not_found"},404);
   }
@@ -898,6 +898,9 @@ async function route(request, env) {
     const row = await env.DB.prepare("SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
     let items = [];
     try { const parsed = JSON.parse(row?.playlists_json || "[]"); if (Array.isArray(parsed)) items = parsed; } catch {}
+    const privacyRows=await env.DB.prepare("SELECT playlist_id,visibility,share_token FROM music_playlist_privacy WHERE user_id=?").bind(auth.sub).all();
+    const privacyById=new Map((privacyRows.results||[]).map(item=>[item.playlist_id,item]));
+    items=items.map(playlist=>{const privacy=privacyById.get(playlist.id);return {...playlist,visibility:privacy?.visibility==="public"?"public":"private",shareToken:privacy?.visibility==="public"?privacy.share_token:""};});
     // Older cloud-sync writes omitted videoId even though the stable track ID
     // retained it as "youtube:<11-character-id>". Restore it on read and
     // persist the repaired snapshot so existing cross-device playlists recover.
@@ -936,8 +939,12 @@ async function route(request, env) {
       }
       items.push({ id: playlist.id, name: playlist.name.trim(), tracks, visibility: playlist.visibility === "public" && typeof playlist.shareToken === "string" && /^plshare-[a-f0-9]{36}$/.test(playlist.shareToken) ? "public" : "private", shareToken: playlist.visibility === "public" && typeof playlist.shareToken === "string" && /^plshare-[a-f0-9]{36}$/.test(playlist.shareToken) ? playlist.shareToken : "" });
     }
+    // Playlist visibility is intentionally excluded from this whole-document write.
+    // The dedicated privacy table is the sole source of truth, so a delayed PUT
+    // can never restore a stale Public state after the owner selected Private.
+    const contentItems=items.map(({visibility,shareToken,...playlist})=>({...playlist,visibility:"private",shareToken:""}));
     const updatedAt = new Date().toISOString();
-    await env.DB.prepare("INSERT INTO music_playlists (user_id,playlists_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET playlists_json=excluded.playlists_json,updated_at=excluded.updated_at").bind(auth.sub, JSON.stringify(items), updatedAt).run();
+    await env.DB.prepare("INSERT INTO music_playlists (user_id,playlists_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET playlists_json=excluded.playlists_json,updated_at=excluded.updated_at").bind(auth.sub, JSON.stringify(contentItems), updatedAt).run();
     return json({ saved: true, items, updatedAt });
   }
   if (path.startsWith("/v1/developer/")) {

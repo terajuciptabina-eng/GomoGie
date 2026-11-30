@@ -4970,19 +4970,14 @@ function musicPage(){resetMusicPlaylistAccount(currentUser?.id||"");if(!currentU
 let globalSearchState={query:"",people:[],posts:[],pulse:[],watch:[],loading:false,error:""};let globalSearchRequest=null;
 async function runGlobalSearch(query){
  const q=String(query||"").trim();globalSearchState={query:q,people:[],posts:[],pulse:[],watch:[],loading:true,error:""};render();
- if(!q){globalSearchState.loading=false;render();return}
- const needle=q.replace(/^#/,"").toLocaleLowerCase();
- const matchesText=value=>String(value||"").toLocaleLowerCase().includes(needle);
- const postPool=[...new Map([...posts,...followingFeedPosts,...Array.from(profilePostsByUser.values()).flat()].filter(Boolean).map(p=>[p.id,p])).values()];
- const pulsePool=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems].filter(x=>x&&(x.content_type||"article")==="article"&&!x.embed_url&&!x.video_url);
- const watchPool=[...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems].filter(x=>x&&((x.content_type||"article")==="video"||x.embed_url||x.video_url));
- globalSearchState.posts=postPool.filter(p=>matchesText(p.text||p.content)||matchesText(p.author?.username)||matchesText(account(p.authorId)?.handle)).slice(0,30);
- globalSearchState.pulse=[...new Map(pulsePool.filter(x=>matchesText(x.title)||matchesText(x.summary)).map(x=>[x.id,x])).values()].slice(0,20);
- globalSearchState.watch=[...new Map(watchPool.filter(x=>matchesText(x.title)||matchesText(x.summary)).map(x=>[x.id,x])).values()].slice(0,20);
+ if(q.length<2){globalSearchState.loading=false;globalSearchState.error="Enter at least 2 characters to search.";if(active==="search")render();return}
  try{
-  if(currentUser){const data=await apiRequest("/v1/users/search?q="+encodeURIComponent(q.replace(/^@/,"")),{cacheTtlMs:0});globalSearchState.people=data.items||[]}
-  else globalSearchState.people=accounts.filter(a=>matchesText(a.handle)||matchesText(a.username)||matchesText(a.displayName)).slice(0,20);
- }catch(error){globalSearchState.error=error.message||"Unable to search members."}
+  const data=await apiRequest("/v1/search?q="+encodeURIComponent(q),{cacheTtlMs:0});
+  globalSearchState.people=data.people||[];
+  globalSearchState.posts=data.posts||[];
+  globalSearchState.pulse=data.pulse||[];
+  globalSearchState.watch=data.watch||[];
+ }catch(error){globalSearchState.error=error.message||"Unable to search GomoGie."}
  globalSearchState.loading=false;if(active==="search")render();
 }
 function globalSearchPage(){

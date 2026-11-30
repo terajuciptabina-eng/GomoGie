@@ -187,7 +187,7 @@ jobs:
           assert "Playlist could not sync to the server" in page
           assert "Only the original playlist owner can change privacy." in page
           assert "CREATE TABLE IF NOT EXISTS music_playlist_privacy" in Path("workers/api/sql/0036_music_playlist_privacy_authority.sql").read_text()
-          assert "INSERT OR IGNORE INTO music_playlist_privacy" in Path("workers/api/sql/0036_music_playlist_privacy_authority.sql").read_text()
+          assert "Deliberately do not import legacy visibility flags" in Path("workers/api/sql/0036_music_playlist_privacy_authority.sql").read_text()
           assert "FROM music_playlist_privacy pp JOIN music_playlists mp" in worker
           assert "WHERE pp.visibility='public'" in worker
           assert "music_playlist_privacy WHERE user_id=? AND playlist_id=?" in worker

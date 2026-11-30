@@ -850,6 +850,16 @@ async function route(request, env) {
     return json({ ticket, expiresAt, expiresIn: 60 }, 201);
   }
 
+  const publicMusicPlaylistMatch = path.match(/^\/v1\/music\/playlists\/public\/([a-zA-Z0-9_-]{10,100})$/);
+  if (publicMusicPlaylistMatch && method === "GET") {
+    const rows = await env.DB.prepare("SELECT user_id,playlists_json FROM music_playlists").all();
+    for (const row of (rows.results || [])) {
+      let items=[]; try { items=JSON.parse(row.playlists_json||"[]"); } catch {}
+      const playlist=Array.isArray(items)?items.find(p=>p?.visibility==="public" && p?.shareToken===publicMusicPlaylistMatch[1]):null;
+      if (playlist) return json({ playlist:{id:playlist.id,name:playlist.name,tracks:Array.isArray(playlist.tracks)?playlist.tracks:[],ownerId:row.user_id,cover:(playlist.tracks||[]).find(t=>t?.art)?.art||""} });
+    }
+    return json({error:"playlist_not_found"},404);
+  }
   if (path === "/v1/music/playlists" && auth && method === "GET") {
     const row = await env.DB.prepare("SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
     let items = [];
@@ -890,7 +900,7 @@ async function route(request, env) {
         const videoId = typeof track.videoId === "string" && /^[a-zA-Z0-9_-]{11}$/.test(track.videoId) ? track.videoId : (track.source === "YouTube" && typeof track.id === "string" ? (track.id.match(/^youtube:([a-zA-Z0-9_-]{11})$/)?.[1] || "") : "");
         tracks.push({ id: track.id, title: track.title.trim(), artist: typeof track.artist === "string" ? track.artist.slice(0,160) : "", stream: safeUrl(track.stream), videoId, art: safeUrl(track.art), source: typeof track.source === "string" ? track.source.slice(0,80) : "", license: typeof track.license === "string" ? track.license.slice(0,160) : "", duration: Number.isFinite(Number(track.duration)) ? Math.max(0,Math.min(86400,Number(track.duration))) : 0, mediaType: track.mediaType === "video" ? "video" : "audio" });
       }
-      items.push({ id: playlist.id, name: playlist.name.trim(), tracks });
+      items.push({ id: playlist.id, name: playlist.name.trim(), tracks, visibility: playlist.visibility === "public" && typeof playlist.shareToken === "string" && /^plshare-[a-f0-9]{36}$/.test(playlist.shareToken) ? "public" : "private", shareToken: playlist.visibility === "public" && typeof playlist.shareToken === "string" && /^plshare-[a-f0-9]{36}$/.test(playlist.shareToken) ? playlist.shareToken : "" });
     }
     const updatedAt = new Date().toISOString();
     await env.DB.prepare("INSERT INTO music_playlists (user_id,playlists_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET playlists_json=excluded.playlists_json,updated_at=excluded.updated_at").bind(auth.sub, JSON.stringify(items), updatedAt).run();

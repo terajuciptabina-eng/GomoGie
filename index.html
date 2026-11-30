@@ -1654,11 +1654,13 @@ function syncAuthButton(){const button=document.getElementById("authButton");if(
 async function signOut(showMessage=true){await clearAccessToken();resetMusicPlaylistAccount("");currentUser=null;selectedProfileId=null;editingProfile=false;profileDraft={};followed.clear();profilePostsByUser.clear();profileDataLoaded.clear();profileDataRequests.clear();profileDataErrors.clear();followingFeedPosts=[];feedMode="for-you";active="home";profileTab="posts";notificationUnreadCount=0;closeAccountSettings();closeAuth();syncAuthButton();render();openAuth("login");if(showMessage)alert("You have been logged out. Please log in again to continue.")}
 async function restoreSession(){
  const token=await getToken(),remembered=readRememberedUser();
- if(!token){saveAuthDiagnostic({stage:"token_missing",cookiePresent:!!readTokenCookie(),localStoragePresent:(()=>{try{return !!localStorage.getItem(TOKEN_KEY)}catch{return false}})(),rememberedUserPresent:!!remembered});currentUser=null;syncAuthButton();return}
- if(remembered){currentUser=remembered;syncAuthButton()}
+ // A remembered profile is not proof of the identity behind the stored token.
+ // Keep the app unauthenticated until /auth/me verifies that identity.
+ currentUser=null;resetMusicPlaylistAccount("");syncAuthButton();
+ if(!token){saveAuthDiagnostic({stage:"token_missing",cookiePresent:!!readTokenCookie(),localStoragePresent:(()=>{try{return !!localStorage.getItem(TOKEN_KEY)}catch{return false}})(),rememberedUserPresent:!!remembered});return}
  try{
   const data=await apiRequest("/v1/auth/me");
-  currentUser={...data.user,...data.profile};
+  currentUser={...data.user,...data.profile};resetMusicPlaylistAccount(currentUser.id||"");
   try{localStorage.setItem(USER_KEY,JSON.stringify(currentUser))}catch{}
   try{const renewed=await apiRequest("/v1/auth/remember",{method:"POST"});if(validAccessToken(renewed?.accessToken))await saveToken(renewed.accessToken)}catch(renewError){console.warn("Remembered session renewal deferred:",renewError)}
   try{const following=await apiRequest("/v1/users/me/following");followed=new Set((following.items||[]).map(item=>item.id))}catch(followError){console.warn("Following list restore deferred:",followError)}
@@ -1674,7 +1676,7 @@ async function restoreSession(){
    saveAuthDiagnostic({stage:"stale_session_cleared",status:401,code:error.code||"unauthorized",rememberedUserPresent:!!remembered});
    if(active==="profile")openAuth("login");
   }else{
-   if(!currentUser)currentUser=remembered;
+   resetMusicPlaylistAccount("");currentUser=null;
    saveAuthDiagnostic({stage:"auth_check_failed",status:error.status||0,hasToken:true,rememberedUserPresent:!!remembered,code:error.code||"unknown",message:String(error.message||error)});
   }
   syncAuthButton()
@@ -4441,7 +4443,7 @@ let musicPlaylistSyncPromise=Promise.resolve(),musicPlaylistSyncReady=false,musi
 function resetMusicPlaylistAccount(userId=""){
  if(musicPlaylistStateUserId===userId)return;
  musicPlaylistStateUserId=userId;musicPlaylists=[];musicPlaylistSyncReady=false;musicPlaylistSyncUserId="";musicPlaylistSyncUpdatedAt="";musicPlaylistLocalRevision=0;
- musicPlaylistLoadGeneration++;musicPlaylistLoadPromise=null;musicPlaylistLoadUserId="";musicPublicPlaylists=[];musicPublicPlaylistsSnapshot="";
+ musicPlaylistLoadGeneration++;musicPlaylistLoadPromise=null;musicPlaylistLoadUserId="";musicPublicPlaylists=[];musicPublicPlaylistsSnapshot="";musicPublicPlaylistsGeneration++;musicPublicPlaylistsLoadPromise=null;
 }
 function saveMusicPlaylists(){
  musicPlaylistLocalRevision++;
@@ -4468,6 +4470,7 @@ async function loadMusicPlaylists(force=false){
   try{
    const data=await apiRequest("/v1/music/playlists");
    if(currentUser?.id!==userId||generation!==musicPlaylistLoadGeneration)return;
+   if(data?.ownerId!==userId)throw new Error("Playlist response account does not match the verified session. Playlist data was blocked.");
    const remote=Array.isArray(data.items)?data.items:[];
    if(musicPlaylistLocalRevision!==revisionAtStart){
     const saved=await apiRequest("/v1/music/playlists",{method:"PUT",body:JSON.stringify({items:musicPlaylists})});
@@ -4519,12 +4522,14 @@ function openMusicPlaylistPicker(track){
 }
 function closeMusicPlaylistPicker(){const modal=document.getElementById("musicPlaylistPicker");if(modal)modal.hidden=true;musicPendingPlaylistTrack=null}
 let musicExpandedPlaylistId=null,musicExpandedPublicPlaylistId="";
-let musicPublicPlaylists=[],musicPublicPlaylistsLoadPromise=null,musicPublicPlaylistsSnapshot="";
+let musicPublicPlaylists=[],musicPublicPlaylistsLoadPromise=null,musicPublicPlaylistsSnapshot="",musicPublicPlaylistsGeneration=0;
 async function loadPublicMusicPlaylists(){
  if(musicPublicPlaylistsLoadPromise)return musicPublicPlaylistsLoadPromise;
+ const generation=musicPublicPlaylistsGeneration;
  musicPublicPlaylistsLoadPromise=(async()=>{
   try{
    const data=await apiRequest("/v1/music/playlists/public");
+   if(generation!==musicPublicPlaylistsGeneration)return;
    const items=(Array.isArray(data.items)?data.items:[]).filter(p=>p&&p.visibility==="public"&&p.owner?.id!==currentUser?.id&&typeof p.shareToken==="string"&&/^plshare-[a-f0-9]{36}$/.test(p.shareToken)&&Array.isArray(p.tracks));
    const snapshot=JSON.stringify(items);
    if(snapshot!==musicPublicPlaylistsSnapshot){
@@ -5085,7 +5090,7 @@ function beginOAuth(provider){
 }
 document.getElementById("googleSignIn")?.addEventListener("click",()=>beginOAuth("google"));
 document.getElementById("facebookSignIn")?.addEventListener("click",()=>beginOAuth("facebook"));
-const legacyAuthButton=document.getElementById("authButton");if(legacyAuthButton)legacyAuthButton.onclick=()=>currentUser?signOut():openAuth();document.getElementById("closeAuth").onclick=closeAuth;document.getElementById("authLayer").addEventListener("click",e=>{if(e.target.id==="authLayer")closeAuth()});document.getElementById("showRegister").onclick=()=>setAuthMode("register");document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=document.getElementById("loginSubmit"),data=new FormData(form);button.disabled=true;setAuthError("");try{const registering=authMode==="register";const payload=registering?{displayName:String(data.get("displayName")||"").trim(),username:String(data.get("username")||"").trim(),email:String(data.get("email")||"").trim(),password:String(data.get("registerPassword")||"")}:{login:String(data.get("login")||"").trim(),password:String(data.get("password")||"")};const response=await fetch(API_BASE+(registering?"/v1/auth/register":"/v1/auth/login"),{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify(payload),cache:"no-store"});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||result.error||(registering?"Registration failed.":"Login failed. Check your details."));if(!validAccessToken(result.accessToken))throw new Error("Server tidak memulangkan token sesi yang sah.");await saveToken(result.accessToken);currentUser={...result.user};saveAuthDiagnostic({stage:"login_saved",tokenCookiePresent:!!readTokenCookie(),tokenLocalStoragePresent:(()=>{try{return !!localStorage.getItem(TOKEN_KEY)}catch{return false}})(),rememberedUserPresent:true});try{localStorage.setItem(USER_KEY,JSON.stringify(currentUser))}catch(storageError){console.warn("Remembered user profile unavailable:",storageError)}try{if(!registering&&document.getElementById("rememberLogin")?.checked)localStorage.setItem("gomogie-remembered-login",payload.login);else if(!registering)localStorage.removeItem("gomogie-remembered-login")}catch(storageError){console.warn("Remembered username unavailable:",storageError)}await restoreSession();closeAuth();render();if(result.accountRestored)alert("Your GomoGie account has been reactivated. Welcome back.")}catch(error){setAuthError(error.message)}finally{button.disabled=false}};
+const legacyAuthButton=document.getElementById("authButton");if(legacyAuthButton)legacyAuthButton.onclick=()=>currentUser?signOut():openAuth();document.getElementById("closeAuth").onclick=closeAuth;document.getElementById("authLayer").addEventListener("click",e=>{if(e.target.id==="authLayer")closeAuth()});document.getElementById("showRegister").onclick=()=>setAuthMode("register");document.getElementById("loginForm").onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,button=document.getElementById("loginSubmit"),data=new FormData(form);button.disabled=true;setAuthError("");try{const registering=authMode==="register";const payload=registering?{displayName:String(data.get("displayName")||"").trim(),username:String(data.get("username")||"").trim(),email:String(data.get("email")||"").trim(),password:String(data.get("registerPassword")||"")}:{login:String(data.get("login")||"").trim(),password:String(data.get("password")||"")};const response=await fetch(API_BASE+(registering?"/v1/auth/register":"/v1/auth/login"),{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify(payload),cache:"no-store"});const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.message||result.error||(registering?"Registration failed.":"Login failed. Check your details."));if(!validAccessToken(result.accessToken))throw new Error("Server tidak memulangkan token sesi yang sah.");await saveToken(result.accessToken);currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"");saveAuthDiagnostic({stage:"login_saved",tokenCookiePresent:!!readTokenCookie(),tokenLocalStoragePresent:(()=>{try{return !!localStorage.getItem(TOKEN_KEY)}catch{return false}})(),rememberedUserPresent:true});try{localStorage.setItem(USER_KEY,JSON.stringify(currentUser))}catch(storageError){console.warn("Remembered user profile unavailable:",storageError)}try{if(!registering&&document.getElementById("rememberLogin")?.checked)localStorage.setItem("gomogie-remembered-login",payload.login);else if(!registering)localStorage.removeItem("gomogie-remembered-login")}catch(storageError){console.warn("Remembered username unavailable:",storageError)}await restoreSession();closeAuth();render();if(result.accountRestored)alert("Your GomoGie account has been reactivated. Welcome back.")}catch(error){setAuthError(error.message)}finally{button.disabled=false}};
 try{const rememberedLogin=localStorage.getItem("gomogie-remembered-login");const loginInput=document.querySelector("#loginFields input[name=login]");if(rememberedLogin&&loginInput)loginInput.value=rememberedLogin}catch(storageError){console.warn("Remembered username unavailable:",storageError)}
 let refreshStartY=0,pullDistance=0,pullArmed=false,pullActive=false,isRefreshing=false,releaseTimer=null;
 function setPullOffset(px){document.body.style.setProperty("--pull-offset",px+"px")}

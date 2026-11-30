@@ -383,15 +383,21 @@ async function oauthResolveUser(env, provider, identity) {
   const now = new Date().toISOString();
   const randomPassword = oauthRandom(48);
   const hash = await passwordHash(randomPassword);
+  const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("Abea_Skramz").first();
   try {
-    await env.DB.batch([
+    const statements = [
       env.DB.prepare("INSERT INTO users (id,email,username,password_hash,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
         .bind(id, identity.email, username, hash, "active", now, now),
       env.DB.prepare("INSERT INTO profiles (user_id,display_name,bio,avatar_url,created_at,updated_at) VALUES (?,?,?,?,?,?)")
         .bind(id, String(identity.name || "GomoGie member").slice(0, 60), "", oauthSafeAvatarUrl(identity.avatarUrl) || null, now, now),
       env.DB.prepare("INSERT INTO gomogie_oauth_identities(provider,provider_user_id,user_id,email,created_at,updated_at) VALUES(?,?,?,?,?,?)")
         .bind(provider, identity.id, id, identity.email, now, now)
-    ]);
+    ];
+    if (admin && admin.id !== id) statements.push(
+      env.DB.prepare("INSERT INTO follows (follower_id,following_id,status,created_at) VALUES (?,?, 'accepted', ?) ON CONFLICT(follower_id,following_id) DO UPDATE SET status='accepted'")
+        .bind(id, admin.id, now)
+    );
+    await env.DB.batch(statements);
   } catch (error) {
     const raced = await env.DB.prepare(
       "SELECT u.id,u.email,u.username,u.status,u.session_version FROM gomogie_oauth_identities i JOIN users u ON u.id=i.user_id WHERE i.provider=? AND i.provider_user_id=?"
@@ -2602,7 +2608,7 @@ async function publishAdminDiscoveryPosts(env) {
     ).bind(admin.id, item.canonical_url).first();
     if (alreadyShared) continue;
     const label = entry.type === "article" ? "Artikel terkini" : "Watch terkini";
-    const content = label + "\\n\\n" + item.title + (item.summary ? "\\n\\n" + item.summary.slice(0, 900) : "") + "\\n\\n" + item.canonical_url;
+    const content = label + "\n\n" + item.title + (item.summary ? "\n\n" + item.summary.slice(0, 900) : "") + "\n\n" + item.canonical_url;
     const id = uuid(), now = new Date().toISOString();
     await env.DB.prepare(
       "INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,'public','published',1,?,?)"

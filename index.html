@@ -4438,7 +4438,6 @@ const MUSIC_INVIDIOUS_APIS=["https://inv.nadeko.net","https://invidious.nerdvpn.
 let musicYoutubeApiCursor=0;
 let musicPlaylists=(()=>{try{const v=JSON.parse(localStorage.getItem(MUSIC_PLAYLIST_KEY)||"[]");return Array.isArray(v)?v:[]}catch{return []}})();
 let musicPlaylistSyncPromise=Promise.resolve(),musicPlaylistSyncReady=false,musicPlaylistSyncUserId="",musicPlaylistSyncUpdatedAt="",musicPlaylistLoadPromise=null,musicPlaylistLocalRevision=0,musicPlaylistRefreshTimer=null;
-const MUSIC_PLAYLIST_LEGACY_OWNER_KEY="gomogie-music-playlists-owner-v1";
 function saveMusicPlaylists(){
  musicPlaylistLocalRevision++;
  const revision=musicPlaylistLocalRevision,snapshot=JSON.stringify(musicPlaylists),userId=currentUser?.id||"";
@@ -4475,9 +4474,10 @@ async function loadMusicPlaylists(force=false){
     localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,JSON.stringify(musicPlaylists));
     musicPlaylistSyncUpdatedAt=data.updatedAt||"";
    }else{
-    let legacy=[];try{if(!localStorage.getItem(MUSIC_PLAYLIST_LEGACY_OWNER_KEY)){const raw=localStorage.getItem(MUSIC_PLAYLIST_KEY);const parsed=JSON.parse(raw||"[]");if(Array.isArray(parsed))legacy=parsed;if(legacy.length)localStorage.setItem(MUSIC_PLAYLIST_LEGACY_OWNER_KEY,userId)}}catch{}
     let scoped=[];try{const parsed=JSON.parse(localStorage.getItem(MUSIC_PLAYLIST_KEY+":"+userId)||"[]");if(Array.isArray(parsed))scoped=parsed}catch{}
-    musicPlaylists=(scoped.length?scoped:legacy).map(playlist=>({...playlist,ownerId:userId}));
+    // Never migrate the old unscoped playlist cache into a signed-in account.
+    // It has no trustworthy owner ID and may belong to another user on this device.
+    musicPlaylists=scoped.map(playlist=>({...playlist,ownerId:userId}));
     if(musicPlaylists.length){const saved=await apiRequest("/v1/music/playlists",{method:"PUT",body:JSON.stringify({items:musicPlaylists})});musicPlaylistSyncUpdatedAt=saved.updatedAt||""}
     else musicPlaylistSyncUpdatedAt="";
     localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,JSON.stringify(musicPlaylists));

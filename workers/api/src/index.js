@@ -527,6 +527,16 @@ async function route(request, env) {
   const path = url.pathname;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
   if (oauthResponse) return oauthResponse;
+  if (path === "/v1/music/playlists/realtime" && method === "GET") {
+    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_upgrade_required" }, 426);
+    if (!corsHeaders(request, env)["access-control-allow-origin"]) return json({ error: "origin_not_allowed" }, 403);
+    if (!env.MESSAGE_ROOMS) return json({ error: "realtime_unavailable" }, 503);
+    const roomId = env.MESSAGE_ROOMS.idFromName("public-music-playlists");
+    const headers = new Headers(request.headers);
+    headers.set("x-gomogie-user-id", "public-listener");
+    headers.set("x-gomogie-conversation-id", "public-music-playlists");
+    return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(request, { headers }));
+  }
   const realtimeSocketMatch = path.match(/^\/v1\/realtime\/conversations\/([0-9a-f-]+)$/i);
   if (realtimeSocketMatch && method === "GET") {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_upgrade_required" }, 426);
@@ -870,6 +880,7 @@ async function route(request, env) {
     const updatedAt=new Date().toISOString();
     await env.DB.prepare("INSERT INTO music_playlist_privacy (user_id,playlist_id,visibility,share_token,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(user_id,playlist_id) DO UPDATE SET visibility=excluded.visibility,share_token=excluded.share_token,updated_at=excluded.updated_at")
       .bind(auth.sub,playlist.id,input.visibility,shareToken,updatedAt).run();
+    try{await broadcastMusicPlaylistChange(env,auth.sub,"visibility")}catch(error){console.warn("Public playlist visibility broadcast failed:",error)}
     return json({saved:true,playlist:{id:playlist.id,visibility:input.visibility,shareToken},updatedAt});
   }
   if (path === "/v1/music/playlists/public" && method === "GET") {
@@ -973,6 +984,8 @@ async function route(request, env) {
     const contentItems=items.map(({visibility,shareToken,...playlist})=>({...playlist,visibility:"private",shareToken:""}));
     const updatedAt = new Date().toISOString();
     await env.DB.prepare("INSERT INTO music_playlists (user_id,playlists_json,updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET playlists_json=excluded.playlists_json,updated_at=excluded.updated_at").bind(auth.sub, JSON.stringify(contentItems), updatedAt).run();
+    const publicCount=await env.DB.prepare("SELECT COUNT(*) AS total FROM music_playlist_privacy WHERE user_id=? AND visibility='public'").bind(auth.sub).first();
+    if(Number(publicCount?.total||0)>0){try{await broadcastMusicPlaylistChange(env,auth.sub,"tracks")}catch(error){console.warn("Public playlist track-change broadcast failed:",error)}}
     return json({ saved: true, items, updatedAt });
   }
   if (path.startsWith("/v1/developer/")) {
@@ -2629,6 +2642,16 @@ function validPostMusic(input){
 function postMusicPayload(row){return row?{id:row.track_id,title:row.title,artist:row.artist,art:row.art_url,stream:row.stream_url,license:row.license,source:row.source,sourceUrl:row.source_url}:null}
 
 
+async function broadcastMusicPlaylistChange(env,ownerId,reason="tracks"){
+  if(!env.MESSAGE_ROOMS)return {delivered:0};
+  const roomId=env.MESSAGE_ROOMS.idFromName("public-music-playlists");
+  const response=await env.MESSAGE_ROOMS.get(roomId).fetch("https://message-room/broadcast",{
+    method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({type:"music.playlists.changed",ownerId:String(ownerId||"").slice(0,64),reason})
+  });
+  if(!response.ok)throw new Error("Music playlist realtime broadcast failed: "+response.status);
+  return response.json();
+}
 async function broadcastConversationEvent(env,conversationId,event){
   if(!env.MESSAGE_ROOMS)return {delivered:0};
   const roomId=env.MESSAGE_ROOMS.idFromName(conversationId);
@@ -2655,6 +2678,16 @@ export class GomoGieMessageRoom {
   }
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/music" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+      const userId = request.headers.get("x-gomogie-user-id") || "";
+      const conversationId = request.headers.get("x-gomogie-conversation-id") || "";
+      if (userId !== "public-listener" || conversationId !== "public-music-playlists") return new Response("Invalid public playlist listener", { status: 401 });
+      const pair = new WebSocketPair(), client = pair[0], server = pair[1];
+      this.state.acceptWebSocket(server);
+      server.serializeAttachment({ userId, conversationId });
+      server.send(JSON.stringify({ type: "realtime.ready", channel: "public-music-playlists", at: new Date().toISOString() }));
+      return new Response(null, { status: 101, webSocket: client });
+    }
     if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       const userId = request.headers.get("x-gomogie-user-id") || "";
       const conversationId = request.headers.get("x-gomogie-conversation-id") || "";
@@ -2685,8 +2718,9 @@ export class GomoGieMessageRoom {
       const validDelivered=event?.type==="message.delivered"&&text(event.recipientId,64)&&text(event.deliveredAt,40);
       const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
       const validCallHistory=event?.type==="call.history"&&text(event.callId,64)&&["answered","declined","missed","ended"].includes(event.status);
-      if(!validBase||!(validCreated||validDelivered||validRead||validCallHistory))return Response.json({error:"invalid_event"},{status:400});
-      const payload={type:event.type,conversationId:event.conversationId};
+      const validMusicPlaylistChange=event?.type==="music.playlists.changed"&&text(event.ownerId,64)&&["tracks","visibility"].includes(event.reason);
+      if(!(validMusicPlaylistChange||(validBase&&(validCreated||validDelivered||validRead||validCallHistory))))return Response.json({error:"invalid_event"},{status:400});
+      const payload=validMusicPlaylistChange?{type:event.type,ownerId:event.ownerId,reason:event.reason,at:new Date().toISOString()}:{type:event.type,conversationId:event.conversationId};
       for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status"]){
         if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }

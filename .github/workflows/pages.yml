@@ -110,6 +110,9 @@ jobs:
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
           assert 'const CACHE_NAME=CACHE_PREFIX+"v56"' in worker, 'Service worker cache must refresh the home-screen app shell after playlist privacy changes'
           assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
+          assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'
+          assert 'musicPublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Public playlists must render inside the existing My Playlists list with playback only.'
+          assert 'p.owner?.id!==currentUser?.id' in html, 'Own public playlists must not be duplicated in the shared playlist list.'
           print('Validated PWA registration, manifest and iOS/Android icons.')
           PY
 

@@ -118,6 +118,10 @@ jobs:
           assert 'p.visibility==="public"' in html, 'Private playlists must be filtered from public discovery on the client.'
           assert 'MUSIC_PLAYLIST_KEY+":"+userId' in html and 'musicPlaylists=scoped.map(playlist=>({...playlist,ownerId:userId}))' in html and 'MUSIC_PLAYLIST_LEGACY_OWNER_KEY' not in html, 'Never assign an unscoped legacy playlist cache to whichever account logs in next.'
           assert "const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id):[]" in html, "Do not render cached private playlists until the signed-in owner account has synced."
+          assert 'function resetMusicPlaylistAccount(userId="")' in html and 'musicPlaylistStateUserId===userId' in html, "Playlist state must be isolated by authenticated account."
+          assert 'musicPlaylistLoadUserId===userId' in html and 'generation!==musicPlaylistLoadGeneration' in html, "A stale playlist request from a previous account must never overwrite the active account state."
+          assert 'signOut(showMessage=true){await clearAccessToken();resetMusicPlaylistAccount("")' in html, "Signing out must clear playlist state before another account can sign in."
+          assert 'currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"")' in html, "Successful login must reset playlist state to the newly authenticated account."
           print('Validated PWA registration, manifest and iOS/Android icons.')
           PY
 

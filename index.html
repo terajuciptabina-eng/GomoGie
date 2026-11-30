@@ -4479,13 +4479,12 @@ async function loadMusicPlaylists(force=false){
     localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,JSON.stringify(musicPlaylists));
     musicPlaylistSyncUpdatedAt=data.updatedAt||"";
    }else{
-    let scoped=[];try{const parsed=JSON.parse(localStorage.getItem(MUSIC_PLAYLIST_KEY+":"+userId)||"[]");if(Array.isArray(parsed))scoped=parsed}catch{}
-    // Never migrate the old unscoped playlist cache into a signed-in account.
-    // It has no trustworthy owner ID and may belong to another user on this device.
-    musicPlaylists=scoped.map(playlist=>({...playlist,ownerId:userId}));
-    if(musicPlaylists.length){const saved=await apiRequest("/v1/music/playlists",{method:"PUT",body:JSON.stringify({items:musicPlaylists})});musicPlaylistSyncUpdatedAt=saved.updatedAt||""}
-    else musicPlaylistSyncUpdatedAt="";
-    localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,JSON.stringify(musicPlaylists));
+    // The cloud is the sole authority for playlist ownership and contents.
+    // Never restore a playlist from device storage when this account has no
+    // server record: the same browser/device may be used by another account.
+    musicPlaylists=[];
+    musicPlaylistSyncUpdatedAt="";
+    try{localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,"[]")}catch{}
    }
    musicPlaylistSyncUserId=userId;musicPlaylistSyncReady=true;
    renderMusicPlaylists();updateMusicPlaylistButton();

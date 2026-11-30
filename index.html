@@ -4475,8 +4475,6 @@ async function loadMusicPlaylists(force=false){
    if(musicPlaylistLocalRevision!==revisionAtStart){
     const saved=await apiRequest("/v1/music/playlists",{method:"PUT",body:JSON.stringify({items:musicPlaylists})});
     musicPlaylistSyncUpdatedAt=saved.updatedAt||data.updatedAt||"";
-   }else if(force&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===userId&&data.updatedAt&&data.updatedAt===musicPlaylistSyncUpdatedAt){
-    return;
    }else if(remote.length||data.updatedAt){
     musicPlaylists=remote.map(playlist=>({...playlist,ownerId:userId}));
     localStorage.setItem(MUSIC_PLAYLIST_KEY+":"+userId,JSON.stringify(musicPlaylists));

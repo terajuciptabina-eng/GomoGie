@@ -161,6 +161,10 @@ jobs:
           assert 'publishAdminDiscoveryPosts(env)' in worker and 'controller.cron==="0 * * * *"' in worker, "Admin discovery publishing must run hourly only."
           assert "instr(content,?)>0" in worker, "Hourly publisher must avoid reposting the same source URL."
           assert "VALUES (?,?,?,'public','published',1,?,?)" in worker, "Admin discovery posts must be public and published."
+          backfill = Path("workers/api/sql/0040_backfill_admin_follow_existing_accounts.sql").read_text()
+          assert "FROM users AS u" in backfill and "lower(admin.username) = lower('Abea_Skramz')" in backfill
+          assert "ON CONFLICT(follower_id, following_id)" in backfill and "DO UPDATE SET status = 'accepted'" in backfill
+          assert "u.status = 'active'" in backfill and "u.id <> admin.id" in backfill
           print("Validated 8 video sources, active-source refresh, per-source diagnostics and 15-minute Cron.")
           PY
 
@@ -394,6 +398,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0039_music_playlist_fail_closed.sql
+      - name: Backfill admin follow for all existing active accounts
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0040_backfill_admin_follow_existing_accounts.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

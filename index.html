@@ -4479,36 +4479,44 @@ function openMusicPlaylistPicker(track){
 }
 function closeMusicPlaylistPicker(){const modal=document.getElementById("musicPlaylistPicker");if(modal)modal.hidden=true;musicPendingPlaylistTrack=null}
 let musicExpandedPlaylistId=null;
+function musicPlaylistShareUrl(p){return location.origin+location.pathname+"?playlist="+encodeURIComponent(p.shareToken||"")}
+async function openSharedMusicPlaylist(token){
+ const root=document.getElementById("musicPlaylists");if(!root)return;
+ root.innerHTML='<p class="music-empty">Loading shared playlist…</p>';
+ try{
+  const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
+  const p=data.playlist;if(!p)throw new Error("Playlist unavailable");
+  const tracks=Array.isArray(p.tracks)?p.tracks:[];
+  root.innerHTML='<article class="music-playlist-card is-expanded"><div class="music-playlist-summary">'+(p.cover?'<img class="music-playlist-cover" src="'+esc(p.cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder">♫</div>')+'<div class="music-playlist-meta"><strong>'+esc(p.name)+'</strong><small>'+tracks.length+' tracks · Public playlist</small></div><div class="music-playlist-actions"><button type="button" data-public-play-all>▶</button></div></div><div class="music-playlist-track-list">'+(tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'<small>'+esc(t.artist||"")+'</small></span><button type="button" data-public-play-track="'+i+'">▶</button></div>').join(""):'<p class="music-empty">This playlist is empty.</p>')+'</div></article>';
+  const playAt=index=>{if(!tracks.length)return;musicQueue=tracks.slice();musicQueueMode="playlist";musicQueueIndex=index;musicPlaybackIntent=true;musicUserPaused=false;playMusic(index)};
+  root.querySelector("[data-public-play-all]")?.addEventListener("click",()=>playAt(0));
+  root.querySelectorAll("[data-public-play-track]").forEach(b=>b.addEventListener("click",()=>playAt(Number(b.dataset.publicPlayTrack))));
+ }catch(error){root.innerHTML='<p class="music-empty">This playlist is unavailable or is no longer public.</p>'}
+}
 function renderMusicPlaylists(){
  const root=document.getElementById("musicPlaylists");if(!root)return;
+ const sharedToken=new URLSearchParams(location.search).get("playlist");
+ if(sharedToken){if(root.dataset.sharedToken!==sharedToken){root.dataset.sharedToken=sharedToken;void openSharedMusicPlaylist(sharedToken)}return}
+ delete root.dataset.sharedToken;
  if(musicExpandedPlaylistId&&!musicPlaylists.some(p=>p.id===musicExpandedPlaylistId))musicExpandedPlaylistId=null;
  root.innerHTML=musicPlaylists.length?musicPlaylists.map(p=>{
-  const tracks=p.tracks||[],cover=tracks.find(t=>t.art)?.art,expanded=musicExpandedPlaylistId===p.id;
+  const tracks=p.tracks||[],cover=tracks.find(t=>t.art)?.art,expanded=musicExpandedPlaylistId===p.id,isPublic=p.visibility==="public"&&!!p.shareToken;
   return '<article class="music-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+
    '<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-playlist="'+esc(p.id)+'" aria-expanded="'+expanded+'" aria-label="'+(expanded?'Hide':'Show')+' tracks in '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong><small>'+tracks.length+' tracks <span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button>'+
    '<div class="music-playlist-actions"><button data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button><button data-delete-playlist="'+esc(p.id)+'" aria-label="Delete '+esc(p.name)+'">Delete</button></div></div>'+
+   '<div class="music-playlist-sharing"><label><input type="checkbox" data-playlist-public="'+esc(p.id)+'" '+(isPublic?'checked':'')+'> Share with public</label>'+(isPublic?'<button type="button" data-copy-playlist="'+esc(p.id)+'">Copy link</button><span>Public</span>':'<small>Private · Only you can view</small>')+'</div>'+
    '<div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+
    (tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button data-play-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button><button data-remove-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Remove '+esc(t.title)+'">×</button></div>').join(""):'<p class="music-empty">This playlist is empty. Add tracks from Explore music.</p>')+
    '</div></article>';
  }).join(""):'<p class="pulse-page-description">Create a playlist and add tracks from the catalogue.</p>';
- root.querySelectorAll("[data-toggle-playlist]").forEach(b=>b.onclick=()=>{
-  const id=b.dataset.togglePlaylist;musicExpandedPlaylistId=musicExpandedPlaylistId===id?null:id;renderMusicPlaylists();
- });
+ root.querySelectorAll("[data-toggle-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.togglePlaylist;musicExpandedPlaylistId=musicExpandedPlaylistId===id?null:id;renderMusicPlaylists()});
  root.querySelectorAll("[data-play-playlist]").forEach(b=>b.onclick=()=>playMusicPlaylist(b.dataset.playPlaylist));
- root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{
-  const id=b.dataset.deletePlaylist;musicPlaylists=musicPlaylists.filter(p=>p.id!==id);
-  if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;
-  saveMusicPlaylists();renderMusicPlaylists();
- });
- root.querySelectorAll("[data-play-pl-track]").forEach(b=>{b.onclick=()=>{
-  const p=musicPlaylists.find(x=>x.id===b.dataset.playPlTrack);
-  if(p){musicQueue=p.tracks.slice();musicQueueMode="playlist";musicQueueIndex=Number(b.dataset.trackIndex);playMusic(musicQueueIndex)}
- }});
- root.querySelectorAll("[data-remove-pl-track]").forEach(b=>b.onclick=()=>{
-  const p=musicPlaylists.find(x=>x.id===b.dataset.removePlTrack);
-  if(p){p.tracks.splice(Number(b.dataset.trackIndex),1);saveMusicPlaylists();renderMusicPlaylists()}
- });
+ root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.deletePlaylist;musicPlaylists=musicPlaylists.filter(p=>p.id!==id);if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;saveMusicPlaylists();renderMusicPlaylists()});
+ root.querySelectorAll("[data-playlist-public]").forEach(b=>b.onchange=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playlistPublic);if(!p)return;if(b.checked){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}else{p.visibility="private";p.shareToken=""}saveMusicPlaylists();renderMusicPlaylists()});
+ root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=async()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.copyPlaylist);if(!p)return;try{await navigator.clipboard.writeText(musicPlaylistShareUrl(p));musicPlayerMessage("Public playlist link copied.")}catch{musicPlayerMessage(musicPlaylistShareUrl(p))}});
+ root.querySelectorAll("[data-play-pl-track]").forEach(b=>{b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playPlTrack);if(p){musicQueue=p.tracks.slice();musicQueueMode="playlist";musicQueueIndex=Number(b.dataset.trackIndex);playMusic(musicQueueIndex)}}});
+ root.querySelectorAll("[data-remove-pl-track]").forEach(b=>b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.removePlTrack);if(p){p.tracks.splice(Number(b.dataset.trackIndex),1);saveMusicPlaylists();renderMusicPlaylists()}});
 }
 const musicDisplayText=value=>String(value??"").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">");
 let musicYoutubeIsPlaying=false;

@@ -187,6 +187,7 @@ jobs:
           assert "Playlist could not sync to the server" in page
           assert "Only the original playlist owner can change privacy." in page
           assert 'p?.visibility!=="public"' in worker and 'plshare-[a-f0-9]{36}' in worker
+          assert 'visibility:"public",shareToken:p.shareToken' in worker, "Public discovery API must label only verified public entries for the client filter."
           assert 'p?.visibility==="public" && p?.shareToken===publicMusicPlaylistMatch[1]' in worker
           assert 'CACHE_NAME=CACHE_PREFIX+"v56"' in sw
           assert "await appRegistration.update()" in page

@@ -850,6 +850,21 @@ async function route(request, env) {
     return json({ ticket, expiresAt, expiresIn: 60 }, 201);
   }
 
+  if (path === "/v1/music/playlists/public" && method === "GET") {
+    const rows = await env.DB.prepare(
+      "SELECT mp.user_id,mp.playlists_json,u.username FROM music_playlists mp LEFT JOIN users u ON u.id=mp.user_id ORDER BY mp.updated_at DESC LIMIT 500"
+    ).all();
+    const items=[];
+    for (const row of (rows.results || [])) {
+      let playlists=[]; try { playlists=JSON.parse(row.playlists_json||"[]"); } catch {}
+      for (const p of (Array.isArray(playlists)?playlists:[])) {
+        if (p?.visibility!=="public" || typeof p.shareToken!=="string" || !/^plshare-[a-f0-9]{36}$/.test(p.shareToken)) continue;
+        items.push({id:p.id,name:p.name,tracks:Array.isArray(p.tracks)?p.tracks:[],shareToken:p.shareToken,owner:{id:row.user_id,username:row.username||"member"},updatedAt:row.updated_at||null});
+      }
+    }
+    items.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+    return json({items:items.slice(0,100)});
+  }
   const publicMusicPlaylistMatch = path.match(/^\/v1\/music\/playlists\/public\/([a-zA-Z0-9_-]{10,100})$/);
   if (publicMusicPlaylistMatch && method === "GET") {
     const rows = await env.DB.prepare("SELECT user_id,playlists_json,updated_at FROM music_playlists").all();

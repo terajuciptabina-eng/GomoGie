@@ -756,7 +756,8 @@ async function route(request, env) {
   const publicProfileRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(profile|mentions)$/.test(path);
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
-  const needsAuth = optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const globalSearchRequest = method === "GET" && path === "/v1/search";
+  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
@@ -2112,6 +2113,25 @@ async function route(request, env) {
   }
 
   // Friends are explicit two-way relationships; follows remain independent one-way relationships.
+  if (path === "/v1/search" && method === "GET") {
+    const q=(url.searchParams.get("q")||"").trim().slice(0,100);
+    if(q.length<2)return json({query:q,people:[],posts:[],pulse:[],watch:[]});
+    const pattern="%"+q.replace(/[\\%_]/g,"\\  if (path === "/v1/users/search" && method === "GET") {")+"%";
+    const [peopleRows,postRows,newsRows]=await Promise.all([
+      env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND (u.username LIKE ? ESCAPE '\\\\' OR p.display_name LIKE ? ESCAPE '\\\\') ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 12").bind(pattern,pattern,q.replace(/^@/,"")).all(),
+      env.DB.prepare("SELECT po.id,po.user_id,po.content,po.visibility,po.created_at,u.username,p.display_name,p.avatar_url FROM posts po JOIN users u ON u.id=po.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE po.status='published' AND po.content LIKE ? ESCAPE '\\\\' AND (po.visibility='public' OR po.user_id=? OR (po.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=po.user_id AND f.status='accepted')) OR (po.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=po.user_id) OR (fr.recipient_id=? AND fr.requester_id=po.user_id))))) ORDER BY po.created_at DESC LIMIT 20").bind(pattern,auth.sub,auth.sub,auth.sub,auth.sub).all(),
+      env.DB.prepare("SELECT id,title,summary,canonical_url,image_url,category,published_at,content_type,embed_url FROM gomogie_news_items WHERE status='published' AND (title LIKE ? ESCAPE '\\\\' OR summary LIKE ? ESCAPE '\\\\') ORDER BY published_at DESC LIMIT 40").bind(pattern,pattern).all()
+    ]);
+    const news=(newsRows.results||[]);
+    return json({
+      query:q,
+      people:(peopleRows.results||[]).map(x=>({id:x.id,username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""})),
+      posts:(postRows.results||[]).map(x=>({id:x.id,authorId:x.user_id,text:x.content,visibility:x.visibility,createdAt:x.created_at,author:{username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""}})),
+      pulse:news.filter(x=>(x.content_type||"article")==="article"&&!x.embed_url).slice(0,20).map(x=>({id:x.id,title:x.title,summary:x.summary,url:x.canonical_url,imageUrl:x.image_url,category:x.category,publishedAt:x.published_at})),
+      watch:news.filter(x=>(x.content_type||"article")!=="article"||x.embed_url).slice(0,20).map(x=>({id:x.id,title:x.title,summary:x.summary,url:x.canonical_url,imageUrl:x.image_url,contentType:x.content_type,embedUrl:x.embed_url,publishedAt:x.published_at}))
+    });
+  }
+
   if (path === "/v1/users/search" && method === "GET") {
     const q=(url.searchParams.get("q")||"").trim().replace(/^@/,"").slice(0,24);
     if(q.length<2)return json({items:[]});

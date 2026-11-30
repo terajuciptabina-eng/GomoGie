@@ -859,7 +859,7 @@ async function route(request, env) {
       let playlists=[]; try { playlists=JSON.parse(row.playlists_json||"[]"); } catch {}
       for (const p of (Array.isArray(playlists)?playlists:[])) {
         if (p?.visibility!=="public" || typeof p.shareToken!=="string" || !/^plshare-[a-f0-9]{36}$/.test(p.shareToken)) continue;
-        items.push({id:p.id,name:p.name,tracks:Array.isArray(p.tracks)?p.tracks:[],shareToken:p.shareToken,owner:{id:row.user_id,username:row.username||"member"},updatedAt:row.updated_at||null});
+        items.push({id:p.id,name:p.name,tracks:Array.isArray(p.tracks)?p.tracks:[],visibility:"public",shareToken:p.shareToken,owner:{id:row.user_id,username:row.username||"member"},updatedAt:row.updated_at||null});
       }
     }
     items.sort((a,b)=>String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));

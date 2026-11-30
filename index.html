@@ -4505,7 +4505,7 @@ function renderMusicPlaylists(){
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+
    '<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-playlist="'+esc(p.id)+'" aria-expanded="'+expanded+'" aria-label="'+(expanded?'Hide':'Show')+' tracks in '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong><small>'+tracks.length+' tracks <span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button>'+
    '<div class="music-playlist-actions"><button data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button><button data-delete-playlist="'+esc(p.id)+'" aria-label="Delete '+esc(p.name)+'">Delete</button></div></div>'+
-   '<div class="music-playlist-sharing '+(isPublic?'is-public':'is-private')+'"><span class="music-playlist-visibility-state">'+(isPublic?'Public':'Private')+'</span><label class="music-playlist-switch" aria-label="Toggle playlist public or private"><input type="checkbox" data-playlist-public="'+esc(p.id)+'" '+(isPublic?'checked':'')+'><span class="music-playlist-switch-track"></span></label></div>'+
+   '<div class="music-playlist-sharing '+(isPublic?'is-public':'is-private')+'"><button type="button" class="music-playlist-visibility-state" data-playlist-public-tap="'+esc(p.id)+'" aria-label="Change playlist visibility">'+(isPublic?'Public':'Private')+'</button></div>'+
    '<div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+
    (tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button data-play-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button><button data-remove-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Remove '+esc(t.title)+'">×</button></div>').join(""):'<p class="music-empty">This playlist is empty. Add tracks from Explore music.</p>')+
    '</div></article>';
@@ -4513,7 +4513,7 @@ function renderMusicPlaylists(){
  root.querySelectorAll("[data-toggle-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.togglePlaylist;musicExpandedPlaylistId=musicExpandedPlaylistId===id?null:id;renderMusicPlaylists()});
  root.querySelectorAll("[data-play-playlist]").forEach(b=>b.onclick=()=>playMusicPlaylist(b.dataset.playPlaylist));
  root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.deletePlaylist;musicPlaylists=musicPlaylists.filter(p=>p.id!==id);if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;saveMusicPlaylists();renderMusicPlaylists()});
- root.querySelectorAll("[data-playlist-public]").forEach(b=>b.onchange=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playlistPublic);if(!p)return;if(b.checked){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}else{p.visibility="private";p.shareToken=""}saveMusicPlaylists();renderMusicPlaylists()});
+ root.querySelectorAll("[data-playlist-public-tap]").forEach(b=>b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playlistPublicTap);if(!p)return;const makePublic=p.visibility!=="public"||!p.shareToken;if(makePublic){p.visibility="public";if(!p.shareToken)p.shareToken="plshare-"+Array.from(crypto.getRandomValues(new Uint8Array(18))).map(x=>x.toString(16).padStart(2,"0")).join("")}else{p.visibility="private";p.shareToken=""}saveMusicPlaylists();renderMusicPlaylists()});
  root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=async()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.copyPlaylist);if(!p)return;try{await navigator.clipboard.writeText(musicPlaylistShareUrl(p));musicPlayerMessage("Public playlist link copied.")}catch{musicPlayerMessage(musicPlaylistShareUrl(p))}});
  root.querySelectorAll("[data-play-pl-track]").forEach(b=>{b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.playPlTrack);if(p){musicQueue=p.tracks.slice();musicQueueMode="playlist";musicQueueIndex=Number(b.dataset.trackIndex);playMusic(musicQueueIndex)}}});
  root.querySelectorAll("[data-remove-pl-track]").forEach(b=>b.onclick=()=>{const p=musicPlaylists.find(x=>x.id===b.dataset.removePlTrack);if(p){p.tracks.splice(Number(b.dataset.trackIndex),1);saveMusicPlaylists();renderMusicPlaylists()}});
@@ -5381,16 +5381,11 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 @media(prefers-reduced-motion:reduce){.settings-detail,.settings-detail summary:after,.settings-profile-view{transition:none}}
 </style>
 <style id="music-public-playlist-sharing">
-.music-playlist-sharing{display:flex;align-items:center;justify-content:flex-end;gap:9px;min-width:0;margin:10px 0 0;padding:0;border:0;background:transparent}
-.music-playlist-visibility-state{font-size:12px;line-height:1;font-weight:750;color:#7b898d}
+.music-playlist-sharing{display:flex;align-items:center;justify-content:flex-end;min-width:0;margin:10px 0 0;padding:0;border:0;background:transparent}
+.music-playlist-visibility-state{appearance:none;border:0;background:transparent;padding:4px 0;color:#7b898d;font:inherit;font-size:12px;line-height:1;font-weight:800;cursor:pointer}
 .music-playlist-sharing.is-public .music-playlist-visibility-state{color:#079b8d}
-.music-playlist-switch{position:relative;display:inline-flex;width:36px;height:21px;flex:0 0 36px;cursor:pointer}
-.music-playlist-switch input{position:absolute;width:1px;height:1px;margin:0;opacity:0}
-.music-playlist-switch-track{position:absolute;inset:0;border-radius:99px;background:#d9e1df;box-shadow:inset 0 0 0 1px #cbd5d2;transition:background .18s ease,box-shadow .18s ease}
-.music-playlist-switch-track:after{content:"";position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #102d2b30;transition:transform .18s ease}
-.music-playlist-switch input:checked+.music-playlist-switch-track{background:#08a795;box-shadow:inset 0 0 0 1px #08a795}
-.music-playlist-switch input:checked+.music-playlist-switch-track:after{transform:translateX(15px)}
-.music-playlist-switch input:focus-visible+.music-playlist-switch-track{outline:3px solid #8ce0d4;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){.music-playlist-switch-track,.music-playlist-switch-track:after{transition:none}}
+.music-playlist-visibility-state:active{opacity:.65}
+.music-playlist-visibility-state:focus-visible{outline:2px solid #08a795;outline-offset:4px;border-radius:4px}
+@media(prefers-reduced-motion:reduce){.music-playlist-visibility-state{transition:none}}
 </style>
 </body></html>

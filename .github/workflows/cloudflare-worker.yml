@@ -173,6 +173,8 @@ jobs:
           assert "notification.actorId" in worker, "Push alerts must identify the actor."
           assert "notificationDeepLink(notification)" in worker, "Push alerts must open the related destination."
           assert "postAudienceIds.has(recipient.id)" in worker, "Mention alerts must respect post visibility."
+          assert "profileMentionsMatch" in worker and "instr(lower(p.content),lower(?))>0" in worker, "Profile Mentions tab must have a server-backed feed."
+          assert "const publicProfileRead = method === \"GET\" && /^\\/v1\\/users\\/[a-zA-Z0-9_]{3,24}\\/(profile|mentions)$/.test(path);" in worker, "Mentions read must follow the optional-auth profile privacy path."
           assert '"comment", id, now' in worker, "Comment alerts must reference the exact comment."
           assert "function handleNotificationDeepLink()" in page
           assert "notificationAction(n.type,n)" in page
@@ -182,7 +184,7 @@ jobs:
           assert "CREATE TABLE IF NOT EXISTS music_playlists" in Path("workers/api/sql/0029_music_playlists.sql").read_text()
           assert "/v1/music/playlists" in page and "musicPlaylistStorageKey" in page
           assert "musicPlaylistSyncUpdatedAt" in page and "data.updatedAt===musicPlaylistSyncUpdatedAt" not in page
-          assert "musicPlaylistRefreshTimer=window.setInterval" in page and "},60000)" in page
+          assert "musicPlaylistRefreshTimer=window.setInterval" not in page, "Playlist updates must not use fixed-interval polling; refresh only after an actual playlist change."
           assert "playlistDataChanged=JSON.stringify(nextPlaylists)!==JSON.stringify(musicPlaylists)" in page
           assert "if(playlistDataChanged||!wasReady)" in page
           assert "data.updatedAt" in page and "SELECT playlists_json,updated_at FROM music_playlists WHERE user_id=?" in worker

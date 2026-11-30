@@ -919,9 +919,9 @@ async function route(request, env) {
     if (repaired) {
       const updatedAt = new Date().toISOString();
       await env.DB.prepare("UPDATE music_playlists SET playlists_json=?,updated_at=? WHERE user_id=?").bind(JSON.stringify(items), updatedAt, auth.sub).run();
-      return json({ items, updatedAt, repaired: true });
+      return json({ ownerId: auth.sub, items, updatedAt, repaired: true });
     }
-    return json({ items, updatedAt: row?.updated_at || null });
+    return json({ ownerId: auth.sub, items, updatedAt: row?.updated_at || null });
   }
 
   if (path === "/v1/music/playlists" && auth && method === "PUT") {

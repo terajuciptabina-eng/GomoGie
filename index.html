@@ -3926,7 +3926,7 @@ async function hydratePostLinkPreviews(root=document){
  }
 }
 
-let musicResults=[],musicCurrent=null,musicSearchTerm="",musicSearchBusy=false,musicDiscoveryMode=false,musicDiscoveryRequestId=0,musicAudio=null,musicDock=null,musicReopen=null,musicDockMinimized=false,musicAudioUrl="",musicQueue=[],musicQueueIndex=-1,musicQueueMode="catalog",musicGenre="all",musicShuffle=false,musicRepeat="off",musicSort="recent",musicMediaFilter="all",musicVideoBusy=false,musicYouTubePlayer=null,musicYouTubePlayerReady=false,musicYouTubePlayerInitPromise=null,musicYouTubeApiLoading=false,musicYouTubeApiReady=false,musicYouTubeCurrentTrackId=null,musicPlaybackIntent=false,musicUserPaused=false,musicResumeNeeded=false,musicYouTubeRetryTimers=[],musicYouTubeRetryTrackId=null;
+let musicResults=[],musicCurrent=null,musicSearchTerm="",musicSearchBusy=false,musicDiscoveryMode=false,musicDiscoveryRequestId=0,musicAudio=null,musicDock=null,musicReopen=null,musicDockMinimized=false,musicAudioUrl="",musicQueue=[],musicQueueIndex=-1,musicQueueMode="catalog",musicGenre="all",musicShuffle=false,musicRepeat="off",musicSort="recent",musicMediaFilter="all",musicVideoBusy=false,musicYouTubePlayer=null,musicYouTubePlayerReady=false,musicYouTubePlayerInitPromise=null,musicYouTubeApiLoading=false,musicYouTubeApiReady=false,musicYouTubeCurrentTrackId=null,musicPlaybackIntent=false,musicUserPaused=false,musicResumeNeeded=false,musicYouTubeRetryTimers=[],musicYouTubeRetryTrackId=null,musicYouTubeTrackSwitching=false,musicYouTubeTrackSwitchTimer=null;
 const musicGenres=["All","Pop","Rock","Alternative","Indie","Punk","Metal","Jazz","Blues","R&B","Soul","Hip-Hop","Electronic","Disco","Funk","House","Techno","Classical","Country","Folk","Reggae","Ska","Dangdut","Latin","K-Pop","J-Pop","Gospel","World","Ambient","Instrumental","Soundtrack","Acoustic"];
 const musicLanguages=[{id:"all",label:"All languages"},{id:"english",label:"English"},{id:"malay",label:"Malay"},{id:"indonesian",label:"Indonesian"},{id:"tamil",label:"Tamil"},{id:"mandarin",label:"Mandarin"},{id:"hindi",label:"Hindi"},{id:"korean",label:"Korean"},{id:"japanese",label:"Japanese"},{id:"spanish",label:"Spanish"},{id:"arabic",label:"Arabic"},{id:"filipino",label:"Filipino"},{id:"thai",label:"Thai"},{id:"vietnamese",label:"Vietnamese"},{id:"portuguese",label:"Portuguese"},{id:"french",label:"French"},{id:"german",label:"German"},{id:"turkish",label:"Turkish"},{id:"bengali",label:"Bengali"},{id:"urdu",label:"Urdu"},{id:"russian",label:"Russian"}];
 let musicLanguage="all",musicInitialSuggestionsStarted=false;
@@ -4275,10 +4275,13 @@ function onYouTubePlayerStateChange(event){
  if(event.data===0){
   if(musicRepeat==="one"){try{event.target.seekTo(0,true);event.target.playVideo()}catch{musicResumeNeeded=true;musicPlayerMessage("Video ended. Tap Resume Playback to replay.")};return}
   playNextMusic(1,true);
- }else if(event.data===1){clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
+ }else if(event.data===1){musicYouTubeTrackSwitching=false;if(musicYouTubeTrackSwitchTimer){clearTimeout(musicYouTubeTrackSwitchTimer);musicYouTubeTrackSwitchTimer=null}clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
  else if(event.data===2){
   musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
-  if(musicUserPaused){musicResumeNeeded=false}
+  if(musicYouTubeTrackSwitching){
+   musicResumeNeeded=false;
+   musicPlayerMessage("Switching YouTube video…");
+  }else if(musicUserPaused){musicResumeNeeded=false}
   else{
    musicPlayerMessage("YouTube paused playback. Restoring video player…");
    const pausedTrackId=musicCurrent.id;
@@ -4324,7 +4327,7 @@ async function playMusicVideo(track,preserveMinimized=false){
  if(bottom)bottom.hidden=true;
  if(track.source==="YouTube"&&track.videoId){
   video.pause();video.removeAttribute("src");video.load();video.hidden=true;ytFrame.hidden=false;ytFrame.style.display="block";ytFrame.style.width="min(100%,320px)";ytFrame.style.height="200px";ytFrame.style.minHeight="200px";ytFrame.style.maxHeight="200px";ytFrame.style.opacity="1";ytFrame.style.pointerEvents="auto";ytFrame.style.margin="0 auto";
-  musicYouTubeCurrentTrackId=track.id;musicYoutubeIsPlaying=false;musicResumeNeeded=false;musicDock.querySelector("#musicDockResume").hidden=true;
+  musicYouTubeCurrentTrackId=track.id;musicYoutubeIsPlaying=false;musicResumeNeeded=false;musicYouTubeTrackSwitching=true;if(musicYouTubeTrackSwitchTimer)clearTimeout(musicYouTubeTrackSwitchTimer);musicYouTubeTrackSwitchTimer=window.setTimeout(()=>{musicYouTubeTrackSwitching=false;musicYouTubeTrackSwitchTimer=null},15000);musicDock.querySelector("#musicDockResume").hidden=true;
   setMusicDockPlayIcon(false);
   musicPlaybackIntent=true;musicUserPaused=false;
   // If a YouTube player already exists, load and start it synchronously in the

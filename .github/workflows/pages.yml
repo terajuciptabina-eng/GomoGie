@@ -123,6 +123,11 @@ jobs:
           assert 'musicPlaylistLoadUserId===userId' in html and 'generation!==musicPlaylistLoadGeneration' in html, "A stale playlist request from a previous account must never overwrite the active account state."
           assert 'signOut(showMessage=true){await clearAccessToken();resetMusicPlaylistAccount("")' in html, "Signing out must clear playlist state before another account can sign in."
           assert 'currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"")' in html, "Successful login must reset playlist state to the newly authenticated account."
+          assert 'currentUser=null;resetMusicPlaylistAccount("");syncAuthButton();' in html, "Do not trust a remembered profile before the access token identity is verified."
+          assert 'currentUser={...data.user,...data.profile};resetMusicPlaylistAccount(currentUser.id||"");' in html, "Reset playlist state only after /auth/me verifies the actual account."
+          assert 'data?.ownerId!==userId' in html, "Block playlist responses whose authenticated owner does not match the active account."
+          assert 'musicPublicPlaylistsGeneration++' in html and 'generation!==musicPublicPlaylistsGeneration' in html, "Ignore public playlist requests started before an account reset."
+
           assert 'generation!==musicPlaylistLoadGeneration' in html, "Stale requests from previous accounts must not overwrite current playlist state."
           print('Validated PWA registration, manifest and iOS/Android icons.')
           PY

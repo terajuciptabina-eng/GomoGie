@@ -2185,7 +2185,7 @@ async function route(request, env) {
     })) });
   }
 
-  const profileMentionsMatch = path.match(/^\\/v1\\/users\\/([a-zA-Z0-9_]{3,24})\\/mentions$/);
+  const profileMentionsMatch = path.match(/^\/v1\/users\/([a-zA-Z0-9_]{3,24})\/mentions$/);
   if (profileMentionsMatch && method === "GET") {
     const target = await env.DB.prepare("SELECT id,username FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind(profileMentionsMatch[1]).first();
     if (!target) return json({error:"user_not_found",message:"Profile tidak ditemui."},404);

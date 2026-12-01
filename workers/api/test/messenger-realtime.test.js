@@ -443,3 +443,23 @@ test("Messenger frontend wires group-call invitations, peer mesh, and participan
   assert.match(worker, /type: "group\.call\.state", callId, action: "joined"/);
   assert.match(worker, /type: "group\.call\.state", callId, action: "ended"/);
 });
+
+test("group-call invitations expire cleanly and notify active conversation sockets", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /UPDATE gomogie_group_call_participants SET status='missed',left_at=\?/);
+  assert.match(worker, /DELETE FROM notifications WHERE type='call'/);
+  assert.match(worker, /group_call_already_active/);
+  assert.match(worker, /action: "expired", status: "ended"/);
+  assert.match(worker, /action: nextStatus, status: nextStatus/);
+});
+
+test("group-call audio tiles attach remote audio and preserve early ICE candidates", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /<audio autoplay playsinline><\/audio><span class="group-call-avatar">/);
+  assert.match(frontend, /querySelector\("video,audio"\)/);
+  assert.match(frontend, /pendingCandidates:new Map\(\)/);
+  assert.match(frontend, /pendingCandidates\.get\(uid\)\|\|\[\]/);
+  assert.match(frontend, /pendingCandidates\.set\(uid,\[\]\)/);
+});

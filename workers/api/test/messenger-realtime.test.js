@@ -319,8 +319,8 @@ test("voice calls always render audio-only UI and never expose video preview con
   const videoButton = frontend.indexOf('id="chatVideoCall"');
   const show = frontend.indexOf("const showCallPanel=");
   const stop = frontend.indexOf("const stopVoiceCall=");
-  const handler = frontend.indexOf('callButton.onclick=()=>startVoiceCall("audio")');
-  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>startVoiceCall("video")');
+  const handler = frontend.indexOf('callButton.onclick=()=>conversationType==="group"?startGroupCall("audio"):startVoiceCall("audio")');
+  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>conversationType==="group"?startGroupCall("video"):startVoiceCall("video")');
   assert.ok(callButton >= 0 && videoButton > callButton);
   assert.ok(handler >= 0 && videoHandler > handler);
   assert.match(frontend.slice(show, stop), /callPanel\.dataset\.callMedia=video\?"video":"audio"/);
@@ -389,7 +389,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /group_call_limit/);
   assert.match(worker, /group\.call\.offer/);
   assert.match(worker, /group\.call\.invite/);
-  assert.match(worker, /participant.status === "joined"/);
+  assert.match(worker, /\["invited", "joined"\]\.includes\(participant\.status\)/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
 });

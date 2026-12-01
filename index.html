@@ -2731,6 +2731,14 @@ async function openConversation(id,title){
    }
   };
   const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
+  let localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
+  if(localVideo&&callMedia&&!localPreviewFrame){
+   localPreviewFrame=document.createElement("div");
+   localPreviewFrame.id="chatLocalPreviewFrame";
+   localPreviewFrame.setAttribute("aria-label","Self camera preview");
+   localVideo.parentNode.insertBefore(localPreviewFrame,localVideo);
+   localPreviewFrame.appendChild(localVideo);
+  }
   let remoteVideoBackdrop=null;
   const syncPortraitCallFrame=()=>{
    if(!remoteVideo?.videoWidth||!remoteVideo?.videoHeight||!callPanel||!callMedia)return;
@@ -5839,6 +5847,35 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
   top:calc(env(safe-area-inset-top) + 76px)!important;
   width:clamp(84px,16vw,108px)!important;height:clamp(112px,21vw,144px)!important;
   max-height:28vh!important;
+ }
+}
+</style>
+<style id="gomogie-self-preview-stable-frame">
+@media(max-width:700px){
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
+  display:block!important;position:absolute!important;z-index:7!important;
+  top:calc(env(safe-area-inset-top) + 112px)!important;right:14px!important;left:auto!important;
+  width:clamp(104px,27vw,126px)!important;height:clamp(138px,36vw,168px)!important;
+  min-width:104px!important;min-height:138px!important;max-width:34vw!important;max-height:21vh!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+  overflow:hidden!important;aspect-ratio:3/4!important;
+  border:2px solid rgba(255,255,255,.97)!important;border-radius:16px!important;
+  background:#10202d!important;box-shadow:0 8px 26px rgba(0,0,0,.32)!important;
+ }
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame #chatLocalVideo{
+  display:block!important;position:absolute!important;inset:0!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;box-sizing:border-box!important;
+  object-fit:cover!important;object-position:50% 50%!important;
+  background:transparent!important;transform:none!important;
+ }
+}
+@media(max-width:700px) and (orientation:landscape){
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
+  top:calc(env(safe-area-inset-top) + 76px)!important;
+  width:clamp(84px,16vw,108px)!important;height:clamp(112px,21vw,144px)!important;
+  min-width:84px!important;min-height:112px!important;max-height:28vh!important;
  }
 }
 </style></body></html>

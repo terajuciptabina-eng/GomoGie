@@ -3375,7 +3375,7 @@ export class GomoGieMessageRoom {
     }
     return new Response("Not found", { status: 404 });
   }
-  webSocketMessage(socket, message) {
+  async webSocketMessage(socket, message) {
     if (typeof message !== "string") { try { socket.close(1008, "unsupported_message"); } catch {} return; }
     if (message.length > 20000) { try { socket.close(1009, "message_too_large"); } catch {} return; }
     try {
@@ -3425,6 +3425,33 @@ export class GomoGieMessageRoom {
         };
       }
       if (groupType) {
+        const signalType = payload.type;
+        const callRow = await this.env.DB?.prepare(
+          "SELECT initiator_id,status FROM gomogie_group_calls WHERE call_id=? AND conversation_id=?"
+        ).bind(payload.callId, attachment.conversationId).first();
+        const senderRow = await this.env.DB?.prepare(
+          "SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?"
+        ).bind(payload.callId, attachment.userId).first();
+        const targetRow = await this.env.DB?.prepare(
+          "SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?"
+        ).bind(payload.callId, payload.targetUserId).first();
+        const stateSignal = signalType === "group.call.leave" || signalType === "group.call.end";
+        const validCallState = callRow && (callRow.status === "active" ||
+          (signalType === "group.call.end" && callRow.status === "ended"));
+        const validParticipants = !!senderRow && !!targetRow;
+        const validSignalRole = signalType === "group.call.invite"
+          ? callRow?.initiator_id === attachment.userId && senderRow?.status === "joined" && targetRow?.status === "invited"
+          : ["group.call.offer", "group.call.answer", "group.call.ice", "group.call.join"].includes(signalType)
+            ? senderRow?.status === "joined" && targetRow?.status === "joined"
+            : signalType === "group.call.leave"
+              ? ["joined", "left"].includes(senderRow?.status) && ["joined", "ended"].includes(targetRow?.status)
+              : signalType === "group.call.end"
+                ? callRow?.initiator_id === attachment.userId
+                : false;
+        if (!validCallState || !validParticipants || !validSignalRole || (!stateSignal && callRow.status !== "active")) {
+          try { socket.close(1008, "group_call_not_authorized"); } catch {}
+          return;
+        }
         for (const peer of this.state.getWebSockets()) {
           if (peer === socket) continue;
           const peerAttachment = peer.deserializeAttachment();

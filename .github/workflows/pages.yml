@@ -93,6 +93,11 @@ jobs:
           assert 'const storyVideoMatch=path.match' in api and 'storyVideoUrl(videoId)' in api, 'Stories must support protected video playback'
           assert 'music_json' in api and 'validMusic' in api, 'Stories must validate and persist licensed soundtrack metadata'
           assert 'async function storyVideoObjectUrl(item)' in html, 'Story viewer must load video through authenticated media fetch'
+          assert 'data-story-boomerang' in html and 'captureBoomerang' in html and 'video/mp4' in html, 'Story composer must include MP4 Boomerang capture'
+          assert 'story-viewer-music' in html and 'new Audio(music.stream)' in html, 'Story viewer must play attached soundtrack'
+          assert 'storyVideoObjectUrls.size>2' in html, 'Story video object URL cache must remain memory bounded'
+          story_media_schema = Path('workers/api/sql/0045_story_video_music.sql').read_text()
+          assert 'ADD COLUMN media_type' in story_media_schema and 'ADD COLUMN music_json' in story_media_schema, 'Story video/music schema missing'
           assert 'searchPublicMusic(term' in html and 'story-music-results' in html, 'Story composer must search the open-licence music catalogue'
           assert 'data-story-video-input' in html and 'generateStoryVideoPoster' in html, 'Story composer must support video upload with a poster'
           assert 'path.startsWith("/v1/stories")' in api, 'Stories API must require authentication'

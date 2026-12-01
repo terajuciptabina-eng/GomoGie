@@ -103,7 +103,7 @@ The frontend surfaces User Management, Community Reports, Platform Analytics, Sy
 
 1. Create/select the Worker named `gomogie-api` in Cloudflare Workers & Pages.
 2. Add a D1 database binding named `DB` pointing to the existing `gomogie-db` database. If using Wrangler, copy the database ID from the D1 database details into `wrangler.toml`.
-3. Set `ALLOWED_ORIGINS` to the exact GitHub Pages origin.
+3. Set `ALLOWED_ORIGINS` to the exact production frontend origin: `https://hellogomogie.com`. Do not include the legacy GitHub Pages origin or insecure HTTP origin.
 4. Set a strong secret named `JWT_SECRET` (at least 32 characters) through Cloudflare Worker Secrets. Never commit it to Git.
 5. Deploy this Worker from this directory using Wrangler after authenticating the Cloudflare account.
 

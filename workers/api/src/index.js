@@ -2911,9 +2911,11 @@ async function route(request, env) {
         "FROM messages m JOIN users u ON u.id=m.sender_id LEFT JOIN profiles p ON p.user_id=m.sender_id " +
         "WHERE m.conversation_id=? ORDER BY m.created_at DESC LIMIT ?"
       ).bind(conversationId, limit).all();
-      const otherMember=await env.DB.prepare(
-        "SELECT user_id,last_read_at FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1"
-      ).bind(conversationId,auth.sub).first();
+      const otherMembersQuery=await env.DB.prepare(
+        "SELECT user_id,last_read_at FROM conversation_members WHERE conversation_id=? AND user_id<>? ORDER BY joined_at ASC"
+      ).bind(conversationId,auth.sub).all();
+      const otherMembers=otherMembersQuery.results||[];
+      const otherMember=otherMembers[0]||null;
       const previousRead=await env.DB.prepare(
         "SELECT last_read_at FROM conversation_members WHERE conversation_id=? AND user_id=?"
       ).bind(conversationId,auth.sub).first();
@@ -2931,9 +2933,11 @@ async function route(request, env) {
       const deliveryMap=new Map();
       if(messageIds.length){
         const placeholders=messageIds.map(()=>"?").join(",");
+        const receiptRecipients=[auth.sub,...otherMembers.map(member=>member.user_id)];
+        const recipientPlaceholders=receiptRecipients.map(()=>"?").join(",");
         const deliveryRows=await env.DB.prepare(
-          "SELECT message_id,recipient_id,delivered_at FROM gomogie_message_delivery_receipts WHERE message_id IN ("+placeholders+") AND recipient_id IN (?,?)"
-        ).bind(...messageIds,auth.sub,otherMember?.user_id||auth.sub).all();
+          "SELECT message_id,recipient_id,delivered_at FROM gomogie_message_delivery_receipts WHERE message_id IN ("+placeholders+") AND recipient_id IN ("+recipientPlaceholders+")"
+        ).bind(...messageIds,...receiptRecipients).all();
         for(const item of deliveryRows.results||[])deliveryMap.set(item.message_id+":"+item.recipient_id,item.delivered_at);
       }
       const messages=[];
@@ -2941,8 +2945,10 @@ async function route(request, env) {
         const attached=await env.DB.prepare("SELECT a.attachment_type,a.media_id,a.video_id,a.file_id,f.file_name,f.mime_type FROM gomogie_message_attachments a LEFT JOIN gomogie_message_files f ON f.id=a.file_id WHERE a.message_id=? ORDER BY a.position ASC").bind(row.id).all();
         const attachments=(attached.results||[]).map(item=>({type:item.attachment_type==="file"&&item.mime_type?.startsWith("video/")?"video":item.attachment_type,id:item.media_id||item.video_id||item.file_id,url:item.attachment_type==="image"?mediaUrl(item.media_id):item.attachment_type==="video"?videoUrl(item.video_id):"/v1/message-files/"+item.file_id,name:item.file_name||null,mimeType:item.mime_type||null,downloadUrl:item.attachment_type==="file"&&!item.mime_type?.startsWith("video/")?"/v1/message-files/"+item.file_id+"?download=1":null}));
         const recipientId=row.sender_id===auth.sub?(otherMember?.user_id||""):auth.sub;
-        const deliveredAt=deliveryMap.get(row.id+":"+recipientId)||null;
-        const readAt=row.sender_id===auth.sub&&otherMember?.last_read_at&&otherMember.last_read_at>=row.created_at?otherMember.last_read_at:null;
+        const deliveredAt=row.sender_id===auth.sub
+          ? (otherMembers.length&&otherMembers.every(member=>deliveryMap.has(row.id+":"+member.user_id))?otherMembers.map(member=>deliveryMap.get(row.id+":"+member.user_id)).sort().at(-1):null)
+          : (deliveryMap.get(row.id+":"+recipientId)||null);
+        const readAt=row.sender_id===auth.sub&&otherMembers.length&&otherMembers.every(member=>member.last_read_at&&member.last_read_at>=row.created_at)?otherMembers.map(member=>member.last_read_at).sort().at(-1):null;
         messages.push({id:row.id,conversationId:row.conversation_id,senderId:row.sender_id,content:row.content,mediaId:row.media_id,attachments,status:row.status,createdAt:row.created_at,editedAt:row.edited_at,deliveredAt,readAt,sender:{username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url}});
       }
       const callRows=await env.DB.prepare(

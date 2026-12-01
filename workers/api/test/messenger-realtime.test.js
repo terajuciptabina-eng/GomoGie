@@ -388,3 +388,17 @@ test("TURN response filters browser-incompatible port 53 relay URLs", async () =
   assert.match(worker, /!\/:53\(\?:\\\\\?\|\$\)\//);
   assert.match(worker, /generate-ice-servers/);
 });
+
+test("group conversation route creates groups only with accepted friends and lists group metadata", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /path === "\/v1\/conversations\/group"/);
+  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /WHERE c\.type='group'/);
+  assert.match(worker, /member_count/);
+  assert.match(frontend, /data-create-group/);
+  assert.match(frontend, /\/v1\/conversations\/group/);
+  assert.match(frontend, /data-type=/);
+  assert.match(frontend, /data-conversation-type="group"/);
+});

@@ -1569,7 +1569,7 @@ let viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVide
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":"home"),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,searchQuery="";
 const view=document.getElementById("view");
 const API_BASE="https://gomogie-api.terajuciptabina.workers.dev";
-let storyItems=[],storyLoadPromise=null,storyLastLoad=0;const storyMediaObjectUrls=new Map(),storyMediaObjectLoads=new Map();let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
+let storyItems=[],storyLoadPromise=null,storyLastLoad=0;const storyMediaObjectUrls=new Map(),storyMediaObjectLoads=new Map(),storyVideoObjectUrls=new Map(),storyVideoObjectLoads=new Map();let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
 const TOKEN_KEY="gomogie-access-token";
 const USER_KEY="gomogie-remembered-user";
 function validAccessToken(value){return typeof value==="string"&&value.split(".").length===3&&value.length>80}
@@ -1894,6 +1894,23 @@ async function storyMediaObjectUrl(item){
  storyMediaObjectLoads.set(cacheKey,pending);
  return pending;
 }
+async function storyVideoObjectUrl(item){
+ const videoId=item?.videoId||"";
+ if(!videoId)throw new Error("Story video ID is missing.");
+ const cacheKey=String(currentUser?.id||"guest")+":"+videoId;
+ if(storyVideoObjectUrls.has(cacheKey))return storyVideoObjectUrls.get(cacheKey);
+ if(storyVideoObjectLoads.has(cacheKey))return storyVideoObjectLoads.get(cacheKey);
+ const pending=(async()=>{
+  const token=await getToken();if(!token)throw new Error("Log masuk semula untuk melihat video Story.");
+  const response=await fetch(API_BASE+"/v1/stories/video/"+encodeURIComponent(videoId),{headers:{accept:"video/mp4",authorization:"Bearer "+token},cache:"no-store"});
+  if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.message||payload.error||("Story video request failed ("+response.status+")."))}
+  const blob=await response.blob();if(blob.type!=="video/mp4")throw new Error("Story video response is not MP4.");
+  const objectUrl=URL.createObjectURL(blob);storyVideoObjectUrls.set(cacheKey,objectUrl);
+  while(storyVideoObjectUrls.size>12){const oldest=storyVideoObjectUrls.keys().next().value;URL.revokeObjectURL(storyVideoObjectUrls.get(oldest));storyVideoObjectUrls.delete(oldest)}
+  return objectUrl;
+ })().finally(()=>storyVideoObjectLoads.delete(cacheKey));
+ storyVideoObjectLoads.set(cacheKey,pending);return pending;
+}
 async function hydrateStoryMedia(root=document){
  if(!root?.querySelectorAll)return;
  const images=[...root.querySelectorAll("img[data-story-media-id]")];
@@ -1921,79 +1938,179 @@ async function loadStories(force=false){
 function openStoryComposer(){
  if(!currentUser){openAuth();return}
  const layer=document.createElement("div");layer.className="story-compose-layer story-create-screen";
- layer.innerHTML='<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story"><header class="story-create-header"><button type="button" class="story-create-close">×</button><strong>Create story</strong><button type="button" class="story-camera-button" aria-label="Camera">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header><div class="story-create-tools"><button class="story-tool active" type="button" data-story-mode="photos"><span>▧</span><b>Photo</b></button><button class="story-tool" type="button" data-story-mode="text"><span>Aa</span><b>Text</b></button><button class="story-tool" type="button" data-story-unavailable="Music"><span>♫</span><b>Music</b></button><button class="story-tool" type="button" data-story-unavailable="Boomerang"><span>∞</span><b>Boomerang</b></button><button class="story-tool" type="button" data-story-mode="templates"><span>▣</span><b>Templates</b></button></div><section class="story-library"><div class="story-library-heading"><button type="button" class="story-album-button">Camera roll⌄</button><div class="story-library-actions"><button type="button" class="story-search-button">⌕</button><button type="button" class="story-multiple-button">▧ Select multiple</button></div></div><div class="story-selection-grid" hidden></div><div class="story-empty-library"><div>▧</div><b>Select photos from Camera Roll</b><span>Choose one or more photos to share</span><button type="button" class="story-open-library">Open Camera Roll</button></div></section><section class="story-text-editor" hidden><div class="story-text-canvas"><textarea maxlength="500" placeholder="Start typing..."></textarea></div><div class="story-template-swatches"><button data-story-bg="teal"></button><button data-story-bg="purple"></button><button data-story-bg="sunset"></button><button data-story-bg="dark"></button></div></section><select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select><footer class="story-create-footer"><span class="story-selected-count">No photos selected</span><button type="button" class="story-next-button" disabled>Next</button></footer><input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden></div>';
+ layer.innerHTML=\`<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story">
+ <header class="story-create-header"><button type="button" class="story-create-close" aria-label="Close">×</button><strong>Create story</strong><button type="button" class="story-camera-button" aria-label="Take photo">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header>
+ <div class="story-create-tools">
+  <button class="story-tool active" type="button" data-story-mode="photos"><span>▧</span><b>Photo</b></button>
+  <button class="story-tool" type="button" data-story-mode="video"><span>▣</span><b>Video</b></button>
+  <button class="story-tool" type="button" data-story-mode="text"><span>Aa</span><b>Text</b></button>
+  <button class="story-tool" type="button" data-story-mode="music"><span>♫</span><b>Music</b></button>
+  <button class="story-tool" type="button" data-story-boomerang><span>∞</span><b>Boomerang</b></button>
+  <button class="story-tool" type="button" data-story-mode="templates"><span>▣</span><b>Templates</b></button>
+ </div>
+ <section class="story-library"><div class="story-library-heading"><button type="button" class="story-album-button">Camera roll⌄</button><div class="story-library-actions"><button type="button" class="story-search-button">⌕</button><button type="button" class="story-multiple-button">▧ Select multiple</button></div></div><div class="story-selection-grid" hidden></div><div class="story-empty-library"><div>▧</div><b>Select photos from Camera Roll</b><span>Choose one or more photos to share</span><button type="button" class="story-open-library">Open Camera Roll</button></div></section>
+ <section class="story-video-panel" hidden><div class="story-video-preview"><video playsinline muted controls></video><span>Select an MP4 video (maximum 15 seconds)</span></div><button type="button" class="story-video-choose">Choose video</button><button type="button" class="story-video-clear" hidden>Remove video</button></section>
+ <section class="story-text-editor" hidden><div class="story-text-canvas"><textarea maxlength="500" placeholder="Start typing..."></textarea></div><div class="story-template-swatches"><button data-story-bg="teal" aria-label="Teal"></button><button data-story-bg="purple" aria-label="Purple"></button><button data-story-bg="sunset" aria-label="Sunset"></button><button data-story-bg="dark" aria-label="Dark"></button></div><label class="story-overlay-label">Text on photo (optional)<textarea class="story-photo-overlay" maxlength="120" placeholder="Add text to your photo..."></textarea></label></section>
+ <section class="story-music-panel" hidden><div class="story-music-search"><input type="search" class="story-music-query" placeholder="Search songs or artists" maxlength="80"><button type="button" class="story-music-search-button">Search</button></div><p class="story-music-status">Search the open-licence music catalogue. Only tracks with an eligible licence can be attached.</p><div class="story-music-results"></div><div class="story-music-selected" hidden></div></section>
+ <select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select>
+ <footer class="story-create-footer"><span class="story-selected-count">No media selected</span><button type="button" class="story-next-button" disabled>Share Story</button></footer>
+ <input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden><input class="story-video-input" data-story-video-input type="file" accept="video/mp4,.mp4" capture="environment" hidden>
+ </div>\`;
  document.body.appendChild(layer);
- const q=s=>layer.querySelector(s),lib=q(".story-library-input"),camera=q(".story-camera-input"),grid=q(".story-selection-grid"),empty=q(".story-empty-library"),next=q(".story-next-button"),textArea=q(".story-text-canvas textarea"),textEditor=q(".story-text-editor");
- let files=[],mode="photos",bg="teal",busy=false,published=0;
- const release=()=>files.forEach(x=>URL.revokeObjectURL(x.url));
- const close=()=>{if(!busy){release();layer.remove()}};
+ const q=s=>layer.querySelector(s),lib=q(".story-library-input"),camera=q(".story-camera-input"),videoInput=q(".story-video-input"),grid=q(".story-selection-grid"),empty=q(".story-empty-library"),next=q(".story-next-button"),textArea=q(".story-text-canvas textarea"),textEditor=q(".story-text-editor"),videoPanel=q(".story-video-panel"),musicPanel=q(".story-music-panel");
+ let files=[],mode="photos",bg="teal",busy=false,published=0,selectedVideo=null,selectedMusic=null,previewAudio=null,boomerangBusy=false;
+ const revokeFile=item=>{if(item?.url)URL.revokeObjectURL(item.url)};
+ const stopMusicPreview=()=>{if(previewAudio){previewAudio.pause();previewAudio.src="";previewAudio=null}};
+ const release=()=>{files.forEach(revokeFile);if(selectedVideo)revokeFile(selectedVideo);stopMusicPreview()};
+ const close=()=>{if(!busy&&!boomerangBusy){release();layer.remove()}};
  q(".story-create-close").onclick=close;layer.addEventListener("click",e=>{if(e.target===layer)close()});
  const toast=m=>typeof showGomoToast==="function"?showGomoToast(m,"info"):alert(m);
+ const eligibleTrack=t=>t&&t.mediaType!=="video"&&typeof t.stream==="string"&&/^https:\/\//i.test(t.stream)&&typeof t.sourceUrl==="string"&&/^https:\/\//i.test(t.sourceUrl)&&/^(CC BY|CC BY-SA|CC0|Public domain)/i.test(String(t.license||""))&&!/by-nc|non.?commercial/i.test(String(t.license||""));
  const draw=()=>{
   grid.innerHTML=files.map((x,i)=>'<button type="button" class="story-selection-item" data-remove="'+i+'"><img src="'+x.url+'" alt=""><span>'+(i+1)+'</span><i>×</i></button>').join("");
   grid.hidden=!files.length;empty.hidden=!!files.length;
-  q(".story-selected-count").textContent=mode==="photos"?(files.length?files.length+" selected · Visible for 24 hours":"No photos selected"):"Text Story · Visible for 24 hours";
-  next.disabled=busy||(mode==="photos"?!files.length:!textArea.value.trim());
+  const hasMedia=mode==="photos"?files.length>0:mode==="video"?!!selectedVideo:mode==="text"||mode==="templates"?!!textArea.value.trim():mode==="music"?!!selectedMusic:!!selectedVideo;
+  q(".story-selected-count").textContent=mode==="photos"?(files.length?files.length+" selected · 24 hours":"No photos selected"):mode==="video"?(selectedVideo?"Video selected · 24 hours":"No video selected"):mode==="music"?(selectedMusic?selectedMusic.title+" · Music Story":"Choose a licensed track"):"Story · Visible for 24 hours";
+  next.disabled=busy||!hasMedia;
   next.textContent=busy?"Sharing…":mode==="photos"&&files.length>1?"Share "+files.length+" Stories":"Share Story";
+  q(".story-video-clear").hidden=!selectedVideo;
  };
  const choose=()=>lib.click();
- q(".story-album-button").onclick=choose;q(".story-multiple-button").onclick=choose;q(".story-open-library").onclick=choose;q(".story-camera-button").onclick=()=>camera.click();
+ q(".story-album-button").onclick=choose;q(".story-multiple-button").onclick=choose;q(".story-open-library").onclick=choose;q(".story-search-button").onclick=choose;
+ q(".story-camera-button").onclick=()=>camera.click();
  q(".story-audience-button").onclick=()=>q(".story-audience-select").focus();
- q(".story-search-button").onclick=choose;
+ q(".story-video-choose").onclick=()=>videoInput.click();
+ q(".story-video-clear").onclick=()=>{if(selectedVideo)revokeFile(selectedVideo);selectedVideo=null;q(".story-video-preview video").removeAttribute("src");q(".story-video-preview video").load();q(".story-video-preview span").hidden=false;draw()};
  [lib,camera].forEach(input=>input.onchange=()=>{
   const picked=Array.from(input.files||[]);input.value="";
   const room=Math.max(0,Math.min(20-storyItems.filter(x=>x.userId===currentUser.id).length,20)-files.length);
   for(const file of picked.slice(0,room)){
-   if(!file.type.startsWith("image/")){toast("Story video akan ditambah dalam kemas kini seterusnya.");continue}
+   if(!file.type.startsWith("image/")){toast("Pilih gambar untuk Photo Story atau MP4 untuk Video Story.");continue}
    if(file.size>8*1024*1024){toast(file.name+" melebihi had 8 MB.");continue}
    if(!/^image\/(jpeg|png|webp|gif|heic|heif|avif)$/.test(file.type)){toast("Format gambar tidak disokong: "+file.name);continue}
    files.push({file,url:URL.createObjectURL(file)});
   }
-  if(picked.length>room)toast("Had maksimum ialah 20 Story aktif. Baki slot: "+room+".");
-  draw();
+  if(picked.length>room)toast("Had maksimum ialah 20 Story aktif. Baki slot: "+room+".");draw();
  });
- grid.onclick=e=>{const b=e.target.closest("[data-remove]");if(!b)return;const x=files.splice(Number(b.dataset.remove),1)[0];if(x)URL.revokeObjectURL(x.url);draw()};
+ grid.onclick=e=>{const b=e.target.closest("[data-remove]");if(!b)return;const x=files.splice(Number(b.dataset.remove),1)[0];revokeFile(x);draw()};
  const swatches={teal:"linear-gradient(145deg,#00a995,#075b79)",purple:"linear-gradient(145deg,#8e44ad,#e84393)",sunset:"linear-gradient(145deg,#f39c12,#e74c3c)",dark:"linear-gradient(145deg,#172b4d,#09111d)"};
  const applyBg=()=>{textEditor.querySelector(".story-text-canvas").style.background=swatches[bg]};
- q(".story-create-tools").querySelectorAll("[data-story-mode]").forEach(b=>b.onclick=()=>{
-  mode=b.dataset.storyMode;
-  q(".story-create-tools").querySelectorAll(".story-tool").forEach(x=>x.classList.toggle("active",x===b));
-  q(".story-library").hidden=mode!=="photos";textEditor.hidden=mode==="photos";
-  if(mode==="templates"&&!textArea.value)textArea.value="Create a moment worth sharing";
+ const setMode=nextMode=>{
+  mode=nextMode;
+  q(".story-create-tools").querySelectorAll(".story-tool").forEach(x=>x.classList.toggle("active",x.dataset.storyMode===mode||(mode==="video"&&x.dataset.storyMode==="video")));
+  q(".story-library").hidden=mode!=="photos";videoPanel.hidden=mode!=="video";textEditor.hidden=mode!=="text"&&mode!=="templates";musicPanel.hidden=mode!=="music";
+  if((mode==="templates"||mode==="text")&&!textArea.value)textArea.value=mode==="templates"?"Create a moment worth sharing":"";
+  if(mode==="music"&&!selectedMusic&&musicResults.length)renderStoryMusicResults(musicResults);
   applyBg();draw();
- });
- q(".story-create-tools").querySelectorAll("[data-story-unavailable]").forEach(b=>b.onclick=()=>toast(b.dataset.storyUnavailable+" untuk Story akan tersedia dalam kemas kini seterusnya."));
+ };
+ q(".story-create-tools").querySelectorAll("[data-story-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.storyMode));
+ q("[data-story-boomerang]").onclick=()=>{void captureBoomerang()};
  q(".story-template-swatches").querySelectorAll("button").forEach(b=>b.onclick=()=>{bg=b.dataset.storyBg;applyBg()});
  textArea.oninput=draw;
+ videoInput.onchange=async()=>{
+  const file=videoInput.files?.[0];videoInput.value="";if(!file)return;
+  if(file.type!=="video/mp4"||file.size>50*1024*1024){toast("Pilih video MP4 sehingga 50 MB.");return}
+  try{
+   const url=URL.createObjectURL(file),probe=document.createElement("video");probe.preload="metadata";probe.src=url;
+   await new Promise((resolve,reject)=>{probe.onloadedmetadata=resolve;probe.onerror=()=>reject(new Error("Video tidak dapat dibaca."))});
+   const duration=Number(probe.duration);probe.removeAttribute("src");probe.load();
+   if(!Number.isFinite(duration)||duration<=0||duration>15){URL.revokeObjectURL(url);toast("Video Story mesti 15 saat atau kurang.");return}
+   if(selectedVideo)revokeFile(selectedVideo);selectedVideo={file,url,duration};const preview=q(".story-video-preview video");preview.src=url;q(".story-video-preview span").hidden=true;setMode("video");
+  }catch(error){toast(error.message||"Video tidak dapat dibaca.")}
+ };
+ const renderStoryMusicResults=tracks=>{
+  const root=q(".story-music-results"),valid=(tracks||[]).filter(eligibleTrack).slice(0,30);
+  root.innerHTML=valid.length?valid.map((t,i)=>'<article class="story-music-track"><span class="story-music-art">'+(t.art?'<img src="'+esc(t.art)+'" alt="">':'♫')+'</span><span class="story-music-copy"><b>'+esc(t.title)+'</b><small>'+esc(t.artist||"Unknown artist")+' · '+esc(t.license)+'</small></span><button type="button" data-story-music-preview="'+i+'">Preview</button><button type="button" data-story-music-select="'+i+'">Use</button></article>').join(""):'<p class="story-music-empty">No eligible tracks found. Try another search.</p>';
+  root.querySelectorAll("[data-story-music-preview]").forEach(button=>button.onclick=()=>{
+   const t=valid[Number(button.dataset.storyMusicPreview)];if(!t)return;stopMusicPreview();previewAudio=new Audio(t.stream);previewAudio.preload="none";previewAudio.play().catch(()=>toast("Tekan Preview sekali lagi untuk membenarkan audio."));
+  });
+  root.querySelectorAll("[data-story-music-select]").forEach(button=>button.onclick=()=>{
+   const t=valid[Number(button.dataset.storyMusicSelect)];if(!t)return;selectedMusic=t;stopMusicPreview();
+   q(".story-music-selected").hidden=false;q(".story-music-selected").textContent="♫ "+t.title+" — "+t.artist+" · "+t.license;
+   q(".story-music-status").textContent="Selected soundtrack. It will play with this Story.";draw();
+  });
+ };
+ q(".story-music-search-button").onclick=async()=>{
+  const term=q(".story-music-query").value.trim(),status=q(".story-music-status");if(!term){status.textContent="Enter a song or artist to search.";return}
+  status.textContent="Searching verified open-licence music…";q(".story-music-search-button").disabled=true;
+  try{await searchPublicMusic(term,"all",false,true);renderStoryMusicResults(musicResults);status.textContent=musicResults.filter(eligibleTrack).length+" eligible tracks. Choose Preview or Use."}
+  catch(error){status.textContent="Music search failed. Try again when online."}
+  finally{q(".story-music-search-button").disabled=false}
+ };
  const prepareStoryImage=async file=>{
   if(["image/jpeg","image/png","image/webp","image/gif"].includes(file.type))return file;
-  try{
-   const bitmap=await createImageBitmap(file),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
-   const context=canvas.getContext("2d");context.drawImage(bitmap,0,0);bitmap.close?.();
-   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));
-   if(!blob)throw new Error("conversion_failed");
-   return new File([blob],(file.name.replace(/\\.[^.]+$/,"")||"story")+".jpg",{type:"image/jpeg"});
-  }catch(error){throw new Error("Gambar "+file.name+" tidak dapat dibaca oleh pelayar ini. Sila pilih versi JPEG atau PNG.")}
+  try{const bitmap=await createImageBitmap(file),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;canvas.getContext("2d").drawImage(bitmap,0,0);bitmap.close?.();const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.9));if(!blob)throw new Error("conversion_failed");return new File([blob],(file.name.replace(/\.[^.]+$/,"")||"story")+".jpg",{type:"image/jpeg"})}
+  catch{throw new Error("Gambar "+file.name+" tidak dapat dibaca. Pilih JPEG atau PNG.")}
  };
- const textImage=()=>new Promise((resolve,reject)=>{
+ const textImage=(text,track=null)=>new Promise((resolve,reject)=>{
   const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)return reject(new Error("Text Story tidak disokong."));
-  const colors={teal:["#00a995","#075b79"],purple:["#8e44ad","#e84393"],sunset:["#f39c12","#e74c3c"],dark:["#172b4d","#09111d"]}[bg];
-  const g=x.createLinearGradient(0,0,1080,1920);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,1080,1920);
+  const colors={teal:["#00a995","#075b79"],purple:["#8e44ad","#e84393"],sunset:["#f39c12","#e74c3c"],dark:["#172b4d","#09111d"]}[bg],g=x.createLinearGradient(0,0,1080,1920);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,1080,1920);
   x.fillStyle="#fff";x.font="bold 68px Arial";x.textAlign="center";x.textBaseline="middle";
-  const words=textArea.value.trim().split(/\s+/),lines=[];let line="";
-  for(const word of words){const t=line?line+" "+word:word;if(x.measureText(t).width>880&&line){lines.push(line);line=word}else line=t}if(line)lines.push(line);
-  lines.forEach((v,i)=>x.fillText(v,540,960+(i-(lines.length-1)/2)*94,920));
+  const words=String(text||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
+  for(const word of words){const candidate=line?line+" "+word:word;if(x.measureText(candidate).width>880&&line){lines.push(line);line=word}else line=candidate}if(line)lines.push(line);
+  lines.forEach((v,i)=>x.fillText(v,540,900+(i-(lines.length-1)/2)*94,920));
+  if(track){x.fillStyle="#ffffffdd";x.font="bold 38px Arial";x.fillText("♫ "+track.title,540,1560,900);x.font="28px Arial";x.fillText(track.artist||"",540,1610,900)}
   c.toBlob(blob=>blob?resolve(new File([blob],"gomogie-story-text.jpg",{type:"image/jpeg"})):reject(new Error("Tidak dapat menyediakan Text Story.")),"image/jpeg",.9);
  });
+ const generateStoryVideoPoster=async file=>{
+  const url=URL.createObjectURL(file),video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";video.src=url;
+  try{
+   await new Promise((resolve,reject)=>{video.onloadeddata=resolve;video.onerror=()=>reject(new Error("Tidak dapat menghasilkan thumbnail video."))});
+   const width=720,height=1280,ratio=Math.min(width/video.videoWidth,height/video.videoHeight),canvas=document.createElement("canvas");canvas.width=Math.round(video.videoWidth*ratio);canvas.height=Math.round(video.videoHeight*ratio);canvas.getContext("2d").drawImage(video,0,0,canvas.width,canvas.height);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.86));if(!blob)throw new Error("Video poster could not be generated.");return new File([blob],"gomogie-story-poster.jpg",{type:"image/jpeg"});
+  }finally{video.pause();video.removeAttribute("src");video.load();URL.revokeObjectURL(url)}
+ };
+ const captureBoomerang=async()=>{
+  if(boomerangBusy)return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast("Boomerang memerlukan kamera dan sokongan rakaman video pada pelayar ini.");return}
+  if(!MediaRecorder.isTypeSupported("video/mp4")){toast("Boomerang MP4 belum disokong oleh pelayar ini. Gunakan Safari iPhone terkini atau pilih video MP4 sedia ada.");return}
+  boomerangBusy=true;
+  const capture=document.createElement("div");capture.className="story-boomerang-layer";capture.innerHTML='<div class="story-boomerang-card"><header><b>Create Boomerang</b><button type="button" data-boomerang-close>×</button></header><video autoplay muted playsinline></video><p>Record a 1.5-second moment. GomoGie will play it forward and backward.</p><button type="button" data-boomerang-record>Record Boomerang</button><small data-boomerang-status>Allow camera access to begin.</small></div>';
+  layer.appendChild(capture);const live=capture.querySelector("video"),record=capture.querySelector("[data-boomerang-record]"),status=capture.querySelector("[data-boomerang-status]");let stream=null,cancelled=false;
+  const cleanup=()=>{stream?.getTracks().forEach(track=>track.stop());capture.remove();boomerangBusy=false};
+  capture.querySelector("[data-boomerang-close]").onclick=()=>{cancelled=true;cleanup()};
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:960}},audio:false});if(cancelled){cleanup();return}
+   live.srcObject=stream;await live.play();record.onclick=async()=>{
+    record.disabled=true;status.textContent="Recording…";
+    try{
+     const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=360;canvas.height=640;
+     const frames=[],captureStart=performance.now();
+     while(performance.now()-captureStart<1500){ctx.drawImage(live,0,0,360,640);frames.push(canvas.toDataURL("image/jpeg",.55));await new Promise(resolve=>setTimeout(resolve,83))}
+     stream.getTracks().forEach(track=>track.stop());stream=null;live.srcObject=null;
+     const decoded=await Promise.all(frames.map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=src})));
+     const output=document.createElement("canvas");output.width=360;output.height=640;const out=output.getContext("2d"),outputStream=output.captureStream(12),recorder=new MediaRecorder(outputStream,{mimeType:"video/mp4"}),chunks=[];
+     recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data)};
+     const stopped=new Promise((resolve,reject)=>{recorder.onstop=resolve;recorder.onerror=()=>reject(new Error("Boomerang encoding failed."))});
+     recorder.start();const sequence=decoded.concat(decoded.slice(1,-1).reverse());
+     for(const frame of sequence){out.drawImage(frame,0,0,360,640);await new Promise(resolve=>setTimeout(resolve,83))}
+     recorder.stop();await stopped;outputStream.getTracks().forEach(track=>track.stop());
+     const blob=new Blob(chunks,{type:"video/mp4"});if(!blob.size)throw new Error("Boomerang video is empty.");
+     const file=new File([blob],"gomogie-boomerang.mp4",{type:"video/mp4"}),url=URL.createObjectURL(file);
+     if(selectedVideo)revokeFile(selectedVideo);selectedVideo={file,url,duration:sequence.length/12};
+     const preview=q(".story-video-preview video");preview.src=url;q(".story-video-preview span").hidden=true;cleanup();setMode("video");toast("Boomerang ready. Review before sharing.");
+    }catch(error){status.textContent=error.message||"Boomerang recording failed.";record.disabled=false}
+   };
+  }catch(error){cleanup();toast("Kebenaran kamera diperlukan untuk Boomerang. "+(error.message||""))}
+ };
  next.onclick=async()=>{
-  if(busy)return;const selectedMode=mode;if(selectedMode==="photos"&&!files.length||selectedMode!=="photos"&&!textArea.value.trim())return;
+  if(busy)return;
+  const selectedMode=mode;
+  if(selectedMode==="photos"&&!files.length||selectedMode==="video"&&!selectedVideo||selectedMode==="text"&&!textArea.value.trim()||selectedMode==="templates"&&!textArea.value.trim()||selectedMode==="music"&&!selectedMusic)return;
   busy=true;draw();
   try{
-   const batch=selectedMode==="photos"?files.map(x=>x.file):[await textImage()];
+   let batch=[];
+   if(selectedMode==="photos")batch=files.map(x=>({file:x.file,caption:q(".story-photo-overlay").value.trim()}));
+   else if(selectedMode==="video")batch=[{file:selectedVideo.file,video:true,caption:""}];
+   else if(selectedMode==="text"||selectedMode==="templates")batch=[{file:await textImage(textArea.value),caption:""}];
+   else if(selectedMode==="music")batch=[{file:await textImage("",selectedMusic),caption:""}];
    for(let i=published;i<batch.length;i++){
-    const uploadFile=await prepareStoryImage(batch[i]);
-    const media=await uploadImage(uploadFile,"post");
-    const response=await apiRequest("/v1/stories",{method:"POST",body:JSON.stringify({mediaId:media.id,caption:"",visibility:q(".story-audience-select").value})});
+    const entry=batch[i];let poster=entry.file,videoId=null,mediaType="image";
+    if(entry.video){const video=await uploadVideo(entry.file);videoId=video.id;poster=await generateStoryVideoPoster(entry.file);mediaType="video"}
+    else if(entry.caption){const bitmap=await createImageBitmap(entry.file),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close?.();ctx.fillStyle="#0009";ctx.fillRect(0,canvas.height*.72,canvas.width,canvas.height*.28);ctx.fillStyle="#fff";ctx.font="bold "+Math.max(24,Math.round(canvas.width*.045))+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(entry.caption,canvas.width/2,canvas.height*.86,canvas.width*.88);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.88));poster=new File([blob],"gomogie-story-photo.jpg",{type:"image/jpeg"})}
+    poster=await prepareStoryImage(poster);
+    const media=await uploadImage(poster,"post");
+    const response=await apiRequest("/v1/stories",{method:"POST",body:JSON.stringify({mediaId:media.id,videoId,mediaType,caption:"",music:selectedMusic?{id:selectedMusic.id,title:selectedMusic.title,artist:selectedMusic.artist,stream:selectedMusic.stream,art:selectedMusic.art||"",license:selectedMusic.license,source:selectedMusic.source||"",sourceUrl:selectedMusic.sourceUrl}:null,visibility:q(".story-audience-select").value})});
     if(!response.story)throw new Error("Story "+(i+1)+" gagal diterbitkan.");
     storyItems.push(response.story);published=i+1;
    }

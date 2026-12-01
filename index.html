@@ -3103,7 +3103,7 @@ async function openConversation(id,title,conversationType="direct"){
     scheduleRealtimeReconnect();
    }
   };
-  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
+  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),groupVoiceButton=document.getElementById("chatGroupVoiceCall"),groupVideoButton=document.getElementById("chatGroupVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   const localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
   const attachLocalCallPreview=stream=>{
    const track=stream?.getVideoTracks?.()[0];
@@ -3145,7 +3145,7 @@ async function openConversation(id,title,conversationType="direct"){
   const stopCallVibration=()=>{if(callVibrationTimer){clearInterval(callVibrationTimer);callVibrationTimer=null}if(typeof navigator.vibrate==="function")navigator.vibrate(0)};
   const startCallVibration=()=>{stopCallVibration();if(typeof navigator.vibrate!=="function")return;navigator.vibrate([250,120,250,120,500]);callVibrationTimer=setInterval(()=>{if(!callToneIsActive("incoming")){stopCallVibration();return}navigator.vibrate([250,120,250,120,500])},1800)};
   const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}stopCallVibration()};
-  const callToneIsActive=kind=>!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
+  const callToneIsActive=kind=>{const call=activeCall||activeGroupCall;return !!call&&call.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?call.role==="caller":call.role==="callee"||call.role==="invitee")};
   const playCallTonePattern=(kind)=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
    const start=callAudioContext.currentTime;
@@ -3177,8 +3177,8 @@ async function openConversation(id,title,conversationType="direct"){
   const startCallWaitingTone=()=>startCallTone("waiting");
   const resumeActiveCallTone=()=>{
    if(document.visibilityState!=="visible"||!activeCall||activeCall.status!=="ringing"||!callRingTimer)return;
-   if(activeCall.role==="caller")void startCallWaitingTone();
-   else if(activeCall.role==="callee")void startCallRingtone();
+   const call=activeCall||activeGroupCall;if(call.role==="caller")void startCallWaitingTone();
+   else if(call.role==="callee"||call.role==="invitee")void startCallRingtone();
   };
   document.addEventListener("visibilitychange",resumeActiveCallTone);
   window.addEventListener("focus",resumeActiveCallTone);
@@ -3188,9 +3188,11 @@ async function openConversation(id,title,conversationType="direct"){
    void apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"DELETE",body:JSON.stringify({callId})}).catch(error=>console.warn("Unable to clear call invitation",error));
    if("serviceWorker"in navigator)void navigator.serviceWorker.getRegistration().then(registration=>registration?.getNotifications?.({tag:"call-"+callId})).then(notifications=>(notifications||[]).forEach(notification=>notification.close())).catch(()=>{});
   };
+  let activeGroupCall=null,groupCallSyncPromise=null,groupCallRingTimer=null;
+  const groupCallGrid=document.getElementById("chatGroupCallGrid");
   const showCallPanel=(message,{incoming=false,connected=false}={})=>{
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
-   const video=activeCall?.mediaType==="video";callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!video||!activeCall?.localStream;
+   const video=(activeGroupCall?.mediaType||activeCall?.mediaType)==="video";callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!!activeGroupCall||!video||!activeCall?.localStream;if(groupCallGrid)groupCallGrid.hidden=!activeGroupCall;
    callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;
   };
   const stopVoiceCall=(notify=false)=>{

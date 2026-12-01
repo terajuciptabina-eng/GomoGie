@@ -73,6 +73,10 @@ jobs:
         if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: npx wrangler d1 execute gomogie-db --remote --file=sql/0044_stories.sql
 
+      - name: Apply Story video and music schema
+        if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: npx wrangler d1 execute gomogie-db --remote --file=sql/0045_story_video_music.sql
+
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3

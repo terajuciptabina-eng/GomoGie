@@ -368,3 +368,16 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
 });
+
+test("TURN credentials use server-side Cloudflare secrets and Messenger ICE fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
+  assert.match(worker, /generate-ice-servers/);
+  assert.match(worker, /turn_not_configured/);
+  assert.match(frontend, /getCallIceServers/);
+  assert.match(frontend, /iceServers:call\.iceServers/);
+  assert.match(frontend, /TURN relay unavailable; using STUN fallback/);
+});

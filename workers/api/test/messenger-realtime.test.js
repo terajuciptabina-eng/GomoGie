@@ -528,3 +528,16 @@ test("notification deep links resolve and preserve the target conversation type"
   assert.match(frontend, /apiRequest\("\/v1\/conversations"\);const conversation=\(data\.items\|\|\[\]\)\.find\(item=>item\.id===initialConversationId\)/);
   assert.match(frontend, /openConversation\(conversation\.id,title,conversation\.type\|\|"direct",conversation\.participants\|\|\[\]\)/);
 });
+
+
+test("group creation does not call the Connect-local showTab function", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("async function createGroupConversation(){");
+  const end = frontend.indexOf("async function loadConversations(){", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const createGroup = frontend.slice(start, end);
+  assert.doesNotMatch(createGroup, /showTab\s*\(/);
+  assert.match(createGroup, /openConversation\(result\.conversation\.id,details\.title,"group",\[\]\)/);
+});

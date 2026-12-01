@@ -2889,7 +2889,7 @@ async function loadConversations(){
  if(host&&!host.querySelector("[data-create-group-conversation]")){
   const action=document.createElement("button");
   action.type="button";action.dataset.createGroupConversation="1";action.className="chat-call-button";
-  action.style.cssText="width:100%;margin:0 0 10px;padding:10px 14px;border-radius:12px;font-weight:700";
+  action.style.cssText="display:block;width:100%;height:auto;min-height:42px;margin:0 0 10px;padding:10px 14px;border:1px solid var(--line,rgba(255,255,255,.14));border-radius:12px;font-weight:700";
   action.textContent="+ New group";
   action.addEventListener("click",createGroupConversation);
   list.before(action);
@@ -2901,7 +2901,7 @@ async function loadConversations(){
    const isGroup=c.type==="group";
    const label=isGroup?(c.title||"Group conversation"):(c.participant?.displayName||c.participant?.username||"Member");
    const subline=isGroup?(c.participants||[]).map(member=>member.displayName||member.username).filter(Boolean).join(", "):c.lastMessage||"No messages yet";
-   return '<button class="people" data-open-conversation="'+esc(c.id)+'" data-conversation-type="'+esc(c.type||"direct")+'" style="width:100%;text-align:left;border:0;background:transparent;cursor:pointer"><img class="avatar" src="'+esc(isGroup?"":c.participant?.avatarUrl||"")+'" alt=""><div class="meta"><strong>'+esc(label)+'</strong><div class="handle">'+esc(subline||c.lastMessage||"No messages yet")+'</div></div>'+(c.unreadCount?'<strong>'+c.unreadCount+'</strong>':"")+'</button>';
+   return '<button class="people" data-open-conversation="'+esc(c.id)+'" data-conversation-type="'+esc(c.type||"direct")+'" style="width:100%;text-align:left;border:0;background:transparent;cursor:pointer">'+(isGroup?'<span class="avatar" aria-hidden="true">👥</span>':'<img class="avatar" src="'+esc(c.participant?.avatarUrl||"")+'" alt="">')+'<div class="meta"><strong>'+esc(label)+'</strong><div class="handle">'+esc(subline||c.lastMessage||"No messages yet")+'</div></div>'+(c.unreadCount?'<strong>'+c.unreadCount+'</strong>':"")+'</button>';
   }).join(""):'<div class="empty">No conversations yet. Start one using a username or create a group.</div>';
   list.querySelectorAll("[data-open-conversation]").forEach(button=>{
    const conversation=items.find(item=>item.id===button.dataset.openConversation);
@@ -3407,7 +3407,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   };
   const showGroupCallPanel=(message,connected=false,incoming=false)=>{
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;
-   callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
+   callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!activeGroupCall?.accepted;
    callPanel.dataset.callMedia=activeGroupCall?.mediaType||"audio";
    callMedia.hidden=activeGroupCall?.mediaType!=="video";
    if(groupCallGrid){groupCallGrid.hidden=activeGroupCall?.mediaType!=="video";if(activeGroupCall?.mediaType==="video")groupCallGrid.style.display="grid"}
@@ -3567,6 +3567,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    threadDisposed=true;
    closeRealtime();
    stopVoiceCall(false);
+   if(activeGroupCall)void stopGroupCall({notify:true});
    if(voiceRecorder){
     voiceRecorder.onstop=null;
     if(voiceRecorder.state==="recording"){try{voiceRecorder.stop()}catch{}}

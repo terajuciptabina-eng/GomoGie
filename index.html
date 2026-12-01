@@ -1635,6 +1635,21 @@ async function apiRequestUncached(path,options={}){
  return payload
 }
 async function uploadImage(file,purpose){if(!file)throw new Error("Pilih gambar dahulu.");const body=new FormData();body.append("file",file,file.name);body.append("purpose",purpose);const result=await apiRequest("/v1/media",{method:"POST",body});return result.media}
+async function uploadStoryVideo(file,onProgress=()=>{}){
+ if(!file)throw new Error("Pilih video dahulu.");
+ const extension=String(file.name||"").split(".").pop().toLowerCase();
+ const allowed=["video/mp4","video/quicktime"].includes(file.type)||["mp4","mov"].includes(extension);
+ if(!allowed)throw new Error("Pilih video MP4 atau MOV.");
+ if(file.size>50*1024*1024)throw new Error("Saiz video maksimum ialah 50 MB.");
+ const token=await getToken();if(!token)throw new Error("Sesi log masuk tamat. Sila log masuk semula.");
+ return await new Promise((resolve,reject)=>{
+  const xhr=new XMLHttpRequest(),body=new FormData();body.append("file",file,file.name);
+  xhr.open("POST",API_BASE+"/v1/stories/video",true);xhr.setRequestHeader("accept","application/json");xhr.setRequestHeader("authorization","Bearer "+token);xhr.timeout=180000;
+  xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.min(100,Math.round(event.loaded/event.total*100)),"Uploading Story video…")};
+  xhr.onload=()=>{let payload={};try{payload=JSON.parse(xhr.responseText||"{}")}catch{}if(xhr.status>=200&&xhr.status<300&&payload.video){onProgress(100,"Video uploaded.");resolve(payload.video);return}reject(new Error(payload.message||payload.error||("Story video upload failed (HTTP "+xhr.status+").")))};
+  xhr.onerror=()=>reject(new Error("Network error while uploading Story video."));xhr.ontimeout=()=>reject(new Error("Story video upload timed out."));xhr.send(body);
+ });
+}
 async function uploadVideo(file,onProgress=()=>{}){
  if(!file)throw new Error("Pilih video dahulu.");
  if(file.type!=="video/mp4")throw new Error("Format video ini tidak disokong. Pilih MP4 (H.264/AAC disyorkan untuk Safari).");
@@ -1954,7 +1969,7 @@ function openStoryComposer(){
  <section class="story-music-panel" hidden><div class="story-music-search"><input type="search" class="story-music-query" placeholder="Search songs or artists" maxlength="80"><button type="button" class="story-music-search-button">Search</button></div><p class="story-music-status">Search the open-licence music catalogue. Only tracks with an eligible licence can be attached.</p><div class="story-music-results"></div><div class="story-music-selected" hidden></div></section>
  <select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select>
  <footer class="story-create-footer"><span class="story-selected-count">No media selected</span><button type="button" class="story-next-button" disabled>Share Story</button></footer>
- <input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden><input class="story-video-input" data-story-video-input type="file" accept="video/mp4,.mp4" capture="environment" hidden>
+ <input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden><input class="story-video-input" data-story-video-input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" capture="environment" hidden>
  </div>`;
  document.body.appendChild(layer);
  const q=s=>layer.querySelector(s),lib=q(".story-library-input"),camera=q(".story-camera-input"),videoInput=q(".story-video-input"),grid=q(".story-selection-grid"),empty=q(".story-empty-library"),next=q(".story-next-button"),textArea=q(".story-text-canvas textarea"),textEditor=q(".story-text-editor"),videoPanel=q(".story-video-panel"),musicPanel=q(".story-music-panel");
@@ -2009,7 +2024,7 @@ function openStoryComposer(){
  textArea.oninput=draw;
  videoInput.onchange=async()=>{
   const file=videoInput.files?.[0];videoInput.value="";if(!file)return;
-  if(file.type!=="video/mp4"||file.size>50*1024*1024){toast("Pilih video MP4 sehingga 50 MB.");return}
+  const videoExtension=String(file.name||"").split(".").pop().toLowerCase();if(!["video/mp4","video/quicktime"].includes(file.type)&&!["mp4","mov"].includes(videoExtension)||file.size>50*1024*1024){toast("Pilih video MP4 atau MOV sehingga 50 MB.");return}
   try{
    const url=URL.createObjectURL(file),probe=document.createElement("video");probe.preload="metadata";probe.src=url;
    await new Promise((resolve,reject)=>{probe.onloadedmetadata=resolve;probe.onerror=()=>reject(new Error("Video tidak dapat dibaca."))});
@@ -2106,7 +2121,7 @@ function openStoryComposer(){
    else if(selectedMode==="music")batch=[{file:await textImage("",selectedMusic),caption:""}];
    for(let i=published;i<batch.length;i++){
     const entry=batch[i];let poster=entry.file,videoId=null,mediaType="image";
-    if(entry.video){const video=await uploadVideo(entry.file);videoId=video.id;poster=await generateStoryVideoPoster(entry.file);mediaType="video"}
+    if(entry.video){const video=await uploadStoryVideo(entry.file);videoId=video.id;poster=await generateStoryVideoPoster(entry.file);mediaType="video"}
     else if(entry.caption){const photo=await prepareStoryImage(entry.file),bitmap=await createImageBitmap(photo),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close?.();ctx.fillStyle="#0009";ctx.fillRect(0,canvas.height*.72,canvas.width,canvas.height*.28);ctx.fillStyle="#fff";ctx.font="bold "+Math.max(24,Math.round(canvas.width*.045))+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(entry.caption,canvas.width/2,canvas.height*.86,canvas.width*.88);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.88));poster=new File([blob],"gomogie-story-photo.jpg",{type:"image/jpeg"})}
     poster=await prepareStoryImage(poster);
     const media=await uploadImage(poster,"post");

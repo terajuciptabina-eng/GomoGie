@@ -2925,9 +2925,9 @@ async function openGroupConversationForm(){
  });
 }
 async function createGroupConversation(){
- const details=await openGroupConversationForm();
- if(!details)return;
  try{
+  const details=await openGroupConversationForm();
+  if(!details)return;
   const result=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({type:"group",title:details.title,members:details.members})});
   await openConversation(result.conversation.id,details.title,"group",[]);
   showGomoToast("Group conversation created.");

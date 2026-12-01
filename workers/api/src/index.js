@@ -824,10 +824,38 @@ async function route(request, env) {
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const globalSearchRequest = method === "GET" && path === "/v1/search";
-  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
+  if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {
+    const turnKeyId = env.REALTIME_TURN_TOKEN_ID || "";
+    const turnApiToken = env.REALTIME_TURN_TOKEN_SECRET || "";
+    if (!turnKeyId || !turnApiToken) return json({ error: "turn_not_configured" }, 503);
+    try {
+      const response = await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/" + encodeURIComponent(turnKeyId) + "/credentials/generate-ice-servers", {
+        method: "POST",
+        headers: { authorization: "Bearer " + turnApiToken, "content-type": "application/json" },
+        body: JSON.stringify({ ttl: 14400 }),
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!response.ok) return json({ error: "turn_credentials_unavailable" }, 503);
+      const payload = await response.json();
+      const iceServers = Array.isArray(payload?.iceServers) ? payload.iceServers.filter(server =>
+        server && (typeof server.urls === "string" || Array.isArray(server.urls)) &&
+        (!server.username || typeof server.username === "string") &&
+        (!server.credential || typeof server.credential === "string")
+      ) : [];
+      const hasTurn = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("turn:")));
+      const hasStun = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("stun:")));
+      if (!hasTurn || !hasStun) return json({ error: "turn_response_invalid" }, 502);
+      return json({ iceServers, expiresIn: 14400 });
+    } catch (error) {
+      console.warn("Cloudflare TURN credentials request failed", error?.name || "unknown");
+      return json({ error: "turn_credentials_unavailable" }, 503);
+    }
+  }
+
   const groupCallMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/group-call$/i);
   if (groupCallMatch && auth) {
     const conversationId = groupCallMatch[1];

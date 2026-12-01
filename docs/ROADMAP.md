@@ -81,7 +81,7 @@ Roadmap completion must reflect verified implementation, not planned work.
 - [x] Add authenticated Stories read/create/delete API with public, followers and friends audience checks.
 - [x] Reuse the existing validated image upload pipeline; Story media is isolated from normal post attachments.
 - [x] Add a Facebook-inspired horizontal Stories rail, image composer, full-screen viewer, progress indicator and owner deletion.
-- [x] Add hourly expiry cleanup for Story records and their R2 media objects.
+- [x] Add scheduled expiry cleanup for Story records and their R2 media objects.
 - [ ] Verify migration, Worker deployment, upload, audience visibility and expiry against production accounts.
 - [ ] Complete real-device browser QA on iPhone Safari, iPad Safari and desktop.
 

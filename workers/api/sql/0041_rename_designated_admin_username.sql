@@ -5,8 +5,4 @@ SET username = 'GomoGie',
     updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
 WHERE lower(username) = lower('Abea_Skramz')
   AND status = 'active'
-  AND NOT EXISTS (
-    SELECT 1 FROM users AS existing
-    WHERE lower(existing.username) = lower('GomoGie')
-      AND existing.id <> users.id
-  );
+;

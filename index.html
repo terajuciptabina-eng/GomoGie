@@ -3059,7 +3059,7 @@ async function openConversation(id,title,conversationType="direct"){
     socket.onopen=()=>{
      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
-     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();
+     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();if(conversationType==="group")void refreshGroupCallSession();
      if(realtimePing)clearInterval(realtimePing);
      realtimePing=setInterval(()=>{
       if(socket.readyState!==WebSocket.OPEN)return;
@@ -3072,6 +3072,8 @@ async function openConversation(id,title,conversationType="direct"){
       const message=JSON.parse(event.data);
       if(message.type==="pong"){lastRealtimePong=Date.now();return}
       if(message.type==="call.history"){void refreshThreadHistory();return}
+      if(message.type==="group.call.state"){if(conversationType==="group")void refreshGroupCallSession();return}
+      if(message.type?.startsWith("group.call.")){void handleGroupCallSignal(message);return}
       if(message.type?.startsWith("call.")){void handleVoiceCallSignal(message);return}
       if(message.conversationId===id&&message.userId!==currentUser.id){
        if(message.type==="presence.online"){peerOnline=true;peerTyping=false;renderPresence()}
@@ -3176,7 +3178,7 @@ async function openConversation(id,title,conversationType="direct"){
   const startCallRingtone=()=>{startCallVibration();return startCallTone("incoming")};
   const startCallWaitingTone=()=>startCallTone("waiting");
   const resumeActiveCallTone=()=>{
-   if(document.visibilityState!=="visible"||!activeCall||activeCall.status!=="ringing"||!callRingTimer)return;
+   const ringingCall=activeCall||activeGroupCall;if(document.visibilityState!=="visible"||!ringingCall||ringingCall.status!=="ringing"||!callRingTimer)return;
    const call=activeCall||activeGroupCall;if(call.role==="caller")void startCallWaitingTone();
    else if(call.role==="callee"||call.role==="invitee")void startCallRingtone();
   };
@@ -3504,16 +3506,16 @@ async function openConversation(id,title,conversationType="direct"){
   groupVideoButton.onclick=()=>void startGroupCall("video");
   callButton.onclick=()=>startVoiceCall("audio");
   videoCallButton.onclick=()=>startVoiceCall("video");
-  callAccept.onclick=acceptVoiceCall;
-  callReject.onclick=()=>{if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
-  callEnd.onclick=()=>stopVoiceCall(true);
+  callAccept.onclick=()=>activeGroupCall?void acceptGroupCall():void acceptVoiceCall;
+  callReject.onclick=()=>{if(activeGroupCall)void declineGroupCall();else if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
+  callEnd.onclick=()=>activeGroupCall?void leaveGroupCall():stopVoiceCall(true);
   callMute.onclick=()=>{
-   const track=activeCall?.localStream?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
+   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
   };
   callCamera.onclick=()=>{
-   const track=activeCall?.localStream?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
+   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
   };
-  callSwitchCamera.onclick=()=>void switchCallCamera();
+  callSwitchCamera.onclick=()=>{if(activeGroupCall)void switchGroupCallCamera();else void switchCallCamera()};
   const handleVoiceCallSignal=async message=>{
    if(message.userId===currentUser.id||!message.callId)return;
    if(message.type==="call.offer"){
@@ -3564,6 +3566,7 @@ async function openConversation(id,title,conversationType="direct"){
    threadDisposed=true;
    closeRealtime();
    stopVoiceCall(false);
+   if(activeGroupCall)void leaveGroupCall(true);
    if(voiceRecorder){
     voiceRecorder.onstop=null;
     if(voiceRecorder.state==="recording"){try{voiceRecorder.stop()}catch{}}

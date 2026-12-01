@@ -1484,7 +1484,7 @@ async function route(request, env) {
     const rows = await env.DB.prepare(
       "SELECT s.id,s.user_id,s.media_id,s.caption,s.visibility,s.media_type,s.video_id,s.music_json,s.created_at,s.expires_at,u.username,p.display_name,p.avatar_url " +
       "FROM gomogie_user_stories s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id " +
-      "JOIN gomogie_media_assets ma ON ma.id=s.media_id LEFT JOIN gomogie_video_assets va ON va.id=s.video_id " +
+      "JOIN gomogie_media_assets ma ON ma.id=s.media_id LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id " +
       "WHERE s.expires_at>? AND u.status='active' AND ma.status='ready' AND (s.media_type='image' OR (s.media_type='video' AND va.status='ready')) AND (" +
       "s.user_id=? OR (s.visibility='public' AND COALESCE(p.is_private,0)=0) OR " +
       "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +

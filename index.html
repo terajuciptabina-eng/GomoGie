@@ -3403,6 +3403,10 @@ async function openConversation(id,title,conversationType="direct"){
        showCallPanel(session.mediaType==="video"?"Incoming group video call":"Incoming group voice call",{incoming:true});
        callRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===session.callId&&activeGroupCall.status==="ringing")void declineGroupCall(true)},44000);
        startCallRingtone();
+       if(window.gomogiePendingCallAction==="answer"||window.gomogiePendingCallAction==="decline"){
+        const action=window.gomogiePendingCallAction;window.gomogiePendingCallAction="";
+        if(action==="answer")void acceptGroupCall();else void declineGroupCall();
+       }
       }
      }else activeGroupCall.participants=participants;
      if(!activeGroupCall)return;

@@ -383,7 +383,7 @@ async function oauthResolveUser(env, provider, identity) {
   const now = new Date().toISOString();
   const randomPassword = oauthRandom(48);
   const hash = await passwordHash(randomPassword);
-  const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("Abea_Skramz").first();
+  const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("GomoGie").first();
   try {
     const statements = [
       env.DB.prepare("INSERT INTO users (id,email,username,password_hash,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
@@ -710,7 +710,7 @@ async function route(request, env) {
     const exists = await env.DB.prepare("SELECT id FROM users WHERE email = ? OR username = ?").bind(email, username).first();
     if (exists) return json({ error: "account_exists", message: "Email atau username telah digunakan." }, 409);
 
-    const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("Abea_Skramz").first();
+    const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("GomoGie").first();
     const id = uuid();
     const now = new Date().toISOString();
     const hash = await passwordHash(input.password);
@@ -2588,7 +2588,7 @@ async function route(request, env) {
 }
 
 async function publishAdminDiscoveryPosts(env) {
-  const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("Abea_Skramz").first();
+  const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("GomoGie").first();
   if (!admin) return { skipped: "admin_account_unavailable", shared: 0 };
   let shared = 0;
   const candidates = await env.DB.prepare(
@@ -2637,7 +2637,7 @@ async function publishAdminDiscoveryPosts(env) {
     ).bind(id, admin.id, marker, now, now).run();
     shared++;
   }
-  return { admin: "Abea_Skramz", shared, checked: items.length, format: "native_discovery_share" };
+  return { admin: "GomoGie", shared, checked: items.length, format: "native_discovery_share" };
 }
 
 async function processAccountDeletionQueue(env) {

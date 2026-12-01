@@ -946,7 +946,8 @@ async function route(request, env) {
       if (action === "accept") {
         if (!["invited", "joined"].includes(participant.status) || (participant.status === "invited" && call.expires_at <= now)) return json({ error: "group_call_invitation_expired" }, 409);
         if (participant.status === "invited") {
-          await env.DB.prepare("UPDATE gomogie_group_call_participants SET status='joined',joined_at=?,left_at=NULL WHERE call_id=? AND user_id=? AND status='invited'").bind(now, callId, auth.sub).run();
+          const accepted = await env.DB.prepare("UPDATE gomogie_group_call_participants SET status='joined',joined_at=?,left_at=NULL WHERE call_id=? AND user_id=? AND status='invited' AND EXISTS (SELECT 1 FROM gomogie_group_calls WHERE call_id=? AND status='active' AND expires_at>?)").bind(now, callId, auth.sub, callId, now).run();
+          if (!Number(accepted.meta?.changes || 0)) return json({ error: "group_call_invitation_expired" }, 409);
           await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, call.initiator_id, conversationId).run();
         }
         return json({ updated: true, status: "joined" });

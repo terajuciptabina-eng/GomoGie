@@ -24,7 +24,7 @@ new_sqlite_classes = ["GomoGieMessageRoom"]
 APP_ENV = "production"
 FACEBOOK_APP_ID = "1910051400368590"
 ALLOWED_ORIGINS = "https://terajuciptabina-eng.github.io,http://hellogomogie.com,https://hellogomogie.com"
-OAUTH_FRONTEND_URL = "https://terajuciptabina-eng.github.io/GomoGie/"
+OAUTH_FRONTEND_URL = "https://hellogomogie.com/"
 ALLOW_REGISTRATION = "true"
 
 [triggers]

@@ -145,6 +145,8 @@ jobs:
           assert 'status:"backoff"' in worker, 'Pulse retry backoff missing'
           assert 'sourceRow.feed_url||feed.url' in worker, 'Pulse ingestion must use the persisted feed URL'
           assert 'findGlobalPulseFallback' in worker, 'Global category-matched Pulse fallback missing'
+          assert 'NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary")' in worker, 'News source diagnostics must not reference per-feed loop state'
+          assert 'NEWS_FEEDS.filter(feed=>effectiveFeed.contentType' not in worker, 'Out-of-scope effectiveFeed reference can break Pulse and Watch API'
           assert 'category-matched global fallback' in worker, 'Global Pulse fallback audit reason missing'
           assert 'if(!sourceRow||!Number(sourceRow.active))continue;' in worker, 'Inactive Pulse sources must remain excluded from ingestion'
           assert '// Keep archived Pulse articles' in worker, 'Pulse archive preservation guard missing'

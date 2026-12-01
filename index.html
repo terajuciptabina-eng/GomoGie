@@ -3286,6 +3286,20 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(localVideo){localVideo.pause();localVideo.srcObject=null}
    callPanel.hidden=true;delete callPanel.dataset.callMedia;callMedia.hidden=true;document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
   };
+  let groupCallIceServersCache=null,groupCallIceServersExpiresAt=0;
+  const getGroupCallIceServers=async()=>{
+   if(groupCallIceServersCache&&Date.now()<groupCallIceServersExpiresAt)return groupCallIceServersCache;
+   try{
+    const result=await apiRequest("/v1/realtime/turn-credentials",{method:"POST",body:JSON.stringify({})});
+    if(!Array.isArray(result.iceServers)||!result.iceServers.some(server=>(Array.isArray(server.urls)?server.urls:[server.urls]).some(url=>typeof url==="string"&&url.startsWith("turn:"))))throw new Error("TURN relay credentials unavailable");
+    groupCallIceServersCache=result.iceServers;
+    groupCallIceServersExpiresAt=Date.now()+Math.max(60000,Math.min(14400000,Number(result.expiresIn||14400)*1000)-60000);
+    return groupCallIceServersCache;
+   }catch(error){
+    console.warn("Group-call TURN unavailable; using STUN fallback",error);
+    return [{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}];
+   }
+  };
   const makeVoicePeer=call=>{
    const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});call.peer=peer;
    peer.onicecandidate=event=>{if(event.candidate&&activeCall===call)sendRealtimeEvent("call.ice",{callId:call.callId,candidate:event.candidate.toJSON()})};
@@ -3408,7 +3422,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const existingPeer=group.peers.get(peerUserId);
    if(existingPeer&&!["failed","closed","disconnected"].includes(existingPeer.connectionState))return existingPeer;
    if(existingPeer){try{existingPeer.close()}catch{}group.peers.delete(peerUserId)}
-   const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+   const peer=new RTCPeerConnection({iceServers:group.iceServers||[{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}]});
    group.peers.set(peerUserId,peer);
    group.localStream?.getTracks().forEach(track=>peer.addTrack(track,group.localStream));
    peer.onicecandidate=event=>{if(event.candidate&&activeGroupCall===group)groupSignal("group.call.ice",group,peerUserId,{candidate:event.candidate.toJSON()})};
@@ -3488,10 +3502,11 @@ async function openConversation(id,title,conversationType="direct",conversationP
    callButton.disabled=true;videoCallButton.disabled=true;
    let localStream=null;
    try{
-    localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+    const [capturedStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getGroupCallIceServers()]);
+    localStream=capturedStream;
     const callId=crypto.randomUUID();
     const created=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"POST",body:JSON.stringify({callId,mediaType})});
-    const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,cameraFacingMode:"user",cameraSwitching:false,accepted:true};
+    const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,iceServers,cameraFacingMode:"user",cameraSwitching:false,accepted:true};
     activeGroupCall=group;
     if(mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id)groupSignal("group.call.invite",group,peerId,{mediaType})}
@@ -3505,9 +3520,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}
    try{
     await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:"accept",callId:group.callId})});
-    const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+    const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getGroupCallIceServers()]);
     if(activeGroupCall!==group){localStream.getTracks().forEach(track=>track.stop());return}
-    group.localStream=localStream;group.accepted=true;group.status="connecting";
+    group.localStream=localStream;group.iceServers=iceServers;group.accepted=true;group.status="connecting";
     if(group.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",group,peerId)}
     for(const [peerId,sdp] of group.pendingOffers){const peer=await makeGroupPeer(group,peerId,false);await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp}));const answer=await peer.createAnswer();await peer.setLocalDescription(answer);groupSignal("group.call.answer",group,peerId,{sdp:peer.localDescription.sdp});for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));group.pendingCandidates.delete(peerId)}

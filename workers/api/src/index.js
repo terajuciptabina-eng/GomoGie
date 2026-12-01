@@ -2957,7 +2957,10 @@ async function route(request, env) {
         caller:{username:row.caller_username,displayName:row.caller_name||row.caller_username},
         callee:{username:row.callee_username,displayName:row.callee_name||row.callee_username}
       }));
-      return json({items:messages,callEvents});
+      const conversationInfo=await env.DB.prepare("SELECT type,title FROM conversations WHERE id=?").bind(conversationId).first();
+      const memberRows=conversationInfo?.type==="group"?await env.DB.prepare("SELECT u.id,u.username,COALESCE(p.display_name,u.username) AS display_name,p.avatar_url FROM conversation_members cm JOIN users u ON u.id=cm.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE cm.conversation_id=? ORDER BY cm.joined_at ASC").bind(conversationId).all():{results:[]};
+      const members=(memberRows.results||[]).map(member=>({id:member.id,username:member.username,displayName:member.display_name,avatarUrl:member.avatar_url}));
+      return json({items:messages,callEvents,conversation:{type:conversationInfo?.type||"direct",title:conversationInfo?.title||null},members});
     }
     if (method === "POST") {
       const requestRow=await env.DB.prepare("SELECT requester_id,status FROM gomogie_message_requests WHERE conversation_id=?").bind(conversationId).first();

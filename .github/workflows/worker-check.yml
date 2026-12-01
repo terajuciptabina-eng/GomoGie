@@ -144,6 +144,12 @@ jobs:
           )
           assert 'ALLOW_REGISTRATION = "true"' in config, 'Public registration must be enabled'
           assert 'if (path === "/v1/health" && method === "GET")' in worker, 'Production health endpoint missing'
+          assert 'if (path === "/v1/stories" && method === "GET")' in worker, 'Stories read API missing'
+          assert 'if (path === "/v1/stories" && method === "POST")' in worker, 'Stories create API missing'
+          assert 'path.startsWith("/v1/stories")' in worker, 'Stories endpoints must require authentication'
+          assert 'Date.now()+24*60*60*1000' in worker, 'Stories must expire after 24 hours'
+          story_schema = Path('sql/0044_stories.sql').read_text()
+          assert 'CREATE TABLE IF NOT EXISTS gomogie_stories' in story_schema, 'Stories D1 schema missing'
           assert 'discoverPulseFeedAlternativeAutomatically' in worker, 'Automatic Pulse feed recovery missing'
           assert 'status:"auto_replaced"' in worker, 'Automatic Pulse replacement status missing'
           assert 'status:"backoff"' in worker, 'Pulse retry backoff missing'

@@ -2855,12 +2855,16 @@ async function route(request, env) {
   }
 
   const groupMembersMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/members$/i);
-  if (groupMembersMatch && (method === "POST" || method === "DELETE")) {
+  if (groupMembersMatch && (method === "GET" || method === "POST" || method === "DELETE")) {
     const conversationId = groupMembersMatch[1];
     const group = await env.DB.prepare("SELECT id,type,created_by FROM conversations WHERE id=?").bind(conversationId).first();
     if (!group || group.type !== "group") return json({ error: "group_conversation_not_found" }, 404);
     const actorMembership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
     if (!actorMembership) return json({ error: "conversation_not_found" }, 404);
+    if (method === "GET") {
+      const rows = await env.DB.prepare("SELECT u.id,u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM conversation_members cm JOIN users u ON u.id=cm.user_id AND u.status='active' LEFT JOIN profiles p ON p.user_id=u.id WHERE cm.conversation_id=? ORDER BY cm.joined_at ASC").bind(conversationId).all();
+      return json({ items: rows.results || [], creatorId: group.created_by, title: group.title || null });
+    }
     const input = await readJson(request);
     if (method === "POST") {
       if (group.created_by !== auth.sub) return json({ error: "only_group_creator_can_add_members" }, 403);

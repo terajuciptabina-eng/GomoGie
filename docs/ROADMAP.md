@@ -64,7 +64,7 @@ Roadmap completion must reflect verified implementation, not planned work.
 - [x] Review synthetic-data disclosure and ensure fixture counts are not used as traction metrics.
 
 ## Phase 1B — Feature-depth prototype
-- [ ] Add stories viewer and create-story simulation.
+- [x] Add Stories cards, authenticated image upload, full-screen viewer and create-story flow with a 24-hour expiry; production activation remains subject to deployment and browser verification.
 - [ ] Add Instagram-style photo carousel and profile grid.
 - [ ] Add vertical Watch player with distinct For You and Following tabs.
 - [ ] Add video channel pages, long-form player and playlists.
@@ -73,6 +73,19 @@ Roadmap completion must reflect verified implementation, not planned work.
 - [ ] Add messaging conversation UI with clear simulation label.
 - [ ] Add profile settings, privacy controls and report/block mock flows.
 
+
+
+## Stories implementation — 1 December 2026
+
+- [x] Add additive D1 schema for expiring Stories and author/expiry indexes (migration 0044).
+- [x] Add authenticated Stories read/create/delete API with public, followers and friends audience checks.
+- [x] Reuse the existing validated image upload pipeline; Story media is isolated from normal post attachments.
+- [x] Add a Facebook-inspired horizontal Stories rail, image composer, full-screen viewer, progress indicator and owner deletion.
+- [x] Add hourly expiry cleanup for Story records and their R2 media objects.
+- [ ] Verify migration, Worker deployment, upload, audience visibility and expiry against production accounts.
+- [ ] Complete real-device browser QA on iPhone Safari, iPad Safari and desktop.
+
+Source implementation is committed. Do not declare Stories production-ready until the deployment and browser checks above pass.
 
 
 ## Profile experience prototype

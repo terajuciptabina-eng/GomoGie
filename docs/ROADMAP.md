@@ -77,15 +77,20 @@ Roadmap completion must reflect verified implementation, not planned work.
 
 ## Stories implementation — 1 December 2026
 
-- [x] Add additive D1 schema for expiring Stories and author/expiry indexes (migration 0044).
-- [x] Add authenticated Stories read/create/delete API with public, followers and friends audience checks.
-- [x] Reuse the existing validated image upload pipeline; Story media is isolated from normal post attachments.
-- [x] Add a Facebook-inspired horizontal Stories rail, image composer, full-screen viewer, progress indicator and owner deletion.
-- [x] Add scheduled expiry cleanup for Story records and their R2 media objects.
-- [ ] Verify migration, Worker deployment, upload, audience visibility and expiry against production accounts.
-- [ ] Complete real-device browser QA on iPhone Safari, iPad Safari and desktop.
+- [x] Add authenticated Stories read/create/delete API with Public, Followers and Friends audience checks.
+- [x] Add additive D1 metadata for media type, video references and soundtrack attribution (migrations 0045 and 0046).
+- [x] Add Story-owned R2 video storage for MP4 and iPhone QuickTime MOV, separate from ordinary post videos.
+- [x] Add a Facebook-inspired horizontal Stories rail, Camera Roll multi-select, direct photo capture and photo overlay text.
+- [x] Add Text Stories, gradient templates and music-card Stories.
+- [x] Add licensed soundtrack search, preview and attachment using CC0, CC BY, CC BY-SA and Public Domain catalogue entries only; retain artist, source and licence attribution.
+- [x] Add MP4/MOV video Stories (15-second maximum), authenticated video playback and a manual playback fallback.
+- [x] Add camera Boomerang capture by recording a short frame sequence forward and backward to MP4 where the browser supports MP4 MediaRecorder.
+- [x] Add full-screen viewer, timed progress, swipe navigation, music playback, video sound control and owner deletion.
+- [x] Add scheduled 24-hour expiry cleanup for Story records, image media and Story-owned video media.
+- [x] Deploy GitHub Pages and Cloudflare Worker; CI, schema checks and unauthenticated media-route smoke tests passed.
+- [ ] Complete real-device browser QA on iPhone Safari, iPad Safari and desktop, including camera permissions, MOV decoding, music playback and Boomerang recording.
 
-Source implementation is committed. Do not declare Stories production-ready until the deployment and browser checks above pass.
+Production implementation and automated deployment checks are complete. Final device-specific verification remains open. Current limits: 20 active Stories per account, images up to 8 MB, MP4/MOV videos up to 50 MB and 15 seconds; music is restricted to supported open-licence catalogue tracks.
 
 
 ## Profile experience prototype

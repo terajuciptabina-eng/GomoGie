@@ -254,6 +254,7 @@ async function findGlobalPulseFallback(sourceFeed,sourceUrl,sourceRows){
  }
  return null;
 }
+// Pulse recovery and category-matched fallback run inside the scheduled feed sync; keep this path on the production Worker deployment.
 async function syncNewsFeeds(env){
  const now=new Date().toISOString();let inserted=0,checked=0,errors=0;const sourceResults=[];
  // Read the active source list once per sync, instead of one D1 query per RSS source.

@@ -67,15 +67,18 @@ The product should offer core participation without mandatory user subscriptions
 
 ## 7. Deployment
 
-Prototype:
-- GitHub repository as source of truth.
+Production frontend:
+- GitHub repository `main` is the source of truth.
 - GitHub Actions validates and publishes the static frontend to GitHub Pages.
-- Public URL target: https://terajuciptabina-eng.github.io/GomoGie/
+- The canonical public origin is https://hellogomogie.com/; the GitHub Pages project URL is a legacy deployment origin, not the production entry point.
 
-Production:
-- Requires a separately selected backend and infrastructure.
-- GitHub Pages must not be treated as a dynamic application server or database.
-- Production deployment architecture is an open decision and must be reviewed before implementation.
+Production backend:
+- Cloudflare Worker API: https://gomogie-api.terajuciptabina.workers.dev
+- Cloudflare D1 is authoritative for accounts, relationships, posts, comments and messaging.
+- Cloudflare R2 stores uploaded media; Durable Objects provide realtime message rooms.
+- Browser API requests originate from `https://hellogomogie.com`; Worker CORS must allow this exact HTTPS origin.
+- OAuth provider callbacks terminate on the Worker API, then hand off a short-lived code to the canonical frontend domain.
+- Domain changes must be audited across OAuth redirects, CORS, canonical/social metadata, install-page metadata, PWA manifest/icons, service-worker scope/cache and deployment validation.
 
 ## 8. Architecture decision records
 

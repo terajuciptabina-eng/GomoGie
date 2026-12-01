@@ -2768,8 +2768,10 @@ async function openConversation(id,title){
    try{if(context.state==="suspended")await context.resume();return context.state==="running"}catch(error){console.warn("Call audio resume was blocked",error);return false}
   };
   document.addEventListener("pointerdown",()=>{void resumeCallAudio()},{capture:true});
-  let callToneGeneration=0;
-  const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}};
+  let callToneGeneration=0,callVibrationTimer=null;
+  const stopCallVibration=()=>{if(callVibrationTimer){clearInterval(callVibrationTimer);callVibrationTimer=null}if(typeof navigator.vibrate==="function")navigator.vibrate(0)};
+  const startCallVibration=()=>{stopCallVibration();if(typeof navigator.vibrate!=="function")return;navigator.vibrate([250,120,250,120,500]);callVibrationTimer=setInterval(()=>{if(!callToneIsActive("incoming")){stopCallVibration();return}navigator.vibrate([250,120,250,120,500])},1800)};
+  const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}stopCallVibration()};
   const callToneIsActive=kind=>!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
   const playCallTonePattern=(kind)=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
@@ -2798,7 +2800,7 @@ async function openConversation(id,title){
    if(generation!==callToneGeneration||!callToneIsActive(kind))return;
    callRingtoneTimer=setInterval(()=>{if(generation!==callToneGeneration||!callToneIsActive(kind)){stopCallRingtone();return}void play()},kind==="waiting"?4000:1800);
   };
-  const startCallRingtone=()=>startCallTone("incoming");
+  const startCallRingtone=()=>{startCallVibration();return startCallTone("incoming")};
   const startCallWaitingTone=()=>startCallTone("waiting");
   const resumeActiveCallTone=()=>{
    if(document.visibilityState!=="visible"||!activeCall||activeCall.status!=="ringing"||!callRingTimer)return;

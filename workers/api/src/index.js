@@ -49,7 +49,7 @@ async function passwordVerify(password, stored) {
   } catch { return false; }
 }
 
-async function signStoryMediaAccess(userId, mediaId, env, lifetimeSeconds = 600) {
+async function signStoryMediaAccess(userId, mediaId, env, lifetimeSeconds = 86400) {
   if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET must be configured with at least 32 characters");
   const now = Math.floor(Date.now() / 1000);
   const payload = b64url(encoder.encode(JSON.stringify({ sub:userId, mediaId, scope:"story-media", iat:now, exp:now+lifetimeSeconds })));
@@ -69,7 +69,7 @@ async function verifyStoryMediaAccess(token, mediaId, env) {
     const now = Math.floor(Date.now() / 1000);
     if (payload.scope !== "story-media" || typeof payload.sub !== "string" || !payload.sub ||
         payload.mediaId !== mediaId || !Number.isInteger(payload.iat) || !Number.isInteger(payload.exp) ||
-        payload.iat > now + 60 || payload.exp <= now || payload.exp - payload.iat > 600) return null;
+        payload.iat > now + 60 || payload.exp <= now || payload.exp - payload.iat > 86400) return null;
     return payload.sub;
   } catch { return null; }
 }

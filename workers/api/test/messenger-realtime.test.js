@@ -357,11 +357,30 @@ test("group-call signaling rejects missing and self-directed targets", () => {
   assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
 });
 
+test("group-call invitation signaling is addressed to the invited member", () => {
+  const sender = socketMock(), invited = socketMock(), unrelated = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  invited.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
+  unrelated.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
+  const room = createRoom([sender, invited, unrelated]);
+  room.webSocketMessage(sender, JSON.stringify({
+    type: "group.call.invite", callId: "group-call-12345678",
+    targetUserId: "member-2", peerUserId: "member-2", mediaType: "audio"
+  }));
+  assert.equal(invited.sent.length, 1);
+  assert.equal(unrelated.sent.length, 0);
+  assert.deepEqual(JSON.parse(invited.sent[0]), {
+    type: "group.call.invite", conversationId: "group-1", userId: "host-1",
+    callId: "group-call-12345678", targetUserId: "member-2",
+    peerUserId: "member-2", mediaType: "audio"
+  });
+});
+
 test("group-call session schema and authenticated membership/action routes are wired", async () => {
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0036_messenger_group_calls.sql", import.meta.url), "utf8");
-  assert.match(worker, /groupCallMatch/);
+  assert.match(worker, /groupCallMatch/);\n  assert.match(worker, /groupMembersMatch/);\n  assert.match(worker, /input\\?\\.type === "group"/);\n  assert.match(worker, /only_group_creator_can_add_members/);\n  assert.match(worker, /group_members_must_be_friends/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);
   assert.match(worker, /group\.call\.offer/);

@@ -111,7 +111,7 @@ function detectImageType(bytes) {
   return null;
 }
 function mediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/media/" + encodeURIComponent(id); }
-function storyMediaUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
+function storyMediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
 function storyVideoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
 function videoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/videos/" + encodeURIComponent(id); }
 function isMp4(bytes) { return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp"; }

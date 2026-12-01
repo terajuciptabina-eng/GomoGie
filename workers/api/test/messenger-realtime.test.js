@@ -385,6 +385,8 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
   assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
   assert.ok(frontend.includes("resumeActiveGroupCall"));
+  assert.ok(frontend.includes("createOffer({iceRestart:true})"));
+  assert.ok(frontend.includes("peer.restartIce()"));
   assert.ok(frontend.includes("Connection restored — tap Rejoin"));
   assert.ok(frontend.includes('activeGroupCall.status="reconnecting"'));
   assert.match(worker, /groupCallMatch/);

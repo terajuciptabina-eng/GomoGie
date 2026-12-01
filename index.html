@@ -3142,7 +3142,19 @@ async function openConversation(id,title,conversationType="direct",conversationP
   };
   const groupMembersButton=document.getElementById("chatGroupMembers");
   if(groupMembersButton)groupMembersButton.onclick=async()=>{
-   if(!currentUser||currentUser.id!==groupCreatorId){showGomoToast("Only the group creator can add members. Members can leave the group themselves.","info");return}
+   if(!currentUser)return;
+   if(currentUser.id!==groupCreatorId){
+    if(!confirm("Leave this group conversation?"))return;
+    try{
+     if(activeGroupCall)await stopGroupCall({notify:true});
+     await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/members",{method:"DELETE",body:JSON.stringify({userId:currentUser.id})});
+     window.gomogieMessageThreadCleanup?.();
+     const thread=document.getElementById("messageThread");if(thread)thread.hidden=true;
+     document.querySelector(".connect-shell")?.classList.remove("chat-active");document.body.classList.remove("connect-chat-open");
+     await loadConversations();showGomoToast("You left the group.");
+    }catch(error){showGomoToast(friendlyGomoError(error),"error")}
+    return;
+   }
    const action=prompt("Enter a username to add, or type REMOVE followed by a username to remove one. Current members: "+conversationParticipants.map(member=>member.username).join(", "));
    if(!action?.trim())return;
    try{
@@ -3448,8 +3460,22 @@ async function openConversation(id,title,conversationType="direct",conversationP
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     if(!mine||!["invited","joined"].includes(mine.status))return;
     activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),accepted:mine.status==="joined"};
-    showGroupCallPanel(mine.status==="invited"?"Incoming group "+data.session.mediaType+" call":"Group call is active — reconnecting",false,mine.status==="invited");
-    if(mine.status==="invited")startCallRingtone();
+    callButton.disabled=true;videoCallButton.disabled=true;
+    if(mine.status==="invited"){
+     showGroupCallPanel("Incoming group "+data.session.mediaType+" call",false,true);
+     startCallRingtone();
+     const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
+     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===data.session.callId&&!activeGroupCall.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
+    }else{
+     try{
+      const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:data.session.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+      if(activeGroupCall?.callId!==data.session.callId){localStream.getTracks().forEach(track=>track.stop());return}
+      activeGroupCall.localStream=localStream;
+      if(data.session.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(activeGroupCall,currentUser.id,localStream)}
+      showGroupCallPanel("Rejoining active group call…",true,false);
+      for(const member of activeGroupCall.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",activeGroupCall,peerId)}
+     }catch(error){showGomoToast("Could not restore microphone or camera. Leave and rejoin the group call when ready.","error");showGroupCallPanel("Group call connection interrupted",false,false)}
+    }
    }catch(error){console.warn("Group call restore failed",error)}
   };
   const startGroupCall=async(mediaType)=>{

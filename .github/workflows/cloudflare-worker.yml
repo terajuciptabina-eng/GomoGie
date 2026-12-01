@@ -156,7 +156,7 @@ jobs:
           assert "feedItemCount" in worker and "acceptedCount" in worker and "upsertChanges" in worker
           assert "gomogie_news_source_runs" in worker and "gomogie_news_source_runs" in diagnostics
           assert 'crons = ["*/15 * * * *", "0 * * * *"]' in config
-          assert 'bind("Abea_Skramz")' in worker, "Registration and publisher must target the designated admin account."
+          assert 'bind("GomoGie")' in worker, "Registration and publisher must target the designated admin account."
           assert 'INSERT INTO follows (follower_id,following_id,status,created_at)' in worker, "New registrations must follow the admin."
           assert 'publishAdminDiscoveryPosts(env)' in worker and 'controller.cron==="0 * * * *"' in worker, "Admin discovery publishing must run hourly only."
           assert 'const marker = "[[gomogie-discovery:" + encoded + "]]";' in worker, "Admin must use the exact native Share only discovery attachment marker."
@@ -164,7 +164,7 @@ jobs:
           assert "instr(content,?)>0" in worker and "bind(admin.id, marker)" in worker, "Hourly publisher must avoid reposting the same native discovery share."
           assert "VALUES (?,?,?,'public','published',1,?,?)" in worker, "Admin discovery shares must be public and published."
           backfill = Path("workers/api/sql/0040_backfill_admin_follow_existing_accounts.sql").read_text()
-          assert "FROM users AS u" in backfill and "lower(admin.username) = lower('Abea_Skramz')" in backfill
+          assert "FROM users AS u" in backfill and "lower(admin.username) = lower('GomoGie')" in backfill
           assert "ON CONFLICT(follower_id, following_id)" in backfill and "DO UPDATE SET status = 'accepted'" in backfill
           assert "u.status = 'active'" in backfill and "u.id <> admin.id" in backfill
           print("Validated 8 video sources, active-source refresh, per-source diagnostics and 15-minute Cron.")
@@ -406,6 +406,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0040_backfill_admin_follow_existing_accounts.sql
+      - name: Rename designated GomoGie admin username
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0041_rename_designated_admin_username.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

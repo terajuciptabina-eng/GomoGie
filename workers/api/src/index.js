@@ -846,7 +846,7 @@ async function route(request, env) {
             (server.username && typeof server.username !== "string") ||
             (server.credential && typeof server.credential !== "string")) return null;
         const urls = (Array.isArray(server.urls) ? server.urls : [server.urls])
-          .filter(value => typeof value === "string" && !/:53(?:\\?|$)/.test(value));
+          .filter(value => typeof value === "string" && !String(value).includes(":53"));
         if (!urls.length) return null;
         return { urls, ...(server.username ? { username: server.username } : {}), ...(server.credential ? { credential: server.credential } : {}) };
       }).filter(Boolean) : [];

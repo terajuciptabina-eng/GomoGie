@@ -2871,40 +2871,63 @@ async function openCommunity(slug){
  }catch(error){detail.innerHTML='<div class="empty">'+esc(error.message||"Unable to open community.")+'</div>'}
 }
 
-function openGroupConversationForm(){
+async function openGroupConversationForm(){
+ const friendsResult=await apiRequest("/v1/friends");
+ const friends=Array.isArray(friendsResult.items)?friendsResult.items:[];
  return new Promise(resolve=>{
   const overlay=document.createElement("div");
   overlay.className="group-create-overlay";
   overlay.setAttribute("role","presentation");
-  overlay.innerHTML='<section class="group-create-dialog" role="dialog" aria-modal="true" aria-labelledby="groupCreateTitle"><header><div><h3 id="groupCreateTitle">Create group conversation</h3><p>Start a private group chat with your friends.</p></div><button type="button" class="group-create-close" data-group-cancel aria-label="Close">×</button></header><form data-group-form><label>Group name<input name="title" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Weekend team" required></label><label>Friends’ usernames<input name="members" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username1, username2" required></label><small class="group-create-help">Enter 2–5 usernames, separated by commas. They must already be your accepted friends.</small><p class="group-create-error" data-group-error role="alert" hidden></p><footer><button type="button" class="group-create-cancel" data-group-cancel>Cancel</button><button type="submit" class="group-create-submit">Create group</button></footer></form></section>';
+  overlay.innerHTML='<section class="group-create-dialog" role="dialog" aria-modal="true" aria-labelledby="groupCreateTitle"><header><div><h3 id="groupCreateTitle">Create group conversation</h3><p>Choose people from your accepted friends.</p></div><button type="button" class="group-create-close" data-group-cancel aria-label="Close">×</button></header><form data-group-form><label>Group name<input name="title" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Family" required></label><section class="group-friend-picker"><div class="group-friend-picker-heading"><strong>Choose friends</strong><span data-group-count>0 of 2–5 selected</span></div><input class="group-friend-search" type="search" placeholder="Search your friends" aria-label="Search your friends" autocomplete="off"><div class="group-friend-list" data-group-friend-list role="group" aria-label="Accepted friends"></div><small class="group-create-help">Select 2–5 friends. Only accepted friends are shown.</small></section><p class="group-create-error" data-group-error role="alert" hidden></p><footer><button type="button" class="group-create-cancel" data-group-cancel>Cancel</button><button type="submit" class="group-create-submit" disabled>Create group</button></footer></form></section>';
   const style=document.createElement("style");
-  style.textContent='.group-create-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:18px;background:rgba(5,16,24,.62);padding-bottom:calc(18px + env(safe-area-inset-bottom))}.group-create-dialog{width:min(100%,480px);max-height:calc(100dvh - 36px - env(safe-area-inset-bottom));overflow:auto;padding:22px;border:1px solid #e2eaed;border-radius:22px;background:#fff;color:#17232d;box-shadow:0 24px 80px #0004}.group-create-dialog header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}.group-create-dialog h3{margin:0;font-size:21px}.group-create-dialog header p{margin:5px 0 0;color:#71808c;font-size:14px}.group-create-close{width:36px;height:36px;border:0;border-radius:50%;background:#f1f5f6;color:#40515b;font-size:25px}.group-create-dialog form{display:grid;gap:13px}.group-create-dialog label{display:grid;gap:7px;font-size:13px;font-weight:700}.group-create-dialog input{width:100%;min-height:48px;padding:12px 14px;border:1px solid #dce5e8;border-radius:12px;background:#fff;color:#17232d;font:inherit;font-size:16px;outline:none}.group-create-dialog input:focus{border-color:#00ae9c;box-shadow:0 0 0 3px #00ae9c20}.group-create-help{color:#71808c;font-size:12px;line-height:1.5}.group-create-error{margin:0;padding:10px 12px;border-radius:10px;background:#fff0f0;color:#a52d2d;font-size:13px}.group-create-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}.group-create-dialog footer button{min-height:44px;padding:10px 16px;border:0;border-radius:12px;font:inherit;font-weight:700}.group-create-cancel{background:#eef2f3;color:#46565e}.group-create-submit{background:#10202d;color:#fff}.group-create-submit:disabled{opacity:.6}';
+  style.textContent='.group-create-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:18px;background:rgba(5,16,24,.62);padding-bottom:calc(18px + env(safe-area-inset-bottom))}.group-create-dialog{width:min(100%,480px);max-height:calc(100dvh - 36px - env(safe-area-inset-bottom));overflow:auto;padding:22px;border:1px solid #e2eaed;border-radius:22px;background:#fff;color:#17232d;box-shadow:0 24px 80px #0004}.group-create-dialog header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}.group-create-dialog h3{margin:0;font-size:21px}.group-create-dialog header p{margin:5px 0 0;color:#71808c;font-size:14px}.group-create-close{width:36px;height:36px;border:0;border-radius:50%;background:#f1f5f6;color:#40515b;font-size:25px}.group-create-dialog form{display:grid;gap:13px}.group-create-dialog label{display:grid;gap:7px;font-size:13px;font-weight:700}.group-create-dialog input{width:100%;min-height:48px;padding:12px 14px;border:1px solid #dce5e8;border-radius:12px;background:#fff;color:#17232d;font:inherit;font-size:16px;outline:none}.group-create-dialog input:focus{border-color:#00ae9c;box-shadow:0 0 0 3px #00ae9c20}.group-create-help{color:#71808c;font-size:12px;line-height:1.5}.group-create-error{margin:0;padding:10px 12px;border-radius:10px;background:#fff0f0;color:#a52d2d;font-size:13px}.group-create-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}.group-create-dialog footer button{min-height:44px;padding:10px 16px;border:0;border-radius:12px;font:inherit;font-weight:700}.group-create-cancel{background:#eef2f3;color:#46565e}.group-create-submit{background:#10202d;color:#fff}.group-create-submit:disabled{opacity:.45;cursor:not-allowed}.group-friend-picker{display:grid;gap:9px}.group-friend-picker-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px}.group-friend-picker-heading span{color:#008f80;font-size:12px;font-weight:750}.group-friend-search{min-height:44px!important}.group-friend-list{display:grid;gap:6px;max-height:260px;overflow:auto;overscroll-behavior:contain}.group-friend-option{display:flex!important;align-items:center;gap:11px;min-height:62px;padding:8px 10px;border:1px solid #e1e9eb;border-radius:13px;background:#fff;text-align:left;color:#17232d}.group-friend-option[aria-pressed=true]{border-color:#00a995;background:#effbf9;box-shadow:inset 0 0 0 1px #00a995}.group-friend-option img,.group-friend-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;object-fit:cover;background:#edf2f3}.group-friend-copy{display:grid;min-width:0;flex:1;gap:2px}.group-friend-copy strong,.group-friend-copy small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.group-friend-copy strong{font-size:13px}.group-friend-copy small{color:#71808c;font-size:11px}.group-friend-check{width:23px;height:23px;display:grid;place-items:center;border:1.5px solid #b9c7cb;border-radius:7px;color:transparent;font-size:14px}.group-friend-option[aria-pressed=true] .group-friend-check{border-color:#008f80;background:#008f80;color:#fff}.group-friend-empty{padding:18px 12px;border:1px dashed #dce5e8;border-radius:12px;color:#71808c;text-align:center;font-size:13px}';
   document.head.appendChild(style);document.body.appendChild(overlay);
-  const form=overlay.querySelector("[data-group-form]"),titleInput=form.elements.title,membersInput=form.elements.members,error=overlay.querySelector("[data-group-error]"),submit=overlay.querySelector("[type=submit]");
+  const form=overlay.querySelector("[data-group-form]"),titleInput=form.elements.title,error=overlay.querySelector("[data-group-error]"),submit=overlay.querySelector("[type=submit]"),list=overlay.querySelector("[data-group-friend-list]"),search=overlay.querySelector(".group-friend-search"),count=overlay.querySelector("[data-group-count]");
+  const selected=new Set();
   let settled=false;
   const close=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKeyDown);overlay.remove();style.remove();resolve(value)};
   const onKeyDown=event=>{if(event.key==="Escape")close(null)};
   document.addEventListener("keydown",onKeyDown);
   overlay.addEventListener("click",event=>{if(event.target===overlay||event.target.closest("[data-group-cancel]"))close(null)});
+  const renderFriends=()=>{
+   const query=search.value.trim().toLowerCase();
+   const visible=friends.filter(friend=>String(friend.displayName||friend.username||"").toLowerCase().includes(query)||String(friend.username||"").toLowerCase().includes(query));
+   list.innerHTML=visible.length?visible.map(friend=>{
+    const username=String(friend.username||"");
+    const active=selected.has(username);
+    const avatar=friend.avatarUrl?'<img src="'+esc(friend.avatarUrl)+'" alt="">':'<span class="group-friend-avatar" aria-hidden="true"></span>';
+    return '<button type="button" class="group-friend-option" data-select-friend="'+esc(username)+'" aria-pressed="'+(active?"true":"false")+'">'+avatar+'<span class="group-friend-copy"><strong>'+esc(friend.displayName||username)+'</strong><small>@'+esc(username)+'</small></span><span class="group-friend-check" aria-hidden="true">✓</span></button>';
+   }).join(""):'<div class="group-friend-empty">'+(friends.length?"No matching friends.":"No accepted friends yet. Add friends first to create a group.")+'</div>';
+   count.textContent=selected.size+" of 2–5 selected";
+   submit.disabled=selected.size<2||selected.size>5||!titleInput.value.trim();
+  };
+  list.addEventListener("click",event=>{
+   const button=event.target.closest("[data-select-friend]");if(!button)return;
+   const username=button.dataset.selectFriend;
+   if(selected.has(username))selected.delete(username);
+   else if(selected.size<5)selected.add(username);
+   else{error.textContent="You can select up to 5 friends.";error.hidden=false;return}
+   error.hidden=true;renderFriends();
+  });
+  search.addEventListener("input",renderFriends);
+  titleInput.addEventListener("input",()=>{submit.disabled=selected.size<2||selected.size>5||!titleInput.value.trim()});
   form.addEventListener("submit",event=>{
    event.preventDefault();
-   const title=titleInput.value.trim(),members=membersInput.value.split(",").map(value=>value.trim().replace(/^@/,"")).filter(Boolean);
-   const normalized=members.map(value=>value.toLowerCase());
+   const title=titleInput.value.trim(),members=[...selected];
    let message="";
    if(!title)message="Enter a group name.";
-   else if(members.length<2||members.length>5)message="Enter between 2 and 5 friends’ usernames.";
-   else if(members.some(value=>!/^[a-zA-Z0-9_]{3,24}$/.test(value)))message="Check the usernames. Use 3–24 letters, numbers or underscores.";
-   else if(new Set(normalized).size!==normalized.length)message="A username has been entered more than once.";
+   else if(members.length<2||members.length>5)message="Select between 2 and 5 friends.";
    if(message){error.textContent=message;error.hidden=false;return}
    close({title,members});
   });
+  renderFriends();
   titleInput.focus();
  });
 }
 async function createGroupConversation(){
- const details=await openGroupConversationForm();
- if(!details)return;
  try{
+  const details=await openGroupConversationForm();
+  if(!details)return;
   const result=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({type:"group",title:details.title,members:details.members})});
   await openConversation(result.conversation.id,details.title,"group",[]);
   showGomoToast("Group conversation created.");

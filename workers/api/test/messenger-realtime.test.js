@@ -557,3 +557,22 @@ test("New Group button uses a direct isolated click handler", async () => {
   assert.match(connectSource, /await createGroupConversation\(\)/);
   assert.doesNotMatch(connectSource, /if\(b\.dataset\.createGroupConversation\)/);
 });
+
+
+test("Group creation selects accepted friends instead of requiring remembered usernames", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("async function openGroupConversationForm(){");
+  const end = frontend.indexOf("async function createGroupConversation(){", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const form = frontend.slice(start, end);
+  assert.match(form, /apiRequest\("\/v1\/friends"\)/);
+  assert.match(form, /data-select-friend/);
+  assert.match(form, /friend\.displayName\|\|username/);
+  assert.match(form, /friend\.avatarUrl/);
+  assert.match(form, /selected\.size<2\|\|selected\.size>5/);
+  assert.match(form, /close\(\{title,members\}\)/);
+  assert.doesNotMatch(form, /name="members" type="text"/);
+  assert.doesNotMatch(form, /username1, username2/);
+});

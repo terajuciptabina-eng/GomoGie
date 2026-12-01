@@ -360,7 +360,7 @@ test("group-call signaling rejects missing and self-directed targets", () => {
 test("group-call session schema and authenticated membership/action routes are wired", async () => {
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  const migration = await readFile(new URL("../sql/0036_messenger_group_calls.sql", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
   assert.match(worker, /groupCallMatch/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);

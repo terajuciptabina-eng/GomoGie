@@ -380,7 +380,11 @@ test("group-call session schema and authenticated membership/action routes are w
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0036_messenger_group_calls.sql", import.meta.url), "utf8");
-  assert.match(worker, /groupCallMatch/);\n  assert.match(worker, /groupMembersMatch/);\n  assert.match(worker, /input\\?\\.type === "group"/);\n  assert.match(worker, /only_group_creator_can_add_members/);\n  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /groupCallMatch/);
+  assert.match(worker, /groupMembersMatch/);
+  assert.match(worker, /input\\?\\.type === "group"/);
+  assert.match(worker, /only_group_creator_can_add_members/);
+  assert.match(worker, /group_members_must_be_friends/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);
   assert.match(worker, /group\.call\.offer/);

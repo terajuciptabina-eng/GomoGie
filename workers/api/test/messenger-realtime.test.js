@@ -463,3 +463,13 @@ test("group-call audio tiles attach remote audio and preserve early ICE candidat
   assert.match(frontend, /pendingCandidates\?\.get\(uid\)\|\|\[\]/);
   assert.match(frontend, /pendingCandidates\.set\(uid,\[\]\)/);
 });
+
+test("group-call push notifications are labeled as group calls and retain Answer/Decline actions", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+  assert.match(worker, /notification\.groupCallId\?"group ":""/);
+  assert.match(worker, /notification\.groupCallId\?name\+" started a group call/);
+  assert.match(worker, /notification\.type==="call"\?\[\{action:"answer",title:"Accept"\},\{action:"decline",title:"Decline"\}\]/);
+  assert.match(serviceWorker, /event\.action==="decline"\|\|event\.action==="answer"/);
+});

@@ -546,7 +546,7 @@ test("group creation does not call the Connect-local showTab function", async ()
 test("New Group button uses a direct isolated click handler", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const connectStart = frontend.indexOf("function connect()");
+  const connectStart = frontend.indexOf("function connect(");
   const connectEnd = frontend.indexOf("function studio()", connectStart);
   assert.notEqual(connectStart, -1);
   assert.notEqual(connectEnd, -1);

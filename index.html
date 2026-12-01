@@ -1569,7 +1569,7 @@ let viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVide
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":"home"),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,searchQuery="";
 const view=document.getElementById("view");
 const API_BASE="https://gomogie-api.terajuciptabina.workers.dev";
-let storyItems=[],storyLoadPromise=null,storyLastLoad=0;let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
+let storyItems=[],storyLoadPromise=null,storyLastLoad=0;const storyMediaObjectUrls=new Map(),storyMediaObjectLoads=new Map();let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
 const TOKEN_KEY="gomogie-access-token";
 const USER_KEY="gomogie-remembered-user";
 function validAccessToken(value){return typeof value==="string"&&value.split(".").length===3&&value.length>80}
@@ -1868,11 +1868,41 @@ function stories(){
   const add='<button type="button" class="story-card story-add-card" data-story-create aria-label="Add a Story"><span class="story-card-photo">'+(own?.avatarUrl?'<img src="'+esc(own.avatarUrl)+'" alt="">':'<span class="story-card-avatar-fallback">G</span>')+'</span><span class="story-add-plus">+</span><span class="story-card-name">Add Story</span></button>';
   const cards=[...groups.entries()].sort((a,b)=>new Date(b[1][b[1].length-1]?.createdAt||0)-new Date(a[1][a[1].length-1]?.createdAt||0)).map(([userId,items])=>{
     const author=items[0]?.author||{},latest=items[items.length-1];
-    return '<button type="button" class="story-card" data-story-user="'+esc(userId)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+'"><img class="story-card-cover" src="'+esc(latest?.url||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+'</span><span class="story-card-count">'+items.length+'</span></button>';
+    return '<button type="button" class="story-card" data-story-user="'+esc(userId)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+'"><img class="story-card-cover" data-story-media-id="'+esc(latest?.mediaId||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+'</span><span class="story-card-count">'+items.length+'</span></button>';
   }).join("");
   return '<div class="stories" aria-label="Stories">'+add+cards+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
  }
 
+async function storyMediaObjectUrl(item){
+ const mediaId=item?.mediaId||"";
+ if(!mediaId)throw new Error("Story media ID is missing.");
+ if(storyMediaObjectUrls.has(mediaId))return storyMediaObjectUrls.get(mediaId);
+ if(storyMediaObjectLoads.has(mediaId))return storyMediaObjectLoads.get(mediaId);
+ const pending=(async()=>{
+  const token=await getToken();
+  if(!token)throw new Error("Log masuk semula untuk melihat Story.");
+  const response=await fetch(API_BASE+"/v1/stories/media/"+encodeURIComponent(mediaId),{method:"GET",headers:{accept:"image/*",authorization:"Bearer "+token},cache:"no-store"});
+  if(!response.ok){const errorData=await response.json().catch(()=>({}));throw new Error(errorData.message||errorData.error||("Story image request failed ("+response.status+")."))}
+  const blob=await response.blob();
+  if(!blob.type.startsWith("image/"))throw new Error("Story media response is not an image.");
+  const objectUrl=URL.createObjectURL(blob);
+  storyMediaObjectUrls.set(mediaId,objectUrl);
+  while(storyMediaObjectUrls.size>120){const oldest=storyMediaObjectUrls.keys().next().value;URL.revokeObjectURL(storyMediaObjectUrls.get(oldest));storyMediaObjectUrls.delete(oldest)}
+  return objectUrl;
+ })().finally(()=>storyMediaObjectLoads.delete(mediaId));
+ storyMediaObjectLoads.set(mediaId,pending);
+ return pending;
+}
+async function hydrateStoryMedia(root=document){
+ if(!root?.querySelectorAll)return;
+ const images=[...root.querySelectorAll("img[data-story-media-id]")];
+ await Promise.all(images.map(async image=>{
+  const mediaId=image.dataset.storyMediaId,item=storyItems.find(story=>story.mediaId===mediaId);
+  if(!item)return;
+  try{const src=await storyMediaObjectUrl(item);if(image.isConnected&&image.dataset.storyMediaId===mediaId)image.src=src}
+  catch(error){if(image.isConnected)image.classList.add("story-media-unavailable");console.warn("Story thumbnail could not load:",error)}
+ }));
+}
 async function loadStories(force=false){
  if(!currentUser)return;
  if(storyLoadPromise)return storyLoadPromise;
@@ -1882,7 +1912,7 @@ async function loadStories(force=false){
    const data=await apiRequest("/v1/stories",{cacheTtlMs:10000});
    storyItems=Array.isArray(data.items)?data.items:[];
    storyLastLoad=Date.now();
-   if(active==="home"&&lastRenderedPage==="home"){const node=view.querySelector(".stories");if(node)node.outerHTML=stories()}
+   if(active==="home"&&lastRenderedPage==="home"){const node=view.querySelector(".stories");if(node){node.outerHTML=stories();void hydrateStoryMedia(view)}}
   }catch(error){console.warn("Stories refresh deferred:",error)}
  })().finally(()=>{storyLoadPromise=null});
  return storyLoadPromise;
@@ -1993,12 +2023,13 @@ function openStoryViewer(userId){
   const author=item.author||{};panel.querySelector(".story-viewer-avatar").src=author.avatarUrl||"";
   panel.querySelector(".story-viewer-author strong").textContent=author.displayName||author.username||"Member";
   panel.querySelector(".story-viewer-author small").textContent=notificationRelativeTime(item.createdAt)+" · "+({public:"Public",followers:"Followers",friends:"Friends"}[item.visibility]||"Public");
-  image.src=item.url;panel.querySelector(".story-viewer-caption").textContent=item.caption||"";
+  image.removeAttribute("src");image.alt="Loading Story";panel.querySelector(".story-viewer-caption").textContent=item.caption||"";
+  const requestedStoryId=item.id;
+  storyMediaObjectUrl(item).then(src=>{if(items[index]?.id===requestedStoryId){image.src=src;image.alt="Story";schedule()}}).catch(error=>{if(items[index]?.id===requestedStoryId){image.alt="Story unavailable";panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this Story. Please try again.";console.warn("Story viewer media could not load:",error);schedule()}});
   panel.querySelector(".story-viewer-delete").hidden=item.userId!==currentUser?.id;
   panel.querySelector(".story-viewer-delete").onclick=async()=>{if(!confirm("Delete this Story?"))return;try{await apiRequest("/v1/stories/"+encodeURIComponent(item.id),{method:"DELETE"});storyItems=storyItems.filter(story=>story.id!==item.id);items.splice(index,1);if(!items.length){close();render()}else{index=Math.min(index,items.length-1);remaining=5000;renderItem()}}catch(error){showGomoToast(error.message||"Unable to delete Story.","error")}};
   progress.innerHTML=items.map((_,i)=>'<span class="'+(i<index?"done":i===index?"current":"")+'"><i></i></span>').join("");
   const activeBar=progress.querySelectorAll("span")[index]?.querySelector("i");if(activeBar){activeBar.style.animationDuration=(remaining/1000)+"s";activeBar.style.animationPlayState=paused?"paused":"running"}
-  schedule();
  };
  const advance=direction=>{
   clear();index+=direction;
@@ -5275,7 +5306,7 @@ function globalSearchPage(){
  view.querySelectorAll("[data-search-pulse]").forEach(b=>b.onclick=()=>{active="pulse";newsMode="for-you";searchQuery=q;render()});
  view.querySelectorAll("[data-search-watch]").forEach(b=>b.onclick=()=>{active="watch";watchSectionMode="discovery";render()});
 }
-let lastRenderedPage="",homeViewCache=null;function cacheHomeView(){if(!homeViewCache){homeViewCache=document.createElement("div");homeViewCache.id="homeViewCache";homeViewCache.setAttribute("aria-hidden","true");Object.assign(homeViewCache.style,{position:"fixed",left:"-200vw",top:"0",width:"100vw",height:"100dvh",overflow:"hidden",visibility:"hidden",pointerEvents:"none",contain:"strict",zIndex:"-1"});document.body.appendChild(homeViewCache)}document.querySelectorAll("#view video").forEach(video=>{if(!video.paused)video.pause()});while(view.firstChild)homeViewCache.appendChild(view.firstChild)}function restoreHomeView(){if(!homeViewCache||!homeViewCache.childNodes.length)return false;view.replaceChildren(...homeViewCache.childNodes);return true}function invalidateCachedHomeView(){if(homeViewCache&&homeViewCache.childNodes.length)homeViewCache.replaceChildren()}function render(){document.body.classList.toggle("watch-reels-fullscreen",active==="watch"&&watchSectionMode==="reels"&&window.innerWidth<=700);startLiveNotificationRefresh();nav();refreshDeveloperAccess();let restoredHome=false;if(lastRenderedPage==="home"&&active!=="home")cacheHomeView();if(active==="home"&&lastRenderedPage!=="home")restoredHome=restoreHomeView();if(!restoredHome)({home:feed,pulse,watch,discover:discoverPage,music:musicPage,communities,connect,studio,profile,search:globalSearchPage,developer:developerPage}[active]||feed)();lastRenderedPage=active;mountPrivacyPicker("composerVisibility");mountPrivacyPicker("postEditVisibility");bind();hydratePostLinkPreviews(view);scheduleDiscoveryDeepLinkScroll();const postLayer=document.querySelector(".profile-post-layer");if(postLayer){const activePost=posts.find(p=>p.id===postLayer.dataset.postId);if(activePost){const dialog=postLayer.querySelector(".profile-post-dialog");if(dialog){dialog.innerHTML='<button type="button" class="profile-post-close" aria-label="Close">×</button>'+postCard(activePost);dialog.querySelector(".profile-post-close").onclick=()=>postLayer.remove();bind()}}else postLayer.remove()}document.getElementById("topAvatar").src=(currentUser&&accounts.find(a=>a.id===currentUser.id)?.avatarUrl)||"";document.getElementById("accountMenuButton").setAttribute("aria-label",currentUser?"Account settings for @"+(currentUser.username||"member"):"Log in or account settings")}
+let lastRenderedPage="",homeViewCache=null;function cacheHomeView(){if(!homeViewCache){homeViewCache=document.createElement("div");homeViewCache.id="homeViewCache";homeViewCache.setAttribute("aria-hidden","true");Object.assign(homeViewCache.style,{position:"fixed",left:"-200vw",top:"0",width:"100vw",height:"100dvh",overflow:"hidden",visibility:"hidden",pointerEvents:"none",contain:"strict",zIndex:"-1"});document.body.appendChild(homeViewCache)}document.querySelectorAll("#view video").forEach(video=>{if(!video.paused)video.pause()});while(view.firstChild)homeViewCache.appendChild(view.firstChild)}function restoreHomeView(){if(!homeViewCache||!homeViewCache.childNodes.length)return false;view.replaceChildren(...homeViewCache.childNodes);return true}function invalidateCachedHomeView(){if(homeViewCache&&homeViewCache.childNodes.length)homeViewCache.replaceChildren()}function render(){document.body.classList.toggle("watch-reels-fullscreen",active==="watch"&&watchSectionMode==="reels"&&window.innerWidth<=700);startLiveNotificationRefresh();nav();refreshDeveloperAccess();let restoredHome=false;if(lastRenderedPage==="home"&&active!=="home")cacheHomeView();if(active==="home"&&lastRenderedPage!=="home")restoredHome=restoreHomeView();if(!restoredHome)({home:feed,pulse,watch,discover:discoverPage,music:musicPage,communities,connect,studio,profile,search:globalSearchPage,developer:developerPage}[active]||feed)();lastRenderedPage=active;if(active==="home")void hydrateStoryMedia(view);mountPrivacyPicker("composerVisibility");mountPrivacyPicker("postEditVisibility");bind();hydratePostLinkPreviews(view);scheduleDiscoveryDeepLinkScroll();const postLayer=document.querySelector(".profile-post-layer");if(postLayer){const activePost=posts.find(p=>p.id===postLayer.dataset.postId);if(activePost){const dialog=postLayer.querySelector(".profile-post-dialog");if(dialog){dialog.innerHTML='<button type="button" class="profile-post-close" aria-label="Close">×</button>'+postCard(activePost);dialog.querySelector(".profile-post-close").onclick=()=>postLayer.remove();bind()}}else postLayer.remove()}document.getElementById("topAvatar").src=(currentUser&&accounts.find(a=>a.id===currentUser.id)?.avatarUrl)||"";document.getElementById("accountMenuButton").setAttribute("aria-label",currentUser?"Account settings for @"+(currentUser.username||"member"):"Log in or account settings")}
 function formatCompactCount(value){return new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(value)}
 function extras(){
  const trends=document.getElementById("trends"),suggestions=document.getElementById("suggestions");

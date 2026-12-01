@@ -2857,7 +2857,7 @@ async function route(request, env) {
   const groupMembersMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/members$/i);
   if (groupMembersMatch && (method === "GET" || method === "POST" || method === "DELETE")) {
     const conversationId = groupMembersMatch[1];
-    const group = await env.DB.prepare("SELECT id,type,created_by FROM conversations WHERE id=?").bind(conversationId).first();
+    const group = await env.DB.prepare("SELECT id,type,created_by,title FROM conversations WHERE id=?").bind(conversationId).first();
     if (!group || group.type !== "group") return json({ error: "group_conversation_not_found" }, 404);
     const actorMembership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
     if (!actorMembership) return json({ error: "conversation_not_found" }, 404);

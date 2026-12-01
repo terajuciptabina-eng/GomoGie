@@ -1251,7 +1251,49 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
 .music-page .music-hero.music-hero-banner{display:block;width:100%;max-width:100%;min-width:0;min-height:0;height:auto;aspect-ratio:3/1;padding:0!important;margin:0 0 18px!important;overflow:hidden;border:0;border-radius:18px;background:none!important;box-shadow:none!important;line-height:0}
 .music-page .music-hero-banner .music-approved-banner{display:block;width:100%;height:auto;max-width:100%;aspect-ratio:3/1;object-fit:contain;object-position:center;border:0;border-radius:inherit}
 @media(max-width:700px){.music-page .music-hero.music-hero-banner{min-height:0;height:auto;aspect-ratio:3/1;padding:0!important;margin:0 0 14px!important;border-radius:15px}.music-page .music-hero-banner .music-approved-banner{width:100%;height:auto;aspect-ratio:3/1;object-fit:contain}}
-.global-search-page{display:grid;gap:14px}.global-search-page>header{padding:8px 0 4px}.global-search-page>header>span{color:var(--teal);font-size:11px;font-weight:850;letter-spacing:.16em}.global-search-page>header h1{margin:5px 0;font-size:28px}.global-search-page>header p{margin:0;color:var(--muted)}.global-search-section{padding:15px;background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow)}.global-search-section h2{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:16px}.global-search-section h2 span{font-size:11px;color:var(--muted);background:#f0f4f4;border-radius:20px;padding:3px 8px}.global-search-person,.global-search-result{display:flex;align-items:center;gap:12px;width:100%;padding:11px 2px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;color:var(--ink)}.global-search-person img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#edf2f2}.global-search-person span,.global-search-result{min-width:0}.global-search-person span{display:grid;gap:2px;flex:1}.global-search-person small,.global-search-result span{color:var(--muted);font-size:12px}.global-search-person b{font-size:11px;color:var(--teal);white-space:nowrap}.global-search-result{display:grid;gap:4px}.global-search-result strong{font-size:13px}.global-search-result span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.global-search-empty{margin:0;padding:10px 0;color:var(--muted);font-size:13px}.global-search-error{padding:10px 12px;border-radius:12px;background:#fff5eb;color:#985b17;font-size:13px}</style>
+.global-search-page{display:grid;gap:14px}.global-search-page>header{padding:8px 0 4px}.global-search-page>header>span{color:var(--teal);font-size:11px;font-weight:850;letter-spacing:.16em}.global-search-page>header h1{margin:5px 0;font-size:28px}.global-search-page>header p{margin:0;color:var(--muted)}.global-search-section{padding:15px;background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow)}.global-search-section h2{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:16px}.global-search-section h2 span{font-size:11px;color:var(--muted);background:#f0f4f4;border-radius:20px;padding:3px 8px}.global-search-person,.global-search-result{display:flex;align-items:center;gap:12px;width:100%;padding:11px 2px;border:0;border-top:1px solid var(--line);background:transparent;text-align:left;color:var(--ink)}.global-search-person img{width:42px;height:42px;border-radius:50%;object-fit:cover;background:#edf2f2}.global-search-person span,.global-search-result{min-width:0}.global-search-person span{display:grid;gap:2px;flex:1}.global-search-person small,.global-search-result span{color:var(--muted);font-size:12px}.global-search-person b{font-size:11px;color:var(--teal);white-space:nowrap}.global-search-result{display:grid;gap:4px}.global-search-result strong{font-size:13px}.global-search-result span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.global-search-empty{margin:0;padding:10px 0;color:var(--muted);font-size:13px}.global-search-error{padding:10px 12px;border-radius:12px;background:#fff5eb;color:#985b17;font-size:13px}
+/* GomoGie Stories — Facebook-inspired horizontal cards and full-screen viewer. */
+.stories{align-items:stretch;gap:10px;padding:12px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}.stories::-webkit-scrollbar{display:none}
+.story-card{position:relative;display:block;flex:0 0 104px;height:164px;padding:0;border:1px solid #e5ebed;border-radius:16px;overflow:hidden;background:#e8eeee;color:#fff;text-align:left;box-shadow:0 3px 12px #10202d12}
+.story-card-cover{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story-card:after{content:"";position:absolute;inset:35% 0 0;background:linear-gradient(transparent,#07131bd9);pointer-events:none}
+.story-card-ring{position:absolute;z-index:1;top:10px;left:10px;width:43px;height:43px;padding:3px;border-radius:50%;background:linear-gradient(135deg,#00b49e,#fff,#00b49e);box-shadow:0 1px 6px #0018}
+.story-card-ring img,.story-card-photo img{width:100%;height:100%;object-fit:cover;border-radius:50%;background:#fff}
+.story-card-name{position:absolute;z-index:2;left:10px;right:8px;bottom:10px;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #0008}
+.story-card-count{position:absolute;z-index:2;top:13px;right:10px;border-radius:20px;padding:2px 6px;background:#07131b99;color:#fff;font-size:10px}
+.story-add-card{background:#f1f5f5;color:#26343d;text-align:center}
+.story-add-card:after{display:none}.story-card-photo{position:absolute;inset:0 0 34px;display:block;overflow:hidden}.story-card-photo img{border-radius:0}.story-card-avatar-fallback{display:grid;place-items:center;width:100%;height:100%;font-size:42px;font-weight:800;color:#10202d;background:#e8f6f3}
+.story-add-plus{position:absolute;z-index:2;left:50%;bottom:39px;transform:translateX(-50%);width:36px;height:36px;display:grid;place-items:center;border:3px solid white;border-radius:50%;background:#0878f9;color:#fff;font-size:27px;line-height:1}
+.story-add-card .story-card-name{bottom:10px;color:#26343d;text-align:center;text-shadow:none}
+.story-compose-layer,.story-viewer-layer{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:#06131de8;backdrop-filter:blur(8px)}
+.story-compose-card{width:min(100%,440px);max-height:calc(100dvh - 32px);overflow:auto;padding:20px;border-radius:22px;background:#fff;color:#17232d;box-shadow:0 20px 70px #0005}
+.story-compose-card header{display:flex;align-items:center;justify-content:space-between;font-size:19px;margin-bottom:18px}
+.story-compose-close,.story-viewer-close{border:0;background:transparent;color:inherit;font-size:30px;line-height:1}
+.story-upload-picker{display:flex;min-height:150px;flex-direction:column;align-items:center;justify-content:center;gap:7px;border:1px dashed #9ebbb7;border-radius:16px;background:#f2f8f7;color:#29434a;cursor:pointer}
+.story-upload-icon{font-size:32px;color:#00a995}.story-upload-picker small,.story-compose-note{color:#71808c;font-size:12px}
+.story-compose-preview{display:block;width:100%;max-height:320px;object-fit:contain;margin:12px auto;border-radius:14px;background:#0b1720}
+.story-caption-label{display:grid;gap:7px;margin-top:14px;font-size:13px;font-weight:650}
+.story-caption-label textarea,.story-caption-label select{width:100%;border:1px solid #dce5e7;border-radius:12px;padding:11px;background:#f8fafb;color:#17232d;font:inherit}
+.story-compose-note{margin:12px 0 4px}.story-compose-error{min-height:18px;color:#b42318;font-size:12px}
+.story-publish{width:100%;min-height:46px;border:0;border-radius:14px;background:#10202d;color:#fff;font-weight:700}.story-publish:disabled{opacity:.45;cursor:not-allowed}
+.story-viewer-layer{padding:0;background:#050a0f}
+.story-viewer{position:relative;width:min(100%,480px);height:100dvh;max-height:100dvh;overflow:hidden;background:#07131b;color:#fff;isolation:isolate}
+.story-viewer-image{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#07131b}
+.story-viewer:after{content:"";position:absolute;inset:0;background:linear-gradient(#0008,transparent 28%,transparent 72%,#0008);pointer-events:none}
+.story-viewer-progress{position:absolute;z-index:3;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:flex;gap:4px}
+.story-viewer-progress span{height:3px;flex:1;overflow:hidden;border-radius:4px;background:#ffffff70}.story-viewer-progress span.done{background:#fff}
+.story-viewer-progress i{display:block;width:0;height:100%;background:#fff}.story-viewer-progress .current i{animation:gomogie-story-progress linear forwards}
+@keyframes gomogie-story-progress{to{width:100%}}
+.story-viewer-header{position:absolute;z-index:4;top:calc(22px + env(safe-area-inset-top));left:14px;right:14px;display:flex;align-items:center;gap:10px}
+.story-viewer-avatar{width:42px;height:42px;border:2px solid #fff;border-radius:50%;object-fit:cover}
+.story-viewer-author{display:grid;gap:2px;flex:1;text-shadow:0 1px 5px #000}.story-viewer-author strong{font-size:14px}.story-viewer-author small{font-size:11px;color:#e7eeee}
+.story-viewer-close,.story-viewer-delete{position:relative;z-index:5;color:#fff;text-shadow:0 1px 5px #000}.story-viewer-delete{border:0;border-radius:18px;padding:7px 10px;background:#0008;font-size:12px}
+.story-viewer-caption{position:absolute;z-index:4;left:18px;right:18px;bottom:calc(24px + env(safe-area-inset-bottom));margin:0;text-align:center;color:#fff;font-size:16px;text-shadow:0 1px 6px #000;pointer-events:none}
+.story-viewer-prev,.story-viewer-next{position:absolute;z-index:3;top:40%;width:36%;height:42%;border:0;background:transparent;color:transparent}
+.story-viewer-prev{left:0}.story-viewer-next{right:0}
+@media(min-width:701px){.story-viewer{height:min(92dvh,850px);border-radius:22px}.story-viewer-image{border-radius:22px}.story-viewer-layer{padding:20px}}
+@media(max-width:420px){.story-card{flex-basis:88px;height:146px}.stories{padding:10px;gap:8px}}
+</style>
 <style>.discovery-post-attachment{display:flex;gap:14px;align-items:stretch;margin:14px 0;padding:12px;border:1px solid #dce5e8;border-radius:18px;background:#f8fbfb;color:inherit;text-decoration:none;overflow:hidden}.discovery-post-attachment>img,.discovery-attachment-placeholder{width:34%;min-width:110px;max-width:220px;aspect-ratio:16/10;object-fit:cover;border-radius:12px;background:#e8f4f2}.discovery-attachment-placeholder{display:grid;place-items:center;font-size:30px;color:#009e91}.discovery-post-attachment-copy{display:flex;min-width:0;flex:1;flex-direction:column;gap:6px}.discovery-post-attachment-copy small{font-size:10px;font-weight:800;letter-spacing:.08em;color:#009e91}.discovery-post-attachment-copy strong{font-size:15px;line-height:1.35}.discovery-post-attachment-copy em{font-size:13px;line-height:1.4;font-style:normal;color:#71808b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.discovery-post-attachment-copy>span{font-size:12px;color:#009e91;margin-top:auto}.composer-discovery-preview{margin:10px 0 14px}.composer-discovery-attachment{margin:0}</style><style>
 .discovery-post-attachment-native{display:block;margin:14px 0;padding:0;border:0;background:transparent;overflow:visible;cursor:pointer}
 .discovery-post-attachment-native.composer-discovery-attachment{margin:0}
@@ -1553,7 +1595,7 @@ let viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVide
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":"home"),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,searchQuery="";
 const view=document.getElementById("view");
 const API_BASE="https://gomogie-api.terajuciptabina.workers.dev";
-let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
+let storyItems=[],storyLoadPromise=null,storyLastLoad=0;let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
 const TOKEN_KEY="gomogie-access-token";
 const USER_KEY="gomogie-remembered-user";
 function validAccessToken(value){return typeof value==="string"&&value.split(".").length===3&&value.length>80}
@@ -1845,9 +1887,92 @@ function postLinkPreview(value){
 const account=id=>accounts.find(a=>a.id===id)||null;
 function nav(){const navLabels={...labels};const mobileKeys=["home","pulse","watch","discover","music"];const html=Object.entries(navLabels).map(([k,v])=>'<button data-page="'+k+'" class="'+(active===k?'active':'')+'"><span class="ico">'+v[0]+'</span>'+v[1]+'</button>').join("");document.getElementById("sideNav").innerHTML=html;document.getElementById("mobileNav").innerHTML=mobileKeys.map(k=>{const v=navLabels[k],selected=active===k||(k==="discover"&&active==="communities");return '<button data-page="'+k+'" class="'+(selected?'active':'')+'"><span>'+v[0]+'</span>'+v[1]+'</button>'}).join("");document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{const page=b.dataset.page,isMobile=b.closest("#mobileNav");if(isMobile){const now=Date.now();if(lastMobileNavTapPage===page&&now-lastMobileNavTapAt<500){lastMobileNavTapAt=0;lastMobileNavTapPage="";window.scrollTo({top:0,behavior:"smooth"});document.documentElement.scrollTo({top:0,behavior:"smooth"});return}lastMobileNavTapAt=now;lastMobileNavTapPage=page}if(page==="profile"&&!currentUser){openAuth("login");return}document.body.classList.remove("connect-chat-open");const openThread=document.getElementById("messageThread");if(openThread)openThread.hidden=true;document.querySelector(".connect-shell")?.classList.remove("chat-active");if(musicCurrent&&musicDock&&musicReopen&&!musicDockMinimized){musicDockMinimized=true;musicDock.hidden=true;musicReopen.hidden=false}active=page;if(active==="profile")selectedProfileId=currentUser.id;editingProfile=false;render()});const connectShortcut=document.getElementById("connectShortcut");if(connectShortcut)connectShortcut.onclick=()=>{active="connect";render()}}
 function stories(){
-  const people=accounts.filter(a=>!a.isSynthetic).slice(0,6);
-  return people.length?'<div class="stories">'+people.map(a=>'<div class="story" data-open-profile="'+esc(a.id)+'"><img loading="lazy" decoding="async" src="'+esc(a.avatarUrl||"")+'" alt=""><div>'+esc((a.displayName||a.handle||"Member").split(" ")[0])+'</div></div>').join("")+'</div>':"";
+  if(currentUser)void loadStories();
+  const groups=new Map();
+  for(const item of storyItems){if(!groups.has(item.userId))groups.set(item.userId,[]);groups.get(item.userId).push(item)}
+  const own=currentUser&&accounts.find(account=>account.id===currentUser.id);
+  const add='<button type="button" class="story-card story-add-card" data-story-create aria-label="Add a Story"><span class="story-card-photo">'+(own?.avatarUrl?'<img src="'+esc(own.avatarUrl)+'" alt="">':'<span class="story-card-avatar-fallback">G</span>')+'</span><span class="story-add-plus">+</span><span class="story-card-name">Add Story</span></button>';
+  const cards=[...groups.entries()].map(([userId,items])=>{
+    const author=items[0]?.author||{},latest=items[items.length-1];
+    return '<button type="button" class="story-card" data-story-user="'+esc(userId)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+'"><img class="story-card-cover" src="'+esc(latest?.url||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+'</span><span class="story-card-count">'+items.length+'</span></button>';
+  }).join("");
+  return '<div class="stories" aria-label="Stories">'+add+cards+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
  }
+
+async function loadStories(force=false){
+ if(!currentUser)return;
+ if(storyLoadPromise)return storyLoadPromise;
+ if(!force&&Date.now()-storyLastLoad<20000)return;
+ storyLoadPromise=(async()=>{
+  try{
+   const data=await apiRequest("/v1/stories",{cacheTtlMs:10000});
+   storyItems=Array.isArray(data.items)?data.items:[];
+   storyLastLoad=Date.now();
+   if(active==="home"&&lastRenderedPage==="home"){const node=view.querySelector(".stories");if(node)node.outerHTML=stories()}
+  }catch(error){console.warn("Stories refresh deferred:",error)}
+ })().finally(()=>{storyLoadPromise=null});
+ return storyLoadPromise;
+}
+function openStoryComposer(){
+ if(!currentUser){openAuth();return}
+ const layer=document.createElement("div");layer.className="story-compose-layer";
+ layer.innerHTML='<form class="story-compose-card" aria-label="Create Story"><header><strong>Create Story</strong><button type="button" class="story-compose-close" aria-label="Close">×</button></header><label class="story-upload-picker"><input id="storyComposeFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden><span class="story-upload-icon">＋</span><b>Choose a photo</b><small>JPEG, PNG, WebP or GIF · maximum 8 MB</small></label><img class="story-compose-preview" alt="Story preview" hidden><label class="story-caption-label">Caption<textarea id="storyComposeCaption" maxlength="500" rows="2" placeholder="Write a caption…"></textarea></label><label class="story-caption-label">Audience<select id="storyComposeVisibility"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select></label><p class="story-compose-note">Your Story will be visible for 24 hours.</p><p class="story-compose-error" role="alert"></p><button type="submit" class="primary story-publish" disabled>Share Story</button></form>';
+ document.body.appendChild(layer);
+ const form=layer.querySelector("form"),picker=layer.querySelector(".story-upload-picker"),input=layer.querySelector("#storyComposeFile"),preview=layer.querySelector(".story-compose-preview"),submit=layer.querySelector(".story-publish"),errorNode=layer.querySelector(".story-compose-error");
+ let file=null;
+ const close=()=>layer.remove();
+ layer.querySelector(".story-compose-close").onclick=close;
+ layer.addEventListener("click",event=>{if(event.target===layer)close()});
+ picker.onclick=()=>input.click();
+ input.onchange=()=>{file=input.files?.[0]||null;if(!file)return;if(!/^image\/(jpeg|png|webp|gif)$/.test(file.type)||file.size>8*1024*1024){errorNode.textContent="Choose a supported image up to 8 MB.";file=null;submit.disabled=true;return}preview.src=URL.createObjectURL(file);preview.hidden=false;submit.disabled=false;errorNode.textContent=""};
+ form.onsubmit=async event=>{
+  event.preventDefault();if(!file)return;
+  submit.disabled=true;submit.textContent="Uploading…";errorNode.textContent="";
+  try{
+   const media=await uploadImage(file,"post");
+   const result=await apiRequest("/v1/stories",{method:"POST",body:JSON.stringify({mediaId:media.id,caption:layer.querySelector("#storyComposeCaption").value.trim(),visibility:layer.querySelector("#storyComposeVisibility").value})});
+   if(!result.story)throw new Error("Story could not be published.");
+   storyItems=[...storyItems,result.story];storyLastLoad=Date.now();close();if(active==="home")render();showGomoToast("Story shared. It will expire in 24 hours.","success");
+  }catch(error){errorNode.textContent=error.message||"Unable to publish Story.";submit.disabled=false;submit.textContent="Share Story"}
+ };
+}
+function openStoryViewer(userId){
+ const items=storyItems.filter(item=>item.userId===userId).sort((a,b)=>new Date(a.createdAt)-new Date(b.createdAt));
+ if(!items.length)return;
+ let index=0,timer=null,started=0,remaining=5000,paused=false;
+ const layer=document.createElement("div");layer.className="story-viewer-layer";
+ layer.innerHTML='<div class="story-viewer" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="story-viewer-progress"></div><header class="story-viewer-header"><img class="story-viewer-avatar" alt=""><div class="story-viewer-author"><strong></strong><small></small></div><button type="button" class="story-viewer-delete" hidden>Delete</button><button type="button" class="story-viewer-close" aria-label="Close Story">×</button></header><img class="story-viewer-image" alt="Story"><p class="story-viewer-caption"></p><button type="button" class="story-viewer-prev" aria-label="Previous Story">‹</button><button type="button" class="story-viewer-next" aria-label="Next Story">›</button></div>';
+ document.body.appendChild(layer);
+ const panel=layer.querySelector(".story-viewer"),progress=layer.querySelector(".story-viewer-progress"),image=layer.querySelector(".story-viewer-image");
+ const clear=()=>{if(timer)clearTimeout(timer);timer=null};
+ const close=()=>{clear();layer.remove();document.removeEventListener("keydown",keyHandler)};
+ const schedule=()=>{clear();if(paused)return;started=Date.now();timer=setTimeout(()=>advance(1),remaining)};
+ const renderItem=()=>{
+  const item=items[index];if(!item){close();return}
+  const author=item.author||{};panel.querySelector(".story-viewer-avatar").src=author.avatarUrl||"";
+  panel.querySelector(".story-viewer-author strong").textContent=author.displayName||author.username||"Member";
+  panel.querySelector(".story-viewer-author small").textContent=notificationRelativeTime(item.createdAt)+" · "+({public:"Public",followers:"Followers",friends:"Friends"}[item.visibility]||"Public");
+  image.src=item.url;panel.querySelector(".story-viewer-caption").textContent=item.caption||"";
+  panel.querySelector(".story-viewer-delete").hidden=item.userId!==currentUser?.id;
+  panel.querySelector(".story-viewer-delete").onclick=async()=>{if(!confirm("Delete this Story?"))return;try{await apiRequest("/v1/stories/"+encodeURIComponent(item.id),{method:"DELETE"});storyItems=storyItems.filter(story=>story.id!==item.id);items.splice(index,1);if(!items.length){close();render()}else{index=Math.min(index,items.length-1);remaining=5000;renderItem()}}catch(error){showGomoToast(error.message||"Unable to delete Story.","error")}};
+  progress.innerHTML=items.map((_,i)=>'<span class="'+(i<index?"done":i===index?"current":"")+'"><i></i></span>').join("");
+  const activeBar=progress.querySelectorAll("span")[index]?.querySelector("i");if(activeBar){activeBar.style.animationDuration=(remaining/1000)+"s";activeBar.style.animationPlayState=paused?"paused":"running"}
+  schedule();
+ };
+ const advance=direction=>{clear();index+=direction;if(index>=items.length){close();return}if(index<0)index=0;remaining=5000;renderItem()};
+ const keyHandler=event=>{if(event.key==="Escape")close();else if(event.key==="ArrowRight")advance(1);else if(event.key==="ArrowLeft")advance(-1)};
+ layer.querySelector(".story-viewer-close").onclick=close;
+ layer.querySelector(".story-viewer-prev").onclick=()=>advance(-1);
+ layer.querySelector(".story-viewer-next").onclick=()=>advance(1);
+ panel.addEventListener("click",event=>{if(event.target===panel||event.target===image){const rect=panel.getBoundingClientRect();if(event.clientX<rect.left+rect.width*.35)advance(-1);else if(event.clientX>rect.left+rect.width*.65)advance(1)}});
+ panel.addEventListener("pointerdown",()=>{if(timer){remaining=Math.max(0,remaining-(Date.now()-started));clear();paused=true;const bar=progress.querySelectorAll("span")[index]?.querySelector("i");if(bar)bar.style.animationPlayState="paused"}});
+ panel.addEventListener("pointerup",()=>{if(paused){paused=false;const bar=progress.querySelectorAll("span")[index]?.querySelector("i");if(bar)bar.style.animationPlayState="running";schedule()}});
+ document.addEventListener("keydown",keyHandler);renderItem();
+}
+document.addEventListener("click",event=>{
+ const add=event.target.closest("[data-story-create]");if(add){event.preventDefault();openStoryComposer();return}
+ const tile=event.target.closest("[data-story-user]");if(tile){event.preventDefault();openStoryViewer(tile.dataset.storyUser)}
+});
 
 // One shared audio element handles post soundtracks. After the user starts music once,
 // scrolling to another soundtrack post attempts to switch to that post without overlapping audio.
@@ -2160,6 +2285,7 @@ function dedupeRecentDuplicateShares(items){
  });
 }
 function feed(){
+ if(currentUser)void loadStories();
  const visible=dedupeRecentDuplicateShares(feedMode==="following"?followingFeedPosts:posts);
  const emptyState=feedLoadState==="loading"?'<div class="empty" role="status" aria-live="polite">Loading posts…</div>':feedLoadState==="error"?'<div class="empty" role="alert">Unable to load posts. '+esc(feedLoadError||"Please try again.")+'<div style="margin-top:12px"><button type="button" class="primary" data-feed-retry>Retry loading posts</button></div></div>':'<div class="empty">'+(feedMode==="following"?"No posts from your friends or accounts you follow yet.":"No posts yet. Be the first to share something on GomoGie.")+'</div>';
  try{

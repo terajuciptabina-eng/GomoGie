@@ -3382,7 +3382,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   callCamera.onclick=()=>{
    const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
   };
-  callSwitchCamera.onclick=()=>void switchCallCamera();
+  callSwitchCamera.onclick=()=>activeGroupCall?void switchGroupCallCamera():void switchCallCamera();
   const groupSignal=(type,group,targetUserId,details={})=>sendRealtimeEvent(type,{callId:group.callId,targetUserId,peerUserId:targetUserId,...details});
   const groupMemberName=userId=>activeGroupCall?.participants?.find(member=>member.userId===userId||member.id===userId)?.displayName||activeGroupCall?.participants?.find(member=>member.userId===userId||member.id===userId)?.username||"Participant";
   const renderGroupCallTile=(group,userId,stream)=>{
@@ -3425,7 +3425,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(groupCallGrid){groupCallGrid.hidden=activeGroupCall?.mediaType!=="video";if(activeGroupCall?.mediaType==="video")groupCallGrid.style.display="grid"}
    if(localPreviewFrame)localPreviewFrame.hidden=true;
    if(remoteVideo)remoteVideo.hidden=true;
-   callMute.hidden=!activeGroupCall?.localStream;callCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";callSwitchCamera.hidden=true;
+   callMute.hidden=!activeGroupCall?.localStream;callCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";callSwitchCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";
   };
   const stopGroupCall=async({notify=false,decline=false}={})=>{
    const group=activeGroupCall;if(!group)return;
@@ -3459,7 +3459,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!data.session)return;
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     if(!mine||!["invited","joined"].includes(mine.status))return;
-    activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),accepted:mine.status==="joined"};
+    activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),cameraFacingMode:"user",cameraSwitching:false,accepted:mine.status==="joined"};
     callButton.disabled=true;videoCallButton.disabled=true;
     if(mine.status==="invited"){
      showGroupCallPanel("Incoming group "+data.session.mediaType+" call",false,true);
@@ -3488,7 +3488,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     const callId=crypto.randomUUID();
     const created=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"POST",body:JSON.stringify({callId,mediaType})});
-    const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,accepted:true};
+    const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,cameraFacingMode:"user",cameraSwitching:false,accepted:true};
     activeGroupCall=group;
     if(mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id)groupSignal("group.call.invite",group,peerId,{mediaType})}
@@ -3510,6 +3510,25 @@ async function openConversation(id,title,conversationType="direct",conversationP
     group.pendingOffers.clear();showGroupCallPanel("Joining group call…",false,false);
    }catch(error){showGomoToast(error.name==="NotAllowedError"?"Microphone and camera permission are required to join.":friendlyGomoError(error),"error");await stopGroupCall({decline:true})}
    finally{callAccept.disabled=false;callReject.disabled=false}
+  };
+  const switchGroupCallCamera=async()=>{
+   const group=activeGroupCall;if(!group||group.mediaType!=="video"||!group.localStream||group.cameraSwitching)return;
+   const current=group.localStream.getVideoTracks()[0];if(!current)return;
+   const facing=group.cameraFacingMode==="environment"?"user":"environment";
+   group.cameraSwitching=true;callSwitchCamera.disabled=true;
+   let replacementStream=null;
+   try{
+    replacementStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing}}});
+    if(activeGroupCall!==group){replacementStream.getTracks().forEach(track=>track.stop());return}
+    const replacement=replacementStream.getVideoTracks()[0];if(!replacement)throw new Error("Camera track unavailable");
+    const senders=[...group.peers.values()].flatMap(peer=>peer.getSenders());
+    await Promise.all(senders.filter(sender=>sender.track?.kind==="video").map(sender=>sender.replaceTrack(replacement)));
+    group.localStream.removeTrack(current);group.localStream.addTrack(replacement);group.cameraFacingMode=facing;
+    renderGroupCallTile(group,currentUser.id,group.localStream);current.stop();replacementStream=null;
+   }catch(error){
+    replacementStream?.getTracks().forEach(track=>track.stop());
+    showGomoToast("Unable to switch camera on this device.","error");console.warn("Group call camera switch failed",error);
+   }finally{group.cameraSwitching=false;callSwitchCamera.disabled=false}
   };
   const handleGroupCallSignal=async message=>{
    if(message.userId===currentUser.id||!message.callId||conversationType!=="group"||message.conversationId!==id)return;

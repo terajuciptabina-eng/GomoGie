@@ -2871,16 +2871,43 @@ async function openCommunity(slug){
  }catch(error){detail.innerHTML='<div class="empty">'+esc(error.message||"Unable to open community.")+'</div>'}
 }
 
+function openGroupConversationForm(){
+ return new Promise(resolve=>{
+  const overlay=document.createElement("div");
+  overlay.className="group-create-overlay";
+  overlay.setAttribute("role","presentation");
+  overlay.innerHTML='<section class="group-create-dialog" role="dialog" aria-modal="true" aria-labelledby="groupCreateTitle"><header><div><h3 id="groupCreateTitle">Create group conversation</h3><p>Start a private group chat with your friends.</p></div><button type="button" class="group-create-close" data-group-cancel aria-label="Close">×</button></header><form data-group-form><label>Group name<input name="title" type="text" maxlength="60" autocomplete="off" placeholder="e.g. Weekend team" required></label><label>Friends’ usernames<input name="members" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="username1, username2" required></label><small class="group-create-help">Enter 2–5 usernames, separated by commas. They must already be your accepted friends.</small><p class="group-create-error" data-group-error role="alert" hidden></p><footer><button type="button" class="group-create-cancel" data-group-cancel>Cancel</button><button type="submit" class="group-create-submit">Create group</button></footer></form></section>';
+  const style=document.createElement("style");
+  style.textContent='.group-create-overlay{position:fixed;inset:0;z-index:10050;display:grid;place-items:center;padding:18px;background:rgba(5,16,24,.62);padding-bottom:calc(18px + env(safe-area-inset-bottom))}.group-create-dialog{width:min(100%,480px);max-height:calc(100dvh - 36px - env(safe-area-inset-bottom));overflow:auto;padding:22px;border:1px solid #e2eaed;border-radius:22px;background:#fff;color:#17232d;box-shadow:0 24px 80px #0004}.group-create-dialog header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px}.group-create-dialog h3{margin:0;font-size:21px}.group-create-dialog header p{margin:5px 0 0;color:#71808c;font-size:14px}.group-create-close{width:36px;height:36px;border:0;border-radius:50%;background:#f1f5f6;color:#40515b;font-size:25px}.group-create-dialog form{display:grid;gap:13px}.group-create-dialog label{display:grid;gap:7px;font-size:13px;font-weight:700}.group-create-dialog input{width:100%;min-height:48px;padding:12px 14px;border:1px solid #dce5e8;border-radius:12px;background:#fff;color:#17232d;font:inherit;font-size:16px;outline:none}.group-create-dialog input:focus{border-color:#00ae9c;box-shadow:0 0 0 3px #00ae9c20}.group-create-help{color:#71808c;font-size:12px;line-height:1.5}.group-create-error{margin:0;padding:10px 12px;border-radius:10px;background:#fff0f0;color:#a52d2d;font-size:13px}.group-create-dialog footer{display:flex;justify-content:flex-end;gap:9px;margin-top:7px}.group-create-dialog footer button{min-height:44px;padding:10px 16px;border:0;border-radius:12px;font:inherit;font-weight:700}.group-create-cancel{background:#eef2f3;color:#46565e}.group-create-submit{background:#10202d;color:#fff}.group-create-submit:disabled{opacity:.6}';
+  document.head.appendChild(style);document.body.appendChild(overlay);
+  const form=overlay.querySelector("[data-group-form]"),titleInput=form.elements.title,membersInput=form.elements.members,error=overlay.querySelector("[data-group-error]"),submit=overlay.querySelector("[type=submit]");
+  let settled=false;
+  const close=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKeyDown);overlay.remove();style.remove();resolve(value)};
+  const onKeyDown=event=>{if(event.key==="Escape")close(null)};
+  document.addEventListener("keydown",onKeyDown);
+  overlay.addEventListener("click",event=>{if(event.target===overlay||event.target.closest("[data-group-cancel]"))close(null)});
+  form.addEventListener("submit",event=>{
+   event.preventDefault();
+   const title=titleInput.value.trim(),members=membersInput.value.split(",").map(value=>value.trim().replace(/^@/,"")).filter(Boolean);
+   const normalized=members.map(value=>value.toLowerCase());
+   let message="";
+   if(!title)message="Enter a group name.";
+   else if(members.length<2||members.length>5)message="Enter between 2 and 5 friends’ usernames.";
+   else if(members.some(value=>!/^[a-zA-Z0-9_]{3,24}$/.test(value)))message="Check the usernames. Use 3–24 letters, numbers or underscores.";
+   else if(new Set(normalized).size!==normalized.length)message="A username has been entered more than once.";
+   if(message){error.textContent=message;error.hidden=false;return}
+   close({title,members});
+  });
+  titleInput.focus();
+ });
+}
 async function createGroupConversation(){
- const title=prompt("Nama kumpulan:");
- if(!title?.trim())return;
- const usernames=prompt("Masukkan 2 hingga 5 username rakan (asingkan dengan koma):");
- if(!usernames?.trim())return;
- const members=usernames.split(",").map(value=>value.trim()).filter(Boolean);
+ const details=await openGroupConversationForm();
+ if(!details)return;
  try{
-  const result=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({type:"group",title:title.trim(),members})});
-  await loadConversations();
-  await openConversation(result.conversation.id,title.trim(),"group",[]);
+  const result=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({type:"group",title:details.title,members:details.members})});
+  await showTab("messages");
+  await openConversation(result.conversation.id,details.title,"group",[]);
   showGomoToast("Group conversation created.");
  }catch(error){showGomoToast(friendlyGomoError(error),"error")}
 }

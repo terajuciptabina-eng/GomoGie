@@ -3013,6 +3013,12 @@ async function openConversation(id,title,conversationType="direct",conversationP
   let peerOnline=false,peerTyping=false;
   const renderPresence=()=>{
    if(!presenceStatus||!presenceDot)return;
+   if(conversationType==="group"){
+    presenceDot.classList.remove("is-online","is-typing");
+    presenceStatus.classList.remove("chat-presence-typing");
+    presenceStatus.textContent=conversationParticipants.length+" members";
+    return;
+   }
    presenceDot.classList.toggle("is-online",peerOnline);presenceDot.classList.toggle("is-typing",peerTyping);
    presenceStatus.classList.toggle("chat-presence-typing",peerTyping);
    presenceStatus.textContent=peerTyping?"Typing…":peerOnline?"Online":"Offline";
@@ -3451,8 +3457,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(remoteVideo)remoteVideo.hidden=false;
    callPanel.hidden=true;callMedia.hidden=true;groupCallGrid.hidden=true;delete callPanel.dataset.callMedia;
    document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;
-   callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.classList.remove("is-muted");
-   callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.classList.remove("is-camera-off");
+   callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");
+   callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
   };
   const restorePendingGroupCall=async()=>{
    if(conversationType!=="group"||activeGroupCall||threadDisposed)return;

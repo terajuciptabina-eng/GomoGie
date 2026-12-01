@@ -164,9 +164,13 @@ jobs:
           assert "instr(content,?)>0" in worker and "bind(admin.id, marker)" in worker, "Hourly publisher must avoid reposting the same native discovery share."
           assert "VALUES (?,?,?,'public','published',1,?,?)" in worker, "Admin discovery shares must be public and published."
           backfill = Path("workers/api/sql/0040_backfill_admin_follow_existing_accounts.sql").read_text()
-          assert "FROM users AS u" in backfill and "lower(admin.username) = lower('GomoGie')" in backfill
+          assert "FROM users AS u" in backfill and "lower(admin.username) = lower('Abea_Skramz')" in backfill
           assert "ON CONFLICT(follower_id, following_id)" in backfill and "DO UPDATE SET status = 'accepted'" in backfill
           assert "u.status = 'active'" in backfill and "u.id <> admin.id" in backfill
+          rename_admin = Path("workers/api/sql/0041_rename_designated_admin_username.sql").read_text()
+          assert "SET username = 'GomoGie'" in rename_admin and "lower(username) = lower('Abea_Skramz')" in rename_admin
+          assert 'bind("GomoGie")' in worker, "Registration and publisher must target the renamed admin account."
+
           print("Validated 8 video sources, active-source refresh, per-source diagnostics and 15-minute Cron.")
           PY
 

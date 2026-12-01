@@ -423,3 +423,23 @@ test("group conversation history includes the authenticated member roster", asyn
   assert.match(frontend, /data-type=/);
   assert.match(frontend, /data-conversation-type="group"/);
 });
+
+test("Messenger frontend wires group-call invitations, peer mesh, and participant media grid", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(frontend, /id="chatGroupVoiceCall"/);
+  assert.match(frontend, /id="chatGroupVideoCall"/);
+  assert.match(frontend, /id="chatGroupCallGrid"/);
+  assert.match(frontend, /const startGroupCall=async mediaType/);
+  assert.match(frontend, /const acceptGroupCall=async/);
+  assert.match(frontend, /new RTCPeerConnection\(\{iceServers:call\.iceServers/);
+  assert.match(frontend, /group\.call\.offer/);
+  assert.match(frontend, /group\.call\.answer/);
+  assert.match(frontend, /group\.call\.ice/);
+  assert.match(frontend, /refreshGroupCallSession\(\)/);
+  assert.match(frontend, /callAccept\.onclick=\(\)=>activeGroupCall\?void acceptGroupCall\(\):void acceptVoiceCall\(\)/);
+  assert.match(worker, /type: "group\.call\.state", callId, action: "invited"/);
+  assert.match(worker, /type: "group\.call\.state", callId, action: "joined"/);
+  assert.match(worker, /type: "group\.call\.state", callId, action: "ended"/);
+});

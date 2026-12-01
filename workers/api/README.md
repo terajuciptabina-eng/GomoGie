@@ -4,40 +4,20 @@ This Worker targets the existing `gomogie-db` D1 schema. It does not create, dro
 
 ## Implemented routes
 
-- `GET /health/live` — Worker liveness.
-- `GET /health/ready` — D1 connectivity.
-- `POST /v1/auth/register` — account and profile creation; closed by default until release safeguards are approved.
-- `POST /v1/auth/login` — login by email or username.
-- `GET /v1/auth/oauth/google/start` and `/v1/auth/oauth/facebook/start` — begin provider sign-in/sign-up.
-- `GET /v1/auth/oauth/google/callback` and `/v1/auth/oauth/facebook/callback` — server-side provider callback and identity verification.
-- `POST /v1/auth/oauth/exchange` — exchange a short-lived, single-use handoff code for a GomoGie JWT.
-- `GET /v1/auth/me` — authenticated account/profile.
-- `GET /v1/feed` — published public posts.
-- `GET /v1/feed?scope=following` — authenticated feed containing the current user's posts and posts from accepted follows, with public/followers visibility rules.
-- `GET /v1/users/me/following` — authenticated list of accepted and pending follow relationships for session restoration.
-- `GET /v1/feed?scope=following` — authenticated feed containing the signed-in user's own posts plus public/follower-audience posts from accounts they follow with an accepted relationship. Pending private-account requests do not expose posts.
-- `POST /v1/posts` — create a post.
-- `POST /v1/posts/:postId/reactions` and `DELETE` — add/remove reaction.
-- `GET /v1/posts/:postId/comments` — read comments on public posts.
-- `POST /v1/posts/:postId/comments` — add a comment.
-- `GET /v1/notifications` — list the authenticated user’s notifications and unread count.
-- `GET /v1/conversations` — list the authenticated user's direct conversations and unread counts.
-- `POST /v1/conversations` — find or create a direct conversation by recipient username.
-- `GET /v1/conversations/:conversationId/messages` — read the latest messages; updates the member's `last_read_at`.
-- `POST /v1/conversations/:conversationId/messages` — send a text message.
-- `PATCH /v1/notifications/:notificationId/read` and `PATCH /v1/notifications/read-all` — mark notifications as read.
-- `POST /v1/users/:username/follow` and `DELETE` — follow/unfollow.
-- `GET /v1/users/search?q=` — authenticated member search by username or display name.
-- `GET /v1/friends` — list accepted two-way friendships.
-- `GET /v1/friend-requests` — list incoming and outgoing friend requests.
-- `POST /v1/users/:username/friend-request` — send a friend request; a reciprocal pending request is accepted.
-- `POST /v1/friend-requests/:requestId/accept` and `/decline` — accept or decline an incoming request.
-- `DELETE /v1/friends/:username` — remove an accepted friendship without changing follow relationships.
-- `GET /v1/message-requests` — list incoming and outgoing non-friend message requests.
-- `POST /v1/conversations/:conversationId/accept` and `/decline` — accept or delete a message request.
+## Group conversations and calling
 
+Messenger now has an initial group conversation and group calling implementation:
+- Create a group with 3–6 total participants; members must be accepted friends of the creator.
+- The creator can add or remove members; non-creators can leave the group.
+- Group conversations appear in the Messenger inbox and group messages notify all members.
+- `GET /v1/conversations/{id}/members` lists participants; `POST` adds members and `DELETE` removes a member or lets a member leave.
+- `POST /v1/conversations/{id}/group-call` creates a voice/video invitation session; `GET` returns the signed-in member's active/invited session; `PATCH` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
+- Group WebRTC offers, answers, ICE and lifecycle events are target-addressed to one participant in the same conversation.
+- The current media topology is peer-to-peer mesh with a six-participant ceiling, not an SFU.
 
-New reactions, comments and accepted public follows create persistent notifications for the affected user. Self-actions do not create notifications.
+The schema is in `workers/api/sql/0047_messenger_group_calls.sql` and the Worker deployment workflow applies it only outside pull-request validation.
+
+**Release gates:** group-call peers request short-lived Cloudflare TURN credentials from the authenticated `/v1/realtime/turn-credentials` endpoint and fall back to public STUN only when TURN is unavailable. Configure `REALTIME_TURN_TOKEN_ID` and `REALTIME_TURN_TOKEN_SECRET` as Worker secrets, then verify relay candidates and restrictive-NAT connectivity before production release. Real iPhone/iPad Safari and desktop testing is still required for restrictive NATs, background/foreground transitions, notification Answer/Decline actions, camera/microphone permissions, reconnect/rejoin, and sustained multi-party video. Mesh load increases with every participant, so retain the six-person cap until device testing supports a change. Group-call history rendering is not yet included.
 
 ## Schema verified from Cloudflare D1 Console screenshots
 
@@ -129,7 +109,7 @@ The current Worker source validates JWT structure and claims, checks that the ac
 - Email verification and password reset are not implemented.
 - Access JWTs currently have a 30-day expiry and are renewed through the authenticated `/v1/auth/remember` endpoint. This is not a refresh-token rotation or server-side revocable session system.
 - The public feed returns public posts. The authenticated Following feed returns the signed-in user's own posts and posts from accepted follow relationships; pending private-account requests do not expose posts. A complete privacy/visibility audit across every endpoint and surface is still required.
-- Image upload and R2 delivery are implemented in the Worker source. They require the additive D1 media migration and an existing R2 bucket bound as MEDIA_BUCKET; see the media guide. Video upload and byte-range delivery are implemented in source and require migration 0003 plus Worker deployment; video transcoding, codec inspection, thumbnail generation, moderation, resizing, EXIF stripping, quota enforcement and orphan cleanup are not implemented. Direct messaging supports text, multiple image/video/file attachments, recorded voice messages, and authenticated real-time message-created events over a per-conversation Durable Object WebSocket room. The browser obtains a single-use, 60-second ticket through the authenticated API before opening the socket; the Worker consumes the ticket and verifies conversation membership before upgrading. The room broadcasts message IDs only, and clients reload the authoritative message history through the existing authenticated endpoint. Message notifications continue through the existing in-app/Web Push pipeline. Group conversations, message editing/deletion, typing indicators, presence, and voice/video calls are not implemented yet.
+- Image upload and R2 delivery are implemented in the Worker source. They require the additive D1 media migration and an existing R2 bucket bound as MEDIA_BUCKET; see the media guide. Video upload and byte-range delivery are implemented in source and require migration 0003 plus Worker deployment; video transcoding, codec inspection, thumbnail generation, moderation, resizing, EXIF stripping, quota enforcement and orphan cleanup are not implemented. Direct messaging supports text, multiple image/video/file attachments, recorded voice messages, and authenticated real-time message-created events over a per-conversation Durable Object WebSocket room. The browser obtains a single-use, 60-second ticket through the authenticated API before opening the socket; the Worker consumes the ticket and verifies conversation membership before upgrading. The room broadcasts message IDs only, and clients reload the authoritative message history through the existing authenticated endpoint. Message notifications continue through the existing in-app/Web Push pipeline. Group conversations and peer-to-peer group voice/video calling are implemented in the current draft branch but are not deployed; group-call history, TURN relay configuration and real-device validation remain release gates. Message editing/deletion, typing indicators and full group presence are not implemented yet.
 - Configure Cloudflare rate limiting before public exposure. The current Worker code does not yet bind to a rate-limiting namespace.
 - Do not expose this API to public registration until security review, abuse controls and account recovery are complete.
 

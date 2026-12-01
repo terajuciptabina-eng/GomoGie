@@ -2,12 +2,37 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GomoGieMessageRoom } from "../src/index.js";
 
-function createRoom(socketList = []) {
+function createRoom(socketList = [], env = {}) {
   const state = {
     getWebSockets: () => socketList,
     acceptWebSocket: socket => socketList.push(socket)
   };
-  return new GomoGieMessageRoom(state, {});
+  return new GomoGieMessageRoom(state, env);
+}
+
+
+function groupCallDbMock({ callStatus = "active", initiatorId = "host-1", participants = {
+  "host-1": "joined", "member-2": "joined", "member-3": "invited"
+} } = {}) {
+  return {
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              async first() {
+                if (sql.includes("FROM gomogie_group_calls")) return { initiator_id: initiatorId, status: callStatus };
+                if (sql.includes("FROM gomogie_group_call_participants")) {
+                  return Object.prototype.hasOwnProperty.call(participants, values[1]) ? { status: participants[values[1]] } : null;
+                }
+                return null;
+              }
+            };
+          }
+        };
+      }
+    }
+  };
 }
 
 function socketMock() {
@@ -309,4 +334,180 @@ test("Stories enforce authenticated MP4/MOV media, audience checks and licensed 
   assert.match(frontend, /captureBoomerang/);
   assert.match(frontend, /new Audio\(music\.stream\)/);
   assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v\d+";$/m);
+});
+
+
+test("voice calls always render audio-only UI and never expose video preview controls", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const callButton = frontend.indexOf('id="chatVoiceCall"');
+  const videoButton = frontend.indexOf('id="chatVideoCall"');
+  const show = frontend.indexOf("const showCallPanel=");
+  const stop = frontend.indexOf("const stopVoiceCall=");
+  const handler = frontend.indexOf('callButton.onclick=()=>conversationType==="group"?startGroupCall("audio"):startVoiceCall("audio")');
+  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>conversationType==="group"?startGroupCall("video"):startVoiceCall("video")');
+  assert.ok(callButton >= 0 && videoButton > callButton);
+  assert.ok(handler >= 0 && videoHandler > handler);
+  assert.match(frontend.slice(show, stop), /callPanel\.dataset\.callMedia=video\?"video":"audio"/);
+  assert.match(frontend, /\.chat-call-media\[hidden\],\.chat-call-panel\[data-call-media="audio"\] \.chat-call-media\{display:none!important\}/);
+  assert.match(frontend.slice(show, stop), /callMute\.hidden=!connected;callCamera\.hidden=!connected\|\|!video;callSwitchCamera\.hidden=!connected\|\|!video/);
+  assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
+});
+
+
+test("group-call signaling is delivered only to the addressed participant in the same conversation", async () => {
+  const sender = socketMock(), target = socketMock(), other = socketMock(), foreign = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  target.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
+  other.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
+  foreign.serializeAttachment({ userId: "member-2", conversationId: "group-2" });
+  const room = createRoom([sender, target, other, foreign], groupCallDbMock());
+  const sdp = "v=0\\r\\no=- 1 1 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0";
+  await room.webSocketMessage(sender, JSON.stringify({ type: "group.call.offer", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp, userId: "forged" }));
+  assert.equal(sender.sent.length, 0);
+  assert.equal(target.sent.length, 1);
+  assert.equal(other.sent.length, 0);
+  assert.equal(foreign.sent.length, 0);
+  assert.deepEqual(JSON.parse(target.sent[0]), { type: "group.call.offer", conversationId: "group-1", userId: "host-1", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp });
+});
+
+test("group-call signaling rejects missing and self-directed targets", () => {
+  const sender = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  const room = createRoom([sender]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.join", callId: "group-call-12345678", peerUserId: "member-2" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+  sender.closed.length = 0;
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.leave", callId: "group-call-12345678", targetUserId: "host-1", peerUserId: "host-1" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+});
+
+test("group-call invitation signaling is addressed to the invited member", async () => {
+  const sender = socketMock(), invited = socketMock(), unrelated = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  invited.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
+  unrelated.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
+  const room = createRoom([sender, invited, unrelated], groupCallDbMock({ participants: { "host-1": "joined", "member-2": "invited", "member-3": "invited" } }));
+  await room.webSocketMessage(sender, JSON.stringify({
+    type: "group.call.invite", callId: "group-call-12345678",
+    targetUserId: "member-2", peerUserId: "member-2", mediaType: "audio"
+  }));
+  assert.equal(invited.sent.length, 1);
+  assert.equal(unrelated.sent.length, 0);
+  assert.deepEqual(JSON.parse(invited.sent[0]), {
+    type: "group.call.invite", conversationId: "group-1", userId: "host-1",
+    callId: "group-call-12345678", targetUserId: "member-2",
+    peerUserId: "member-2", mediaType: "audio"
+  });
+});
+
+
+test("group-call signaling rejects nonparticipants and non-invited targets", async () => {
+  const sender = socketMock(), target = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  target.serializeAttachment({ userId: "outsider", conversationId: "group-1" });
+  const room = createRoom([sender, target], groupCallDbMock());
+  await room.webSocketMessage(sender, JSON.stringify({
+    type: "group.call.offer", callId: "group-call-12345678",
+    targetUserId: "outsider", peerUserId: "outsider", mediaType: "audio", sdp: "v=0"
+  }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "group_call_not_authorized" });
+  assert.equal(target.sent.length, 0);
+});
+
+test("group-call session schema and authenticated membership/action routes are wired", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const inlineScripts = [...frontend.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, attrs]) => !/\btype\s*=\s*["']application\//i.test(attrs)).map(([, , source]) => source).filter(source => source.trim());
+  assert.ok(inlineScripts.length > 0, "frontend inline scripts must be present");
+  for (const source of inlineScripts) assert.doesNotThrow(() => new Function(source), "frontend inline script must parse");
+  assert.match(worker, /turn-credentials/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
+  assert.ok(frontend.includes("resumeActiveGroupCall"));
+  assert.ok(frontend.includes("Connection restored — tap Rejoin"));
+  assert.ok(frontend.includes('textContent=rejoining?"Rejoin":"Accept"'));
+  assert.ok(frontend.includes('textContent=rejoining?(host?"End call":"Leave"):"Decline"'));
+  assert.ok(frontend.includes('activeGroupCall.status="reconnecting"'));
+  assert.ok(frontend.includes("createOffer({iceRestart:true})"));
+  assert.ok(frontend.includes("peer.restartIce()"));
+  assert.ok(frontend.includes('peer.signalingState==="have-local-offer"'));
+  assert.ok(frontend.includes('mine?.status==="invited"&&!group.accepted'));
+  assert.ok(frontend.includes('groupSignal("group.call.invite",group,peerId,{mediaType:group.mediaType})'));
+  assert.ok(frontend.includes('const rejoining=group.status==="joined"'));
+  assert.ok(frontend.includes('if(!rejoining)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call"'));
+  assert.ok(frontend.includes('if(rejoining){'));
+  assert.ok(frontend.includes('if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop())'));
+  assert.ok(frontend.includes('group.pendingOffers.clear();group.pendingCandidates.clear()'));
+  assert.ok(frontend.includes('if(rejoining&&activeGroupCall===group)'));
+  assert.ok(frontend.includes('Unable to rejoin — tap Rejoin to try again'));
+  assert.match(worker, /groupCallMatch/);
+  assert.match(worker, /groupMembersMatch/);
+  assert.match(worker, /input\?\.type === "group"/);
+  assert.match(worker, /only_group_creator_can_add_members/);
+  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /receiptRecipients/);
+  assert.match(worker, /Promise\.all\(recipients\.map/);
+  assert.match(worker, /group_call_already_active/);
+  assert.match(worker, /expiredUnanswered/);
+  assert.match(worker, /NOT EXISTS \(SELECT 1 FROM gomogie_group_call_participants p WHERE p.call_id=gc.call_id AND p.user_id<>gc.initiator_id AND p.status='joined'\)/);
+  assert.match(worker, /EXISTS \(SELECT 1 FROM gomogie_group_calls WHERE call_id=\? AND status='active' AND expires_at>\?\)/);
+  assert.match(worker, /group_call_invitation_expired/);
+  assert.match(worker, /group_call_requires_three_members/);
+  assert.match(worker, /group_call_limit/);
+  assert.match(worker, /group\.call\.offer/);
+  assert.match(worker, /group\.call\.invite/);
+  assert.match(worker, /\["invited", "joined"\]\.includes\(participant\.status\)/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS idx_gomogie_group_calls_one_active/);
+});
+
+
+test("production D1 migrations and Worker deployment only run on pushes to main", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(workflow, /github\.event_name\s*!=\s*'pull_request'/);
+  assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
+  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 14);
+});
+
+
+test("group conversation membership, group audio/video mesh, TURN and reconnect are wired end-to-end", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+
+  assert.match(frontend, /callButton\.onclick=\(\)=>conversationType==="group"\?startGroupCall\("audio"\):startVoiceCall\("audio"\)/);
+  assert.match(frontend, /videoCallButton\.onclick=\(\)=>conversationType==="group"\?startGroupCall\("video"\):startVoiceCall\("video"\)/);
+  assert.match(frontend, /const startGroupCall=async\(mediaType\)=>/);
+  assert.match(frontend, /const renderGroupCallTile=\(group,userId,stream\)=>/);
+  assert.match(frontend, /const audio=document\.createElement\("audio"\)/);
+  assert.match(frontend, /const video=document\.createElement\("video"\)/);
+  assert.match(frontend, /pendingCandidates:new Map\(\)/);
+  assert.match(frontend, /const resumeActiveGroupCall=async\(\)=>/);
+  assert.match(frontend, /createOffer\(\{iceRestart:true\}\)/);
+  assert.match(frontend, /Connection restored — tap Rejoin/);
+  assert.match(frontend, /Unable to rejoin — tap Rejoin to try again/);
+
+  assert.match(worker, /if \(input\?\.type === "group"\)/);
+  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /const groupMembersMatch = path\.match/);
+  assert.match(worker, /receiptRecipients/);
+  assert.match(worker, /Promise\.all\(recipients\.map\(async recipient=>/);
+  assert.match(worker, /groupCallId: callId/);
+  assert.match(worker, /expiredUnanswered/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
+  assert.match(worker, /turn_not_configured/);
+  assert.match(worker, /path === "\/v1\/realtime\/turn-credentials" && method === "POST" && auth/);
+
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+  assert.match(migration, /idx_gomogie_group_calls_one_active/);
+  assert.match(serviceWorker, /event\.action==="decline"\|\|event\.action==="answer"/);
 });

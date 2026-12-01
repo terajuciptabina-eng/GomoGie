@@ -1906,7 +1906,7 @@ async function storyVideoObjectUrl(item){
   if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.message||payload.error||("Story video request failed ("+response.status+")."))}
   const blob=await response.blob();if(blob.type!=="video/mp4")throw new Error("Story video response is not MP4.");
   const objectUrl=URL.createObjectURL(blob);storyVideoObjectUrls.set(cacheKey,objectUrl);
-  while(storyVideoObjectUrls.size>12){const oldest=storyVideoObjectUrls.keys().next().value;URL.revokeObjectURL(storyVideoObjectUrls.get(oldest));storyVideoObjectUrls.delete(oldest)}
+  while(storyVideoObjectUrls.size>2){const oldest=storyVideoObjectUrls.keys().next().value;URL.revokeObjectURL(storyVideoObjectUrls.get(oldest));storyVideoObjectUrls.delete(oldest)}
   return objectUrl;
  })().finally(()=>storyVideoObjectLoads.delete(cacheKey));
  storyVideoObjectLoads.set(cacheKey,pending);return pending;
@@ -2026,7 +2026,7 @@ function openStoryComposer(){
   });
   root.querySelectorAll("[data-story-music-select]").forEach(button=>button.onclick=()=>{
    const t=valid[Number(button.dataset.storyMusicSelect)];if(!t)return;selectedMusic=t;stopMusicPreview();
-   q(".story-music-selected").hidden=false;q(".story-music-selected").textContent="♫ "+t.title+" — "+t.artist+" · "+t.license;
+   q(".story-music-selected").hidden=false;q(".story-music-selected").textContent="♫ "+t.title+" — "+t.artist+" · "+t.license+" · Tap to remove";q(".story-music-selected").onclick=()=>{selectedMusic=null;q(".story-music-selected").hidden=true;draw()};
    q(".story-music-status").textContent="Selected soundtrack. It will play with this Story.";draw();
   });
  };
@@ -2107,7 +2107,7 @@ function openStoryComposer(){
    for(let i=published;i<batch.length;i++){
     const entry=batch[i];let poster=entry.file,videoId=null,mediaType="image";
     if(entry.video){const video=await uploadVideo(entry.file);videoId=video.id;poster=await generateStoryVideoPoster(entry.file);mediaType="video"}
-    else if(entry.caption){const bitmap=await createImageBitmap(entry.file),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close?.();ctx.fillStyle="#0009";ctx.fillRect(0,canvas.height*.72,canvas.width,canvas.height*.28);ctx.fillStyle="#fff";ctx.font="bold "+Math.max(24,Math.round(canvas.width*.045))+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(entry.caption,canvas.width/2,canvas.height*.86,canvas.width*.88);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.88));poster=new File([blob],"gomogie-story-photo.jpg",{type:"image/jpeg"})}
+    else if(entry.caption){const photo=await prepareStoryImage(entry.file),bitmap=await createImageBitmap(photo),canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;const ctx=canvas.getContext("2d");ctx.drawImage(bitmap,0,0);bitmap.close?.();ctx.fillStyle="#0009";ctx.fillRect(0,canvas.height*.72,canvas.width,canvas.height*.28);ctx.fillStyle="#fff";ctx.font="bold "+Math.max(24,Math.round(canvas.width*.045))+"px Arial";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(entry.caption,canvas.width/2,canvas.height*.86,canvas.width*.88);const blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",.88));poster=new File([blob],"gomogie-story-photo.jpg",{type:"image/jpeg"})}
     poster=await prepareStoryImage(poster);
     const media=await uploadImage(poster,"post");
     const response=await apiRequest("/v1/stories",{method:"POST",body:JSON.stringify({mediaId:media.id,videoId,mediaType,caption:"",music:selectedMusic?{id:selectedMusic.id,title:selectedMusic.title,artist:selectedMusic.artist,stream:selectedMusic.stream,art:selectedMusic.art||"",license:selectedMusic.license,source:selectedMusic.source||"",sourceUrl:selectedMusic.sourceUrl}:null,visibility:q(".story-audience-select").value})});
@@ -2156,8 +2156,8 @@ function openStoryViewer(userId){
   if(item.mediaType==="video"){
    storyVideoObjectUrl(item).then(src=>{
     if(items[index]?.id!==requestedStoryId)return;
-    video.src=src;video.loop=true;video.load();video.play().catch(()=>{musicButton.textContent=music?"♫ Tap to play music":"Tap to play video";});
-    video.onended=()=>advance(1);schedule();
+    video.src=src;video.loop=false;video.load();video.onloadedmetadata=()=>{remaining=Math.min(15000,Math.max(4000,Number(video.duration||15)*1000));setProgress();schedule()};video.play().catch(()=>{musicButton.textContent=music?"♫ Tap to play music":"Tap to play video";});
+    video.onended=()=>advance(1);if(video.readyState>=1){remaining=Math.min(15000,Math.max(4000,Number(video.duration||15)*1000));setProgress();schedule()}
    }).catch(error=>{if(items[index]?.id===requestedStoryId){panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this video Story.";console.warn("Story video could not load:",error);schedule()}});
   }else{
    storyMediaObjectUrl(item).then(src=>{if(items[index]?.id===requestedStoryId){image.src=src;image.alt="Story";schedule()}}).catch(error=>{if(items[index]?.id===requestedStoryId){image.alt="Story unavailable";panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this Story. Please try again.";console.warn("Story viewer media could not load:",error);schedule()}});

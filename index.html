@@ -2895,6 +2895,7 @@ async function openConversation(id,title,conversationType="direct"){
  try{
   const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
   if(threadRequestId!==window.gomogieMessageThreadRequestId)return;
+  conversationType=data.conversation?.type||conversationType;panel.dataset.conversationType=conversationType;
   const items=data.items||[],callEvents=data.callEvents||[];
   let threadDisposed=false;
   const chatAudioObjectUrls=new Set();

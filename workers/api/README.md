@@ -17,7 +17,7 @@ Messenger now has an initial group conversation and group calling implementation
 
 The schema is in `workers/api/sql/0047_messenger_group_calls.sql` and the Worker deployment workflow applies it only outside pull-request validation.
 
-**Release gates:** the current peer configuration uses public STUN only. Configure and test TURN relays before production release. Real iPhone/iPad Safari and desktop testing is still required for restrictive NATs, background/foreground transitions, notification Answer/Decline actions, camera/microphone permissions, reconnect/rejoin, and sustained multi-party video. Mesh load increases with every participant, so retain the six-person cap until device testing supports a change. Group-call history rendering is not yet included.
+**Release gates:** group-call peers request short-lived Cloudflare TURN credentials from the authenticated `/v1/realtime/turn-credentials` endpoint and fall back to public STUN only when TURN is unavailable. Configure `REALTIME_TURN_TOKEN_ID` and `REALTIME_TURN_TOKEN_SECRET` as Worker secrets, then verify relay candidates and restrictive-NAT connectivity before production release. Real iPhone/iPad Safari and desktop testing is still required for restrictive NATs, background/foreground transitions, notification Answer/Decline actions, camera/microphone permissions, reconnect/rejoin, and sustained multi-party video. Mesh load increases with every participant, so retain the six-person cap until device testing supports a change. Group-call history rendering is not yet included.
 
 ## Schema verified from Cloudflare D1 Console screenshots
 

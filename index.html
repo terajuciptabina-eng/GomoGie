@@ -3613,7 +3613,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
     showGroupCallPanel("Group call reconnected",true,false);
     for(const member of group.participants){
      const peerId=member.userId||member.id;
-     if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",group,peerId);
+     if(!peerId||peerId===currentUser.id)continue;
+     if(group.role==="host"&&member.status==="invited")groupSignal("group.call.invite",group,peerId,{mediaType:group.mediaType});
+     else if(member.status==="joined")groupSignal("group.call.join",group,peerId);
     }
    }catch(error){
     console.warn("Active group call recovery failed",error);

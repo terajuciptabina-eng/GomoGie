@@ -519,3 +519,12 @@ test("Connect reopens group conversations with their original conversation type"
   assert.match(frontend, /data-conversation-type="'\+esc\(x\.type\|\|"direct"\)\+'">Open/);
   assert.match(frontend, /openConversation\(b\.dataset\.openChat,b\.dataset\.title\|\|"Conversation",b\.dataset\.conversationType\|\|"direct",\[\]\)/);
 });
+
+
+test("notification deep links resolve and preserve the target conversation type", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /showTab\(initialTab\)\.then\(async\(\)=>\{/);
+  assert.match(frontend, /apiRequest\("\/v1\/conversations"\);const conversation=\(data\.items\|\|\[\]\)\.find\(item=>item\.id===initialConversationId\)/);
+  assert.match(frontend, /openConversation\(conversation\.id,title,conversation\.type\|\|"direct",conversation\.participants\|\|\[\]\)/);
+});

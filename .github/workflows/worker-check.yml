@@ -140,5 +140,10 @@ jobs:
           )
           assert 'ALLOW_REGISTRATION = "true"' in config, 'Public registration must be enabled'
           assert 'if (path === "/v1/health" && method === "GET")' in worker, 'Production health endpoint missing'
-          print('Verified frontend and media Worker origins match.')
+          assert 'discoverPulseFeedAlternativeAutomatically' in worker, 'Automatic Pulse feed recovery missing'
+          assert 'status:"auto_replaced"' in worker, 'Automatic Pulse replacement status missing'
+          assert 'status:"backoff"' in worker, 'Pulse retry backoff missing'
+          assert 'sourceRow.feed_url||feed.url' in worker, 'Pulse ingestion must use the persisted feed URL'
+          assert '// Keep archived Pulse articles' in worker, 'Pulse archive preservation guard missing'
+          print('Verified frontend/media origins and automated Pulse source recovery.')
           PY

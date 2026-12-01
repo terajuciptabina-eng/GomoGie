@@ -2886,7 +2886,7 @@ async function uploadMessageFile(file){
  const payload=await response.json().catch(()=>({}));if(!response.ok||!payload.file)throw new Error(payload.message||payload.error||"Fail gagal dimuat naik.");
  return payload.file;
 }
-async function openConversation(id,title){
+async function openConversation(id,title,conversationType="direct"){
  const threadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadRequestId=threadRequestId;
  window.gomogieMessageThreadCleanup?.();
  window.gomogieMessageRealtimeClose?.();
@@ -3464,7 +3464,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
     content.innerHTML=section("Friend requests",incomingF,"friend")+section("Sent friend requests",outgoingF,"sent")+section("Message requests",incomingM,"message")+section("Sent message requests",outgoingM,"sent")||'<div class="connect-empty"><strong>No requests</strong><span>Friend and message requests will appear here.</span></div>';
    }else{
     const data=await apiRequest("/v1/conversations"),items=data.items||[];
-    content.innerHTML='<div class="connect-group-create"><button type="button" class="primary" data-create-group>+ New group chat</button></div>'+(items.length?items.map(x=>personRow(x.participant,'<button type="button" class="connect-action" data-open-chat="'+esc(x.id)+'" data-title="'+esc(x.title||x.participant.displayName||x.participant.username)+'">Open</button>')+'<div class="connect-last-message">'+(x.type==="group"?"Group · "+Number(x.memberCount||0)+" members · ":"")+esc(x.lastMessage||"No messages yet")+' <time>'+esc(x.lastMessageAt?new Date(x.lastMessageAt).toLocaleString():"")+'</time>'+(x.unreadCount?'<b>'+Number(x.unreadCount)+'</b>':"")+'</div>').join(""):'<div class="connect-empty"><strong>No conversations yet</strong><span>Start a conversation with a friend, or create a group chat.</span></div>');
+    content.innerHTML='<div class="connect-group-create"><button type="button" class="primary" data-create-group>+ New group chat</button></div>'+(items.length?items.map(x=>personRow(x.participant,'<button type="button" class="connect-action" data-open-chat="'+esc(x.id)+'" data-type="'+esc(x.type||"direct")+'" data-title="'+esc(x.title||x.participant.displayName||x.participant.username)+'">Open</button>')+'<div class="connect-last-message">'+(x.type==="group"?"Group · "+Number(x.memberCount||0)+" members · ":"")+esc(x.lastMessage||"No messages yet")+' <time>'+esc(x.lastMessageAt?new Date(x.lastMessageAt).toLocaleString():"")+'</time>'+(x.unreadCount?'<b>'+Number(x.unreadCount)+'</b>':"")+'</div>').join(""):'<div class="connect-empty"><strong>No conversations yet</strong><span>Start a conversation with a friend, or create a group chat.</span></div>');
    }
   }catch(error){content.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
   await updateRequestCount();
@@ -3486,7 +3486,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
    else if(b.dataset.declineMessage)await apiRequest("/v1/conversations/"+b.dataset.declineMessage+"/decline",{method:"POST"});
    else if(b.dataset.unfriend){if(!confirm("Remove "+b.dataset.unfriend+" from your friends?"))return;await apiRequest("/v1/friends/"+encodeURIComponent(b.dataset.unfriend),{method:"DELETE"})}
    else if(b.dataset.message){const r=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({username:b.dataset.message})});await showTab("messages");await openConversation(r.conversation.id,b.dataset.message);return}
-   else if(b.dataset.openChat){await openConversation(b.dataset.openChat,b.dataset.title||"Conversation");return}
+   else if(b.dataset.openChat){await openConversation(b.dataset.openChat,b.dataset.title||"Conversation",b.dataset.type||"direct");return}
    await showTab(activeTab);
   }catch(error){alert(error.message)}finally{b.disabled=false}
  };

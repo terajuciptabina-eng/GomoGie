@@ -3268,7 +3268,10 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if("serviceWorker"in navigator)void navigator.serviceWorker.getRegistration().then(registration=>registration?.getNotifications?.({tag:"call-"+callId})).then(notifications=>(notifications||[]).forEach(notification=>notification.close())).catch(()=>{});
   };
   const showCallPanel=(message,{incoming=false,connected=false}={})=>{
-   document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
+   document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;
+   callAccept.querySelector(".call-action-label").textContent="Accept";callAccept.setAttribute("aria-label","Accept call");
+   callReject.querySelector(".call-action-label").textContent="Decline";callReject.setAttribute("aria-label","Decline call");
+   callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
    const video=activeCall?.mediaType==="video";callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!video||!activeCall?.localStream;
    callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;
   };
@@ -3462,6 +3465,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
   };
   const showGroupCallPanel=(message,connected=false,incoming=false)=>{
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;
+   const rejoining=!!activeGroupCall&&activeGroupCall.status==="joined"&&!activeGroupCall.accepted;
+   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin group call":"Accept call");
+   callReject.querySelector(".call-action-label").textContent=rejoining?"Leave":"Decline";callReject.setAttribute("aria-label",rejoining?"Leave group call":"Decline call");
    callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!activeGroupCall?.accepted;
    callPanel.dataset.callMedia=activeGroupCall?.mediaType||"audio";
    callMedia.hidden=activeGroupCall?.mediaType!=="video";
@@ -3603,7 +3609,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
       (group.mediaType!=="video"||tracks.some(track=>track.kind==="video"&&track.readyState==="live"));
     if(!mediaReady){
      group.accepted=false;
-     group.status="reconnecting";
+     group.status="joined";
      showGroupCallPanel("Connection restored — tap Rejoin",false,true);
      callState.textContent="Connection restored — tap Rejoin";
      return;

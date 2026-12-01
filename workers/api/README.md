@@ -4,51 +4,20 @@ This Worker targets the existing `gomogie-db` D1 schema. It does not create, dro
 
 ## Implemented routes
 
-## Group calling foundation (backend phase)
+## Group conversations and calling
 
-The Messenger API includes an authenticated group-call session foundation for group conversations:
-- `POST /v1/conversations/{id}/group-call` creates a voice/video invitation session for 3–6 active members.
-- `GET /v1/conversations/{id}/group-call` returns the signed-in member's pending or active session and participant states.
-- `PATCH /v1/conversations/{id}/group-call` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
-- Group WebRTC signaling messages are addressed to one participant and delivered only to that user's sockets in the same conversation.
+Messenger now has an initial group conversation and group calling implementation:
+- Create a group with 3–6 total participants; members must be accepted friends of the creator.
+- The creator can add or remove members; non-creators can leave the group.
+- Group conversations appear in the Messenger inbox and group messages notify all members.
+- `GET /v1/conversations/{id}/members` lists participants; `POST` adds members and `DELETE` removes a member or lets a member leave.
+- `POST /v1/conversations/{id}/group-call` creates a voice/video invitation session; `GET` returns the signed-in member's active/invited session; `PATCH` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
+- Group WebRTC offers, answers, ICE and lifecycle events are target-addressed to one participant in the same conversation.
+- The current media topology is peer-to-peer mesh with a six-participant ceiling, not an SFU.
 
-This is backend groundwork only. The current conversation-list route still filters to direct conversations, and the current thread UI has no group participant/member management. Group conversation creation/listing, participant media grid, per-participant peer connections, incoming group-call accept flow, reconnect handling, and device testing must be completed before group calling is enabled or deployed. Current supported group-call ceiling is six participants; a production SFU architecture should be evaluated before increasing that limit.
+The schema is in `workers/api/sql/0047_messenger_group_calls.sql` and the Worker deployment workflow applies it only outside pull-request validation.
 
-
-- `GET /health/live` — Worker liveness.
-- `GET /health/ready` — D1 connectivity.
-- `POST /v1/auth/register` — account and profile creation; closed by default until release safeguards are approved.
-- `POST /v1/auth/login` — login by email or username.
-- `GET /v1/auth/oauth/google/start` and `/v1/auth/oauth/facebook/start` — begin provider sign-in/sign-up.
-- `GET /v1/auth/oauth/google/callback` and `/v1/auth/oauth/facebook/callback` — server-side provider callback and identity verification.
-- `POST /v1/auth/oauth/exchange` — exchange a short-lived, single-use handoff code for a GomoGie JWT.
-- `GET /v1/auth/me` — authenticated account/profile.
-- `GET /v1/feed` — published public posts.
-- `GET /v1/feed?scope=following` — authenticated feed containing the current user's posts and posts from accepted follows, with public/followers visibility rules.
-- `GET /v1/users/me/following` — authenticated list of accepted and pending follow relationships for session restoration.
-- `GET /v1/feed?scope=following` — authenticated feed containing the signed-in user's own posts plus public/follower-audience posts from accounts they follow with an accepted relationship. Pending private-account requests do not expose posts.
-- `POST /v1/posts` — create a post.
-- `POST /v1/posts/:postId/reactions` and `DELETE` — add/remove reaction.
-- `GET /v1/posts/:postId/comments` — read comments on public posts.
-- `POST /v1/posts/:postId/comments` — add a comment.
-- `GET /v1/notifications` — list the authenticated user’s notifications and unread count.
-- `GET /v1/conversations` — list the authenticated user's direct conversations and unread counts.
-- `POST /v1/conversations` — find or create a direct conversation by recipient username.
-- `GET /v1/conversations/:conversationId/messages` — read the latest messages; updates the member's `last_read_at`.
-- `POST /v1/conversations/:conversationId/messages` — send a text message.
-- `PATCH /v1/notifications/:notificationId/read` and `PATCH /v1/notifications/read-all` — mark notifications as read.
-- `POST /v1/users/:username/follow` and `DELETE` — follow/unfollow.
-- `GET /v1/users/search?q=` — authenticated member search by username or display name.
-- `GET /v1/friends` — list accepted two-way friendships.
-- `GET /v1/friend-requests` — list incoming and outgoing friend requests.
-- `POST /v1/users/:username/friend-request` — send a friend request; a reciprocal pending request is accepted.
-- `POST /v1/friend-requests/:requestId/accept` and `/decline` — accept or decline an incoming request.
-- `DELETE /v1/friends/:username` — remove an accepted friendship without changing follow relationships.
-- `GET /v1/message-requests` — list incoming and outgoing non-friend message requests.
-- `POST /v1/conversations/:conversationId/accept` and `/decline` — accept or delete a message request.
-
-
-New reactions, comments and accepted public follows create persistent notifications for the affected user. Self-actions do not create notifications.
+**Release gates:** the current peer configuration uses public STUN only. Configure and test TURN relays before production release. Real iPhone/iPad Safari and desktop testing is still required for restrictive NATs, background/foreground transitions, notification Answer/Decline actions, camera/microphone permissions, reconnect/rejoin, and sustained multi-party video. Mesh load increases with every participant, so retain the six-person cap until device testing supports a change. Group-call history rendering is not yet included.
 
 ## Schema verified from Cloudflare D1 Console screenshots
 

@@ -1876,8 +1876,9 @@ function stories(){
 async function storyMediaObjectUrl(item){
  const mediaId=item?.mediaId||"";
  if(!mediaId)throw new Error("Story media ID is missing.");
- if(storyMediaObjectUrls.has(mediaId))return storyMediaObjectUrls.get(mediaId);
- if(storyMediaObjectLoads.has(mediaId))return storyMediaObjectLoads.get(mediaId);
+ const cacheKey=String(currentUser?.id||"guest")+":"+mediaId;
+ if(storyMediaObjectUrls.has(cacheKey))return storyMediaObjectUrls.get(cacheKey);
+ if(storyMediaObjectLoads.has(cacheKey))return storyMediaObjectLoads.get(cacheKey);
  const pending=(async()=>{
   const token=await getToken();
   if(!token)throw new Error("Log masuk semula untuk melihat Story.");
@@ -1886,11 +1887,11 @@ async function storyMediaObjectUrl(item){
   const blob=await response.blob();
   if(!blob.type.startsWith("image/"))throw new Error("Story media response is not an image.");
   const objectUrl=URL.createObjectURL(blob);
-  storyMediaObjectUrls.set(mediaId,objectUrl);
+  storyMediaObjectUrls.set(cacheKey,objectUrl);
   while(storyMediaObjectUrls.size>120){const oldest=storyMediaObjectUrls.keys().next().value;URL.revokeObjectURL(storyMediaObjectUrls.get(oldest));storyMediaObjectUrls.delete(oldest)}
   return objectUrl;
- })().finally(()=>storyMediaObjectLoads.delete(mediaId));
- storyMediaObjectLoads.set(mediaId,pending);
+ })().finally(()=>storyMediaObjectLoads.delete(cacheKey));
+ storyMediaObjectLoads.set(cacheKey,pending);
  return pending;
 }
 async function hydrateStoryMedia(root=document){

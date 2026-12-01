@@ -264,7 +264,7 @@ async function syncNewsFeeds(env){
   const sourceRow=activeSourceRows.get(feed.id);if(!sourceRow)continue;
   const effectiveFeed={...feed,url:sourceRow.feed_url||feed.url};
   const lifecycleBefore=await env.DB.prepare("SELECT consecutive_failures,last_failure_at,last_failure_code,retired_at FROM gomogie_news_source_lifecycle WHERE source_id=?").bind(feed.id).first().catch(()=>null);
-  const isInactiveRecovery=!Number(sourceRow.active)&&!!lifecycleBefore?.last_failure_at&&!lifecycleBefore?.retired_at;
+  const isInactiveRecovery=!Number(sourceRow.active)&&!!lifecycleBefore?.last_failure_at&&!lifecycleBefore?.retired_at&&["429","503","TIMEOUT","FETCH_ERROR"].includes(String(lifecycleBefore?.last_failure_code||""));
   if(!Number(sourceRow.active)&&!isInactiveRecovery)continue;
   const failuresBefore=Number(lifecycleBefore?.consecutive_failures||0),lastFailureAt=Date.parse(lifecycleBefore?.last_failure_at||"");
   const backoffMs=Math.min(4*60*60*1000,15*60*1000*Math.pow(2,Math.max(0,Math.min(4,failuresBefore-1))));

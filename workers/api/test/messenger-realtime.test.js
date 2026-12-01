@@ -319,8 +319,8 @@ test("voice calls always render audio-only UI and never expose video preview con
   const videoButton = frontend.indexOf('id="chatVideoCall"');
   const show = frontend.indexOf("const showCallPanel=");
   const stop = frontend.indexOf("const stopVoiceCall=");
-  const handler = frontend.indexOf('callButton.onclick=()=>startVoiceCall("audio")');
-  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>startVoiceCall("video")');
+  const handler = frontend.indexOf('callButton.onclick=()=>conversationType==="group"?startGroupCall("audio"):startVoiceCall("audio")');
+  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>conversationType==="group"?startGroupCall("video"):startVoiceCall("video")');
   assert.ok(callButton >= 0 && videoButton > callButton);
   assert.ok(handler >= 0 && videoHandler > handler);
   assert.match(frontend.slice(show, stop), /callPanel\.dataset\.callMedia=video\?"video":"audio"/);
@@ -357,14 +357,43 @@ test("group-call signaling rejects missing and self-directed targets", () => {
   assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
 });
 
+test("group-call invitation signaling is addressed to the invited member", () => {
+  const sender = socketMock(), invited = socketMock(), unrelated = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  invited.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
+  unrelated.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
+  const room = createRoom([sender, invited, unrelated]);
+  room.webSocketMessage(sender, JSON.stringify({
+    type: "group.call.invite", callId: "group-call-12345678",
+    targetUserId: "member-2", peerUserId: "member-2", mediaType: "audio"
+  }));
+  assert.equal(invited.sent.length, 1);
+  assert.equal(unrelated.sent.length, 0);
+  assert.deepEqual(JSON.parse(invited.sent[0]), {
+    type: "group.call.invite", conversationId: "group-1", userId: "host-1",
+    callId: "group-call-12345678", targetUserId: "member-2",
+    peerUserId: "member-2", mediaType: "audio"
+  });
+});
+
 test("group-call session schema and authenticated membership/action routes are wired", async () => {
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
   assert.match(worker, /groupCallMatch/);
+  assert.match(worker, /groupMembersMatch/);
+  assert.match(worker, /input\?\.type === "group"/);
+  assert.match(worker, /only_group_creator_can_add_members/);
+  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /receiptRecipients/);
+  assert.match(worker, /Promise\.all\(recipients\.map/);
+  assert.match(worker, /group_call_already_active/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);
   assert.match(worker, /group\.call\.offer/);
+  assert.match(worker, /group\.call\.invite/);
+  assert.match(worker, /\["invited", "joined"\]\.includes\(participant\.status\)/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS idx_gomogie_group_calls_one_active/);
 });

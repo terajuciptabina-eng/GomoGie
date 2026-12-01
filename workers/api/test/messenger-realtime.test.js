@@ -2,12 +2,37 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { GomoGieMessageRoom } from "../src/index.js";
 
-function createRoom(socketList = []) {
+function createRoom(socketList = [], env = {}) {
   const state = {
     getWebSockets: () => socketList,
     acceptWebSocket: socket => socketList.push(socket)
   };
-  return new GomoGieMessageRoom(state, {});
+  return new GomoGieMessageRoom(state, env);
+}
+
+
+function groupCallDbMock({ callStatus = "active", initiatorId = "host-1", participants = {
+  "host-1": "joined", "member-2": "joined", "member-3": "invited"
+} } = {}) {
+  return {
+    DB: {
+      prepare(sql) {
+        return {
+          bind(...values) {
+            return {
+              async first() {
+                if (sql.includes("FROM gomogie_group_calls")) return { initiator_id: initiatorId, status: callStatus };
+                if (sql.includes("FROM gomogie_group_call_participants")) {
+                  return Object.prototype.hasOwnProperty.call(participants, values[1]) ? { status: participants[values[1]] } : null;
+                }
+                return null;
+              }
+            };
+          }
+        };
+      }
+    }
+  };
 }
 
 function socketMock() {
@@ -330,15 +355,15 @@ test("voice calls always render audio-only UI and never expose video preview con
 });
 
 
-test("group-call signaling is delivered only to the addressed participant in the same conversation", () => {
+test("group-call signaling is delivered only to the addressed participant in the same conversation", async () => {
   const sender = socketMock(), target = socketMock(), other = socketMock(), foreign = socketMock();
   sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
   target.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
   other.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
   foreign.serializeAttachment({ userId: "member-2", conversationId: "group-2" });
-  const room = createRoom([sender, target, other, foreign]);
+  const room = createRoom([sender, target, other, foreign], groupCallDbMock());
   const sdp = "v=0\\r\\no=- 1 1 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0";
-  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.offer", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp, userId: "forged" }));
+  await room.webSocketMessage(sender, JSON.stringify({ type: "group.call.offer", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp, userId: "forged" }));
   assert.equal(sender.sent.length, 0);
   assert.equal(target.sent.length, 1);
   assert.equal(other.sent.length, 0);
@@ -357,13 +382,13 @@ test("group-call signaling rejects missing and self-directed targets", () => {
   assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
 });
 
-test("group-call invitation signaling is addressed to the invited member", () => {
+test("group-call invitation signaling is addressed to the invited member", async () => {
   const sender = socketMock(), invited = socketMock(), unrelated = socketMock();
   sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
   invited.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
   unrelated.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
-  const room = createRoom([sender, invited, unrelated]);
-  room.webSocketMessage(sender, JSON.stringify({
+  const room = createRoom([sender, invited, unrelated], groupCallDbMock({ participants: { "host-1": "joined", "member-2": "invited", "member-3": "invited" } }));
+  await room.webSocketMessage(sender, JSON.stringify({
     type: "group.call.invite", callId: "group-call-12345678",
     targetUserId: "member-2", peerUserId: "member-2", mediaType: "audio"
   }));
@@ -374,6 +399,20 @@ test("group-call invitation signaling is addressed to the invited member", () =>
     callId: "group-call-12345678", targetUserId: "member-2",
     peerUserId: "member-2", mediaType: "audio"
   });
+});
+
+
+test("group-call signaling rejects nonparticipants and non-invited targets", async () => {
+  const sender = socketMock(), target = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  target.serializeAttachment({ userId: "outsider", conversationId: "group-1" });
+  const room = createRoom([sender, target], groupCallDbMock());
+  await room.webSocketMessage(sender, JSON.stringify({
+    type: "group.call.offer", callId: "group-call-12345678",
+    targetUserId: "outsider", peerUserId: "outsider", mediaType: "audio", sdp: "v=0"
+  }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "group_call_not_authorized" });
+  assert.equal(target.sent.length, 0);
 });
 
 test("group-call session schema and authenticated membership/action routes are wired", async () => {

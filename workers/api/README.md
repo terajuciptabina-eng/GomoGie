@@ -212,3 +212,14 @@ The provider app must be configured for the appropriate web OAuth product and pr
 `OAUTH_FRONTEND_URL` is a non-secret Worker variable set in `wrangler.toml`. Keep it pointed at the canonical GitHub Pages app URL. New OAuth-created accounts obey `ALLOW_REGISTRATION`; existing linked identities can still sign in when registration is closed. A verified Google email may be linked to an existing account. Facebook identities are not auto-linked to an existing email; the user must use the original sign-in method until a separate authenticated account-link flow is implemented.
 
 Do not deploy the Worker with OAuth enabled until migration 0028 is applied and all four provider secrets are configured. Missing credentials return a safe configuration error; they do not affect password login.
+
+## Group conversation phase
+
+- Authenticated group creation accepts a title and 2–5 additional usernames (3–6 people total).
+- Group members must already be accepted friends of the creator.
+- Group conversations are included in the signed-in member's Messenger list with unread count and member count.
+- Group history returns the participant roster for the thread header.
+- Group messages now fan out in-app and push notifications to every other group member, not just the first matching member.
+- The existing direct one-to-one call controls are hidden in group threads until the separate multi-peer group-call UI and signaling flow are implemented. This avoids accidentally starting a one-to-one call from a group conversation.
+
+Known limitation: per-member delivery/read indicators and member administration (add/remove/leave) still need dedicated group-aware handling. Group-call media mesh and end-to-end device tests remain outstanding.

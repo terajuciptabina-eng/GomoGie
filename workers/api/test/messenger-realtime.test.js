@@ -381,3 +381,10 @@ test("TURN credentials use server-side Cloudflare secrets and Messenger ICE fall
   assert.match(frontend, /iceServers:call\.iceServers/);
   assert.match(frontend, /TURN relay unavailable; using STUN fallback/);
 });
+
+test("TURN response filters browser-incompatible port 53 relay URLs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /!\/:53\(\?:\\\\\?\|\$\)\//);
+  assert.match(worker, /generate-ice-servers/);
+});

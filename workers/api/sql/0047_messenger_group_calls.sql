@@ -21,3 +21,6 @@ CREATE TABLE IF NOT EXISTS gomogie_group_call_participants (
 );
 CREATE INDEX IF NOT EXISTS idx_gomogie_group_call_participants_user_status
   ON gomogie_group_call_participants (user_id, status, invited_at DESC);
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_gomogie_group_calls_one_active
+  ON gomogie_group_calls (conversation_id) WHERE status='active';

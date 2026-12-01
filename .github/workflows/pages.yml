@@ -95,6 +95,8 @@ jobs:
           assert 'async function storyVideoObjectUrl(item)' in html, 'Story viewer must load video through authenticated media fetch'
           assert 'data-story-boomerang' in html and 'captureBoomerang' in html and 'video/mp4' in html, 'Story composer must include MP4 Boomerang capture'
           assert 'story-viewer-music' in html and 'new Audio(music.stream)' in html, 'Story viewer must play attached soundtrack'
+          assert 'story-viewer-play' in html and 'playButton.onclick' in html, 'Story video must offer a manual playback fallback'
+          assert 'story-viewer-music-credit' in html and 'musicCredit.textContent' in html, 'Story soundtrack must display licence attribution'
           assert 'storyVideoObjectUrls.size>2' in html, 'Story video object URL cache must remain memory bounded'
           story_media_schema = Path('workers/api/sql/0045_story_video_music.sql').read_text()
           assert 'ADD COLUMN media_type' in story_media_schema and 'ADD COLUMN music_json' in story_media_schema, 'Story video/music schema missing'

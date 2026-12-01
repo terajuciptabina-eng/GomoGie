@@ -3095,7 +3095,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     socket.onopen=()=>{
      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
-     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();
+     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();void restorePendingGroupCall();
      if(realtimePing)clearInterval(realtimePing);
      realtimePing=setInterval(()=>{
       if(socket.readyState!==WebSocket.OPEN)return;
@@ -3108,6 +3108,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
       const message=JSON.parse(event.data);
       if(message.type==="pong"){lastRealtimePong=Date.now();return}
       if(message.type==="call.history"){void refreshThreadHistory();return}
+      if(message.type?.startsWith("group.call.")){void handleGroupCallSignal(message);return}
       if(message.type?.startsWith("call.")){void handleVoiceCallSignal(message);return}
       if(message.conversationId===id&&message.userId!==currentUser.id){
        if(message.type==="presence.online"){peerOnline=true;peerTyping=false;renderPresence()}
@@ -3124,7 +3125,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
-     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);peerOnline=false;peerTyping=false;renderPresence();
+     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall)void stopGroupCall({notify:false});peerOnline=false;peerTyping=false;renderPresence();
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;
@@ -3358,16 +3359,16 @@ async function openConversation(id,title,conversationType="direct",conversationP
     call.cameraSwitching=false;callSwitchCamera.disabled=false;
    }
   };
-  callButton.onclick=()=>startVoiceCall("audio");
-  videoCallButton.onclick=()=>startVoiceCall("video");
-  callAccept.onclick=acceptVoiceCall;
-  callReject.onclick=()=>{if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
-  callEnd.onclick=()=>stopVoiceCall(true);
+  callButton.onclick=()=>conversationType==="group"?startGroupCall("audio"):startVoiceCall("audio");
+  videoCallButton.onclick=()=>conversationType==="group"?startGroupCall("video"):startVoiceCall("video");
+  callAccept.onclick=()=>activeGroupCall?acceptGroupCall():acceptVoiceCall();
+  callReject.onclick=()=>{if(activeGroupCall){void stopGroupCall({decline:true});return}if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
+  callEnd.onclick=()=>activeGroupCall?void stopGroupCall({notify:true}):stopVoiceCall(true);
   callMute.onclick=()=>{
-   const track=activeCall?.localStream?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
+   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
   };
   callCamera.onclick=()=>{
-   const track=activeCall?.localStream?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
+   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
   };
   callSwitchCamera.onclick=()=>void switchCallCamera();
   const groupSignal=(type,group,targetUserId,details={})=>sendRealtimeEvent(type,{callId:group.callId,targetUserId,peerUserId:targetUserId,...details});
@@ -3378,9 +3379,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!tile){tile=document.createElement("div");tile.dataset.groupPeer=userId;tile.style.cssText="position:relative;min-height:120px;background:#151922;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white";groupCallGrid.appendChild(tile)}
    tile.replaceChildren();
    if(group.mediaType==="video"){
-    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.srcObject=stream;video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
+    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=userId===currentUser.id;video.srcObject=stream;video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
    }else{
-    const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;tile.appendChild(audio);audio.play().catch(()=>{});
+    if(userId!==currentUser.id){const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;tile.appendChild(audio);audio.play().catch(()=>{});}
     const avatar=document.createElement("div");avatar.textContent=groupMemberName(userId);avatar.style.cssText="padding:24px;text-align:center;font-weight:700";tile.appendChild(avatar);
    }
    const label=document.createElement("span");label.textContent=groupMemberName(userId);label.style.cssText="position:absolute;left:8px;bottom:8px;padding:4px 8px;border-radius:8px;background:#0009;color:white;font-size:12px";tile.appendChild(label);

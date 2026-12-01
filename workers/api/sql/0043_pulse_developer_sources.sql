@@ -2,7 +2,7 @@
 -- The existing per-source diagnostics table records status and last successful fetch.
 INSERT OR IGNORE INTO gomogie_news_sources (id,name,feed_url,language,active,created_at) VALUES
 ('cloudflare-developers','Cloudflare Developers','https://blog.cloudflare.com/rss/','en',1,CURRENT_TIMESTAMP),
-('cloudflare-changelog','Cloudflare Changelog','https://developers.cloudflare.com/changelog/rss/','en',1,CURRENT_TIMESTAMP),
+('cloudflare-changelog','Cloudflare Changelog','https://developers.cloudflare.com/changelog/rss/developer-platform.xml','en',1,CURRENT_TIMESTAMP),
 ('github-blog','GitHub Blog','https://github.blog/feed/','en',1,CURRENT_TIMESTAMP),
 ('github-changelog','GitHub Changelog','https://github.blog/changelog/feed/','en',1,CURRENT_TIMESTAMP),
 ('google-developers','Google Developers','https://developers.googleblog.com/feeds/posts/default/','en',1,CURRENT_TIMESTAMP),

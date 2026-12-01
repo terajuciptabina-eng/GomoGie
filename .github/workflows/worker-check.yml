@@ -204,7 +204,7 @@ jobs:
           assert "ESCAPE '!'" in worker, 'Global search SQL ESCAPE must use a single-character escape'
           assert "One bounded retry for transient rate limiting or upstream service outages" in worker, "RSS transient retry policy missing"
           assert "if([429,503].includes(res.status))" in worker and "Math.min(3000,requestedDelay)" in worker, "RSS retry must be limited to 429/503 with bounded delay"
-          assert "res=await fetch(feed.url,feedHeaders)" in worker, "RSS transient retry request missing"
+          assert "res=await fetch(feed.url,{...feedHeaders,signal:AbortSignal.timeout(12000)})" in worker, "RSS transient retry request must use a fresh bounded timeout"
           assert 'data-pulse-source-action="discover"' in frontend and 'data-pulse-source-action="replace"' in frontend, 'Pulse alternative discovery and explicit replacement controls missing'
           assert 'Existing articles and Archive records will be preserved.' in frontend, 'Source retirement must disclose historical content preservation'
           assert 'if (!["super_admin","admin","moderator"].includes(admin.role))' in worker, 'Pulse source diagnostics must be restricted to content-capable developer roles'

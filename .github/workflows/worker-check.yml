@@ -88,6 +88,9 @@ jobs:
             fi
           done
           npx wrangler d1 execute gomogie-db --remote --command="CREATE INDEX IF NOT EXISTS idx_gomogie_user_stories_video ON gomogie_user_stories(video_id);"
+      - name: Apply Story-owned MP4 and MOV storage schema
+        if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: npx wrangler d1 execute gomogie-db --remote --file=sql/0046_story_video_assets.sql
 
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
@@ -177,6 +180,9 @@ jobs:
           assert 'musicHostAllowed' in worker and 'CC BY-SA' in worker, 'Story soundtrack must be limited to verified open-licence catalogue hosts'
           story_media_schema = Path('sql/0045_story_video_music.sql').read_text()
           assert 'ADD COLUMN media_type' in story_media_schema and 'ADD COLUMN video_id' in story_media_schema and 'ADD COLUMN music_json' in story_media_schema, 'Story video and music metadata migration missing'
+          story_video_schema = Path('sql/0046_story_video_assets.sql').read_text()
+          assert 'CREATE TABLE IF NOT EXISTS gomogie_story_video_assets' in story_video_schema and 'video/quicktime' in story_video_schema, 'Story MP4/MOV media table missing'
+          assert 'path==="/v1/stories/video"&&method==="POST"' in worker and 'gomogie_story_video_assets' in worker, 'Story video upload must use isolated storage'
           assert 'path.startsWith("/v1/stories")' in worker and 'const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null' in worker, 'Story media must retain authenticated API access'
           assert '.bind(storyMediaMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub)' in worker, 'Story media must enforce the requesting viewer audience'
           assert 'cache-control":"private, no-store"' in worker, 'Private Story media must not be cached publicly'

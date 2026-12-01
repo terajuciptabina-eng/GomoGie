@@ -2804,6 +2804,29 @@ async function route(request, env) {
 
   if (path === "/v1/conversations" && method === "POST") {
     const input = await readJson(request);
+    if (input?.type === "group") {
+      const title = text(input.title, 60);
+      const requested = Array.isArray(input.members) ? input.members : [];
+      if (!title || requested.length < 2 || requested.length > 5 || requested.some(name => typeof name !== "string" || !/^[a-zA-Z0-9_]{3,24}$/.test(name.trim()))) return json({ error: "invalid_group_conversation", message: "Nama kumpulan dan 2 hingga 5 username ahli diperlukan." }, 400);
+      const usernames = [...new Set(requested.map(name => name.trim().toLowerCase()))];
+      if (usernames.length !== requested.length) return json({ error: "duplicate_group_members" }, 400);
+      const placeholders = usernames.map(() => "?").join(",");
+      const found = await env.DB.prepare("SELECT id,username FROM users WHERE lower(username) IN (" + placeholders + ") AND status='active'").bind(...usernames).all();
+      const recipients = found.results || [];
+      if (recipients.length !== usernames.length) return json({ error: "group_member_not_found", message: "Satu atau lebih username tidak ditemui atau tidak aktif." }, 404);
+      if (recipients.some(member => member.id === auth.sub)) return json({ error: "cannot_add_self_to_group" }, 400);
+      for (const member of recipients) {
+        const friendship = await env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(auth.sub, member.id, member.id, auth.sub).first();
+        if (!friendship) return json({ error: "group_members_must_be_friends", username: member.username }, 403);
+      }
+      const id = uuid(), now = new Date().toISOString();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO conversations (id,type,title,created_by,created_at) VALUES (?,'group',?,?,?)").bind(id, title, auth.sub, now),
+        env.DB.prepare("INSERT INTO conversation_members (conversation_id,user_id,joined_at,last_read_at) VALUES (?,?,?,?)").bind(id, auth.sub, now, now),
+        ...recipients.map(member => env.DB.prepare("INSERT INTO conversation_members (conversation_id,user_id,joined_at,last_read_at) VALUES (?,?,?,NULL)").bind(id, member.id, now))
+      ]);
+      return json({ conversation: { id, type: "group", title }, created: true, members: [{ id: auth.sub }, ...recipients] }, 201);
+    }
     if (!input || !text(input.username, 24) || !/^[a-zA-Z0-9_]{3,24}$/.test(input.username.trim())) {
       return json({ error: "validation_error", message: "Username penerima tidak sah." }, 400);
     }
@@ -2829,6 +2852,45 @@ async function route(request, env) {
       ...(friendship?[]:[env.DB.prepare("INSERT INTO gomogie_message_requests (id,conversation_id,requester_id,recipient_id,status,created_at) VALUES (?,?,?,?,'pending',?)").bind(uuid(),id,auth.sub,recipient.id,now)])
     ]);
     return json({ conversation: { id }, created: true, status }, 201);
+  }
+
+  const groupMembersMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/members$/i);
+  if (groupMembersMatch && (method === "POST" || method === "DELETE")) {
+    const conversationId = groupMembersMatch[1];
+    const group = await env.DB.prepare("SELECT id,type,created_by FROM conversations WHERE id=?").bind(conversationId).first();
+    if (!group || group.type !== "group") return json({ error: "group_conversation_not_found" }, 404);
+    const actorMembership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
+    if (!actorMembership) return json({ error: "conversation_not_found" }, 404);
+    const input = await readJson(request);
+    if (method === "POST") {
+      if (group.created_by !== auth.sub) return json({ error: "only_group_creator_can_add_members" }, 403);
+      const usernames = Array.isArray(input?.usernames) ? input.usernames : [];
+      if (!usernames.length || usernames.length > 5 || usernames.some(name => typeof name !== "string" || !/^[a-zA-Z0-9_]{3,24}$/.test(name.trim()))) return json({ error: "invalid_group_members" }, 400);
+      const normalized = [...new Set(usernames.map(name => name.trim().toLowerCase()))];
+      if (normalized.length !== usernames.length) return json({ error: "duplicate_group_members" }, 400);
+      const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM conversation_members WHERE conversation_id=?").bind(conversationId).first();
+      if (Number(count?.count || 0) + normalized.length > 6) return json({ error: "group_member_limit", maxMembers: 6 }, 409);
+      const placeholders = normalized.map(() => "?").join(",");
+      const found = await env.DB.prepare("SELECT id,username FROM users WHERE lower(username) IN (" + placeholders + ") AND status='active'").bind(...normalized).all();
+      const members = found.results || [];
+      if (members.length !== normalized.length) return json({ error: "group_member_not_found" }, 404);
+      for (const member of members) {
+        if (member.id === auth.sub) return json({ error: "cannot_add_self_to_group" }, 400);
+        if (await env.DB.prepare("SELECT 1 AS ok FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, member.id).first()) return json({ error: "already_group_member", username: member.username }, 409);
+        const friendship = await env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(auth.sub, member.id, member.id, auth.sub).first();
+        if (!friendship) return json({ error: "group_members_must_be_friends", username: member.username }, 403);
+      }
+      const now = new Date().toISOString();
+      await env.DB.batch(members.map(member => env.DB.prepare("INSERT INTO conversation_members (conversation_id,user_id,joined_at,last_read_at) VALUES (?,?,?,NULL)").bind(conversationId, member.id, now)));
+      return json({ added: members.map(member => ({ id: member.id, username: member.username })) }, 201);
+    }
+    const targetUserId = text(input?.userId, 64);
+    if (!targetUserId) return json({ error: "invalid_group_member" }, 400);
+    if (targetUserId !== auth.sub && group.created_by !== auth.sub) return json({ error: "only_group_creator_can_remove_members" }, 403);
+    if (targetUserId === group.created_by) return json({ error: "group_creator_cannot_leave" }, 409);
+    const removed = await env.DB.prepare("DELETE FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, targetUserId).run();
+    if (!Number(removed.meta?.changes || 0)) return json({ error: "group_member_not_found" }, 404);
+    return json({ removed: true, userId: targetUserId });
   }
 
   const conversationMessagesMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/messages$/i);

@@ -260,7 +260,7 @@ async function syncNewsFeeds(env){
  const registryRows=await env.DB.prepare("SELECT id,feed_url,active FROM gomogie_news_sources").all();
  const activeSourceRows=new Map((registryRows.results||[]).map(row=>[row.id,row]));
  for(const feed of NEWS_FEEDS){
-  const sourceRow=activeSourceRows.get(feed.id);if(!sourceRow)continue;
+  const sourceRow=activeSourceRows.get(feed.id);if(!sourceRow||!Number(sourceRow.active))continue;
   const effectiveFeed={...feed,url:sourceRow.feed_url||feed.url};
   const lifecycleBefore=await env.DB.prepare("SELECT consecutive_failures,last_failure_at,last_failure_code FROM gomogie_news_source_lifecycle WHERE source_id=?").bind(feed.id).first().catch(()=>null);
   const failuresBefore=Number(lifecycleBefore?.consecutive_failures||0),lastFailureAt=Date.parse(lifecycleBefore?.last_failure_at||"");

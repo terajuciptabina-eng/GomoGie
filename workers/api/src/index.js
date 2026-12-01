@@ -864,6 +864,20 @@ async function route(request, env) {
     const conversationId = groupCallMatch[1];
     const membership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
     if (!membership) return json({ error: "conversation_not_found" }, 404);
+    const cleanupNow = new Date().toISOString();
+    const expiredUnanswered = await env.DB.prepare(
+      "SELECT call_id,initiator_id FROM gomogie_group_calls gc WHERE gc.conversation_id=? AND gc.status='active' AND gc.expires_at<=? AND NOT EXISTS (SELECT 1 FROM gomogie_group_call_participants p WHERE p.call_id=gc.call_id AND p.user_id<>gc.initiator_id AND p.status='joined')"
+    ).bind(conversationId, cleanupNow).all();
+    const expiredCalls = expiredUnanswered.results || [];
+    if (expiredCalls.length) {
+      const expiredIds = expiredCalls.map(call => call.call_id);
+      const placeholders = expiredIds.map(() => "?").join(",");
+      await env.DB.batch([
+        env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id IN (" + placeholders + ") AND status='active'").bind(cleanupNow, ...expiredIds),
+        env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' WHEN status='joined' THEN 'ended' ELSE status END,left_at=COALESCE(left_at,?) WHERE call_id IN (" + placeholders + ") AND status IN ('invited','joined')").bind(cleanupNow, ...expiredIds),
+        ...expiredCalls.map(call => env.DB.prepare("DELETE FROM notifications WHERE type='call' AND entity_id=? AND actor_id=?").bind(conversationId, call.initiator_id))
+      ]);
+    }
     if (method === "POST") {
       const input = await readJson(request);
       const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId);

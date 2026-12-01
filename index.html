@@ -3461,7 +3461,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!data.session)return;
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     if(!mine||!["invited","joined"].includes(mine.status))return;
-    activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),cameraFacingMode:"user",cameraSwitching:false,accepted:mine.status==="joined"};
+    activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),cameraFacingMode:"user",cameraSwitching:false,accepted:false};
     callButton.disabled=true;videoCallButton.disabled=true;
     if(mine.status==="invited"){
      showGroupCallPanel("Incoming group "+data.session.mediaType+" call",false,true);
@@ -3496,6 +3496,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;
    callAccept.disabled=true;callReject.disabled=true;stopCallRingtone();
+   if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}
    try{
     await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:"accept",callId:group.callId})});
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false});

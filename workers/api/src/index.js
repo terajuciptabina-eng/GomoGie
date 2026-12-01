@@ -1854,7 +1854,7 @@ async function route(request, env) {
         rows=await readItems();
       }
     } else if(mode==="videos") {
-      const videoSourceIds=NEWS_FEEDS.filter(feed=>effectiveFeed.contentType==="video"||effectiveFeed.contentType==="documentary").map(feed=>feed.id);
+      const videoSourceIds=NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary").map(feed=>feed.id);
       const placeholders=videoSourceIds.map(()=>"?").join(",");
       const videoSources=videoSourceIds.length?await env.DB.prepare("SELECT id,last_checked_at FROM gomogie_news_sources WHERE active=1 AND id IN ("+placeholders+")").bind(...videoSourceIds).all():{results:[]};
       const staleVideoSource=(videoSources.results||[]).some(source=>{const lastAt=source.last_checked_at?Date.parse(source.last_checked_at):0;return !lastAt||!Number.isFinite(lastAt)||Date.now()-lastAt>15*60*1000});
@@ -1877,7 +1877,7 @@ async function route(request, env) {
       ]);
     }
     const source=await env.DB.prepare("SELECT name,last_checked_at,last_error FROM gomogie_news_sources WHERE id='bernama-en'").first();
-    const videoSourceIds=NEWS_FEEDS.filter(feed=>effectiveFeed.contentType==="video"||effectiveFeed.contentType==="documentary").map(feed=>feed.id);
+    const videoSourceIds=NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary").map(feed=>feed.id);
     const videoPlaceholders=videoSourceIds.map(()=>"?").join(",");
     const sourceStatuses=videoSourceIds.length?await env.DB.prepare("SELECT s.id,s.name,s.active,s.last_checked_at,s.last_error,r.last_attempt_at,r.last_success_at,r.last_http_status,r.feed_item_count,r.accepted_count,r.upsert_changes,r.last_error AS run_error FROM gomogie_news_sources s LEFT JOIN gomogie_news_source_runs r ON r.source_id=s.id WHERE s.id IN ("+videoPlaceholders+") ORDER BY s.name,s.id").bind(...videoSourceIds).all():{results:[]};
     return json({mode,region,interests,refreshed,sourceStatus:{name:source?.name||"BERNAMA",lastCheckedAt:source?.last_checked_at||null,lastError:source?.last_error||null},sourceStatuses:sourceStatuses.results||[],items:(rows.results||[]).map(x=>({...x,title:decodeNewsXml(x.title).replace(/Â/g,""),summary:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.summary).replace(/Â/g,""),body_text:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.body_text).replace(/Â/g,""),trendScore:Number(x.trend_score||0)}))});

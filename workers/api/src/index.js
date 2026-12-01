@@ -893,7 +893,8 @@ async function route(request, env) {
         if (call.initiator_id !== auth.sub) return json({ error: "group_call_end_forbidden" }, 403);
         await env.DB.batch([
           env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId),
-          env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId)
+          env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId),
+          env.DB.prepare("DELETE FROM notifications WHERE actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, conversationId)
         ]);
         return json({ updated: true, status: "ended" });
       }

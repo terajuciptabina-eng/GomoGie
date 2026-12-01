@@ -328,3 +328,43 @@ test("voice calls always render audio-only UI and never expose video preview con
   assert.match(frontend.slice(show, stop), /callMute\.hidden=!connected;callCamera\.hidden=!connected\|\|!video;callSwitchCamera\.hidden=!connected\|\|!video/);
   assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
 });
+
+
+test("group-call signaling is delivered only to the addressed participant in the same conversation", () => {
+  const sender = socketMock(), target = socketMock(), other = socketMock(), foreign = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  target.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
+  other.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
+  foreign.serializeAttachment({ userId: "member-2", conversationId: "group-2" });
+  const room = createRoom([sender, target, other, foreign]);
+  const sdp = "v=0\\r\\no=- 1 1 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0";
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.offer", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp, userId: "forged" }));
+  assert.equal(sender.sent.length, 0);
+  assert.equal(target.sent.length, 1);
+  assert.equal(other.sent.length, 0);
+  assert.equal(foreign.sent.length, 0);
+  assert.deepEqual(JSON.parse(target.sent[0]), { type: "group.call.offer", conversationId: "group-1", userId: "host-1", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp });
+});
+
+test("group-call signaling rejects missing and self-directed targets", () => {
+  const sender = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  const room = createRoom([sender]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.join", callId: "group-call-12345678", peerUserId: "member-2" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+  sender.closed.length = 0;
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.leave", callId: "group-call-12345678", targetUserId: "host-1", peerUserId: "host-1" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+});
+
+test("group-call session schema and authenticated membership/action routes are wired", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0036_messenger_group_calls.sql", import.meta.url), "utf8");
+  assert.match(worker, /groupCallMatch/);
+  assert.match(worker, /group_call_requires_three_members/);
+  assert.match(worker, /group_call_limit/);
+  assert.match(worker, /group\\.call\\.offer/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+});

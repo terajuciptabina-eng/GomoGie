@@ -464,3 +464,12 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
   assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS idx_gomogie_group_calls_one_active/);
 });
+
+
+test("production D1 migrations and Worker deployment only run on pushes to main", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const workflow = await readFile(new URL("../../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
+  assert.doesNotMatch(workflow, /github\.event_name\s*!=\s*'pull_request'/);
+  assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
+  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 14);
+});

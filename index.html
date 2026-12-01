@@ -2886,15 +2886,16 @@ async function uploadMessageFile(file){
  const payload=await response.json().catch(()=>({}));if(!response.ok||!payload.file)throw new Error(payload.message||payload.error||"Fail gagal dimuat naik.");
  return payload.file;
 }
-async function openConversation(id,title){
+async function openConversation(id,title,conversationType="direct"){
  const threadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadRequestId=threadRequestId;
  window.gomogieMessageThreadCleanup?.();
  window.gomogieMessageRealtimeClose?.();
- const panel=document.getElementById("messageThread");if(!panel)return;panel.hidden=false;document.querySelector(".connect-shell")?.classList.add("chat-active");document.body.classList.add("connect-chat-open");
+ const panel=document.getElementById("messageThread");if(!panel)return;panel.dataset.conversationType=conversationType;panel.hidden=false;document.querySelector(".connect-shell")?.classList.add("chat-active");document.body.classList.add("connect-chat-open");
  panel.innerHTML='<header class="chat-head"><div><h3>'+esc(title)+'</h3><small>Private conversation</small></div><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></header><div class="chat-loading">Loading conversation…</div>';
  try{
   const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/messages");
   if(threadRequestId!==window.gomogieMessageThreadRequestId)return;
+  conversationType=data.conversation?.type||conversationType;panel.dataset.conversationType=conversationType;
   const items=data.items||[],callEvents=data.callEvents||[];
   let threadDisposed=false;
   const chatAudioObjectUrls=new Set();
@@ -2952,7 +2953,7 @@ async function openConversation(id,title){
    return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
   };
   const messageMarkup=m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>';
-  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions"><button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview"><video id="chatLocalVideo" autoplay muted playsinline></video></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
+  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">'+(conversationType==="group"?(data.members||[]).map(member=>member.displayName||member.username).join(", "):"Connecting…")+'</small></div></div><div class="chat-head-actions"><button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-call-button chat-group-call-button" id="chatGroupVoiceCall" '+(conversationType==="group"?"":"hidden")+' aria-label="Start group voice call" title="Group voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M20 8v6M23 11h-6"/></svg></button><button type="button" class="chat-call-button chat-group-call-button" id="chatGroupVideoCall" '+(conversationType==="group"?"":"hidden")+' aria-label="Start group video call" title="Group video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="m16 10 6-3v10l-6-3zM7 3h4"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-group-call-grid" id="chatGroupCallGrid" hidden></div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview"><video id="chatLocalVideo" autoplay muted playsinline></video></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
   const history=document.getElementById("messageHistory");if(history)history.scrollTop=history.scrollHeight;
   hydrateChatAudio(panel);hydrateChatVideo(panel);
   let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null,threadHistoryRefreshQueued=false;
@@ -3059,7 +3060,7 @@ async function openConversation(id,title){
     socket.onopen=()=>{
      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
-     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();
+     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();if(conversationType==="group")void refreshGroupCallSession();
      if(realtimePing)clearInterval(realtimePing);
      realtimePing=setInterval(()=>{
       if(socket.readyState!==WebSocket.OPEN)return;
@@ -3072,6 +3073,8 @@ async function openConversation(id,title){
       const message=JSON.parse(event.data);
       if(message.type==="pong"){lastRealtimePong=Date.now();return}
       if(message.type==="call.history"){void refreshThreadHistory();return}
+      if(message.type==="group.call.state"){if(conversationType==="group")void refreshGroupCallSession();return}
+      if(message.type?.startsWith("group.call.")){void handleGroupCallSignal(message);return}
       if(message.type?.startsWith("call.")){void handleVoiceCallSignal(message);return}
       if(message.conversationId===id&&message.userId!==currentUser.id){
        if(message.type==="presence.online"){peerOnline=true;peerTyping=false;renderPresence()}
@@ -3103,7 +3106,7 @@ async function openConversation(id,title){
     scheduleRealtimeReconnect();
    }
   };
-  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
+  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),groupVoiceButton=document.getElementById("chatGroupVoiceCall"),groupVideoButton=document.getElementById("chatGroupVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   const localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
   const attachLocalCallPreview=stream=>{
    const track=stream?.getVideoTracks?.()[0];
@@ -3145,7 +3148,7 @@ async function openConversation(id,title){
   const stopCallVibration=()=>{if(callVibrationTimer){clearInterval(callVibrationTimer);callVibrationTimer=null}if(typeof navigator.vibrate==="function")navigator.vibrate(0)};
   const startCallVibration=()=>{stopCallVibration();if(typeof navigator.vibrate!=="function")return;navigator.vibrate([250,120,250,120,500]);callVibrationTimer=setInterval(()=>{if(!callToneIsActive("incoming")){stopCallVibration();return}navigator.vibrate([250,120,250,120,500])},1800)};
   const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}stopCallVibration()};
-  const callToneIsActive=kind=>!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
+  const callToneIsActive=kind=>{const call=activeCall||activeGroupCall;return !!call&&call.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?call.role==="caller":call.role==="callee"||call.role==="invitee")};
   const playCallTonePattern=(kind)=>{
    if(!callAudioContext||callAudioContext.state!=="running")return;
    const start=callAudioContext.currentTime;
@@ -3176,9 +3179,9 @@ async function openConversation(id,title){
   const startCallRingtone=()=>{startCallVibration();return startCallTone("incoming")};
   const startCallWaitingTone=()=>startCallTone("waiting");
   const resumeActiveCallTone=()=>{
-   if(document.visibilityState!=="visible"||!activeCall||activeCall.status!=="ringing"||!callRingTimer)return;
-   if(activeCall.role==="caller")void startCallWaitingTone();
-   else if(activeCall.role==="callee")void startCallRingtone();
+   const ringingCall=activeCall||activeGroupCall;if(document.visibilityState!=="visible"||!ringingCall||ringingCall.status!=="ringing"||!callRingTimer)return;
+   const call=activeCall||activeGroupCall;if(call.role==="caller")void startCallWaitingTone();
+   else if(call.role==="callee"||call.role==="invitee")void startCallRingtone();
   };
   document.addEventListener("visibilitychange",resumeActiveCallTone);
   window.addEventListener("focus",resumeActiveCallTone);
@@ -3188,9 +3191,11 @@ async function openConversation(id,title){
    void apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"DELETE",body:JSON.stringify({callId})}).catch(error=>console.warn("Unable to clear call invitation",error));
    if("serviceWorker"in navigator)void navigator.serviceWorker.getRegistration().then(registration=>registration?.getNotifications?.({tag:"call-"+callId})).then(notifications=>(notifications||[]).forEach(notification=>notification.close())).catch(()=>{});
   };
+  let activeGroupCall=null,groupCallSyncPromise=null,groupCallRingTimer=null;
+  const groupCallGrid=document.getElementById("chatGroupCallGrid");
   const showCallPanel=(message,{incoming=false,connected=false}={})=>{
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
-   const video=activeCall?.mediaType==="video";callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!video||!activeCall?.localStream;
+   const video=(activeGroupCall?.mediaType||activeCall?.mediaType)==="video";callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!!activeGroupCall||!video||!activeCall?.localStream;if(groupCallGrid)groupCallGrid.hidden=!activeGroupCall;
    callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;
   };
   const stopVoiceCall=(notify=false)=>{
@@ -3207,8 +3212,22 @@ async function openConversation(id,title){
    if(localVideo){localVideo.pause();localVideo.srcObject=null}
    callPanel.hidden=true;delete callPanel.dataset.callMedia;callMedia.hidden=true;document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
   };
+  let callIceServersCache=null,callIceServersExpiresAt=0;
+  const getCallIceServers=async()=>{
+   if(callIceServersCache&&Date.now()<callIceServersExpiresAt)return callIceServersCache;
+   try{
+    const result=await apiRequest("/v1/realtime/turn-credentials",{method:"POST",body:JSON.stringify({})});
+    if(!Array.isArray(result.iceServers)||!result.iceServers.length)throw new Error("TURN credentials unavailable");
+    callIceServersCache=result.iceServers;
+    callIceServersExpiresAt=Date.now()+Math.max(60000,Math.min(14400000,Number(result.expiresIn||14400)*1000)-60000);
+    return callIceServersCache;
+   }catch(error){
+    console.warn("TURN relay unavailable; using STUN fallback",error);
+    return [{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}];
+   }
+  };
   const makeVoicePeer=call=>{
-   const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});call.peer=peer;
+   const peer=new RTCPeerConnection({iceServers:call.iceServers||[{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}]});call.peer=peer;
    peer.onicecandidate=event=>{if(event.candidate&&activeCall===call)sendRealtimeEvent("call.ice",{callId:call.callId,candidate:event.candidate.toJSON()})};
    peer.ontrack=event=>{
     if(activeCall!==call)return;
@@ -3240,9 +3259,9 @@ async function openConversation(id,title){
    if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
    callButton.disabled=true;videoCallButton.disabled=true;
    try{
-    const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+    const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,iceServers,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
@@ -3260,9 +3279,9 @@ async function openConversation(id,title){
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    callAccept.disabled=true;callReject.disabled=true;
    try{
-    const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+    const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(activeCall!==call){localStream.getTracks().forEach(track=>track.stop());return}
-    call.localStream=localStream;
+    call.localStream=localStream;call.iceServers=iceServers;
     if(call.mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);
@@ -3298,18 +3317,230 @@ async function openConversation(id,title){
     call.cameraSwitching=false;callSwitchCamera.disabled=false;
    }
   };
+  const groupCallEndpoint="/v1/conversations/"+encodeURIComponent(id)+"/group-call";
+  const groupParticipantId=participant=>participant?.userId||participant?.id||"";
+  const groupParticipantName=participant=>participant?.displayName||participant?.username||"Participant";
+  const updateGroupCallGrid=()=>{
+   if(!groupCallGrid||!activeGroupCall)return;
+   const call=activeGroupCall,people=[...(call.participants||[])];
+   if(!people.some(person=>groupParticipantId(person)===currentUser.id))people.unshift({userId:currentUser.id,username:currentUser.username,displayName:"You",status:"joined"});
+   groupCallGrid.dataset.mediaType=call.mediaType;
+   groupCallGrid.innerHTML=people.map(person=>{
+    const uid=groupParticipantId(person),name=groupParticipantName(person),peer=call.peers.get(uid),self=uid===currentUser.id;
+    const status=self?"You":person.status==="joined"?(peer?.peer.connectionState==="connected"?"Connected":"Joining…"):person.status==="invited"?"Invited":person.status||"Left";
+    return '<div class="chat-group-call-tile" data-group-call-user="'+esc(uid)+'">'+(call.mediaType==="video"?'<video autoplay playsinline '+(self?'muted':'')+'></video>':'<audio autoplay playsinline></audio><span class="group-call-avatar">'+esc(name.slice(0,1).toUpperCase())+'</span>')+'<span class="group-call-status">'+esc(status)+'</span><span class="group-call-name">'+esc(self?"You":name)+'</span></div>';
+   }).join("");
+   for(const person of people){
+    const uid=groupParticipantId(person),tile=groupCallGrid.querySelector('[data-group-call-user="'+CSS.escape(uid)+'"]'),media=tile?.querySelector("video,audio");
+    if(!media)continue;
+    const stream=uid===currentUser.id?call.localStream:call.peers.get(uid)?.remoteStream;
+    if(stream&&media.srcObject!==stream){media.srcObject=stream;if(uid===currentUser.id&&media.tagName==="AUDIO")media.muted=true;media.play().catch(()=>{})}
+   }
+   if(call.mediaType==="video")groupCallGrid.hidden=false;
+  };
+  const finishGroupCallLocal=()=>{
+   const call=activeGroupCall;if(!call)return;
+   if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+   stopCallRingtone();
+   for(const entry of call.peers.values()){try{entry.peer.close()}catch{}}
+   call.peers.clear();call.localStream?.getTracks().forEach(track=>track.stop());
+   activeGroupCall=null;
+   if(groupCallGrid){groupCallGrid.hidden=true;groupCallGrid.innerHTML=""}
+   callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
+   if(!activeCall){callPanel.hidden=true;delete callPanel.dataset.callMedia;document.body.classList.remove("connect-call-active")}
+  };
+  const sendGroupCallSignal=(type,targetUserId,details={})=>{
+   if(!activeGroupCall||!targetUserId)return;
+   sendRealtimeEvent(type,{callId:activeGroupCall.callId,targetUserId,peerUserId:targetUserId,...details});
+  };
+  const makeGroupCallPeer=async(participant,offerer)=>{
+   const call=activeGroupCall,uid=groupParticipantId(participant);
+   if(!call||!uid||uid===currentUser.id||call.peers.has(uid)||!call.localStream)return call?.peers.get(uid)||null;
+   const peer=new RTCPeerConnection({iceServers:call.iceServers||[{urls:"stun:stun.cloudflare.com:3478"}]});
+   const entry={peer,participant,remoteStream:null,remoteCandidates:call.pendingCandidates?.get(uid)||[]};call.pendingCandidates?.delete(uid);call.peers.set(uid,entry);
+   call.localStream.getTracks().forEach(track=>peer.addTrack(track,call.localStream));
+   peer.onicecandidate=event=>{if(event.candidate&&activeGroupCall===call)sendGroupCallSignal("group.call.ice",uid,{candidate:event.candidate.toJSON()})};
+   peer.ontrack=event=>{
+    if(activeGroupCall!==call)return;
+    if(event.streams?.[0])entry.remoteStream=event.streams[0];
+    else{if(!entry.remoteStream)entry.remoteStream=new MediaStream();entry.remoteStream.addTrack(event.track)}
+    updateGroupCallGrid();
+   };
+   peer.onconnectionstatechange=()=>{
+    if(activeGroupCall!==call)return;
+    updateGroupCallGrid();
+    if(peer.connectionState==="connected"){call.status="connected";callState.textContent="Group call connected";}
+    if(peer.connectionState==="failed"){showGomoToast("A participant connection failed. Other group members can remain connected.","error")}
+   };
+   updateGroupCallGrid();
+   if(offerer){
+    const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+    sendGroupCallSignal("group.call.offer",uid,{mediaType:call.mediaType,sdp:peer.localDescription.sdp});
+   }
+   return entry;
+  };
+  const addGroupCallCandidates=async entry=>{
+   if(!entry?.peer.remoteDescription)return;
+   const candidates=entry.remoteCandidates.splice(0);
+   for(const candidate of candidates){try{await entry.peer.addIceCandidate(new RTCIceCandidate(candidate))}catch(error){console.warn("Group call ICE candidate rejected",error)}}
+  };
+  const refreshGroupCallSession=async()=>{
+   if(conversationType!=="group"||threadDisposed||groupCallSyncPromise)return groupCallSyncPromise;
+   groupCallSyncPromise=(async()=>{
+    try{
+     const result=await apiRequest(groupCallEndpoint);
+     if(threadDisposed)return;
+     if(!result.session){
+      if(activeGroupCall)finishGroupCallLocal();
+      return;
+     }
+     const session=result.session,participants=result.participants||[];
+     if(!activeGroupCall||activeGroupCall.callId!==session.callId){
+      if(activeGroupCall)finishGroupCallLocal();
+      const mine=participants.find(person=>groupParticipantId(person)===currentUser.id);
+      activeGroupCall={callId:session.callId,role:session.initiatorId===currentUser.id?"caller":"invitee",status:mine?.status==="invited"?"ringing":"connecting",mediaType:session.mediaType,initiatorId:session.initiatorId,participants,localStream:null,iceServers:null,peers:new Map(),pendingCandidates:new Map()};
+      if(activeGroupCall.role==="invitee"&&mine?.status==="invited"){
+       showCallPanel(session.mediaType==="video"?"Incoming group video call":"Incoming group voice call",{incoming:true});
+       callRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===session.callId&&activeGroupCall.status==="ringing")void declineGroupCall(true)},44000);
+       startCallRingtone();
+       if(window.gomogiePendingCallAction==="answer"||window.gomogiePendingCallAction==="decline"){
+        const action=window.gomogiePendingCallAction;window.gomogiePendingCallAction="";
+        if(action==="answer")void acceptGroupCall();else void declineGroupCall();
+       }
+      }
+     }else activeGroupCall.participants=participants;
+     if(!activeGroupCall)return;
+     updateGroupCallGrid();
+     if(activeGroupCall.role==="caller"){
+      for(const person of participants){
+       if(person.status==="joined"&&groupParticipantId(person)!==currentUser.id&&!activeGroupCall.peers.has(groupParticipantId(person))){
+        try{await makeGroupCallPeer(person,true)}catch(error){console.warn("Group call offer failed",error);showGomoToast("Unable to connect to "+groupParticipantName(person)+".","error")}
+       }
+      }
+     }
+     const mine=participants.find(person=>groupParticipantId(person)===currentUser.id);
+     if(mine&&["declined","left","missed","ended"].includes(mine.status))finishGroupCallLocal();
+     if(activeGroupCall&&activeGroupCall.role==="caller"&&participants.some(person=>person.status==="joined"&&groupParticipantId(person)!==currentUser.id)){
+      callState.textContent="Group call · "+participants.filter(person=>person.status==="joined").length+" joined";
+      callEnd.hidden=false;
+     }
+    }catch(error){console.warn("Group call session sync failed",error)}
+   })().finally(()=>{groupCallSyncPromise=null});
+   return groupCallSyncPromise;
+  };
+  const startGroupCall=async mediaType=>{
+   if(conversationType!=="group"||activeGroupCall||activeCall)return;
+   if(!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN){showGomoToast("Messenger mesti bersambung sebelum panggilan kumpulan dimulakan.","error");return}
+   const people=data.members||[];
+   if(people.length<3||people.length>6){showGomoToast("Group call memerlukan 3 hingga 6 ahli dalam kumpulan.","error");return}
+   groupVoiceButton.disabled=true;groupVideoButton.disabled=true;
+   let localStream=null;
+   try{
+    const results=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
+    localStream=results[0];
+    const callId=crypto.randomUUID();
+    const created=await apiRequest(groupCallEndpoint,{method:"POST",body:JSON.stringify({callId,mediaType})});
+    activeGroupCall={callId,role:"caller",status:"connecting",mediaType,initiatorId:currentUser.id,participants:created.participants||[],localStream,iceServers:results[1],peers:new Map(),pendingCandidates:new Map()};
+    showCallPanel(mediaType==="video"?"Starting group video call…":"Starting group voice call…",{connected:true});
+    updateGroupCallGrid();
+    void refreshGroupCallSession();
+   }catch(error){
+    localStream?.getTracks().forEach(track=>track.stop());
+    showGomoToast(error.message||"Unable to start group call.","error");
+   }finally{groupVoiceButton.disabled=false;groupVideoButton.disabled=false}
+  };
+  const acceptGroupCall=async()=>{
+   const call=activeGroupCall;if(!call||call.role!=="invitee"||call.status!=="ringing")return;
+   if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+   stopCallRingtone();callAccept.disabled=true;callReject.disabled=true;
+   let stream=null;
+   try{
+    const results=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
+    await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action:"accept",callId:call.callId})});
+    stream=results[0];if(activeGroupCall!==call){stream.getTracks().forEach(track=>track.stop());return}
+    call.localStream=stream;call.iceServers=results[1];call.role="callee";call.status="connecting";
+    showCallPanel("Joining group call…",{connected:true});updateGroupCallGrid();
+    await refreshGroupCallSession();
+   }catch(error){
+    stream?.getTracks().forEach(track=>track.stop());
+    try{await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action:"decline",callId:call.callId})})}catch{}
+    finishGroupCallLocal();showGomoToast(error.message||"Unable to join group call.","error");
+   }finally{callAccept.disabled=false;callReject.disabled=false}
+  };
+  const declineGroupCall=async(silent=false)=>{
+   const call=activeGroupCall;if(!call)return;
+   try{await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action:"decline",callId:call.callId})})}catch(error){if(!silent)showGomoToast(error.message||"Unable to decline group call.","error")}
+   finishGroupCallLocal();
+  };
+  const leaveGroupCall=async(silent=false)=>{
+   const call=activeGroupCall;if(!call)return;
+   const action=call.role==="caller"?"end":"leave";
+   try{await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action,callId:call.callId})})}
+   catch(error){if(!silent)showGomoToast(error.message||"Unable to leave group call.","error")}
+   finishGroupCallLocal();
+  };
+  const handleGroupCallSignal=async message=>{
+   if(!activeGroupCall||message.callId!==activeGroupCall.callId||message.userId===currentUser.id)return;
+   const uid=message.userId;
+   if(message.type==="group.call.end"){finishGroupCallLocal();showGomoToast("Group call ended.","info");return}
+   if(message.type==="group.call.leave"){
+    const entry=activeGroupCall.peers.get(uid);if(entry){try{entry.peer.close()}catch{}activeGroupCall.peers.delete(uid);updateGroupCallGrid()}
+    void refreshGroupCallSession();return;
+   }
+   if(message.type==="group.call.join"){void refreshGroupCallSession();return}
+   if(message.type==="group.call.offer"){
+    if(!activeGroupCall.localStream||typeof message.sdp!=="string")return;
+    const participant=activeGroupCall.participants.find(person=>groupParticipantId(person)===uid)||{userId:uid,username:"Member"};
+    let entry=activeGroupCall.peers.get(uid);
+    if(!entry)entry=await makeGroupCallPeer(participant,false);
+    try{
+     await entry.peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:message.sdp}));
+     await addGroupCallCandidates(entry);
+     const answer=await entry.peer.createAnswer();await entry.peer.setLocalDescription(answer);
+     sendGroupCallSignal("group.call.answer",uid,{sdp:entry.peer.localDescription.sdp});
+    }catch(error){console.warn("Group call offer handling failed",error);showGomoToast("Unable to connect to the group call.","error")}
+   }else if(message.type==="group.call.answer"){
+    const entry=activeGroupCall.peers.get(uid);if(!entry||entry.peer.remoteDescription)return;
+    try{await entry.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));await addGroupCallCandidates(entry)}catch(error){console.warn("Group call answer rejected",error)}
+   }else if(message.type==="group.call.ice"&&message.candidate){
+    const entry=activeGroupCall.peers.get(uid);
+    if(entry?.peer.remoteDescription){try{await entry.peer.addIceCandidate(new RTCIceCandidate(message.candidate))}catch(error){console.warn("Group call ICE candidate rejected",error)}}
+    else if(entry)entry.remoteCandidates.push(message.candidate);
+    else{if(!activeGroupCall.pendingCandidates.has(uid))activeGroupCall.pendingCandidates.set(uid,[]);activeGroupCall.pendingCandidates.get(uid).push(message.candidate)}
+   }
+  };
+  const switchGroupCallCamera=async()=>{
+   const call=activeGroupCall;if(!call||call.mediaType!=="video"||!call.localStream)return;
+   const current=call.localStream.getVideoTracks()[0];if(!current)return;
+   const facing=call.cameraFacingMode==="environment"?"user":"environment";
+   callSwitchCamera.disabled=true;let replacementStream=null;
+   try{
+    replacementStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing}}});
+    if(activeGroupCall!==call){replacementStream.getTracks().forEach(track=>track.stop());return}
+    const replacement=replacementStream.getVideoTracks()[0];if(!replacement)throw new Error("Camera track unavailable");
+    for(const entry of call.peers.values()){
+     const sender=entry.peer.getSenders().find(item=>item.track?.kind==="video");
+     if(sender)await sender.replaceTrack(replacement);
+    }
+    call.localStream.removeTrack(current);call.localStream.addTrack(replacement);call.cameraFacingMode=facing;current.stop();replacementStream=null;updateGroupCallGrid();
+   }catch(error){replacementStream?.getTracks().forEach(track=>track.stop());showGomoToast("Unable to switch group-call camera.","error");console.warn("Group call camera switch failed",error)}
+   finally{callSwitchCamera.disabled=false}
+  };
+  groupVoiceButton.disabled=(data.members||[]).length<3;groupVideoButton.disabled=(data.members||[]).length<3;
+  groupVoiceButton.onclick=()=>void startGroupCall("audio");
+  groupVideoButton.onclick=()=>void startGroupCall("video");
   callButton.onclick=()=>startVoiceCall("audio");
   videoCallButton.onclick=()=>startVoiceCall("video");
-  callAccept.onclick=acceptVoiceCall;
-  callReject.onclick=()=>{if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
-  callEnd.onclick=()=>stopVoiceCall(true);
+  callAccept.onclick=()=>activeGroupCall?void acceptGroupCall():void acceptVoiceCall();
+  callReject.onclick=()=>{if(activeGroupCall)void declineGroupCall();else if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
+  callEnd.onclick=()=>activeGroupCall?void leaveGroupCall():stopVoiceCall(true);
   callMute.onclick=()=>{
-   const track=activeCall?.localStream?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
+   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
   };
   callCamera.onclick=()=>{
-   const track=activeCall?.localStream?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
+   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
   };
-  callSwitchCamera.onclick=()=>void switchCallCamera();
+  callSwitchCamera.onclick=()=>{if(activeGroupCall)void switchGroupCallCamera();else void switchCallCamera()};
   const handleVoiceCallSignal=async message=>{
    if(message.userId===currentUser.id||!message.callId)return;
    if(message.type==="call.offer"){
@@ -3360,6 +3591,7 @@ async function openConversation(id,title){
    threadDisposed=true;
    closeRealtime();
    stopVoiceCall(false);
+   if(activeGroupCall)void leaveGroupCall(true);
    if(voiceRecorder){
     voiceRecorder.onstop=null;
     if(voiceRecorder.state==="recording"){try{voiceRecorder.stop()}catch{}}
@@ -3450,7 +3682,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
     content.innerHTML=section("Friend requests",incomingF,"friend")+section("Sent friend requests",outgoingF,"sent")+section("Message requests",incomingM,"message")+section("Sent message requests",outgoingM,"sent")||'<div class="connect-empty"><strong>No requests</strong><span>Friend and message requests will appear here.</span></div>';
    }else{
     const data=await apiRequest("/v1/conversations"),items=data.items||[];
-    content.innerHTML=items.length?items.map(x=>personRow(x.participant,'<button type="button" class="connect-action" data-open-chat="'+esc(x.id)+'" data-title="'+esc(x.participant.displayName||x.participant.username)+'">Open</button>')+'<div class="connect-last-message">'+esc(x.lastMessage||"No messages yet")+' <time>'+esc(x.lastMessageAt?new Date(x.lastMessageAt).toLocaleString():"")+'</time>'+(x.unreadCount?'<b>'+Number(x.unreadCount)+'</b>':"")+'</div>').join(""):'<div class="connect-empty"><strong>No conversations yet</strong><span>Start a conversation with a friend, or send a message request to another member.</span></div>';
+    content.innerHTML='<div class="connect-group-create"><button type="button" class="primary" data-create-group>+ New group chat</button></div>'+(items.length?items.map(x=>personRow(x.participant,'<button type="button" class="connect-action" data-open-chat="'+esc(x.id)+'" data-type="'+esc(x.type||"direct")+'" data-title="'+esc(x.title||x.participant.displayName||x.participant.username)+'">Open</button>')+'<div class="connect-last-message">'+(x.type==="group"?"Group · "+Number(x.memberCount||0)+" members · ":"")+esc(x.lastMessage||"No messages yet")+' <time>'+esc(x.lastMessageAt?new Date(x.lastMessageAt).toLocaleString():"")+'</time>'+(x.unreadCount?'<b>'+Number(x.unreadCount)+'</b>':"")+'</div>').join(""):'<div class="connect-empty"><strong>No conversations yet</strong><span>Start a conversation with a friend, or create a group chat.</span></div>');
    }
   }catch(error){content.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
   await updateRequestCount();
@@ -3464,7 +3696,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
   if(message){const b=message;b.disabled=true;try{const r=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({username:b.dataset.message})});await showTab("messages");await openConversation(r.conversation.id,b.dataset.message);if(r.status==="pending")alert("Message request created. You can send one introductory message; the recipient must accept before further messages.")}catch(error){alert(error.message)}finally{b.disabled=false}}
  };
  content.onclick=async e=>{
-  const b=e.target.closest("button");if(!b)return;if(b.dataset.connectFindPeople){searchBox.hidden=false;searchBox.scrollIntoView({behavior:"smooth",block:"nearest"});searchBox.querySelector("input").focus();return}b.disabled=true;
+  const b=e.target.closest("button");if(!b)return;if(b.dataset.createGroup){const title=prompt("Nama group chat (maksimum 60 aksara):");if(!title?.trim())return;const names=prompt("Masukkan 2 hingga 5 username rakan, dipisahkan dengan koma:");if(!names?.trim())return;b.disabled=true;try{const usernames=names.split(",").map(value=>value.trim().replace(/^@/,"")).filter(Boolean);const result=await apiRequest("/v1/conversations/group",{method:"POST",body:JSON.stringify({title:title.trim(),usernames})});await showTab("messages");await openConversation(result.conversation.id,result.conversation.title,"group")}catch(error){alert(error.message)}finally{b.disabled=false}return}if(b.dataset.connectFindPeople){searchBox.hidden=false;searchBox.scrollIntoView({behavior:"smooth",block:"nearest"});searchBox.querySelector("input").focus();return}b.disabled=true;
   try{
    if(b.dataset.acceptFriend)await apiRequest("/v1/friend-requests/"+b.dataset.acceptFriend+"/accept",{method:"POST"});
    else if(b.dataset.declineFriend)await apiRequest("/v1/friend-requests/"+b.dataset.declineFriend+"/decline",{method:"POST"});
@@ -3472,7 +3704,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
    else if(b.dataset.declineMessage)await apiRequest("/v1/conversations/"+b.dataset.declineMessage+"/decline",{method:"POST"});
    else if(b.dataset.unfriend){if(!confirm("Remove "+b.dataset.unfriend+" from your friends?"))return;await apiRequest("/v1/friends/"+encodeURIComponent(b.dataset.unfriend),{method:"DELETE"})}
    else if(b.dataset.message){const r=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({username:b.dataset.message})});await showTab("messages");await openConversation(r.conversation.id,b.dataset.message);return}
-   else if(b.dataset.openChat){await openConversation(b.dataset.openChat,b.dataset.title||"Conversation");return}
+   else if(b.dataset.openChat){await openConversation(b.dataset.openChat,b.dataset.title||"Conversation",b.dataset.type||"direct");return}
    await showTab(activeTab);
   }catch(error){alert(error.message)}finally{b.disabled=false}
  };
@@ -6210,4 +6442,19 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .story-viewer-music{position:absolute;z-index:5;left:16px;bottom:calc(62px + env(safe-area-inset-bottom));max-width:80%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:9px 13px;border:1px solid #ffffff50;border-radius:22px;background:#07131bbd;color:#fff;font-size:12px;font-weight:700}
 .story-viewer-music.is-playing{background:#009f91e8}
 .story-viewer-video[hidden],.story-viewer-image[hidden]{display:none!important}
-</style><style>.story-viewer-play{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;border:1px solid #ffffff80;border-radius:30px;background:#07131bd9;color:#fff;font-weight:800;box-shadow:0 8px 28px #0006}.story-viewer-play[hidden]{display:none!important}</style><style>.story-viewer-music-credit{position:absolute;z-index:5;left:18px;bottom:calc(106px + env(safe-area-inset-bottom));max-width:82%;color:#fff;font-size:10px;text-shadow:0 1px 5px #000;overflow-wrap:anywhere}.story-viewer-music-credit[hidden]{display:none!important}</style><style>.story-viewer-sound{position:absolute;z-index:6;right:16px;bottom:calc(62px + env(safe-area-inset-bottom));padding:9px 12px;border:1px solid #ffffff50;border-radius:22px;background:#07131bbd;color:#fff;font-size:12px;font-weight:700}.story-viewer-sound[hidden]{display:none!important}</style></body></html>
+</style><style>.story-viewer-play{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;border:1px solid #ffffff80;border-radius:30px;background:#07131bd9;color:#fff;font-weight:800;box-shadow:0 8px 28px #0006}.story-viewer-play[hidden]{display:none!important}</style><style>.story-viewer-music-credit{position:absolute;z-index:5;left:18px;bottom:calc(106px + env(safe-area-inset-bottom));max-width:82%;color:#fff;font-size:10px;text-shadow:0 1px 5px #000;overflow-wrap:anywhere}.story-viewer-music-credit[hidden]{display:none!important}</style><style>.story-viewer-sound{position:absolute;z-index:6;right:16px;bottom:calc(62px + env(safe-area-inset-bottom));padding:9px 12px;border:1px solid #ffffff50;border-radius:22px;background:#07131bbd;color:#fff;font-size:12px;font-weight:700}.story-viewer-sound[hidden]{display:none!important}
+#messageThread[data-conversation-type="group"] .chat-head-actions .chat-call-button{display:none!important}
+
+.chat-head-actions .chat-group-call-button[hidden]{display:none!important}
+#messageThread[data-conversation-type="group"] .chat-head-actions #chatVoiceCall,
+#messageThread[data-conversation-type="group"] .chat-head-actions #chatVideoCall{display:none!important}
+.chat-group-call-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%;padding:10px;box-sizing:border-box}
+.chat-group-call-grid[hidden]{display:none!important}
+.chat-group-call-tile{position:relative;display:flex;min-height:132px;align-items:center;justify-content:center;overflow:hidden;border-radius:14px;background:#17191f;color:#fff}
+.chat-group-call-tile video{width:100%;height:100%;min-height:132px;object-fit:cover}
+.chat-group-call-tile .group-call-avatar{display:flex;width:56px;height:56px;align-items:center;justify-content:center;border-radius:50%;background:#343945;font-size:22px;font-weight:700}
+.chat-group-call-tile .group-call-name{position:absolute;left:8px;right:8px;bottom:7px;padding:4px 7px;border-radius:7px;background:#0009;color:#fff;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-group-call-tile .group-call-status{position:absolute;top:7px;right:7px;padding:3px 6px;border-radius:7px;background:#0009;color:#fff;font-size:10px}
+.chat-group-call-grid[data-media-type="audio"] .chat-group-call-tile{min-height:116px}
+@media(min-width:620px){.chat-group-call-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+</style></body></html>

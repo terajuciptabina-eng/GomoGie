@@ -2,7 +2,39 @@
 
 This Worker targets the existing `gomogie-db` D1 schema. It does not create, drop, or rename the user's existing tables.
 
+## WebRTC TURN relay configuration
+
+Messenger requests short-lived Cloudflare Realtime TURN credentials from the authenticated Worker endpoint. The long-lived TURN key and API token must remain server-side; never add either value to `index.html`, `wrangler.toml`, GitHub source, or a public build.
+
+Before real cross-network call testing:
+1. Create a TURN key in the Cloudflare Dashboard under Realtime / TURN.
+2. Add the TURN key ID as the Worker secret `REALTIME_TURN_TOKEN_ID`.
+3. Add the key's secret/API token as the Worker secret `REALTIME_TURN_TOKEN_SECRET`.
+4. Deploy the Worker only through the normal approved release path, then verify the authenticated `POST /v1/realtime/turn-credentials` endpoint returns temporary ICE servers.
+5. Verify the returned relay URLs exclude port 53 and include TURN plus STUN. The Worker issues credentials with a four-hour TTL and the frontend caches them only until shortly before expiry.
+
+The app has a STUN-only fallback so the UI remains usable when TURN is not configured, but that is not production-ready for restrictive NATs, carrier networks, or corporate firewalls. Do not treat a successful STUN-only call as completion of TURN validation.
+
 ## Implemented routes
+
+## Group calling foundation (backend phase)
+
+The Messenger API includes an authenticated group-call session foundation for group conversations:
+- `POST /v1/conversations/{id}/group-call` creates a voice/video invitation session for 3–6 active members.
+- `GET /v1/conversations/{id}/group-call` returns the signed-in member's pending or active session and participant states.
+- `PATCH /v1/conversations/{id}/group-call` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
+- Group WebRTC signaling messages are addressed to one participant and delivered only to that user's sockets in the same conversation.
+
+Group chat creation/listing and the first frontend group-call flow are now implemented on the feature branch:
+- Messenger can create a group of 3–6 accepted friends and lists group conversations for their members.
+- Group-call voice/video controls are shown in group threads; the existing direct-call controls remain hidden there.
+- The initiator creates one WebRTC peer connection per accepted participant (star mesh, maximum six people); audio and video participant tiles are rendered in the call panel.
+- Invitees can open the group from the call notification, accept or decline, and join after granting microphone/camera access.
+- Group call session changes are broadcast through the conversation Durable Object so the initiator can start offers after members accept; early ICE candidates are buffered until peer negotiation is ready.
+- Expired invitations are marked missed and stale call notifications are cleared.
+
+This remains a draft implementation, not a production release. No real-device iPhone Safari, desktop, background/foreground, restrictive-network TURN, or multi-network call test has been completed. Reconnect recovery, member add/remove administration, per-member message read receipts, and production SFU evaluation remain follow-up work. The six-person ceiling is a conservative mesh limit, not an SFU scalability claim.
+
 
 - `GET /health/live` — Worker liveness.
 - `GET /health/ready` — D1 connectivity.
@@ -188,3 +220,14 @@ The provider app must be configured for the appropriate web OAuth product and pr
 `OAUTH_FRONTEND_URL` is a non-secret Worker variable set in `wrangler.toml`. Keep it pointed at the canonical GitHub Pages app URL. New OAuth-created accounts obey `ALLOW_REGISTRATION`; existing linked identities can still sign in when registration is closed. A verified Google email may be linked to an existing account. Facebook identities are not auto-linked to an existing email; the user must use the original sign-in method until a separate authenticated account-link flow is implemented.
 
 Do not deploy the Worker with OAuth enabled until migration 0028 is applied and all four provider secrets are configured. Missing credentials return a safe configuration error; they do not affect password login.
+
+## Group conversation phase
+
+- Authenticated group creation accepts a title and 2–5 additional usernames (3–6 people total).
+- Group members must already be accepted friends of the creator.
+- Group conversations are included in the signed-in member's Messenger list with unread count and member count.
+- Group history returns the participant roster for the thread header.
+- Group messages now fan out in-app and push notifications to every other group member, not just the first matching member.
+- The existing direct one-to-one call controls are hidden in group threads until the separate multi-peer group-call UI and signaling flow are implemented. This avoids accidentally starting a one-to-one call from a group conversation.
+
+Known limitation: per-member delivery/read indicators and member administration (add/remove/leave) still need dedicated group-aware handling. Group-call media mesh and end-to-end device tests remain outstanding.

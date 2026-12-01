@@ -328,3 +328,148 @@ test("voice calls always render audio-only UI and never expose video preview con
   assert.match(frontend.slice(show, stop), /callMute\.hidden=!connected;callCamera\.hidden=!connected\|\|!video;callSwitchCamera\.hidden=!connected\|\|!video/);
   assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
 });
+
+
+test("group-call signaling is delivered only to the addressed participant in the same conversation", () => {
+  const sender = socketMock(), target = socketMock(), other = socketMock(), foreign = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  target.serializeAttachment({ userId: "member-2", conversationId: "group-1" });
+  other.serializeAttachment({ userId: "member-3", conversationId: "group-1" });
+  foreign.serializeAttachment({ userId: "member-2", conversationId: "group-2" });
+  const room = createRoom([sender, target, other, foreign]);
+  const sdp = "v=0\\r\\no=- 1 1 IN IP4 127.0.0.1\\r\\ns=-\\r\\nt=0 0";
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.offer", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp, userId: "forged" }));
+  assert.equal(sender.sent.length, 0);
+  assert.equal(target.sent.length, 1);
+  assert.equal(other.sent.length, 0);
+  assert.equal(foreign.sent.length, 0);
+  assert.deepEqual(JSON.parse(target.sent[0]), { type: "group.call.offer", conversationId: "group-1", userId: "host-1", callId: "group-call-12345678", targetUserId: "member-2", peerUserId: "member-2", mediaType: "video", sdp });
+});
+
+test("group-call signaling rejects missing and self-directed targets", () => {
+  const sender = socketMock();
+  sender.serializeAttachment({ userId: "host-1", conversationId: "group-1" });
+  const room = createRoom([sender]);
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.join", callId: "group-call-12345678", peerUserId: "member-2" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+  sender.closed.length = 0;
+  room.webSocketMessage(sender, JSON.stringify({ type: "group.call.leave", callId: "group-call-12345678", targetUserId: "host-1", peerUserId: "host-1" }));
+  assert.deepEqual(sender.closed.at(-1), { code: 1008, reason: "invalid_call_signal" });
+});
+
+test("group-call session schema and authenticated membership/action routes are wired", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
+  assert.match(worker, /groupCallMatch/);
+  assert.match(worker, /group_call_requires_three_members/);
+  assert.match(worker, /group_call_limit/);
+  assert.match(worker, /group\.call\.offer/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+});
+
+test("TURN credentials use server-side Cloudflare secrets and Messenger ICE fallback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
+  assert.match(worker, /generate-ice-servers/);
+  assert.match(worker, /turn_not_configured/);
+  assert.match(frontend, /getCallIceServers/);
+  assert.match(frontend, /iceServers:call\.iceServers/);
+  assert.match(frontend, /TURN relay unavailable; using STUN fallback/);
+});
+
+test("TURN response filters browser-incompatible port 53 relay URLs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.ok(worker.includes("!/:53(?:\\?|$)/"));
+  assert.match(worker, /generate-ice-servers/);
+});
+
+test("group conversation route creates groups only with accepted friends and lists group metadata", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /path === "\/v1\/conversations\/group"/);
+  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /WHERE c\.type='group'/);
+  assert.match(worker, /member_count/);
+  assert.match(frontend, /data-create-group/);
+  assert.match(frontend, /\/v1\/conversations\/group/);
+  assert.match(frontend, /data-type=/);
+  assert.match(frontend, /data-conversation-type="group"/);
+});
+
+test("group messages fan out notifications to all other conversation members", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /SELECT user_id FROM conversation_members WHERE conversation_id=\? AND user_id<>\?/);
+  assert.match(worker, /Promise\.all\(\(recipients\.results\|\|\[\]\)\.map/);
+  assert.match(worker, /New message in-app notification failed/);
+  assert.match(worker, /New message push notification failed/);
+});
+
+test("group conversation history includes the authenticated member roster", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /conversationInfo\?\.type==="group"/);
+  assert.match(worker, /conversation:\{type:conversationInfo\?\.type\|\|"direct"/);
+  assert.match(worker, /members\}\);/);
+  assert.match(frontend, /data\.members\|\|\[\]/);
+  assert.match(frontend, /data-type=/);
+  assert.match(frontend, /data-conversation-type="group"/);
+});
+
+test("Messenger frontend wires group-call invitations, peer mesh, and participant media grid", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(frontend, /id="chatGroupVoiceCall"/);
+  assert.match(frontend, /id="chatGroupVideoCall"/);
+  assert.match(frontend, /id="chatGroupCallGrid"/);
+  assert.match(frontend, /const startGroupCall=async mediaType/);
+  assert.match(frontend, /const acceptGroupCall=async/);
+  assert.match(frontend, /new RTCPeerConnection\(\{iceServers:call\.iceServers/);
+  assert.match(frontend, /group\.call\.offer/);
+  assert.match(frontend, /group\.call\.answer/);
+  assert.match(frontend, /group\.call\.ice/);
+  assert.match(frontend, /refreshGroupCallSession\(\)/);
+  assert.match(frontend, /callAccept\.onclick=\(\)=>activeGroupCall\?void acceptGroupCall\(\):void acceptVoiceCall\(\)/);
+  assert.match(worker, /type: "group\.call\.state", callId, action: "invited"/);
+  assert.match(worker, /type: "group\.call\.state", callId, action: "joined"/);
+  assert.match(worker, /type: "group\.call\.state", callId, action: "ended"/);
+});
+
+test("group-call invitations expire cleanly and notify active conversation sockets", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /UPDATE gomogie_group_call_participants SET status='missed',left_at=\?/);
+  assert.match(worker, /DELETE FROM notifications WHERE type='call'/);
+  assert.match(worker, /group_call_already_active/);
+  assert.match(worker, /action: "expired", status: "ended"/);
+  assert.match(worker, /action: nextStatus, status: nextStatus/);
+});
+
+test("group-call audio tiles attach remote audio and preserve early ICE candidates", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /<audio autoplay playsinline><\/audio><span class="group-call-avatar">/);
+  assert.match(frontend, /querySelector\("video,audio"\)/);
+  assert.match(frontend, /pendingCandidates:new Map\(\)/);
+  assert.match(frontend, /pendingCandidates\?\.get\(uid\)\|\|\[\]/);
+  assert.match(frontend, /pendingCandidates\.set\(uid,\[\]\)/);
+});
+
+test("group-call push notifications are labeled as group calls and retain Answer/Decline actions", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+  assert.match(worker, /notification\.groupCallId\?"group ":""/);
+  assert.match(worker, /notification\.groupCallId\?name\+" started a group call/);
+  assert.match(worker, /notification\.type==="call"\?\[\{action:"answer",title:"Accept"\},\{action:"decline",title:"Decline"\}\]/);
+  assert.match(serviceWorker, /event\.action==="decline"\|\|event\.action==="answer"/);
+});

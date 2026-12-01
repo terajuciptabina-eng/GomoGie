@@ -3556,6 +3556,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      group.peers.clear();group.pendingOffers.clear();group.pendingCandidates.clear();
      groupCallGrid?.querySelectorAll("[data-group-peer]").forEach(tile=>{if(tile.dataset.groupPeer!==currentUser.id)tile.remove()});
     }
+    if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop());
     group.localStream=localStream;group.iceServers=iceServers;group.accepted=true;group.status="connecting";
     if(group.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",group,peerId)}

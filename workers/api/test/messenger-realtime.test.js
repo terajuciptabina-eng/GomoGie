@@ -273,3 +273,14 @@ test("answered calls do not create a redundant push or inbox notification", asyn
   assert.match(handler, /if\s*\(event\s*===\s*"answered"\)[\s\S]*?DELETE FROM notifications[\s\S]*?else\s*\{[\s\S]*?INSERT INTO notifications[\s\S]*?notifyPushDevices/);
   assert.doesNotMatch(handler, /const type=event==="answered"\?"call_answered"/);
 });
+
+
+test("video-call self-view uses one authoritative full-frame CSS rule and refreshes the app shell cache", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+  assert.doesNotMatch(frontend, /\.chat-call-media\s+#chatLocalVideo\s*\{/);
+  assert.equal((frontend.match(/#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{/g) || []).length, 1);
+  assert.match(frontend, /#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{[\s\S]*?width:100%;height:100%;[\s\S]*?object-fit:cover/);
+  assert.match(serviceWorker, /const CACHE_NAME=CACHE_PREFIX\+"v57";/);
+});

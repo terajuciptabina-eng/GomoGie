@@ -1037,13 +1037,27 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
   border-radius:24px!important;box-shadow:0 12px 40px rgba(16,38,46,.12)!important;
  }
  body.connect-chat-open .chat-head{flex:0 0 auto}
- body.connect-chat-open .chat-history{
+ body.connect-chat-open.connect-call-active .chat-history{display:none!important}
+ body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;overflow-x:hidden!important;overflow-y:auto!important;gap:12px!important;padding:12px 14px calc(12px + env(safe-area-inset-bottom))!important}
+ body.connect-chat-open.connect-call-active .chat-call-state{flex:0 0 auto!important}
+ body.connect-chat-open.connect-call-active .chat-call-media{flex:1 1 0!important;width:100%!important;height:auto!important;min-height:180px!important;max-height:none!important;aspect-ratio:4/5!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions{flex:0 0 auto!important}
+ body.connect-chat-open.connect-call-active .chat-history{
   flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;
   overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain!important;
   -webkit-overflow-scrolling:touch!important;touch-action:pan-y!important;
  }
  body.connect-chat-open .chat-composer{flex:0 0 auto!important;padding-bottom:calc(10px + env(safe-area-inset-bottom))!important}
  body.connect-chat-open .chat-compose-row textarea{max-height:92px}
+}
+@media(max-width:700px) and (orientation:landscape){
+ body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){gap:7px!important;padding:7px 12px calc(7px + env(safe-area-inset-bottom))!important}
+ body.connect-chat-open.connect-call-active .chat-call-media{min-height:110px!important;aspect-ratio:auto!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions{gap:10px!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:42px!important;height:42px!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions .call-action-label{font-size:10px!important}
+ body.connect-chat-open.connect-call-active .chat-composer-tools{display:none!important}
+ body.connect-chat-open.connect-call-active .chat-composer{padding-top:6px!important}
 }
 .connect-thread[hidden]{display:none!important}
 

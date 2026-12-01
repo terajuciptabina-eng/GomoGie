@@ -873,9 +873,9 @@ async function route(request, env) {
       const expiredIds = expiredCalls.map(call => call.call_id);
       const placeholders = expiredIds.map(() => "?").join(",");
       await env.DB.batch([
-        env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id IN (" + placeholders + ") AND status='active'").bind(cleanupNow, ...expiredIds),
-        env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' WHEN status='joined' THEN 'ended' ELSE status END,left_at=COALESCE(left_at,?) WHERE call_id IN (" + placeholders + ") AND status IN ('invited','joined')").bind(cleanupNow, ...expiredIds),
-        ...expiredCalls.map(call => env.DB.prepare("DELETE FROM notifications WHERE type='call' AND entity_id=? AND actor_id=?").bind(conversationId, call.initiator_id))
+        env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id IN (" + placeholders + ") AND status='active' AND expires_at<=? AND NOT EXISTS (SELECT 1 FROM gomogie_group_call_participants p WHERE p.call_id=gomogie_group_calls.call_id AND p.user_id<>gomogie_group_calls.initiator_id AND p.status='joined')").bind(cleanupNow, ...expiredIds, cleanupNow),
+        env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' WHEN status='joined' THEN 'ended' ELSE status END,left_at=COALESCE(left_at,?) WHERE call_id IN (SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='ended' AND ended_at=?) AND status IN ('invited','joined')").bind(cleanupNow, conversationId, cleanupNow),
+        env.DB.prepare("DELETE FROM notifications WHERE type='call' AND entity_id=? AND actor_id IN (SELECT initiator_id FROM gomogie_group_calls WHERE conversation_id=? AND status='ended' AND ended_at=?)").bind(conversationId, conversationId, cleanupNow)
       ]);
     }
     if (method === "POST") {

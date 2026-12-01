@@ -384,6 +384,9 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /turn-credentials/);
   assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
   assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
+  assert.ok(frontend.includes("resumeActiveGroupCall"));
+  assert.ok(frontend.includes("Connection restored — tap Rejoin"));
+  assert.ok(frontend.includes('activeGroupCall.status="reconnecting"'));
   assert.match(worker, /groupCallMatch/);
   assert.match(worker, /groupMembersMatch/);
   assert.match(worker, /input\?\.type === "group"/);

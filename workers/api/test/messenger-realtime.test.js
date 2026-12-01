@@ -468,7 +468,7 @@ test("group-call session schema and authenticated membership/action routes are w
 
 test("production D1 migrations and Worker deployment only run on pushes to main", async () => {
   const { readFile } = await import("node:fs/promises");
-  const workflow = await readFile(new URL("../../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
+  const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
   assert.doesNotMatch(workflow, /github\.event_name\s*!=\s*'pull_request'/);
   assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
   assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 14);

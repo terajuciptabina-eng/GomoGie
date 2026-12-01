@@ -3869,6 +3869,19 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
      return '<div class="connect-person">'+avatar+'<div class="connect-person-meta"><strong>'+esc(title)+'</strong><small>'+esc(subtitle)+'</small><div class="connect-last-message">'+esc(x.lastMessage||"No messages yet")+' <time>'+esc(x.lastMessageAt?new Date(x.lastMessageAt).toLocaleString():"")+'</time>'+(x.unreadCount?'<b>'+Number(x.unreadCount)+'</b>':"")+'</div></div><div class="connect-person-actions"><button type="button" class="connect-action" data-open-chat="'+esc(x.id)+'" data-title="'+esc(title)+'" data-conversation-type="'+esc(x.type||"direct")+'">Open</button></div></div>';
     }).join("");
     content.innerHTML=createGroupAction+(conversationRows||'<div class="connect-empty"><strong>No conversations yet</strong><span>Start a conversation with a friend, or create a group.</span></div>');
+    const createGroupButton=content.querySelector("[data-create-group-conversation]");
+    if(createGroupButton){
+     createGroupButton.addEventListener("click",async event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      if(createGroupButton.disabled)return;
+      createGroupButton.disabled=true;
+      const originalLabel=createGroupButton.textContent;
+      createGroupButton.textContent="Opening group creator…";
+      try{await createGroupConversation()}
+      finally{if(createGroupButton.isConnected){createGroupButton.disabled=false;createGroupButton.textContent=originalLabel}}
+     });
+    }
    }
   }catch(error){content.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
   await updateRequestCount();
@@ -3884,7 +3897,7 @@ function connect(initialTab="friends",initialConversationId="",initialTitle="",i
  content.onclick=async e=>{
   const b=e.target.closest("button");if(!b)return;if(b.dataset.connectFindPeople){searchBox.hidden=false;searchBox.scrollIntoView({behavior:"smooth",block:"nearest"});searchBox.querySelector("input").focus();return}b.disabled=true;
   try{
-   if(b.dataset.createGroupConversation){await createGroupConversation();return}
+   
    if(b.dataset.acceptFriend)await apiRequest("/v1/friend-requests/"+b.dataset.acceptFriend+"/accept",{method:"POST"});
    else if(b.dataset.declineFriend)await apiRequest("/v1/friend-requests/"+b.dataset.declineFriend+"/decline",{method:"POST"});
    else if(b.dataset.acceptMessage){await apiRequest("/v1/conversations/"+b.dataset.acceptMessage+"/accept",{method:"POST"});await showTab("messages");await openConversation(b.dataset.acceptMessage,"Conversation");return}

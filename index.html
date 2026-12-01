@@ -2731,6 +2731,18 @@ async function openConversation(id,title){
    }
   };
   const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
+  const syncPortraitCallFrame=()=>{
+   if(!remoteVideo?.videoWidth||!remoteVideo?.videoHeight||!callPanel||!callMedia)return;
+   const ratio=remoteVideo.videoWidth/remoteVideo.videoHeight;
+   const panelWidth=callPanel.clientWidth;
+   const availableHeight=Math.max(180,callPanel.clientHeight-(callState?.offsetHeight||0)-28);
+   const frameWidth=Math.max(1,Math.min(panelWidth,availableHeight*ratio));
+   callMedia.style.setProperty("--call-video-ratio",remoteVideo.videoWidth+" / "+remoteVideo.videoHeight);
+   callMedia.style.setProperty("--call-video-width",frameWidth+"px");
+  };
+  remoteVideo?.addEventListener("loadedmetadata",syncPortraitCallFrame);
+  remoteVideo?.addEventListener("resize",syncPortraitCallFrame);
+  window.addEventListener("resize",syncPortraitCallFrame,{passive:true});
   let activeCall=null,callRingTimer=null,callRingtoneTimer=null,callAudioContext=null,callSystemNotification=null;
   const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!callAudioContext)callAudioContext=new AudioContextClass();return callAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
   const resumeCallAudio=async()=>{
@@ -2808,7 +2820,7 @@ async function openConversation(id,title){
    peer.ontrack=event=>{
     if(activeCall!==call)return;
     const stream=event.streams[0];
-    if(call.mediaType==="video"){remoteVideo.srcObject=stream;remoteVideo.play().catch(error=>console.warn("Remote video autoplay deferred",error))}
+    if(call.mediaType==="video"){remoteVideo.srcObject=stream;remoteVideo.onloadedmetadata=syncPortraitCallFrame;remoteVideo.play().catch(error=>console.warn("Remote video autoplay deferred",error))}
     else{remoteAudio.srcObject=stream;remoteAudio.play().catch(error=>console.warn("Remote call audio autoplay deferred",error))}
    };
    peer.onconnectionstatechange=()=>{
@@ -5691,9 +5703,9 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
  body.connect-chat-open.connect-call-active .chat-call-state:before{box-shadow:0 0 0 4px rgba(0,174,156,.18)!important}
  body.connect-chat-open.connect-call-active .chat-call-media{
-  flex:1 1 0!important;align-self:center!important;
-  width:auto!important;max-width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;
-  max-height:100%!important;aspect-ratio:9/16!important;
+  flex:0 1 auto!important;align-self:center!important;
+  width:var(--call-video-width,100%)!important;max-width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;
+  max-height:100%!important;aspect-ratio:var(--call-video-ratio,3/4)!important;
   border-radius:20px!important;background:#101f29!important;
   box-shadow:0 12px 34px rgba(0,0,0,.3)!important;
  }

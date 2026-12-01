@@ -12,7 +12,7 @@ The Messenger API includes an authenticated group-call session foundation for gr
 - `PATCH /v1/conversations/{id}/group-call` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
 - Group WebRTC signaling messages are addressed to one participant and delivered only to that user's sockets in the same conversation.
 
-This is backend groundwork only. The Messenger UI, participant media grid, per-participant peer connections, reconnect handling, and device testing must be completed before group calling is enabled or deployed. Current supported group-call ceiling is six participants; a production SFU architecture should be evaluated before increasing that limit.
+This is backend groundwork only. The current conversation-list route still filters to direct conversations, and the current thread UI has no group participant/member management. Group conversation creation/listing, participant media grid, per-participant peer connections, incoming group-call accept flow, reconnect handling, and device testing must be completed before group calling is enabled or deployed. Current supported group-call ceiling is six participants; a production SFU architecture should be evaluated before increasing that limit.
 
 
 - `GET /health/live` — Worker liveness.

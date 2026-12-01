@@ -223,7 +223,7 @@ jobs:
           assert '"/v1/music/playlists/"+encodeURIComponent(id)+"/visibility"' in page, "Frontend must use the dedicated privacy endpoint."
           assert 'visibility:"public",shareToken:row.share_token' in worker, "Public discovery must expose only privacy-table-approved playlists."
           assert "WHERE pp.visibility='public' AND pp.share_token=?" in worker
-          assert re.search(r'^const CACHE_NAME=CACHE_PREFIX\+"v\d+";
+          assert re.search(r'^const CACHE_NAME=CACHE_PREFIX\+"v\d+";$', sw, re.M), "Service worker cache name must use the canonical version declaration."
           assert "await appRegistration.update()" in page
           assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
           assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()

@@ -196,6 +196,8 @@ jobs:
           assert 'developer-source-status.is-stale' in frontend and 'healthAdvice' in frontend, 'Pulse stale-source recommendation UI missing'
           assert 'discoverPulseFeedAlternatives' in worker and 'Verified same-domain RSS/Atom alternatives found' in worker, 'Pulse same-domain RSS alternative discovery missing'
           assert 'candidate_must_match_source_domain' in worker and 'action==="replace"' in worker, 'Pulse source replacement must validate same-domain feed candidates'
+          assert 'q.replace(/[!%_]/g,"!          assert 'candidate_must_match_source_domain' in worker and 'action==="replace"' in worker, 'Pulse source replacement must validate same-domain feed candidates'")' in worker, 'Global search must escape LIKE wildcard characters safely'
+          assert "ESCAPE '!'" in worker and "ESCAPE '\\\\\\\\'" not in worker, 'Global search SQL ESCAPE must use a single-character escape'
           assert 'data-pulse-source-action="discover"' in frontend and 'data-pulse-source-action="replace"' in frontend, 'Pulse alternative discovery and explicit replacement controls missing'
           assert 'Existing articles and Archive records will be preserved.' in frontend, 'Source retirement must disclose historical content preservation'
           assert 'if (!["super_admin","admin","moderator"].includes(admin.role))' in worker, 'Pulse source diagnostics must be restricted to content-capable developer roles'

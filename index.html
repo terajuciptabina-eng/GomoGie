@@ -3429,9 +3429,30 @@ async function openConversation(id,title,conversationType="direct",conversationP
    peer.ontrack=event=>{if(activeGroupCall!==group)return;const stream=event.streams?.[0]||new MediaStream([event.track]);renderGroupCallTile(group,peerUserId,stream)};
    peer.onconnectionstatechange=()=>{
     if(activeGroupCall!==group)return;
-    if(peer.connectionState==="connected"){group.status="connected";if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}stopCallRingtone();showGroupCallPanel(group.mediaType==="video"?"Group video call connected":"Group voice call connected",true)}
-    else if(peer.connectionState==="failed"){showGomoToast("A participant connection failed. Other group connections will remain active.","error")}
-    else if(peer.connectionState==="closed"){groupCallGrid?.querySelector('[data-group-peer="'+CSS.escape(peerUserId)+'"]')?.remove()}
+    if(peer.connectionState==="connected"){
+     if(peer.__gomogieReconnectTimer){clearTimeout(peer.__gomogieReconnectTimer);peer.__gomogieReconnectTimer=null}
+     peer.__gomogieIceRestarting=false;
+     group.status="connected";if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}stopCallRingtone();showGroupCallPanel(group.mediaType==="video"?"Group video call connected":"Group voice call connected",true)
+    }else if(["failed","disconnected"].includes(peer.connectionState)){
+     if(currentUser.id.localeCompare(peerUserId)<0&&!peer.__gomogieReconnectTimer&&!peer.__gomogieIceRestarting){
+      const delay=peer.connectionState==="failed"?0:3500;
+      peer.__gomogieReconnectTimer=setTimeout(async()=>{
+       peer.__gomogieReconnectTimer=null;
+       if(activeGroupCall!==group||!["failed","disconnected"].includes(peer.connectionState)||peer.__gomogieIceRestarting)return;
+       peer.__gomogieIceRestarting=true;
+       try{
+        peer.restartIce();
+        const offer=await peer.createOffer({iceRestart:true});
+        await peer.setLocalDescription(offer);
+        groupSignal("group.call.offer",group,peerUserId,{mediaType:group.mediaType,sdp:peer.localDescription.sdp,iceRestart:true});
+       }catch(error){console.warn("Group-call ICE restart failed",peerUserId,error)}
+       finally{peer.__gomogieIceRestarting=false}
+      },delay);
+     }
+    }else if(peer.connectionState==="closed"){
+     if(peer.__gomogieReconnectTimer){clearTimeout(peer.__gomogieReconnectTimer);peer.__gomogieReconnectTimer=null}
+     groupCallGrid?.querySelector('[data-group-peer="'+CSS.escape(peerUserId)+'"]')?.remove()
+    }
    };
    if(offerer){
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);

@@ -1089,6 +1089,9 @@ async function route(request, env) {
       }else if(action==="replace"){
         const candidateUrl=String(input?.feedUrl||"").trim();
         if(!candidateUrl||candidateUrl.length>2048)return json({error:"invalid_feed_url"},400);
+        let candidateOrigin;
+        try{candidateOrigin=new URL(candidateUrl).origin}catch{return json({error:"invalid_feed_url"},400)}
+        if(candidateOrigin!==new URL(source.feed_url).origin)return json({error:"candidate_must_match_source_domain"},400);
         let inspected;
         try{inspected=await inspectPulseFeed(candidateUrl)}catch(error){return json({error:"candidate_feed_invalid",message:String(error.message||error).slice(0,200)},400)}
         if(!inspected.ok)return json({error:"candidate_feed_not_valid",httpStatus:inspected.httpStatus,itemCount:inspected.itemCount},422);

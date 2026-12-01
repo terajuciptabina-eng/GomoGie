@@ -2,7 +2,7 @@ name: Validate GomoGie Messenger pull request
 
 on:
   pull_request:
-    branches: [main, fix/messenger-audio-call-mode]
+    branches: [main, fix/messenger-audio-call-mode, feature/messenger-group-calls]
     paths:
       - "index.html"
       - "workers/api/**"

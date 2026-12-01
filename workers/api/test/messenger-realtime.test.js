@@ -473,3 +473,41 @@ test("production D1 migrations and Worker deployment only run on pushes to main"
   assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
   assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 14);
 });
+
+
+test("group conversation membership, group audio/video mesh, TURN and reconnect are wired end-to-end", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+
+  assert.match(frontend, /callButton\.onclick=\(\)=>conversationType==="group"\?startGroupCall\("audio"\):startVoiceCall\("audio"\)/);
+  assert.match(frontend, /videoCallButton\.onclick=\(\)=>conversationType==="group"\?startGroupCall\("video"\):startVoiceCall\("video"\)/);
+  assert.match(frontend, /const startGroupCall=async\(mediaType\)=>/);
+  assert.match(frontend, /const renderGroupCallTile=\(group,userId,stream\)=>/);
+  assert.match(frontend, /const audio=document\.createElement\("audio"\)/);
+  assert.match(frontend, /const video=document\.createElement\("video"\)/);
+  assert.match(frontend, /pendingCandidates:new Map\(\)/);
+  assert.match(frontend, /const resumeActiveGroupCall=async\(\)=>/);
+  assert.match(frontend, /createOffer\(\{iceRestart:true\}\)/);
+  assert.match(frontend, /Connection restored — tap Rejoin/);
+  assert.match(frontend, /Unable to rejoin — tap Rejoin to try again/);
+
+  assert.match(worker, /if \(input\?\.type === "group"\)/);
+  assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /const groupMembersMatch = path\.match/);
+  assert.match(worker, /receiptRecipients/);
+  assert.match(worker, /Promise\.all\(recipients\.map\(async recipient=>/);
+  assert.match(worker, /groupCallId: callId/);
+  assert.match(worker, /expiredUnanswered/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
+  assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
+  assert.match(worker, /turn_not_configured/);
+  assert.match(worker, /path === "\/v1\/realtime\/turn-credentials" && method === "POST" && auth/);
+
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+  assert.match(migration, /idx_gomogie_group_calls_one_active/);
+  assert.match(serviceWorker, /event\.action==="decline"\|\|event\.action==="answer"/);
+});

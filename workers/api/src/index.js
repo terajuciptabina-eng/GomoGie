@@ -892,6 +892,8 @@ async function route(request, env) {
         try { await notifyPushDevices(env, member.userId, { id: "group-call-" + callId + "-" + member.userId, type: "call", actorId: auth.sub, mediaType, groupCallId: callId, preview: conversation.title || "Group call", ttl: 45, urgency: "high", url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId) }); }
         catch (error) { console.warn("Group call push notification deferred", member.userId, error); }
       }));
+      try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId, action: "invited", status: "active", actorId: auth.sub }); }
+      catch (error) { console.warn("Group call invite realtime broadcast deferred", callId, error); }
       return json({ created: true, callId, conversationId, mediaType, expiresAt, participants }, 201);
     }
     if (method === "GET") {
@@ -921,18 +923,24 @@ async function route(request, env) {
           env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId),
           env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId)
         ]);
+        try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId, action: "ended", status: "ended", actorId: auth.sub }); }
+        catch (error) { console.warn("Group call end realtime broadcast deferred", callId, error); }
         return json({ updated: true, status: "ended" });
       }
       if (action === "accept") {
         if (participant.status !== "invited" || call.expires_at <= now) return json({ error: "group_call_invitation_expired" }, 409);
         await env.DB.prepare("UPDATE gomogie_group_call_participants SET status='joined',joined_at=?,left_at=NULL WHERE call_id=? AND user_id=? AND status='invited'").bind(now, callId, auth.sub).run();
         await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, call.initiator_id, conversationId).run();
+        try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId, action: "joined", status: "joined", actorId: auth.sub }); }
+        catch (error) { console.warn("Group call accept realtime broadcast deferred", callId, error); }
         return json({ updated: true, status: "joined" });
       }
       const nextStatus = action === "decline" ? "declined" : "left";
       await env.DB.prepare("UPDATE gomogie_group_call_participants SET status=?,left_at=? WHERE call_id=? AND user_id=? AND status IN ('invited','joined')").bind(nextStatus, now, callId, auth.sub).run();
       const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(callId).first();
       if (Number(active?.count || 0) === 0) await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
+      try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId, action: nextStatus, status: nextStatus, actorId: auth.sub }); }
+      catch (error) { console.warn("Group call participant state broadcast deferred", callId, error); }
       return json({ updated: true, status: nextStatus });
     }
   }

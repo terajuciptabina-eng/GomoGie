@@ -1938,7 +1938,7 @@ async function loadStories(force=false){
 function openStoryComposer(){
  if(!currentUser){openAuth();return}
  const layer=document.createElement("div");layer.className="story-compose-layer story-create-screen";
- layer.innerHTML=\`<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story">
+ layer.innerHTML=`<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story">
  <header class="story-create-header"><button type="button" class="story-create-close" aria-label="Close">×</button><strong>Create story</strong><button type="button" class="story-camera-button" aria-label="Take photo">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header>
  <div class="story-create-tools">
   <button class="story-tool active" type="button" data-story-mode="photos"><span>▧</span><b>Photo</b></button>
@@ -1955,7 +1955,7 @@ function openStoryComposer(){
  <select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select>
  <footer class="story-create-footer"><span class="story-selected-count">No media selected</span><button type="button" class="story-next-button" disabled>Share Story</button></footer>
  <input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden><input class="story-video-input" data-story-video-input type="file" accept="video/mp4,.mp4" capture="environment" hidden>
- </div>\`;
+ </div>`;
  document.body.appendChild(layer);
  const q=s=>layer.querySelector(s),lib=q(".story-library-input"),camera=q(".story-camera-input"),videoInput=q(".story-video-input"),grid=q(".story-selection-grid"),empty=q(".story-empty-library"),next=q(".story-next-button"),textArea=q(".story-text-canvas textarea"),textEditor=q(".story-text-editor"),videoPanel=q(".story-video-panel"),musicPanel=q(".story-music-panel");
  let files=[],mode="photos",bg="teal",busy=false,published=0,selectedVideo=null,selectedMusic=null,previewAudio=null,boomerangBusy=false;

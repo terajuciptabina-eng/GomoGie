@@ -3466,6 +3466,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
      startCallRingtone();
      const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
      groupCallRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===data.session.callId&&!activeGroupCall.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
+     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true});showGomoToast("Group call declined.","info")}
+     else if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";void acceptGroupCall()}
     }else{
      showGroupCallPanel("Group call in progress — tap Rejoin",false,true);
     }

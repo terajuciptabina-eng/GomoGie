@@ -516,7 +516,7 @@ test("group conversation membership, group audio/video mesh, TURN and reconnect 
 test("Connect reopens group conversations with their original conversation type", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /data-conversation-type="'\+esc\(x\.type\|\|"direct"\)\+'">Open/);
+  assert.match(frontend, /data-conversation-type="\'\+esc\(x\.type\|\|"direct"\)\+\'"/);
   assert.match(frontend, /openConversation\(b\.dataset\.openChat,b\.dataset\.title\|\|"Conversation",b\.dataset\.conversationType\|\|"direct",\[\]\)/);
 });
 
@@ -575,4 +575,28 @@ test("Group creation selects accepted friends instead of requiring remembered us
   assert.match(form, /close\(\{title,members\}\)/);
   assert.doesNotMatch(form, /name="members" type="text"/);
   assert.doesNotMatch(form, /username1, username2/);
+});
+
+
+test("Group name is read from its named input and Messages renders a searchable chat inbox", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const formStart = frontend.indexOf("async function openGroupConversationForm(){");
+  const formEnd = frontend.indexOf("async function createGroupConversation(){", formStart);
+  assert.notEqual(formStart, -1);
+  assert.notEqual(formEnd, -1);
+  const form = frontend.slice(formStart, formEnd);
+  assert.match(form, /form\.querySelector\('\[name="title"\]'\)/);
+  assert.match(form, /close\(\{title,members\}\)/);
+  const inboxStart = frontend.indexOf('const createGroupAction=\'<div class="gomogie-inbox-toolbar"');
+  assert.notEqual(inboxStart, -1);
+  const inboxEnd = frontend.indexOf('const createGroupButton=content.querySelector', inboxStart);
+  assert.notEqual(inboxEnd, -1);
+  const inbox = frontend.slice(inboxStart, inboxEnd);
+  assert.match(inbox, /data-chat-search/);
+  assert.match(inbox, /data-open-chat=/);
+  assert.match(inbox, /gomogie-chat-group-avatar/);
+  assert.match(inbox, /gomogie-chat-unread/);
+  assert.match(inbox, /No conversations found/);
+  assert.doesNotMatch(inbox, />Open<\/button>/);
 });

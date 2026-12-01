@@ -3101,7 +3101,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     socket.onopen=()=>{
      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
-     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();void restorePendingGroupCall();
+     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();if(activeGroupCall)void resumeActiveGroupCall();else void restorePendingGroupCall();
      if(realtimePing)clearInterval(realtimePing);
      realtimePing=setInterval(()=>{
       if(socket.readyState!==WebSocket.OPEN)return;
@@ -3131,7 +3131,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
-     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall)void stopGroupCall({notify:false});peerOnline=false;peerTyping=false;renderPresence();
+     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall){activeGroupCall.status="reconnecting";if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting group call…"}peerOnline=false;peerTyping=false;renderPresence();
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;
@@ -3549,6 +3549,49 @@ async function openConversation(id,title,conversationType="direct",conversationP
     showGomoToast("Unable to switch camera on this device.","error");console.warn("Group call camera switch failed",error);
    }finally{group.cameraSwitching=false;callSwitchCamera.disabled=false}
   };
+  const resumeActiveGroupCall=async()=>{
+   const group=activeGroupCall;
+   if(!group||threadDisposed||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN)return;
+   try{
+    const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call");
+    if(activeGroupCall!==group)return;
+    if(!data.session||data.session.callId!==group.callId){
+     await stopGroupCall({notify:false});
+     showGomoToast("The group call has ended.","info");
+     return;
+    }
+    const mine=data.participants?.find(member=>member.userId===currentUser.id);
+    if(!mine||mine.status!=="joined"){
+     await stopGroupCall({notify:false});
+     showGomoToast("You are no longer in this group call.","info");
+     return;
+    }
+    group.participants=data.participants||group.participants;
+    const tracks=group.localStream?.getTracks?.()||[];
+    const mediaReady=tracks.some(track=>track.kind==="audio"&&track.readyState==="live")&&
+      (group.mediaType!=="video"||tracks.some(track=>track.kind==="video"&&track.readyState==="live"));
+    if(!mediaReady){
+     group.accepted=false;
+     group.status="reconnecting";
+     showGroupCallPanel("Connection restored — tap Rejoin",false,true);
+     callState.textContent="Connection restored — tap Rejoin";
+     return;
+    }
+    group.accepted=true;
+    group.status="connected";
+    showGroupCallPanel("Group call reconnected",true,false);
+    for(const member of group.participants){
+     const peerId=member.userId||member.id;
+     if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",group,peerId);
+    }
+   }catch(error){
+    console.warn("Active group call recovery failed",error);
+    if(activeGroupCall===group){
+     group.status="reconnecting";
+     if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting group call…";
+    }
+   }
+  };
   const handleGroupCallSignal=async message=>{
    if(message.userId===currentUser.id||!message.callId||conversationType!=="group"||message.conversationId!==id)return;
    if(message.type==="group.call.invite"){await restorePendingGroupCall();return}
@@ -3613,6 +3656,22 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(invitation&&!activeCall&&!threadDisposed)await handleVoiceCallSignal({type:"call.offer",userId:invitation.callerId,callId:invitation.callId,mediaType:invitation.mediaType,sdp:invitation.sdp});
    }catch(error){console.warn("Unable to restore pending call invitation",error)}
   };
+  document.addEventListener("visibilitychange",()=>{
+   if(document.visibilityState!=="visible"||threadDisposed)return;
+   if(!realtimeSocket||realtimeSocket.readyState>=WebSocket.CLOSING){
+    realtimeSocket=null;
+    if(realtimeTimer){clearTimeout(realtimeTimer);realtimeTimer=null}
+    void connectRealtime();
+   }else if(activeGroupCall)void resumeActiveGroupCall();
+  });
+  window.addEventListener("online",()=>{
+   if(threadDisposed)return;
+   if(!realtimeSocket||realtimeSocket.readyState>=WebSocket.CLOSING){
+    realtimeSocket=null;
+    if(realtimeTimer){clearTimeout(realtimeTimer);realtimeTimer=null}
+    void connectRealtime();
+   }
+  });
   connectRealtime();
   const form=document.getElementById("messageSendForm"),input=form.elements.content,preview=document.getElementById("messageAttachmentPreview"),status=document.getElementById("chatUploadStatus");
   let selected=[];

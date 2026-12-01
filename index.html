@@ -2870,15 +2870,46 @@ async function openCommunity(slug){
  }catch(error){detail.innerHTML='<div class="empty">'+esc(error.message||"Unable to open community.")+'</div>'}
 }
 
+async function createGroupConversation(){
+ const title=prompt("Nama kumpulan:");
+ if(!title?.trim())return;
+ const usernames=prompt("Masukkan 2 hingga 5 username rakan (asingkan dengan koma):");
+ if(!usernames?.trim())return;
+ const members=usernames.split(",").map(value=>value.trim()).filter(Boolean);
+ try{
+  const result=await apiRequest("/v1/conversations",{method:"POST",body:JSON.stringify({type:"group",title:title.trim(),members})});
+  await loadConversations();
+  await openConversation(result.conversation.id,title.trim(),"group",[]);
+  showGomoToast("Group conversation created.");
+ }catch(error){showGomoToast(friendlyGomoError(error),"error")}
+}
 async function loadConversations(){
  const list=document.getElementById("conversationList");if(!list)return;
+ const host=list.parentElement;
+ if(host&&!host.querySelector("[data-create-group-conversation]")){
+  const action=document.createElement("button");
+  action.type="button";action.dataset.createGroupConversation="1";action.className="chat-call-button";
+  action.style.cssText="width:100%;margin:0 0 10px;padding:10px 14px;border-radius:12px;font-weight:700";
+  action.textContent="+ New group";
+  action.addEventListener("click",createGroupConversation);
+  list.before(action);
+ }
  try{
   const data=await apiRequest("/v1/conversations",{cacheTtlMs:5000});
   const items=data.items||[];
-  list.innerHTML=items.length?items.map(c=>'<button class="people" data-open-conversation="'+esc(c.id)+'" style="width:100%;text-align:left;border:0;background:transparent;cursor:pointer"><img class="avatar" src="'+esc(c.participant.avatarUrl||"")+'" alt=""><div class="meta"><strong>'+esc(c.participant.displayName||c.participant.username)+'</strong><div class="handle">'+esc(c.lastMessage||"No messages yet")+'</div></div>'+(c.unreadCount?'<strong>'+c.unreadCount+'</strong>':"")+'</button>').join(""):'<div class="empty">No conversations yet. Start one using a username.</div>';
-  list.querySelectorAll("[data-open-conversation]").forEach(b=>b.onclick=()=>openConversation(b.dataset.openConversation,b.querySelector("strong")?.textContent||"Conversation"));
+  list.innerHTML=items.length?items.map(c=>{
+   const isGroup=c.type==="group";
+   const label=isGroup?(c.title||"Group conversation"):(c.participant?.displayName||c.participant?.username||"Member");
+   const subline=isGroup?(c.participants||[]).map(member=>member.displayName||member.username).filter(Boolean).join(", "):c.lastMessage||"No messages yet";
+   return '<button class="people" data-open-conversation="'+esc(c.id)+'" data-conversation-type="'+esc(c.type||"direct")+'" style="width:100%;text-align:left;border:0;background:transparent;cursor:pointer"><img class="avatar" src="'+esc(isGroup?"":c.participant?.avatarUrl||"")+'" alt=""><div class="meta"><strong>'+esc(label)+'</strong><div class="handle">'+esc(subline||c.lastMessage||"No messages yet")+'</div></div>'+(c.unreadCount?'<strong>'+c.unreadCount+'</strong>':"")+'</button>';
+  }).join(""):'<div class="empty">No conversations yet. Start one using a username or create a group.</div>';
+  list.querySelectorAll("[data-open-conversation]").forEach(button=>{
+   const conversation=items.find(item=>item.id===button.dataset.openConversation);
+   button.onclick=()=>openConversation(conversation.id,conversation.type==="group"?(conversation.title||"Group conversation"):(conversation.participant?.displayName||conversation.participant?.username||"Conversation"),conversation.type||"direct",conversation.participants||[]);
+  });
  }catch(error){list.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
 }
+
 async function uploadMessageFile(file){
  const token=await getToken();if(!token)throw new Error("Sesi log masuk tamat. Sila log masuk semula.");
  const body=new FormData();body.append("file",file,file.name);
@@ -2886,7 +2917,7 @@ async function uploadMessageFile(file){
  const payload=await response.json().catch(()=>({}));if(!response.ok||!payload.file)throw new Error(payload.message||payload.error||"Fail gagal dimuat naik.");
  return payload.file;
 }
-async function openConversation(id,title){
+async function openConversation(id,title,conversationType="direct",conversationParticipants=[]){
  const threadRequestId=(window.gomogieMessageThreadRequestId||0)+1;window.gomogieMessageThreadRequestId=threadRequestId;
  window.gomogieMessageThreadCleanup?.();
  window.gomogieMessageRealtimeClose?.();

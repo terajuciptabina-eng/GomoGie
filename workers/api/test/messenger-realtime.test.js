@@ -451,6 +451,10 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /receiptRecipients/);
   assert.match(worker, /Promise\.all\(recipients\.map/);
   assert.match(worker, /group_call_already_active/);
+  assert.match(worker, /expiredUnanswered/);
+  assert.match(worker, /NOT EXISTS \(SELECT 1 FROM gomogie_group_call_participants p WHERE p.call_id=gc.call_id AND p.user_id<>gc.initiator_id AND p.status='joined'\)/);
+  assert.match(worker, /EXISTS \(SELECT 1 FROM gomogie_group_calls WHERE call_id=\? AND status='active' AND expires_at>\?\)/);
+  assert.match(worker, /group_call_invitation_expired/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);
   assert.match(worker, /group\.call\.offer/);

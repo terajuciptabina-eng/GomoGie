@@ -882,7 +882,7 @@ async function route(request, env) {
     const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId) ? input.callId : "";
     const event = ["answered","declined","missed","ended"].includes(input?.event) ? input.event : "";
     if (!callId || !event) return json({ error:"invalid_call_event" },400);
-    const call = await env.DB.prepare("SELECT call_id,caller_id,callee_id,status,media_type FROM gomogie_call_events WHERE call_id=? AND conversation_id=?").bind(callId,conversationId).first();
+    const call = await env.DB.prepare("SELECT call_id,caller_id,callee_id,status,media_type,started_at FROM gomogie_call_events WHERE call_id=? AND conversation_id=?").bind(callId,conversationId).first();
     if (!call) return json({ error:"call_not_found" },404);
     const isCaller=call.caller_id===auth.sub,isCallee=call.callee_id===auth.sub;
     if (!isCaller&&!isCallee) return json({ error:"conversation_not_found" },404);
@@ -899,12 +899,20 @@ async function route(request, env) {
           ? await env.DB.prepare("UPDATE gomogie_call_events SET status='missed',ended_at=?,updated_at=? WHERE call_id=? AND status='ringing'").bind(now,now,callId).run()
           : await env.DB.prepare("UPDATE gomogie_call_events SET status='ended',ended_at=?,updated_at=? WHERE call_id=? AND status IN ('ringing','answered')").bind(now,now,callId).run();
     if (!Number(transition?.meta?.changes||0)) return json({ updated:false,status:call.status });
-    const recipientId=event==="missed"?call.callee_id:(auth.sub===call.caller_id?call.callee_id:call.caller_id);
-    const notificationActorId=event==="missed"?call.caller_id:auth.sub;
-    const type=event==="answered"?"call_answered":event==="declined"?"call_declined":event==="missed"?"call_missed":"call_ended";
-    const notificationId=uuid();
-    await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,recipientId,notificationActorId,type,conversationId,now).run();
-    await notifyPushDevices(env,recipientId,{id:notificationId,actorId:notificationActorId,type,mediaType:call.media_type,url:"./?gomogieNotification="+type+"&entity="+encodeURIComponent(conversationId)});
+    let notificationId=null;
+    if(event==="answered"){
+      // The caller already sees the live call UI update; a second push saying
+      // "Call answered" is redundant and can appear over the connected video.
+      // Also clear the original incoming-call inbox item for the callee.
+      await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=? AND created_at>=?").bind(call.callee_id,call.caller_id,conversationId,call.started_at).run();
+    }else{
+      const recipientId=event==="missed"?call.callee_id:(auth.sub===call.caller_id?call.callee_id:call.caller_id);
+      const notificationActorId=event==="missed"?call.caller_id:auth.sub;
+      const type=event==="declined"?"call_declined":event==="missed"?"call_missed":"call_ended";
+      notificationId=uuid();
+      await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,recipientId,notificationActorId,type,conversationId,now).run();
+      await notifyPushDevices(env,recipientId,{id:notificationId,actorId:notificationActorId,type,mediaType:call.media_type,url:"./?gomogieNotification="+type+"&entity="+encodeURIComponent(conversationId)});
+    }
     try{await broadcastConversationEvent(env,conversationId,{type:"call.history",callId,status:nextStatus})}catch(error){console.warn("Messenger call history broadcast deferred",callId,error)}
     return json({updated:true,status:nextStatus,notificationId});
   }

@@ -90,6 +90,11 @@ jobs:
           assert 'if (path === "/v1/stories" && method === "GET")' in api, 'Stories API read route missing'
           assert 'if (path === "/v1/stories" && method === "POST")' in api, 'Stories API create route missing'
           assert 'Date.now()+24*60*60*1000' in api, 'Stories must expire after 24 hours'
+          assert 'const storyVideoMatch=path.match' in api and 'storyVideoUrl(videoId)' in api, 'Stories must support protected video playback'
+          assert 'music_json' in api and 'validMusic' in api, 'Stories must validate and persist licensed soundtrack metadata'
+          assert 'async function storyVideoObjectUrl(item)' in html, 'Story viewer must load video through authenticated media fetch'
+          assert 'searchPublicMusic(term' in html and 'story-music-results' in html, 'Story composer must search the open-licence music catalogue'
+          assert 'data-story-video-input' in html and 'generateStoryVideoPoster' in html, 'Story composer must support video upload with a poster'
           assert 'path.startsWith("/v1/stories")' in api, 'Stories API must require authentication'
           story_schema = Path('workers/api/sql/0044_stories.sql').read_text()
           assert 'CREATE TABLE IF NOT EXISTS gomogie_user_stories' in story_schema and 'expires_at' in story_schema, 'Stories persistence schema missing'

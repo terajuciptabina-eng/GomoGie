@@ -75,7 +75,19 @@ jobs:
 
       - name: Apply Story video and music schema
         if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
-        run: npx wrangler d1 execute gomogie-db --remote --file=sql/0045_story_video_music.sql
+        run: |
+          for column in media_type video_id music_json; do
+            present="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_user_stories') WHERE name='$column';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+            if [ "$present" = "0" ]; then
+              case "$column" in
+                media_type) sql="ALTER TABLE gomogie_user_stories ADD COLUMN media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image','video'));" ;;
+                video_id) sql="ALTER TABLE gomogie_user_stories ADD COLUMN video_id TEXT;" ;;
+                music_json) sql="ALTER TABLE gomogie_user_stories ADD COLUMN music_json TEXT NOT NULL DEFAULT '{}';" ;;
+              esac
+              npx wrangler d1 execute gomogie-db --remote --command="$sql"
+            fi
+          done
+          npx wrangler d1 execute gomogie-db --remote --command="CREATE INDEX IF NOT EXISTS idx_gomogie_user_stories_video ON gomogie_user_stories(video_id);"
 
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}

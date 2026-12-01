@@ -402,3 +402,24 @@ test("group conversation route creates groups only with accepted friends and lis
   assert.match(frontend, /data-type=/);
   assert.match(frontend, /data-conversation-type="group"/);
 });
+
+test("group messages fan out notifications to all other conversation members", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /SELECT user_id FROM conversation_members WHERE conversation_id=\? AND user_id<>\?/);
+  assert.match(worker, /Promise\.all\(\(recipients\.results\|\|\[\]\)\.map/);
+  assert.match(worker, /New message in-app notification failed/);
+  assert.match(worker, /New message push notification failed/);
+});
+
+test("group conversation history includes the authenticated member roster", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /conversationInfo\?\.type==="group"/);
+  assert.match(worker, /conversation: \{type:conversationInfo\?\.type\|\|"direct"/);
+  assert.match(worker, /members\}\);/);
+  assert.match(frontend, /data\.members\|\|\[\]/);
+  assert.match(frontend, /data-type=/);
+  assert.match(frontend, /data-conversation-type="group"/);
+});

@@ -261,3 +261,15 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   assert.ok(worker.includes('title:"Accept"'));
   assert.ok(callHistoryMigration.includes("CREATE TABLE IF NOT EXISTS gomogie_call_events"));
 });
+
+
+test("answered calls do not create a redundant push or inbox notification", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = source.indexOf("const callEventMatch = path.match");
+  const end = source.indexOf("const realtimeTicketMatch = path.match", start);
+  assert.ok(start >= 0 && end > start, "call event handler must exist");
+  const handler = source.slice(start, end);
+  assert.match(handler, /if\s*\(event\s*===\s*"answered"\)[\s\S]*?DELETE FROM notifications[\s\S]*?else\s*\{[\s\S]*?INSERT INTO notifications[\s\S]*?notifyPushDevices/);
+  assert.doesNotMatch(handler, /const type=event==="answered"\?"call_answered"/);
+});

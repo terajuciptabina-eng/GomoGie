@@ -387,7 +387,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes("resumeActiveGroupCall"));
   assert.ok(frontend.includes("Connection restored — tap Rejoin"));
   assert.ok(frontend.includes('textContent=rejoining?"Rejoin":"Accept"'));
-  assert.ok(frontend.includes('textContent=rejoining?"Leave":"Decline"'));
+  assert.ok(frontend.includes('textContent=rejoining?(host?"End call":"Leave"):"Decline"'));
   assert.ok(frontend.includes('activeGroupCall.status="reconnecting"'));
   assert.ok(frontend.includes("createOffer({iceRestart:true})"));
   assert.ok(frontend.includes("peer.restartIce()"));

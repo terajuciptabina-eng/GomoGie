@@ -3207,8 +3207,22 @@ async function openConversation(id,title){
    if(localVideo){localVideo.pause();localVideo.srcObject=null}
    callPanel.hidden=true;delete callPanel.dataset.callMedia;callMedia.hidden=true;document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
   };
+  let callIceServersCache=null,callIceServersExpiresAt=0;
+  const getCallIceServers=async()=>{
+   if(callIceServersCache&&Date.now()<callIceServersExpiresAt)return callIceServersCache;
+   try{
+    const result=await apiRequest("/v1/realtime/turn-credentials",{method:"POST",body:JSON.stringify({})});
+    if(!Array.isArray(result.iceServers)||!result.iceServers.length)throw new Error("TURN credentials unavailable");
+    callIceServersCache=result.iceServers;
+    callIceServersExpiresAt=Date.now()+Math.max(60000,Math.min(14400000,Number(result.expiresIn||14400)*1000)-60000);
+    return callIceServersCache;
+   }catch(error){
+    console.warn("TURN relay unavailable; using STUN fallback",error);
+    return [{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}];
+   }
+  };
   const makeVoicePeer=call=>{
-   const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});call.peer=peer;
+   const peer=new RTCPeerConnection({iceServers:call.iceServers||[{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}]});call.peer=peer;
    peer.onicecandidate=event=>{if(event.candidate&&activeCall===call)sendRealtimeEvent("call.ice",{callId:call.callId,candidate:event.candidate.toJSON()})};
    peer.ontrack=event=>{
     if(activeCall!==call)return;
@@ -3240,9 +3254,9 @@ async function openConversation(id,title){
    if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
    callButton.disabled=true;videoCallButton.disabled=true;
    try{
-    const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+    const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,iceServers,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
@@ -3260,9 +3274,9 @@ async function openConversation(id,title){
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    callAccept.disabled=true;callReject.disabled=true;
    try{
-    const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
+    const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(activeCall!==call){localStream.getTracks().forEach(track=>track.stop());return}
-    call.localStream=localStream;
+    call.localStream=localStream;call.iceServers=iceServers;
     if(call.mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);

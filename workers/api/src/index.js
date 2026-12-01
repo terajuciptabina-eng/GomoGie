@@ -3338,7 +3338,7 @@ export class GomoGieMessageRoom {
         this.broadcast({ type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() }, socket);
         return;
       }
-      if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy", "group.call.offer", "group.call.answer", "group.call.ice", "group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
+      if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy", "group.call.invite", "group.call.offer", "group.call.answer", "group.call.ice", "group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
       if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
       const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);
       const validSdp = value => typeof value === "string" && value.length <= 12000 && value.includes("v=0");
@@ -3351,12 +3351,14 @@ export class GomoGieMessageRoom {
       const validGroupOffer = payload?.type === "group.call.offer" && callId && groupTarget && ["audio", "video"].includes(payload.mediaType) && validSdp(payload.sdp);
       const validGroupAnswer = payload?.type === "group.call.answer" && callId && groupTarget && validSdp(payload.sdp);
       const validGroupCandidate = payload?.type === "group.call.ice" && callId && groupTarget && payload.candidate && typeof payload.candidate.candidate === "string" && payload.candidate.candidate.length <= 4000;
+      const validGroupInvite = payload?.type === "group.call.invite" && callId && groupTarget && ["audio", "video"].includes(payload.mediaType);
       const validGroupState = ["group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type) && callId && groupTarget;
-      if (!(validOffer || validAnswer || validCandidate || validEnd || validGroupOffer || validGroupAnswer || validGroupCandidate || validGroupState)) { socket.close(1008, "invalid_call_signal"); return; }
+      if (!(validOffer || validAnswer || validCandidate || validEnd || validGroupOffer || validGroupAnswer || validGroupCandidate || validGroupInvite || validGroupState)) { socket.close(1008, "invalid_call_signal"); return; }
       const event = { type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, callId: payload.callId };
       if (validOffer) { event.mediaType = payload.mediaType; event.sdp = payload.sdp; }
       if (validAnswer) event.sdp = payload.sdp;
       if (groupType) { event.targetUserId = payload.targetUserId; event.peerUserId = payload.peerUserId; }
+      if (validGroupInvite) event.mediaType = payload.mediaType;
       if (validGroupOffer) { event.mediaType = payload.mediaType; event.sdp = payload.sdp; }
       if (validGroupAnswer) event.sdp = payload.sdp;
       if (validGroupCandidate) {

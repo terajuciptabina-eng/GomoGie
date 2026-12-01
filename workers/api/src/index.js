@@ -902,8 +902,21 @@ async function route(request, env) {
         "SELECT gc.call_id AS callId,gc.initiator_id AS initiatorId,gc.media_type AS mediaType,gc.started_at AS startedAt,gc.expires_at AS expiresAt FROM gomogie_group_calls gc JOIN gomogie_group_call_participants mine ON mine.call_id=gc.call_id WHERE gc.conversation_id=? AND mine.user_id=? AND gc.status='active' AND (mine.status='joined' OR (mine.status='invited' AND gc.expires_at>?)) ORDER BY gc.started_at DESC LIMIT 1"
       ).bind(conversationId, auth.sub, now).first();
       if (!session) return json({ session: null });
+      if (session.expiresAt <= now) {
+        await env.DB.batch([
+          env.DB.prepare("UPDATE gomogie_group_call_participants SET status='missed',left_at=? WHERE call_id=? AND status='invited'").bind(now, session.callId),
+          env.DB.prepare("DELETE FROM notifications WHERE type='call' AND entity_id=? AND actor_id=? AND recipient_id IN (SELECT user_id FROM gomogie_group_call_participants WHERE call_id=?)").bind(conversationId, session.initiatorId, session.callId)
+        ]);
+        const joined = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(session.callId).first();
+        if (Number(joined?.count || 0) <= 1) {
+          await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, session.callId).run();
+          try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId: session.callId, action: "expired", status: "ended", actorId: auth.sub }); }
+          catch (error) { console.warn("Expired group call broadcast deferred", session.callId, error); }
+          return json({ session: null });
+        }
+      }
       const rows = await env.DB.prepare(
-        "SELECT p.user_id AS userId,p.status,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM gomogie_group_call_participants p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.call_id=? ORDER BY p.invited_at ASC"
+        "SELECT p.user_id AS userId,p.status,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM gomogie_group_call_participants p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE p.call_id=? ORDER BY p.invited_at ASC"
       ).bind(session.callId).all();
       return json({ session, participants: rows.results || [] });
     }
@@ -921,7 +934,8 @@ async function route(request, env) {
         if (call.initiator_id !== auth.sub) return json({ error: "group_call_end_forbidden" }, 403);
         await env.DB.batch([
           env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId),
-          env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId)
+          env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId),
+          env.DB.prepare("DELETE FROM notifications WHERE type='call' AND entity_id=? AND actor_id=? AND recipient_id IN (SELECT user_id FROM gomogie_group_call_participants WHERE call_id=?)").bind(conversationId, auth.sub, callId)
         ]);
         try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId, action: "ended", status: "ended", actorId: auth.sub }); }
         catch (error) { console.warn("Group call end realtime broadcast deferred", callId, error); }
@@ -937,8 +951,12 @@ async function route(request, env) {
       }
       const nextStatus = action === "decline" ? "declined" : "left";
       await env.DB.prepare("UPDATE gomogie_group_call_participants SET status=?,left_at=? WHERE call_id=? AND user_id=? AND status IN ('invited','joined')").bind(nextStatus, now, callId, auth.sub).run();
+      await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, call.initiator_id, conversationId).run();
       const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(callId).first();
-      if (Number(active?.count || 0) === 0) await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
+      const invited = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='invited'").bind(callId).first();
+      if (Number(active?.count || 0) <= 1 && Number(invited?.count || 0) === 0) {
+        await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId).run();
+      }
       try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId, action: nextStatus, status: nextStatus, actorId: auth.sub }); }
       catch (error) { console.warn("Group call participant state broadcast deferred", callId, error); }
       return json({ updated: true, status: nextStatus });

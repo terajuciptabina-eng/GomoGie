@@ -150,7 +150,7 @@ jobs:
           assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
-          assert 'const CACHE_NAME=CACHE_PREFIX+"v60"' in worker, 'Service worker cache must refresh the home-screen app shell after playlist privacy changes'
+          assert 'const CACHE_NAME=CACHE_PREFIX+"v61"' in worker, 'Service worker cache must refresh the home-screen app shell after Story video and music changes'
           assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
           assert 'const musicPlaylistVisibilityRequest = method === "PATCH"' in api and 'communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest' in api, 'Playlist privacy PATCH endpoint must authenticate the original owner.'
           assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'

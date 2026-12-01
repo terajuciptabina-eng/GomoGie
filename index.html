@@ -5735,7 +5735,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:40px!important;height:40px!important}
 }
 </style>
-<style id="gomogie-camera-no-crop">@media(max-width:700px){body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo,body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{object-fit:contain!important;transform:none!important}}</style>
+<style id="gomogie-camera-no-crop">@media(max-width:700px){body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo,body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{transform:none!important}}</style>
 <style id="gomogie-fullscreen-whatsapp-call">
 @media(max-width:700px){
  body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
@@ -5807,4 +5807,15 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:42px!important;height:42px!important}
 }
 </style>
-</body></html>
+
+<style id="gomogie-call-video-fill-screen">
+@media(max-width:700px){
+ body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo{
+  object-fit:cover!important;object-position:center center!important;
+  width:100%!important;height:100%!important;inset:0!important;transform:none!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{
+  object-fit:cover!important;object-position:center center!important;transform:none!important;
+ }
+}
+</style></body></html>

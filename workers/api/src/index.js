@@ -879,7 +879,20 @@ async function route(request, env) {
       if (participants.length < 3) return json({ error: "group_call_requires_three_members" }, 400);
       if (participants.length > 6) return json({ error: "group_call_limit", maxParticipants: 6 }, 409);
       const now = new Date().toISOString();
-      const existing = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' LIMIT 1").bind(conversationId).first();
+      let existing = await env.DB.prepare("SELECT call_id,initiator_id,expires_at FROM gomogie_group_calls WHERE conversation_id=? AND status='active' LIMIT 1").bind(conversationId).first();
+      if (existing && existing.expires_at <= now) {
+        await env.DB.prepare("UPDATE gomogie_group_call_participants SET status='missed',left_at=? WHERE call_id=? AND status='invited'").bind(now, existing.call_id).run();
+        const joined = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(existing.call_id).first();
+        if (Number(joined?.count || 0) <= 1) {
+          await env.DB.batch([
+            env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, existing.call_id),
+            env.DB.prepare("DELETE FROM notifications WHERE type='call' AND entity_id=? AND actor_id=? AND recipient_id IN (SELECT user_id FROM gomogie_group_call_participants WHERE call_id=?)").bind(conversationId, existing.initiator_id, existing.call_id)
+          ]);
+          try { await broadcastConversationEvent(env, conversationId, { type: "group.call.state", callId: existing.call_id, action: "expired", status: "ended", actorId: auth.sub }); }
+          catch (error) { console.warn("Stale group call broadcast deferred", existing.call_id, error); }
+          existing = null;
+        }
+      }
       if (existing) return json({ error: "group_call_already_active", callId: existing.call_id }, 409);
       const expiresAt = new Date(Date.now() + 45000).toISOString();
       await env.DB.batch([

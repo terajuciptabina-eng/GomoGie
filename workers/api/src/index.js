@@ -239,7 +239,20 @@ async function syncNewsFeeds(env){
   if(!activeSourceIds.has(feed.id))continue;
   let httpStatus=0,feedItemCount=0,acceptedCount=0,upsertChanges=0;
   try{
-   const res=await fetch(feed.url,{headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieContentDiscovery/1.0 (+https://terajuciptabina-eng.github.io/GomoGie/)"},signal:AbortSignal.timeout(12000)});
+   const feedHeaders={headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieContentDiscovery/1.0 (+https://terajuciptabina-eng.github.io/GomoGie/)"},signal:AbortSignal.timeout(12000)};
+   let res=await fetch(feed.url,feedHeaders);
+   httpStatus=res.status;
+   // One bounded retry for transient rate limiting or upstream service outages.
+   if([429,503].includes(res.status)){
+    const retryAfter=res.headers.get("retry-after")||"";
+    const retrySeconds=Number(retryAfter);
+    const retryDate=Date.parse(retryAfter);
+    const requestedDelay=Number.isFinite(retrySeconds)&&retryAfter.trim()!==""?retrySeconds*1000:(Number.isFinite(retryDate)?retryDate-Date.now():1000);
+    const delay=Math.max(250,Math.min(3000,requestedDelay));
+    await new Promise(resolve=>setTimeout(resolve,delay));
+    res=await fetch(feed.url,feedHeaders);
+    httpStatus=res.status;
+   }
    httpStatus=res.status;
    if(!res.ok)throw new Error("Feed HTTP "+res.status);
    const xml=(await res.text()).slice(0,1500000),atom=/<feed\b/i.test(xml);

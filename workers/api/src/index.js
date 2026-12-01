@@ -1424,12 +1424,30 @@ async function route(request, env) {
     return json({ deletionScheduled: true, scheduledFor: scheduled.toISOString(), recoveryDays: 30, message: "Permintaan pemadaman dijadualkan selepas 30 hari. Log masuk semula dalam tempoh ini untuk membatalkannya." });
   }
 
+  if(path==="/v1/stories/video"&&method==="POST"){
+    const declaredLength=Number(request.headers.get("content-length")||0);
+    if(declaredLength>VIDEO_LIMIT+65536)return json({error:"file_size_invalid",message:"Saiz video maksimum ialah 50 MB."},413);
+    if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable"},503);
+    const form=await request.formData(),file=form.get("file");
+    if(!(file instanceof File)||!file.size||file.size>VIDEO_LIMIT)return json({error:"file_size_invalid",message:"Pilih video sehingga 50 MB."},413);
+    const extension=String(file.name||"").split(".").pop().toLowerCase();
+    const mimeType=file.type||({mp4:"video/mp4",mov:"video/quicktime"}[extension]||"");
+    if(!["video/mp4","video/quicktime"].includes(mimeType))return json({error:"unsupported_video",message:"Format Story video yang disokong ialah MP4 atau MOV."},415);
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(!isMp4(bytes))return json({error:"unsupported_video",message:"Fail video bukan MP4/MOV yang sah."},415);
+    const id=uuid(),now=new Date().toISOString(),key="users/"+auth.sub+"/stories/"+id+(mimeType==="video/quicktime"?".mov":".mp4");
+    await env.MEDIA_BUCKET.put(key,bytes,{httpMetadata:{contentType:mimeType,cacheControl:"private, no-store"},customMetadata:{ownerId:auth.sub,purpose:"story-video"}});
+    try{await env.DB.prepare("INSERT INTO gomogie_story_video_assets (id,owner_id,object_key,mime_type,size_bytes,status,created_at) VALUES (?,?,?,?,?,?,?)").bind(id,auth.sub,key,mimeType,file.size,"ready",now).run()}
+    catch(error){await env.MEDIA_BUCKET.delete(key);throw error}
+    return json({video:{id,mimeType,size:file.size,createdAt:now}},201);
+  }
+
   const storyVideoMatch=path.match(/^\/v1\/stories\/video\/([0-9a-f-]{36})$/i);
   if(storyVideoMatch&&method==="GET"){
     if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable"},503);
     const now=new Date().toISOString();
     const asset=await env.DB.prepare(
-      "SELECT v.object_key,v.size_bytes FROM gomogie_user_stories s JOIN gomogie_video_assets v ON v.id=s.video_id JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.video_id=? AND s.media_type='video' AND s.expires_at>? AND v.status='ready' AND u.status='active' AND (" +
+      "SELECT v.object_key,v.size_bytes,v.mime_type FROM gomogie_user_stories s JOIN gomogie_story_video_assets v ON v.id=s.video_id JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.video_id=? AND s.media_type='video' AND s.expires_at>? AND v.status='ready' AND u.status='active' AND (" +
       "s.user_id=? OR (s.visibility='public' AND COALESCE(p.is_private,0)=0) OR " +
       "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
@@ -1438,7 +1456,7 @@ async function route(request, env) {
     if(!asset)return json({error:"story_video_not_found"},404);
     const object=await env.MEDIA_BUCKET.get(asset.object_key);
     if(!object)return json({error:"story_video_not_found"},404);
-    return new Response(object.body,{headers:{"content-type":"video/mp4","content-length":String(asset.size_bytes),"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+    return new Response(object.body,{headers:{"content-type":asset.mime_type,"content-length":String(asset.size_bytes),"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
   }
 
   const storyMediaMatch=path.match(/^\/v1\/stories\/media\/([0-9a-f-]{36})$/i);
@@ -1499,7 +1517,7 @@ async function route(request, env) {
     if (Number(activeCount?.total||0) >= 20) return json({error:"story_limit_reached",message:"Maksimum 20 Story aktif pada satu masa."},429);
     const media = await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND owner_id=? AND purpose='post' AND media_context='post' AND status='ready'").bind(mediaId,auth.sub).first();
     if (!media) return json({error:"media_not_available",message:"Gambar atau poster Story tidak tersedia atau bukan milik akaun anda."},404);
-    if(videoId){const video=await env.DB.prepare("SELECT id FROM gomogie_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(videoId,auth.sub).first();if(!video)return json({error:"video_not_available",message:"Video Story tidak tersedia atau bukan milik akaun anda."},404)}
+    if(videoId){const video=await env.DB.prepare("SELECT id FROM gomogie_story_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(videoId,auth.sub).first();if(!video)return json({error:"video_not_available",message:"Video Story tidak tersedia atau bukan milik akaun anda."},404)}
     const id=uuid(),createdAt=new Date().toISOString(),expiresAt=new Date(Date.now()+24*60*60*1000).toISOString(),musicJson=validMusic?JSON.stringify({id:rawMusic.id,title:rawMusic.title.trim(),artist:rawMusic.artist.trim(),stream:musicStream,art:typeof rawMusic.art==="string"&&/^https:\/\//i.test(rawMusic.art)?rawMusic.art:"",license:musicLicense,source:typeof rawMusic.source==="string"?rawMusic.source.slice(0,80):"",sourceUrl:musicSourceUrl}):"{}";
     await env.DB.prepare("INSERT INTO gomogie_user_stories (id,user_id,media_id,video_id,media_type,music_json,caption,visibility,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,mediaId,videoId||null,mediaType,musicJson,caption,visibility,createdAt,expiresAt).run();
     const user=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
@@ -1507,13 +1525,13 @@ async function route(request, env) {
   }
   const storyMatch=path.match(/^\/v1\/stories\/([0-9a-f-]{36})$/i);
   if (storyMatch && method === "DELETE") {
-    const story=await env.DB.prepare("SELECT s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,EXISTS (SELECT 1 FROM gomogie_post_videos pv WHERE pv.video_id=v.id) AS video_attached_to_post FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_video_assets v ON v.id=s.video_id WHERE s.id=? AND s.user_id=?").bind(storyMatch[1],auth.sub).first();
+    const story=await env.DB.prepare("SELECT s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.id=? AND s.user_id=?").bind(storyMatch[1],auth.sub).first();
     if(!story)return json({error:"story_not_found"},404);
-    try{if(env.MEDIA_BUCKET&&story.image_object_key&&!story.image_attached_to_post)await env.MEDIA_BUCKET.delete(story.image_object_key);if(env.MEDIA_BUCKET&&story.video_object_key&&!story.video_attached_to_post)await env.MEDIA_BUCKET.delete(story.video_object_key)}catch(error){console.error("GomoGie story media deletion failed",String(error?.message||error));return json({error:"story_delete_failed",message:"Story belum dapat dipadam. Cuba semula."},503)}
+    try{if(env.MEDIA_BUCKET&&story.image_object_key&&!story.image_attached_to_post)await env.MEDIA_BUCKET.delete(story.image_object_key);if(env.MEDIA_BUCKET&&story.video_object_key&&!Number(story.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(story.video_object_key)}catch(error){console.error("GomoGie story media deletion failed",String(error?.message||error));return json({error:"story_delete_failed",message:"Story belum dapat dipadam. Cuba semula."},503)}
     await env.DB.batch([
       env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=? AND user_id=?").bind(storyMatch[1],auth.sub),
       env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND owner_id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(story.media_id,auth.sub),
-      env.DB.prepare("DELETE FROM gomogie_video_assets WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM gomogie_post_videos pv WHERE pv.video_id=gomogie_video_assets.id)").bind(story.video_id||"",auth.sub)
+      env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND owner_id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(story.video_id||"",auth.sub)
     ]);
     return json({success:true});
   }
@@ -3197,7 +3215,7 @@ export class GomoGieMessageRoom {
 }
 
 export default {
-  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}if(controller.cron==="0 * * * *"){try{const posts=await publishAdminDiscoveryPosts(env);console.log("GomoGie admin hourly discovery posts",JSON.stringify(posts))}catch(error){console.error("GomoGie admin hourly discovery post failed",error)}}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,EXISTS (SELECT 1 FROM gomogie_post_videos pv WHERE pv.video_id=v.id) AS video_attached_to_post FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!row.video_attached_to_post)await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_post_videos pv WHERE pv.video_id=gomogie_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
+  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}if(controller.cron==="0 * * * *"){try{const posts=await publishAdminDiscoveryPosts(env);console.log("GomoGie admin hourly discovery posts",JSON.stringify(posts))}catch(error){console.error("GomoGie admin hourly discovery post failed",error)}}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!Number(row.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
     if (request.method === "OPTIONS") {

@@ -383,7 +383,7 @@ test("group-call session schema and authenticated membership/action routes are w
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const inlineScripts = [...frontend.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, attrs]) => !/\btype\s*=\s*["']application\//i.test(attrs)).map(([, , source]) => source).filter(source => source.trim());
   assert.ok(inlineScripts.length > 0, "frontend inline scripts must be present");
-  for (const [index, source] of inlineScripts.entries()) assert.doesNotThrow(() => new Function(source), \`frontend inline script \${index + 1} must parse\`);
+  for (const source of inlineScripts) assert.doesNotThrow(() => new Function(source), "frontend inline script must parse");
   assert.match(worker, /turn-credentials/);
   assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
   assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);

@@ -3251,7 +3251,7 @@ async function notifyPushDevices(env,userId,notification){
   message:{title:"New message from "+name,body:preview||"You received a new message."},
   message_request:{title:"Message request from "+name,body:preview||"You received a message request."},
   message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."},
-  call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie. Tap to open and answer."},
+  call:{title:"Incoming "+(notification.groupCallId?"group ":"")+(notification.mediaType==="video"?"video":"voice")+" call",body:notification.groupCallId?name+" started a group call on GomoGie. Tap to open and join.":name+" is calling you on GomoGie. Tap to open and answer."},
   call_answered:{title:"Call answered",body:name+" answered your call."},
   call_declined:{title:"Call declined",body:name+" declined your call."},
   call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},

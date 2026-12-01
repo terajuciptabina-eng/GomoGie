@@ -132,6 +132,7 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
+          import re
           worker = Path("sw.js").read_text()
           assert 'const targetUrl=new URL(event.notification.data?.url||"./",self.registration.scope);' in worker
           assert 'const target=targetUrl.href;' in worker
@@ -222,7 +223,231 @@ jobs:
           assert '"/v1/music/playlists/"+encodeURIComponent(id)+"/visibility"' in page, "Frontend must use the dedicated privacy endpoint."
           assert 'visibility:"public",shareToken:row.share_token' in worker, "Public discovery must expose only privacy-table-approved playlists."
           assert "WHERE pp.visibility='public' AND pp.share_token=?" in worker
-          assert 'CACHE_NAME=CACHE_PREFIX+"v57"' in sw
+          assert re.search(r'^const CACHE_NAME=CACHE_PREFIX\+"v\d+";
+          assert "await appRegistration.update()" in page
+          assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
+          assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()
+          assert "JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id" in worker
+          assert 'INSERT INTO music_playlist_privacy (user_id,playlist_id,visibility,share_token,updated_at)' in worker
+          assert 'ownership.privacy_owner!==auth.sub' in worker
+          fail_closed = Path("workers/api/sql/0039_music_playlist_fail_closed.sql").read_text()
+          assert "ownership_status = 'quarantined'" in fail_closed
+          assert "own.user_id = music_playlist_ownership.owner_user_id" in fail_closed
+          assert "foreign_record.user_id <> music_playlist_ownership.owner_user_id" in fail_closed
+          print("Validated actor-aware push, contextual in-app alerts, deep links, visibility-aware notifications and account-synced music playlists.")
+          PY
+
+  deploy:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify required deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository/environment secret."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID repository/environment secret."; exit 1; }
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Apply only the additive Web Push schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0018_web_push.sql
+      - name: Apply additive relationship and message request schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0019_relationships_and_message_requests.sql
+      - name: Apply ordered mixed-media post gallery schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0020_post_media_gallery.sql
+      - name: Apply private message attachments schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0021_message_attachments.sql
+      - name: Add message image context to media assets when missing
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          HAS_MEDIA_CONTEXT=$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS has_column FROM pragma_table_info('gomogie_media_assets') WHERE name='media_context';" --json | node -e '
+            let input="";
+            process.stdin.on("data",chunk=>input+=chunk);
+            process.stdin.on("end",()=>{
+              const result=JSON.parse(input);
+              const row=(Array.isArray(result)?result:[]).flatMap(item=>item.results||[]).find(item=>item.has_column!==undefined);
+              if(!row) process.exit(2);
+              process.stdout.write(String(row.has_column));
+            });
+          ')
+          if [ "$HAS_MEDIA_CONTEXT" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0022_message_image_context.sql
+          else
+            echo "media_context already exists; skipping additive schema step."
+          fi
+      - name: Ensure APHD Channel is an active Content Discovery source
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0023_aphd_content_discovery.sql
+      - name: Activate expanded Watch video discovery sources
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0024_video_discovery_sources.sql
+      - name: Create per-source news ingestion diagnostics table
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0025_news_source_run_diagnostics.sql
+      - name: Apply post music schema before serving feed requests
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0027_post_music.sql
+      - name: Apply additive OAuth identity and handoff schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0028_oauth_identity.sql
+      - name: Apply account-synced music playlists schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0029_music_playlists.sql
+      - name: Add exact message identity to notifications
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          HAS_MESSAGE_ID=$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS has_column FROM pragma_table_info('notifications') WHERE name='message_id';" --json | node -e 'let input="";process.stdin.on("data",chunk=>input+=chunk);process.stdin.on("end",()=>{const result=JSON.parse(input);const row=(Array.isArray(result)?result:[]).flatMap(item=>item.results||[]).find(item=>item.has_column!==undefined);if(!row)process.exit(2);process.stdout.write(String(row.has_column));});')
+          if [ "$HAS_MESSAGE_ID" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0030_notification_message_identity.sql
+          else
+            echo "notifications.message_id already exists; skipping additive schema step."
+          fi
+      - name: Apply incremental feed change journal schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0031_incremental_feed_changes.sql
+      - name: Apply realtime Messenger ticket schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0032_realtime_message_tickets.sql
+      - name: Apply Messenger delivery receipt schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0033_messenger_delivery_receipts.sql
+      - name: Apply Messenger call invitation schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0034_messenger_call_invitations.sql
+      - name: Apply Messenger call history schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0035_messenger_call_history.sql
+      - name: Apply authoritative music playlist privacy schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0036_music_playlist_privacy_authority.sql
+      - name: Apply immutable music playlist ownership registry
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0037_music_playlist_ownership.sql
+      - name: Reconcile and quarantine cross-account playlist ownership
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0038_music_playlist_ownership_reconcile.sql
+      - name: Fail closed for legacy playlists without owner privacy proof
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0039_music_playlist_fail_closed.sql
+      - name: Backfill admin follow for all existing active accounts
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0040_backfill_admin_follow_existing_accounts.sql
+      - name: Rename designated GomoGie admin username
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0041_rename_designated_admin_username.sql
+      - name: Activate Pulse entertainment publisher sources
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0042_pulse_entertainment_sources.sql
+      - name: Initialize Pulse source lifecycle tracking
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0043_pulse_source_lifecycle.sql
+      - name: Deploy Worker before checking existing Push keys
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy
+      - name: Generate VAPID keys once and configure Worker secrets
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/configure-vapid.mjs
+      - name: Deploy Worker with Push configuration
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler deploy
+, sw, re.M), "Service worker cache name must use the canonical version declaration."
           assert "await appRegistration.update()" in page
           assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
           assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()

@@ -901,6 +901,7 @@ async function route(request, env) {
       }
       const nextStatus = action === "decline" ? "declined" : "left";
       await env.DB.prepare("UPDATE gomogie_group_call_participants SET status=?,left_at=? WHERE call_id=? AND user_id=? AND status IN ('invited','joined')").bind(nextStatus, now, callId, auth.sub).run();
+      await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, call.initiator_id, conversationId).run();
       const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(callId).first();
       if (Number(active?.count || 0) === 0) await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
       return json({ updated: true, status: nextStatus });

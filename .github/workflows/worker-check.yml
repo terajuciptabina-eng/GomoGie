@@ -150,6 +150,8 @@ jobs:
           assert 'Date.now()+24*60*60*1000' in worker, 'Stories must expire after 24 hours'
           assert 'const storyMediaMatch=path.match' in worker, 'Story media must use a dedicated protected delivery route'
           assert 'cache-control":"private, no-store"' in worker, 'Private Story media must not be cached publicly'
+          assert "SET media_context='story'" not in worker and "media_context='story'" not in worker, 'Story uploads must respect the existing media_context CHECK constraint'
+          assert "media_context='post'" in worker and 'NOT EXISTS (SELECT 1 FROM gomogie_post_media' in worker, 'Story cleanup must preserve media still attached to posts'
           story_schema = Path('sql/0044_stories.sql').read_text()
           assert 'CREATE TABLE IF NOT EXISTS gomogie_user_stories' in story_schema, 'Stories D1 schema missing'
           assert 'discoverPulseFeedAlternativeAutomatically' in worker, 'Automatic Pulse feed recovery missing'

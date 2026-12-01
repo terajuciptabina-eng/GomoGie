@@ -400,6 +400,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes('const rejoining=group.status==="joined"'));
   assert.ok(frontend.includes('if(!rejoining)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call"'));
   assert.ok(frontend.includes('if(rejoining){'));
+  assert.ok(frontend.includes('if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop())'));
   assert.ok(frontend.includes('group.pendingOffers.clear();group.pendingCandidates.clear()'));
   assert.ok(frontend.includes('if(rejoining&&activeGroupCall===group)'));
   assert.ok(frontend.includes('Unable to rejoin — tap Rejoin to try again'));

@@ -1034,6 +1034,48 @@ async function route(request, env) {
     if (!admin) return json({ error:"developer_access_required" },403);
     if (path === "/v1/developer/me" && method === "GET") return json({ role:admin.role, capabilities: admin.role==="super_admin" ? ["system","users","content","analytics","settings","admins","logs"] : admin.role==="admin" ? ["users","content","analytics","logs"] : admin.role==="moderator" ? ["content"] : admin.role==="support" ? ["users"] : ["analytics","logs"] });
 
+
+    async function inspectPulseFeed(feedUrl){
+      const target=new URL(feedUrl);
+      if(!["http:","https:"].includes(target.protocol)||target.username||target.password)throw new Error("Unsupported feed URL");
+      const response=await fetch(target.href,{headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieSourceMonitor/1.0"},signal:AbortSignal.timeout(6000),redirect:"follow"});
+      if(!response.ok)return {ok:false,httpStatus:response.status,itemCount:0};
+      const finalUrl=new URL(response.url||target.href);
+      if(!["http:","https:"].includes(finalUrl.protocol))return {ok:false,httpStatus:response.status,itemCount:0};
+      const xml=(await response.text()).slice(0,500000);
+      const isFeed=/<rss\b|<feed\b|<rdf:RDF\b/i.test(xml);
+      const itemCount=(xml.match(/<(?:item|entry)\b/gi)||[]).length;
+      const title=(xml.match(/<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i)?.[1]||"").replace(/<!\[CDATA\[|\]\]>/g,"").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/\s+/g," ").trim().slice(0,120);
+      return {ok:isFeed&&itemCount>0,httpStatus:response.status,itemCount,title,feedUrl:finalUrl.href};
+    }
+    async function discoverPulseFeedAlternatives(source){
+      const current=new URL(source.feed_url),origin=current.origin;
+      const candidates=new Set();
+      try{
+        const home=await fetch(origin+"/",{headers:{accept:"text/html,application/xhtml+xml;q=0.9","user-agent":"GomoGieSourceMonitor/1.0"},signal:AbortSignal.timeout(5000),redirect:"follow"});
+        if(home.ok){
+          const page=(await home.text()).slice(0,200000);
+          for(const match of page.matchAll(/<link\b[^>]*>/gi)){
+            const tag=match[0],rel=tag.match(/\brel=["']([^"']+)["']/i)?.[1]||"",type=tag.match(/\btype=["']([^"']+)["']/i)?.[1]||"",href=tag.match(/\bhref=["']([^"']+)["']/i)?.[1]||"";
+            if(/alternate/i.test(rel)&&/(rss|atom|xml)/i.test(type)&&href){try{const u=new URL(href.replace(/&amp;/g,"&"),origin+"/");if(u.origin===origin)candidates.add(u.href)}catch{}}
+          }
+        }
+      }catch{}
+      for(const pathName of ["/feed/","/feed","/rss/","/rss.xml","/feed.xml","/atom.xml"])candidates.add(new URL(pathName,origin).href);
+      candidates.delete(current.href);
+      const ranked=[];
+      for(const candidateUrl of [...candidates].slice(0,7)){
+        try{
+          const inspected=await inspectPulseFeed(candidateUrl);
+          if(!inspected.ok)continue;
+          const tokens=source.name.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2);
+          const overlap=tokens.filter(token=>(inspected.title||"").toLowerCase().includes(token)).length;
+          const relevanceScore=Math.min(100,65+Math.min(25,overlap*12)+(new URL(inspected.feedUrl).hostname===current.hostname?10:0));
+          ranked.push({...inspected,relevanceScore,relevance:relevanceScore>=85?"High":relevanceScore>=70?"Likely":"Review"});
+        }catch{}
+      }
+      return ranked.sort((a,b)=>b.relevanceScore-a.relevanceScore).slice(0,5);
+    }
     const newsSourceActionMatch=path.match(/^\/v1\/developer\/news\/sources\/([^/]+)\/action$/);
     if(newsSourceActionMatch&&method==="POST"){
       if(!["super_admin","admin","moderator"].includes(admin.role))return json({error:"insufficient_permissions"},403);
@@ -1041,7 +1083,19 @@ async function route(request, env) {
       const source=await env.DB.prepare("SELECT id,name,feed_url,active FROM gomogie_news_sources WHERE id=?").bind(sourceId).first();
       if(!source)return json({error:"source_not_found"},404);
       const now=new Date().toISOString();let outcome={action,sourceId};
-      if(action==="test"){
+      if(action==="discover"){
+        const candidates=await discoverPulseFeedAlternatives(source);
+        outcome={...outcome,ok:true,candidateCount:candidates.length,candidates,message:candidates.length?"Verified same-domain RSS/Atom alternatives found. Choose one to replace the feed.":"No verified RSS/Atom alternative found on this domain. No source was changed."};
+      }else if(action==="replace"){
+        const candidateUrl=String(input?.feedUrl||"").trim();
+        if(!candidateUrl||candidateUrl.length>2048)return json({error:"invalid_feed_url"},400);
+        let inspected;
+        try{inspected=await inspectPulseFeed(candidateUrl)}catch(error){return json({error:"candidate_feed_invalid",message:String(error.message||error).slice(0,200)},400)}
+        if(!inspected.ok)return json({error:"candidate_feed_not_valid",httpStatus:inspected.httpStatus,itemCount:inspected.itemCount},422);
+        await env.DB.prepare("UPDATE gomogie_news_sources SET feed_url=?,active=1,last_error=NULL WHERE id=?").bind(inspected.feedUrl,sourceId).run();
+        await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,NULL,NULL,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=excluded.updated_at").bind(sourceId,now).run();
+        outcome={...outcome,ok:true,feedUrl:inspected.feedUrl,itemCount:inspected.itemCount,message:"Verified alternative feed saved and source reactivated. Historical articles are preserved."};
+      }else if(action==="test"){
         try{
           const target=new URL(source.feed_url);if(!["http:","https:"].includes(target.protocol))throw new Error("Unsupported feed protocol");
           const response=await fetch(target.href,{headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieSourceMonitor/1.0"},signal:AbortSignal.timeout(10000)});

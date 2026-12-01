@@ -49,6 +49,35 @@ async function passwordVerify(password, stored) {
   } catch { return false; }
 }
 
+async function signStoryMediaAccess(userId, mediaId, env, lifetimeSeconds = 600) {
+  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET must be configured with at least 32 characters");
+  const now = Math.floor(Date.now() / 1000);
+  const payload = b64url(encoder.encode(JSON.stringify({ sub:userId, mediaId, scope:"story-media", iat:now, exp:now+lifetimeSeconds })));
+  const key = await crypto.subtle.importKey("raw", encoder.encode(env.JWT_SECRET), { name:"HMAC", hash:"SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(payload));
+  return payload + "." + b64url(new Uint8Array(signature));
+}
+async function verifyStoryMediaAccess(token, mediaId, env) {
+  if (!env.JWT_SECRET || env.JWT_SECRET.length < 32 || typeof token !== "string") return null;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
+    const key = await crypto.subtle.importKey("raw", encoder.encode(env.JWT_SECRET), { name:"HMAC", hash:"SHA-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("HMAC", key, fromB64url(parts[1]), encoder.encode(parts[0]));
+    if (!valid) return null;
+    const payload = JSON.parse(decoder.decode(fromB64url(parts[0])));
+    const now = Math.floor(Date.now() / 1000);
+    if (payload.scope !== "story-media" || typeof payload.sub !== "string" || !payload.sub ||
+        payload.mediaId !== mediaId || !Number.isInteger(payload.iat) || !Number.isInteger(payload.exp) ||
+        payload.iat > now + 60 || payload.exp <= now || payload.exp - payload.iat > 600) return null;
+    return payload.sub;
+  } catch { return null; }
+}
+async function storyMediaUrl(id, userId, env) {
+  const token = await signStoryMediaAccess(userId, id, env);
+  return "https://gomogie-api.terajucibina.workers.dev/v1/stories/media/" + encodeURIComponent(id) + "?token=" + encodeURIComponent(token);
+}
+
 async function signToken(user, env, lifetimeSeconds = 2592000) {
   if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET must be configured with at least 32 characters");
   const header = b64url(encoder.encode(JSON.stringify({ alg: "HS256", typ: "JWT" })));
@@ -809,6 +838,7 @@ async function route(request, env) {
 
   const publicCommentsRead = method === "GET" && /^\/v1\/posts\/[0-9a-f-]+\/comments$/i.test(path);
   const publicMediaRead = method === "GET" && /^\/v1\/media\/[0-9a-f-]+$/i.test(path);
+  const storyMediaRead = method === "GET" && /^\/v1\/stories\/media\/[0-9a-f-]+$/i.test(path);
   const publicVideoRead = method === "GET" && /^\/v1\/videos\/[0-9a-f-]+$/i.test(path);
   const followingFeedRequest = path === "/v1/feed" && url.searchParams.get("scope") === "following";
   const optionalFeedAuth = path === "/v1/feed" && !!request.headers.get("Authorization");
@@ -820,7 +850,7 @@ async function route(request, env) {
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const globalSearchRequest = method === "GET" && path === "/v1/search";
-  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || (path.startsWith("/v1/stories") && !storyMediaRead) || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
@@ -1425,6 +1455,8 @@ async function route(request, env) {
 
   const storyMediaMatch=path.match(/^\/v1\/stories\/media\/([0-9a-f-]{36})$/i);
   if(storyMediaMatch&&method==="GET"){
+    const viewerId=await verifyStoryMediaAccess(url.searchParams.get("token")||"",storyMediaMatch[1],env);
+    if(!viewerId)return json({error:"story_media_access_expired",message:"Story media link expired. Refresh Stories and try again."},401);
     if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable"},503);
     const now=new Date().toISOString();
     const asset=await env.DB.prepare(
@@ -1436,7 +1468,7 @@ async function route(request, env) {
       "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
       ")"
-    ).bind(storyMediaMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub).first();
+    ).bind(storyMediaMatch[1],now,viewerId,viewerId,viewerId,viewerId).first();
     if(!asset)return json({error:"story_media_not_found"},404);
     const object=await env.MEDIA_BUCKET.get(asset.object_key);
     if(!object)return json({error:"story_media_not_found"},404);
@@ -1455,11 +1487,11 @@ async function route(request, env) {
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
       ") ORDER BY s.created_at ASC LIMIT 200"
     ).bind(now,auth.sub,auth.sub,auth.sub,auth.sub).all();
-    return json({items:(rows.results||[]).map(row=>({
-      id:row.id,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
+    return json({items:await Promise.all((rows.results||[]).map(async row=>({
+      id:row.id,userId:row.user_id,mediaId:row.media_id,url:await storyMediaUrl(row.media_id,auth.sub,env),
       caption:row.caption||"",visibility:row.visibility,createdAt:row.created_at,expiresAt:row.expires_at,
       author:{id:row.user_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||""}
-    }))});
+    })))});
   }
   if (path === "/v1/stories" && method === "POST") {
     const input = await readJson(request,4096);
@@ -1474,7 +1506,7 @@ async function route(request, env) {
     const id=uuid(),createdAt=new Date().toISOString(),expiresAt=new Date(Date.now()+24*60*60*1000).toISOString();
     await env.DB.prepare("INSERT INTO gomogie_user_stories (id,user_id,media_id,caption,visibility,created_at,expires_at) VALUES (?,?,?,?,?,?,?)").bind(id,auth.sub,mediaId,caption,visibility,createdAt,expiresAt).run();
     const user=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
-    return json({story:{id,userId:auth.sub,mediaId,url:storyMediaUrl(mediaId),caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
+    return json({story:{id,userId:auth.sub,mediaId,url:await storyMediaUrl(mediaId,auth.sub,env),caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
   }
   const storyMatch=path.match(/^\/v1\/stories\/([0-9a-f-]{36})$/i);
   if (storyMatch && method === "DELETE") {

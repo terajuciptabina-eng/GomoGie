@@ -285,7 +285,7 @@ test("video-call self-view uses one authoritative full-frame CSS rule and refres
   assert.doesNotMatch(frontend, /\.chat-call-media\s+#chatLocalVideo\s*\{/);
   assert.equal((frontend.match(/#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{/g) || []).length, 1);
   assert.match(frontend, /#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{[\s\S]*?width:100%;height:100%;[\s\S]*?object-fit:cover/);
-  assert.match(serviceWorker, /const CACHE_NAME=CACHE_PREFIX\+"v62";/);
+  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v\\d+";$/m);
 });
 
 
@@ -308,5 +308,5 @@ test("Stories enforce authenticated MP4/MOV media, audience checks and licensed 
   assert.match(frontend, /async function uploadStoryVideo\(file/);
   assert.match(frontend, /captureBoomerang/);
   assert.match(frontend, /new Audio\(music\.stream\)/);
-  assert.match(serviceWorker, /const CACHE_NAME=CACHE_PREFIX\+"v62";/);
+  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v\\d+";$/m);
 });

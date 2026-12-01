@@ -1033,11 +1033,41 @@ async function route(request, env) {
     }
     if (!admin) return json({ error:"developer_access_required" },403);
     if (path === "/v1/developer/me" && method === "GET") return json({ role:admin.role, capabilities: admin.role==="super_admin" ? ["system","users","content","analytics","settings","admins","logs"] : admin.role==="admin" ? ["users","content","analytics","logs"] : admin.role==="moderator" ? ["content"] : admin.role==="support" ? ["users"] : ["analytics","logs"] });
+
+    const newsSourceActionMatch=path.match(/^\/v1\/developer\/news\/sources\/([^/]+)\/action$/);
+    if(newsSourceActionMatch&&method==="POST"){
+      if(!["super_admin","admin","moderator"].includes(admin.role))return json({error:"insufficient_permissions"},403);
+      const sourceId=decodeURIComponent(newsSourceActionMatch[1]),input=await readJson(request,4096),action=String(input?.action||"");
+      const source=await env.DB.prepare("SELECT id,name,feed_url,active FROM gomogie_news_sources WHERE id=?").bind(sourceId).first();
+      if(!source)return json({error:"source_not_found"},404);
+      const now=new Date().toISOString();let outcome={action,sourceId};
+      if(action==="test"){
+        try{
+          const target=new URL(source.feed_url);if(!["http:","https:"].includes(target.protocol))throw new Error("Unsupported feed protocol");
+          const response=await fetch(target.href,{headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieSourceMonitor/1.0"},signal:AbortSignal.timeout(10000)});
+          const xml=(await response.text()).slice(0,1500000),items=(xml.match(/<(?:item|entry)\b/gi)||[]).length;
+          outcome={...outcome,ok:response.ok&&items>0,httpStatus:response.status,itemCount:items,message:!response.ok?"Feed HTTP "+response.status:items?"Feed is reachable and contains entries":"HTTP response contains no RSS/Atom entries"};
+        }catch(error){outcome={...outcome,ok:false,httpStatus:0,itemCount:0,message:String(error.message||error).slice(0,240)}}
+      }else if(action==="deactivate"){
+        await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(sourceId).run();
+        outcome={...outcome,ok:true,message:"Source deactivated. Historical articles are preserved."};
+      }else if(action==="activate"){
+        await env.DB.prepare("UPDATE gomogie_news_sources SET active=1,last_error=NULL WHERE id=?").bind(sourceId).run();
+        await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,NULL,NULL,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=excluded.updated_at").bind(sourceId,now).run();
+        outcome={...outcome,ok:true,message:"Source activated. It will be checked on the next scheduled ingestion."};
+      }else if(action==="retire"){
+        await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(sourceId).run();
+        await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,?,?,?) ON CONFLICT(source_id) DO UPDATE SET retired_at=excluded.retired_at,retirement_reason=excluded.retirement_reason,updated_at=excluded.updated_at").bind(sourceId,now,String(input?.reason||"Retired by developer").slice(0,240),now).run();
+        outcome={...outcome,ok:true,message:"Source retired from ingestion. Historical articles remain available."};
+      }else return json({error:"unsupported_source_action"},400);
+      await env.DB.prepare("INSERT INTO developer_audit_logs(id,actor_user_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),auth.sub,"developer.pulse_source."+action,"pulse_source",sourceId,JSON.stringify(outcome),now).run().catch(()=>{});
+      return json(outcome);
+    }
     if (path === "/v1/developer/news/sources" && method === "GET") {
       if (!["super_admin","admin","moderator"].includes(admin.role)) return json({error:"insufficient_permissions"},403);
       try {
         const [sources,bySource,runDiagnostics] = await Promise.all([
-          env.DB.prepare("SELECT id,name,feed_url,active,last_checked_at,last_error FROM gomogie_news_sources ORDER BY name,id").all(),
+          env.DB.prepare("SELECT s.id,s.name,s.feed_url,s.active,s.last_checked_at,s.last_error,COALESCE(l.consecutive_failures,0) AS consecutive_failures,l.last_failure_at,l.last_failure_code,l.last_failure_message,l.retired_at,l.retirement_reason FROM gomogie_news_sources s LEFT JOIN gomogie_news_source_lifecycle l ON l.source_id=s.id ORDER BY s.name,s.id").all(),
           env.DB.prepare("SELECT s.id,COUNT(CASE WHEN n.status='published' THEN 1 END) AS published_count,MAX(n.published_at) AS latest_published_at,(SELECT title FROM gomogie_news_items x WHERE x.source_id=s.id AND x.status='published' ORDER BY x.published_at DESC LIMIT 1) AS latest_title FROM gomogie_news_sources s LEFT JOIN gomogie_news_items n ON n.source_id=s.id GROUP BY s.id").all(),
           env.DB.prepare("SELECT source_id,last_attempt_at,last_success_at,last_http_status,feed_item_count,accepted_count,upsert_changes,last_error FROM gomogie_news_source_runs").all()
         ]);
@@ -1045,7 +1075,7 @@ async function route(request, env) {
         const runsBySource = new Map((runDiagnostics.results || []).map(row => [row.source_id,row]));
         return json({checkedAt:new Date().toISOString(),schedule:"*/15 * * * *",sources:(sources.results || []).map(row=>{
           const stats=statsBySource.get(row.id)||{},run=runsBySource.get(row.id)||{};
-          return {id:row.id,name:row.name,feedUrl:row.feed_url,active:Boolean(row.active),lastCheckedAt:row.last_checked_at||null,lastError:row.last_error||null,lastAttemptAt:run.last_attempt_at||null,lastSuccessAt:run.last_success_at||null,lastHttpStatus:run.last_http_status??null,feedItemCount:Number(run.feed_item_count||0),acceptedCount:Number(run.accepted_count||0),upsertChanges:Number(run.upsert_changes||0),runError:run.last_error||null,publishedCount:Number(stats.published_count||0),latestPublishedAt:stats.latest_published_at||null,latestTitle:stats.latest_title||null};
+          return {id:row.id,name:row.name,feedUrl:row.feed_url,active:Boolean(row.active),consecutiveFailures:Number(row.consecutive_failures||0),lastFailureAt:row.last_failure_at||null,lastFailureCode:row.last_failure_code||null,lastFailureMessage:row.last_failure_message||null,retiredAt:row.retired_at||null,retirementReason:row.retirement_reason||null,lastCheckedAt:row.last_checked_at||null,lastError:row.last_error||null,lastAttemptAt:run.last_attempt_at||null,lastSuccessAt:run.last_success_at||null,lastHttpStatus:run.last_http_status??null,feedItemCount:Number(run.feed_item_count||0),acceptedCount:Number(run.accepted_count||0),upsertChanges:Number(run.upsert_changes||0),runError:run.last_error||null,publishedCount:Number(stats.published_count||0),latestPublishedAt:stats.latest_published_at||null,latestTitle:stats.latest_title||null};
         })});
       } catch(error) {
         return json({error:"developer_news_sources_unavailable",message:String(error.message||error).slice(0,240)},503);

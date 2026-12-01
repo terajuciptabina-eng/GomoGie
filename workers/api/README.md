@@ -4,6 +4,17 @@ This Worker targets the existing `gomogie-db` D1 schema. It does not create, dro
 
 ## Implemented routes
 
+## Group calling foundation (backend phase)
+
+The Messenger API includes an authenticated group-call session foundation for group conversations:
+- `POST /v1/conversations/{id}/group-call` creates a voice/video invitation session for 3–6 active members.
+- `GET /v1/conversations/{id}/group-call` returns the signed-in member's pending or active session and participant states.
+- `PATCH /v1/conversations/{id}/group-call` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
+- Group WebRTC signaling messages are addressed to one participant and delivered only to that user's sockets in the same conversation.
+
+This is backend groundwork only. The Messenger UI, participant media grid, per-participant peer connections, reconnect handling, and device testing must be completed before group calling is enabled or deployed. Current supported group-call ceiling is six participants; a production SFU architecture should be evaluated before increasing that limit.
+
+
 - `GET /health/live` — Worker liveness.
 - `GET /health/ready` — D1 connectivity.
 - `POST /v1/auth/register` — account and profile creation; closed by default until release safeguards are approved.

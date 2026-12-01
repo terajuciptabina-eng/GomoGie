@@ -299,6 +299,7 @@ test("Stories enforce authenticated MP4/MOV media, audience checks and licensed 
   assert.match(source, /path==="\/v1\/stories\/video"&&method==="POST"/);
   assert.match(source, /path\.startsWith\("\/v1\/stories"\)/);
   assert.match(source, /gomogie_story_video_assets/);
+  assert.match(source, /LEFT JOIN gomogie_story_video_assets va ON va\.id=s\.video_id/);
   assert.match(source, /musicHostAllowed/);
   assert.match(source, /s\.visibility='followers'/);
   assert.match(source, /s\.visibility='friends'/);

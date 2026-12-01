@@ -1917,9 +1917,9 @@ async function storyVideoObjectUrl(item){
  if(storyVideoObjectLoads.has(cacheKey))return storyVideoObjectLoads.get(cacheKey);
  const pending=(async()=>{
   const token=await getToken();if(!token)throw new Error("Log masuk semula untuk melihat video Story.");
-  const response=await fetch(API_BASE+"/v1/stories/video/"+encodeURIComponent(videoId),{headers:{accept:"video/mp4",authorization:"Bearer "+token},cache:"no-store"});
+  const response=await fetch(API_BASE+"/v1/stories/video/"+encodeURIComponent(videoId),{headers:{accept:"video/mp4,video/quicktime",authorization:"Bearer "+token},cache:"no-store"});
   if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.message||payload.error||("Story video request failed ("+response.status+")."))}
-  const blob=await response.blob();if(blob.type!=="video/mp4")throw new Error("Story video response is not MP4.");
+  const blob=await response.blob();if(!["video/mp4","video/quicktime"].includes(blob.type))throw new Error("Story video response is not MP4/MOV.");
   const objectUrl=URL.createObjectURL(blob);storyVideoObjectUrls.set(cacheKey,objectUrl);
   while(storyVideoObjectUrls.size>2){const oldest=storyVideoObjectUrls.keys().next().value;URL.revokeObjectURL(storyVideoObjectUrls.get(oldest));storyVideoObjectUrls.delete(oldest)}
   return objectUrl;

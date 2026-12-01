@@ -1973,7 +1973,7 @@ function openStoryComposer(){
  </div>`;
  document.body.appendChild(layer);
  const q=s=>layer.querySelector(s),lib=q(".story-library-input"),camera=q(".story-camera-input"),videoInput=q(".story-video-input"),grid=q(".story-selection-grid"),empty=q(".story-empty-library"),next=q(".story-next-button"),textArea=q(".story-text-canvas textarea"),textEditor=q(".story-text-editor"),videoPanel=q(".story-video-panel"),musicPanel=q(".story-music-panel");
- let files=[],mode="photos",bg="teal",busy=false,published=0,selectedVideo=null,selectedMusic=null,previewAudio=null,boomerangBusy=false;
+ let files=[],mode="photos",returnMode="photos",bg="teal",busy=false,published=0,selectedVideo=null,selectedMusic=null,previewAudio=null,boomerangBusy=false;
  const revokeFile=item=>{if(item?.url)URL.revokeObjectURL(item.url)};
  const stopMusicPreview=()=>{if(previewAudio){previewAudio.pause();previewAudio.src="";previewAudio=null}};
  const release=()=>{files.forEach(revokeFile);if(selectedVideo)revokeFile(selectedVideo);stopMusicPreview()};
@@ -1985,7 +1985,8 @@ function openStoryComposer(){
   grid.innerHTML=files.map((x,i)=>'<button type="button" class="story-selection-item" data-remove="'+i+'"><img src="'+x.url+'" alt=""><span>'+(i+1)+'</span><i>×</i></button>').join("");
   grid.hidden=!files.length;empty.hidden=!!files.length;
   const hasMedia=mode==="photos"?files.length>0:mode==="video"?!!selectedVideo:mode==="text"||mode==="templates"?!!textArea.value.trim():mode==="music"?!!selectedMusic:!!selectedVideo;
-  q(".story-selected-count").textContent=mode==="photos"?(files.length?files.length+" selected · 24 hours":"No photos selected"):mode==="video"?(selectedVideo?"Video selected · 24 hours":"No video selected"):mode==="music"?(selectedMusic?selectedMusic.title+" · Music Story":"Choose a licensed track"):"Story · Visible for 24 hours";
+  const storyCountLabel=mode==="photos"?(files.length?files.length+" selected · 24 hours":"No photos selected"):mode==="video"?(selectedVideo?"Video selected · 24 hours":"No video selected"):mode==="music"?(selectedMusic?selectedMusic.title+" · Music Story":"Choose a licensed track"):"Story · Visible for 24 hours";
+  q(".story-selected-count").textContent=storyCountLabel+(selectedMusic&&mode!=="music"?" · ♫ "+selectedMusic.title:"");
   next.disabled=busy||!hasMedia;
   next.textContent=busy?"Sharing…":mode==="photos"&&files.length>1?"Share "+files.length+" Stories":"Share Story";
   q(".story-video-clear").hidden=!selectedVideo;
@@ -2018,7 +2019,11 @@ function openStoryComposer(){
   if(mode==="music"&&!selectedMusic&&musicResults.length)renderStoryMusicResults(musicResults);
   applyBg();draw();
  };
- q(".story-create-tools").querySelectorAll("[data-story-mode]").forEach(b=>b.onclick=()=>setMode(b.dataset.storyMode));
+ q(".story-create-tools").querySelectorAll("[data-story-mode]").forEach(b=>b.onclick=()=>{
+  const nextMode=b.dataset.storyMode;
+  if(nextMode==="music"){if(mode!=="music")returnMode=mode;setMode("music")}
+  else setMode(nextMode);
+ });
  q("[data-story-boomerang]").onclick=()=>{void captureBoomerang()};
  q(".story-template-swatches").querySelectorAll("button").forEach(b=>b.onclick=()=>{bg=b.dataset.storyBg;applyBg()});
  textArea.oninput=draw;
@@ -2042,7 +2047,7 @@ function openStoryComposer(){
   root.querySelectorAll("[data-story-music-select]").forEach(button=>button.onclick=()=>{
    const t=valid[Number(button.dataset.storyMusicSelect)];if(!t)return;selectedMusic=t;stopMusicPreview();
    q(".story-music-selected").hidden=false;q(".story-music-selected").textContent="♫ "+t.title+" — "+t.artist+" · "+t.license+" · Tap to remove";q(".story-music-selected").onclick=()=>{selectedMusic=null;q(".story-music-selected").hidden=true;draw()};
-   q(".story-music-status").textContent="Selected soundtrack. It will play with this Story.";draw();
+   q(".story-music-status").textContent="Selected soundtrack. It will play with this Story.";if(mode==="music"&&(files.length||selectedVideo||textArea.value.trim()))setMode(returnMode==="music"?"photos":returnMode);draw();
   });
  };
  q(".story-music-search-button").onclick=async()=>{

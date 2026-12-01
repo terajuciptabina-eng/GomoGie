@@ -3314,6 +3314,194 @@ async function openConversation(id,title,conversationType="direct"){
     call.cameraSwitching=false;callSwitchCamera.disabled=false;
    }
   };
+  const groupCallEndpoint="/v1/conversations/"+encodeURIComponent(id)+"/group-call";
+  const groupParticipantId=participant=>participant?.userId||participant?.id||"";
+  const groupParticipantName=participant=>participant?.displayName||participant?.username||"Participant";
+  const updateGroupCallGrid=()=>{
+   if(!groupCallGrid||!activeGroupCall)return;
+   const call=activeGroupCall,people=[...(call.participants||[])];
+   if(!people.some(person=>groupParticipantId(person)===currentUser.id))people.unshift({userId:currentUser.id,username:currentUser.username,displayName:"You",status:"joined"});
+   groupCallGrid.dataset.mediaType=call.mediaType;
+   groupCallGrid.innerHTML=people.map(person=>{
+    const uid=groupParticipantId(person),name=groupParticipantName(person),peer=call.peers.get(uid),self=uid===currentUser.id;
+    const status=self?"You":person.status==="joined"?(peer?.peer.connectionState==="connected"?"Connected":"Joining…"):person.status==="invited"?"Invited":person.status||"Left";
+    return '<div class="chat-group-call-tile" data-group-call-user="'+esc(uid)+'">'+(call.mediaType==="video"?'<video autoplay playsinline '+(self?'muted':'')+'></video>':'<span class="group-call-avatar">'+esc(name.slice(0,1).toUpperCase())+'</span>')+'<span class="group-call-status">'+esc(status)+'</span><span class="group-call-name">'+esc(self?"You":name)+'</span></div>';
+   }).join("");
+   for(const person of people){
+    const uid=groupParticipantId(person),tile=groupCallGrid.querySelector('[data-group-call-user="'+CSS.escape(uid)+'"]'),video=tile?.querySelector("video");
+    if(!video)continue;
+    const stream=uid===currentUser.id?call.localStream:call.peers.get(uid)?.remoteStream;
+    if(stream&&video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>{})}
+   }
+   if(call.mediaType==="video")groupCallGrid.hidden=false;
+  };
+  const finishGroupCallLocal=()=>{
+   const call=activeGroupCall;if(!call)return;
+   if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+   stopCallRingtone();
+   for(const entry of call.peers.values()){try{entry.peer.close()}catch{}}
+   call.peers.clear();call.localStream?.getTracks().forEach(track=>track.stop());
+   activeGroupCall=null;
+   if(groupCallGrid){groupCallGrid.hidden=true;groupCallGrid.innerHTML=""}
+   if(!activeCall){callPanel.hidden=true;delete callPanel.dataset.callMedia;document.body.classList.remove("connect-call-active")}
+  };
+  const sendGroupCallSignal=(type,targetUserId,details={})=>{
+   if(!activeGroupCall||!targetUserId)return;
+   sendRealtimeEvent(type,{callId:activeGroupCall.callId,targetUserId,peerUserId:targetUserId,...details});
+  };
+  const makeGroupCallPeer=async(participant,offerer)=>{
+   const call=activeGroupCall,uid=groupParticipantId(participant);
+   if(!call||!uid||uid===currentUser.id||call.peers.has(uid)||!call.localStream)return call?.peers.get(uid)||null;
+   const peer=new RTCPeerConnection({iceServers:call.iceServers||[{urls:"stun:stun.cloudflare.com:3478"}]});
+   const entry={peer,participant,remoteStream:null,remoteCandidates:[]};call.peers.set(uid,entry);
+   call.localStream.getTracks().forEach(track=>peer.addTrack(track,call.localStream));
+   peer.onicecandidate=event=>{if(event.candidate&&activeGroupCall===call)sendGroupCallSignal("group.call.ice",uid,{candidate:event.candidate.toJSON()})};
+   peer.ontrack=event=>{
+    if(activeGroupCall!==call)return;
+    if(event.streams?.[0])entry.remoteStream=event.streams[0];
+    else{if(!entry.remoteStream)entry.remoteStream=new MediaStream();entry.remoteStream.addTrack(event.track)}
+    updateGroupCallGrid();
+   };
+   peer.onconnectionstatechange=()=>{
+    if(activeGroupCall!==call)return;
+    updateGroupCallGrid();
+    if(peer.connectionState==="connected"){call.status="connected";callState.textContent="Group call connected";}
+    if(peer.connectionState==="failed"){showGomoToast("A participant connection failed. Other group members can remain connected.","error")}
+   };
+   updateGroupCallGrid();
+   if(offerer){
+    const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+    sendGroupCallSignal("group.call.offer",uid,{mediaType:call.mediaType,sdp:peer.localDescription.sdp});
+   }
+   return entry;
+  };
+  const addGroupCallCandidates=async entry=>{
+   if(!entry?.peer.remoteDescription)return;
+   const candidates=entry.remoteCandidates.splice(0);
+   for(const candidate of candidates){try{await entry.peer.addIceCandidate(new RTCIceCandidate(candidate))}catch(error){console.warn("Group call ICE candidate rejected",error)}}
+  };
+  const refreshGroupCallSession=async()=>{
+   if(conversationType!=="group"||threadDisposed||groupCallSyncPromise)return groupCallSyncPromise;
+   groupCallSyncPromise=(async()=>{
+    try{
+     const result=await apiRequest(groupCallEndpoint);
+     if(threadDisposed)return;
+     if(!result.session){
+      if(activeGroupCall)finishGroupCallLocal();
+      return;
+     }
+     const session=result.session,participants=result.participants||[];
+     if(!activeGroupCall||activeGroupCall.callId!==session.callId){
+      if(activeGroupCall)finishGroupCallLocal();
+      const mine=participants.find(person=>groupParticipantId(person)===currentUser.id);
+      activeGroupCall={callId:session.callId,role:session.initiatorId===currentUser.id?"caller":"invitee",status:mine?.status==="invited"?"ringing":"connecting",mediaType:session.mediaType,initiatorId:session.initiatorId,participants,localStream:null,iceServers:null,peers:new Map()};
+      if(activeGroupCall.role==="invitee"&&mine?.status==="invited"){
+       showCallPanel(session.mediaType==="video"?"Incoming group video call":"Incoming group voice call",{incoming:true});
+       callRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===session.callId&&activeGroupCall.status==="ringing")void declineGroupCall(true)},44000);
+       startCallRingtone();
+      }
+     }else activeGroupCall.participants=participants;
+     if(!activeGroupCall)return;
+     updateGroupCallGrid();
+     if(activeGroupCall.role==="caller"){
+      for(const person of participants){
+       if(person.status==="joined"&&groupParticipantId(person)!==currentUser.id&&!activeGroupCall.peers.has(groupParticipantId(person))){
+        try{await makeGroupCallPeer(person,true)}catch(error){console.warn("Group call offer failed",error);showGomoToast("Unable to connect to "+groupParticipantName(person)+".","error")}
+       }
+      }
+     }
+     const mine=participants.find(person=>groupParticipantId(person)===currentUser.id);
+     if(mine&&["declined","left","missed","ended"].includes(mine.status))finishGroupCallLocal();
+     if(activeGroupCall&&activeGroupCall.role==="caller"&&participants.some(person=>person.status==="joined"&&groupParticipantId(person)!==currentUser.id)){
+      callState.textContent="Group call · "+participants.filter(person=>person.status==="joined").length+" joined";
+      callEnd.hidden=false;
+     }
+    }catch(error){console.warn("Group call session sync failed",error)}
+   })().finally(()=>{groupCallSyncPromise=null});
+   return groupCallSyncPromise;
+  };
+  const startGroupCall=async mediaType=>{
+   if(conversationType!=="group"||activeGroupCall||activeCall)return;
+   if(!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN){showGomoToast("Messenger mesti bersambung sebelum panggilan kumpulan dimulakan.","error");return}
+   const people=data.members||[];
+   if(people.length<3||people.length>6){showGomoToast("Group call memerlukan 3 hingga 6 ahli dalam kumpulan.","error");return}
+   groupVoiceButton.disabled=true;groupVideoButton.disabled=true;
+   let localStream=null;
+   try{
+    const results=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
+    localStream=results[0];
+    const callId=crypto.randomUUID();
+    const created=await apiRequest(groupCallEndpoint,{method:"POST",body:JSON.stringify({callId,mediaType})});
+    activeGroupCall={callId,role:"caller",status:"connecting",mediaType,initiatorId:currentUser.id,participants:created.participants||[],localStream,iceServers:results[1],peers:new Map()};
+    showCallPanel(mediaType==="video"?"Starting group video call…":"Starting group voice call…",{connected:true});
+    updateGroupCallGrid();
+    void refreshGroupCallSession();
+   }catch(error){
+    localStream?.getTracks().forEach(track=>track.stop());
+    showGomoToast(error.message||"Unable to start group call.","error");
+   }finally{groupVoiceButton.disabled=false;groupVideoButton.disabled=false}
+  };
+  const acceptGroupCall=async()=>{
+   const call=activeGroupCall;if(!call||call.role!=="invitee"||call.status!=="ringing")return;
+   if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+   stopCallRingtone();callAccept.disabled=true;callReject.disabled=true;
+   let stream=null;
+   try{
+    await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action:"accept",callId:call.callId})});
+    const results=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
+    stream=results[0];if(activeGroupCall!==call){stream.getTracks().forEach(track=>track.stop());return}
+    call.localStream=stream;call.iceServers=results[1];call.role="callee";call.status="connecting";
+    showCallPanel("Joining group call…",{connected:true});updateGroupCallGrid();
+    await refreshGroupCallSession();
+   }catch(error){
+    stream?.getTracks().forEach(track=>track.stop());
+    try{await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action:"decline",callId:call.callId})})}catch{}
+    finishGroupCallLocal();showGomoToast(error.message||"Unable to join group call.","error");
+   }finally{callAccept.disabled=false;callReject.disabled=false}
+  };
+  const declineGroupCall=async(silent=false)=>{
+   const call=activeGroupCall;if(!call)return;
+   try{await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action:"decline",callId:call.callId})})}catch(error){if(!silent)showGomoToast(error.message||"Unable to decline group call.","error")}
+   finishGroupCallLocal();
+  };
+  const leaveGroupCall=async(silent=false)=>{
+   const call=activeGroupCall;if(!call)return;
+   const action=call.role==="caller"?"end":"leave";
+   try{await apiRequest(groupCallEndpoint,{method:"PATCH",body:JSON.stringify({action,callId:call.callId})})}
+   catch(error){if(!silent)showGomoToast(error.message||"Unable to leave group call.","error")}
+   finishGroupCallLocal();
+  };
+  const handleGroupCallSignal=async message=>{
+   if(!activeGroupCall||message.callId!==activeGroupCall.callId||message.userId===currentUser.id)return;
+   const uid=message.userId;
+   if(message.type==="group.call.end"){finishGroupCallLocal();showGomoToast("Group call ended.","info");return}
+   if(message.type==="group.call.leave"){
+    const entry=activeGroupCall.peers.get(uid);if(entry){try{entry.peer.close()}catch{}activeGroupCall.peers.delete(uid);updateGroupCallGrid()}
+    void refreshGroupCallSession();return;
+   }
+   if(message.type==="group.call.join"){void refreshGroupCallSession();return}
+   if(message.type==="group.call.offer"){
+    if(!activeGroupCall.localStream||typeof message.sdp!=="string")return;
+    const participant=activeGroupCall.participants.find(person=>groupParticipantId(person)===uid)||{userId:uid,username:"Member"};
+    let entry=activeGroupCall.peers.get(uid);
+    if(!entry)entry=await makeGroupCallPeer(participant,false);
+    try{
+     await entry.peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:message.sdp}));
+     await addGroupCallCandidates(entry);
+     const answer=await entry.peer.createAnswer();await entry.peer.setLocalDescription(answer);
+     sendGroupCallSignal("group.call.answer",uid,{sdp:entry.peer.localDescription.sdp});
+    }catch(error){console.warn("Group call offer handling failed",error);showGomoToast("Unable to connect to the group call.","error")}
+   }else if(message.type==="group.call.answer"){
+    const entry=activeGroupCall.peers.get(uid);if(!entry||entry.peer.remoteDescription)return;
+    try{await entry.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));await addGroupCallCandidates(entry)}catch(error){console.warn("Group call answer rejected",error)}
+   }else if(message.type==="group.call.ice"&&message.candidate){
+    const entry=activeGroupCall.peers.get(uid);
+    if(entry?.peer.remoteDescription){try{await entry.peer.addIceCandidate(new RTCIceCandidate(message.candidate))}catch(error){console.warn("Group call ICE candidate rejected",error)}}
+    else if(entry)entry.remoteCandidates.push(message.candidate);
+   }
+  };
+  groupVoiceButton.onclick=()=>void startGroupCall("audio");
+  groupVideoButton.onclick=()=>void startGroupCall("video");
   callButton.onclick=()=>startVoiceCall("audio");
   videoCallButton.onclick=()=>startVoiceCall("video");
   callAccept.onclick=acceptVoiceCall;

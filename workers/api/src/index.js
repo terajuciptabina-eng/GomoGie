@@ -230,17 +230,29 @@ async function syncNewsFeedsSingleFlight(env) {
   return newsSyncPromise;
 }
 
+async function discoverPulseFeedAlternativeAutomatically(source){
+ const current=new URL(source.feed_url),origin=current.origin,base=current.pathname.replace(/\.rss$/,'').replace(/\/$/,''),candidates=new Set();
+ for(const path of [current.pathname.replace(/\/$/,'')+'.rss',base+'/feed',base+'.xml','/feed/','/rss.xml','/feed.xml','/atom.xml']){try{const u=new URL(path,origin);if(u.href!==current.href)candidates.add(u.href)}catch{}}
+ const tokens=String(source.name||'').toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2),ranked=[];
+ for(const url of [...candidates].slice(0,8)){try{const response=await fetch(url,{headers:{accept:'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9','user-agent':'GomoGieSourceMonitor/1.0'},signal:AbortSignal.timeout(5000),redirect:'follow'});if(!response.ok)continue;const finalUrl=new URL(response.url||url);if(finalUrl.origin!==origin)continue;const xml=(await response.text()).slice(0,250000);if(!/<rss\b|<feed\b|<rdf:RDF\b/i.test(xml)||!/<(?:item|entry)\b/i.test(xml))continue;const title=(xml.match(/<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i)?.[1]||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').trim().slice(0,120);const overlap=tokens.filter(t=>title.toLowerCase().includes(t)).length;const score=Math.min(100,65+Math.min(25,overlap*12)+(finalUrl.hostname===current.hostname?10:0));if(score>=75)ranked.push({url:finalUrl.href,score,title})}catch{}}
+ ranked.sort((a,b)=>b.score-a.score);return ranked[0]||null;
+}
 async function syncNewsFeeds(env){
  const now=new Date().toISOString();let inserted=0,checked=0,errors=0;const sourceResults=[];
  // Read the active source list once per sync, instead of one D1 query per RSS source.
- const activeRows=await env.DB.prepare("SELECT id FROM gomogie_news_sources WHERE active=1").all();
- const activeSourceIds=new Set((activeRows.results||[]).map(row=>row.id));
+ const activeRows=await env.DB.prepare("SELECT id,feed_url FROM gomogie_news_sources WHERE active=1").all();
+ const activeSourceRows=new Map((activeRows.results||[]).map(row=>[row.id,row]));
  for(const feed of NEWS_FEEDS){
-  if(!activeSourceIds.has(feed.id))continue;
+  const sourceRow=activeSourceRows.get(feed.id);if(!sourceRow)continue;
+  const effectiveFeed={...feed,url:sourceRow.feed_url||feed.url};
+  const lifecycleBefore=await env.DB.prepare("SELECT consecutive_failures,last_failure_at,last_failure_code FROM gomogie_news_source_lifecycle WHERE source_id=?").bind(feed.id).first().catch(()=>null);
+  const failuresBefore=Number(lifecycleBefore?.consecutive_failures||0),lastFailureAt=Date.parse(lifecycleBefore?.last_failure_at||"");
+  const backoffMs=Math.min(4*60*60*1000,15*60*1000*Math.pow(2,Math.max(0,Math.min(4,failuresBefore-1))));
+  if(["429","503","TIMEOUT","FETCH_ERROR"].includes(String(lifecycleBefore?.last_failure_code||""))&&Number.isFinite(lastFailureAt)&&Date.now()-lastFailureAt<backoffMs){sourceResults.push({id:feed.id,name:feed.name,status:"backoff",retryInMs:backoffMs-(Date.now()-lastFailureAt)});continue;}
   let httpStatus=0,feedItemCount=0,acceptedCount=0,upsertChanges=0;
   try{
    const feedHeaders={headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieContentDiscovery/1.0 (+https://terajuciptabina-eng.github.io/GomoGie/)"}};
-   let res=await fetch(feed.url,{...feedHeaders,signal:AbortSignal.timeout(12000)});
+   let res=await fetch(effectiveFeed.url,{...feedHeaders,signal:AbortSignal.timeout(12000)});
    httpStatus=res.status;
    // One bounded retry for transient rate limiting or upstream service outages.
    if([429,503].includes(res.status)){
@@ -250,7 +262,7 @@ async function syncNewsFeeds(env){
     const requestedDelay=Number.isFinite(retrySeconds)&&retryAfter.trim()!==""?retrySeconds*1000:(Number.isFinite(retryDate)?retryDate-Date.now():1000);
     const delay=Math.max(250,Math.min(3000,requestedDelay));
     await new Promise(resolve=>setTimeout(resolve,delay));
-    res=await fetch(feed.url,{...feedHeaders,signal:AbortSignal.timeout(12000)});
+    res=await fetch(effectiveFeed.url,{...feedHeaders,signal:AbortSignal.timeout(12000)});
     httpStatus=res.status;
    }
    httpStatus=res.status;
@@ -271,10 +283,10 @@ async function syncNewsFeeds(env){
     const image=newsImageFromRss(block,canonical.href)||block.match(/<media:thumbnail\b[^>]*url=["']([^"']+)["']/i)?.[1]||"";
     const dateRaw=newsTag(block,"pubDate")||newsTag(block,"published")||newsTag(block,"updated")||newsTag(block,"dc:date");
     const parsed=Date.parse(dateRaw),published=Number.isFinite(parsed)?new Date(parsed).toISOString():now;
-    if(Date.now()-Date.parse(published)>(feed.contentType==="video"||feed.contentType==="documentary"?7:3)*24*3600000)continue;
+    if(Date.now()-Date.parse(published)>(effectiveFeed.contentType==="video"||effectiveFeed.contentType==="documentary"?7:3)*24*3600000)continue;
     acceptedCount++;
-    const kind=feed.contentType||"article",embed=videoId?"https://www.youtube-nocookie.com/embed/"+encodeURIComponent(videoId):"";
-    const category=feed.id==="aphd-video"?"documentary":(feed.category||newsCategory(title,summary));
+    const kind=effectiveFeed.contentType||"article",embed=videoId?"https://www.youtube-nocookie.com/embed/"+encodeURIComponent(videoId):"";
+    const category=feed.id==="aphd-video"?"documentary":(effectiveFeed.category||newsCategory(title,summary));
     const result=await env.DB.prepare("INSERT OR IGNORE INTO gomogie_news_items (id,source_id,external_id,title,summary,body_text,image_url,canonical_url,category,region_code,published_at,fetched_at,status,content_type,embed_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?, 'published',?,?)").bind(uuid(),feed.id,guid||canonical.href,title,summary,body,image?new URL(image,canonical).href:"",canonical.href,category,newsRegion(title,summary),published,now,kind,embed).run();
     const changes=Number(result.meta?.changes||0);inserted+=changes;upsertChanges+=changes;checked++;
    }
@@ -282,7 +294,7 @@ async function syncNewsFeeds(env){
    await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,updated_at) VALUES (?,0,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_at=NULL,last_failure_code=NULL,last_failure_message=NULL,updated_at=excluded.updated_at").bind(feed.id,now).run();
    await env.DB.prepare("INSERT INTO gomogie_news_source_runs (source_id,last_attempt_at,last_success_at,last_http_status,feed_item_count,accepted_count,upsert_changes,last_error) VALUES (?,?,?,?,?,?,?,NULL) ON CONFLICT(source_id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at,last_success_at=excluded.last_success_at,last_http_status=excluded.last_http_status,feed_item_count=excluded.feed_item_count,accepted_count=excluded.accepted_count,upsert_changes=excluded.upsert_changes,last_error=NULL").bind(feed.id,now,now,httpStatus,feedItemCount,acceptedCount,upsertChanges).run();
    sourceResults.push({id:feed.id,name:feed.name,status:"ok",httpStatus,feedItemCount,acceptedCount,upsertChanges});
-  }catch(error){errors++;const message=String(error.message||error).slice(0,300);const failureCode=httpStatus?String(httpStatus):(/timeout|abort/i.test(message)?"TIMEOUT":"FETCH_ERROR");await env.DB.prepare("UPDATE gomogie_news_sources SET last_checked_at=?,last_error=? WHERE id=?").bind(now,message,feed.id).run().catch(()=>{});await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,last_failure_at,last_failure_code,last_failure_message,updated_at) VALUES (?,1,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=CASE WHEN gomogie_news_source_lifecycle.last_failure_code=excluded.last_failure_code THEN gomogie_news_source_lifecycle.consecutive_failures+1 ELSE 1 END,last_failure_at=excluded.last_failure_at,last_failure_code=excluded.last_failure_code,last_failure_message=excluded.last_failure_message,updated_at=excluded.updated_at").bind(feed.id,now,failureCode,message,now).run().catch(()=>{});const lifecycle=await env.DB.prepare("SELECT consecutive_failures FROM gomogie_news_source_lifecycle WHERE source_id=?").bind(feed.id).first().catch(()=>null);if([404,410].includes(httpStatus)&&Number(lifecycle?.consecutive_failures||0)>=3){await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(feed.id).run();await env.DB.prepare("UPDATE gomogie_news_source_lifecycle SET retired_at=?,retirement_reason=?,updated_at=? WHERE source_id=?").bind(now,"Automatically deactivated after 3 consecutive HTTP "+httpStatus+" responses",now,feed.id).run().catch(()=>{});}else if([429,503,0].includes(httpStatus)&&Number(lifecycle?.consecutive_failures||0)>=6){await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(feed.id).run().catch(()=>{});}await env.DB.prepare("INSERT INTO gomogie_news_source_runs (source_id,last_attempt_at,last_http_status,feed_item_count,accepted_count,upsert_changes,last_error) VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at,last_http_status=excluded.last_http_status,feed_item_count=excluded.feed_item_count,accepted_count=excluded.accepted_count,upsert_changes=excluded.upsert_changes,last_error=excluded.last_error").bind(feed.id,now,httpStatus,feedItemCount,acceptedCount,upsertChanges,message).run().catch(diagnosticError=>console.error("Unable to persist source diagnostics",feed.id,diagnosticError));sourceResults.push({id:feed.id,name:feed.name,status:"error",httpStatus,feedItemCount,acceptedCount,error:message})}
+  }catch(error){errors++;const message=String(error.message||error).slice(0,300);const failureCode=httpStatus?String(httpStatus):(/timeout|abort/i.test(message)?"TIMEOUT":"FETCH_ERROR");await env.DB.prepare("UPDATE gomogie_news_sources SET last_checked_at=?,last_error=? WHERE id=?").bind(now,message,feed.id).run().catch(()=>{});await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,last_failure_at,last_failure_code,last_failure_message,updated_at) VALUES (?,1,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=CASE WHEN gomogie_news_source_lifecycle.last_failure_code=excluded.last_failure_code THEN gomogie_news_source_lifecycle.consecutive_failures+1 ELSE 1 END,last_failure_at=excluded.last_failure_at,last_failure_code=excluded.last_failure_code,last_failure_message=excluded.last_failure_message,updated_at=excluded.updated_at").bind(feed.id,now,failureCode,message,now).run().catch(()=>{});const lifecycle=await env.DB.prepare("SELECT consecutive_failures FROM gomogie_news_source_lifecycle WHERE source_id=?").bind(feed.id).first().catch(()=>null);if([404,410].includes(httpStatus)&&Number(lifecycle?.consecutive_failures||0)>=2){const replacement=await discoverPulseFeedAlternativeAutomatically({name:feed.name,feed_url:effectiveFeed.url}).catch(()=>null);if(replacement){await env.DB.prepare("UPDATE gomogie_news_sources SET feed_url=?,active=1,last_error=NULL WHERE id=?").bind(replacement.url,feed.id).run();await env.DB.prepare("UPDATE gomogie_news_source_lifecycle SET consecutive_failures=0,last_failure_at=NULL,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=? WHERE source_id=?").bind(now,feed.id).run().catch(()=>{});sourceResults.push({id:feed.id,name:feed.name,status:"auto_replaced",feedUrl:replacement.url,relevanceScore:replacement.score});}else if(Number(lifecycle?.consecutive_failures||0)>=3){await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(feed.id).run();await env.DB.prepare("UPDATE gomogie_news_source_lifecycle SET retired_at=?,retirement_reason=?,updated_at=? WHERE source_id=?").bind(now,"No verified same-domain RSS/Atom replacement after repeated HTTP "+httpStatus,now,feed.id).run().catch(()=>{});}}await env.DB.prepare("INSERT INTO gomogie_news_source_runs (source_id,last_attempt_at,last_http_status,feed_item_count,accepted_count,upsert_changes,last_error) VALUES (?,?,?,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET last_attempt_at=excluded.last_attempt_at,last_http_status=excluded.last_http_status,feed_item_count=excluded.feed_item_count,accepted_count=excluded.accepted_count,upsert_changes=excluded.upsert_changes,last_error=excluded.last_error").bind(feed.id,now,httpStatus,feedItemCount,acceptedCount,upsertChanges,message).run().catch(diagnosticError=>console.error("Unable to persist source diagnostics",feed.id,diagnosticError));sourceResults.push({id:feed.id,name:feed.name,status:"error",httpStatus,feedItemCount,acceptedCount,error:message})}
  }
  await env.DB.prepare("UPDATE gomogie_news_items SET status='archived' WHERE status='published' AND content_type='article' AND julianday(published_at)<julianday('now','-72 hours')").run();
  // Keep archived Pulse articles; source retirement or replacement must never erase historical Archive records.
@@ -1825,7 +1837,7 @@ async function route(request, env) {
         rows=await readItems();
       }
     } else if(mode==="videos") {
-      const videoSourceIds=NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary").map(feed=>feed.id);
+      const videoSourceIds=NEWS_FEEDS.filter(feed=>effectiveFeed.contentType==="video"||effectiveFeed.contentType==="documentary").map(feed=>feed.id);
       const placeholders=videoSourceIds.map(()=>"?").join(",");
       const videoSources=videoSourceIds.length?await env.DB.prepare("SELECT id,last_checked_at FROM gomogie_news_sources WHERE active=1 AND id IN ("+placeholders+")").bind(...videoSourceIds).all():{results:[]};
       const staleVideoSource=(videoSources.results||[]).some(source=>{const lastAt=source.last_checked_at?Date.parse(source.last_checked_at):0;return !lastAt||!Number.isFinite(lastAt)||Date.now()-lastAt>15*60*1000});
@@ -1848,7 +1860,7 @@ async function route(request, env) {
       ]);
     }
     const source=await env.DB.prepare("SELECT name,last_checked_at,last_error FROM gomogie_news_sources WHERE id='bernama-en'").first();
-    const videoSourceIds=NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary").map(feed=>feed.id);
+    const videoSourceIds=NEWS_FEEDS.filter(feed=>effectiveFeed.contentType==="video"||effectiveFeed.contentType==="documentary").map(feed=>feed.id);
     const videoPlaceholders=videoSourceIds.map(()=>"?").join(",");
     const sourceStatuses=videoSourceIds.length?await env.DB.prepare("SELECT s.id,s.name,s.active,s.last_checked_at,s.last_error,r.last_attempt_at,r.last_success_at,r.last_http_status,r.feed_item_count,r.accepted_count,r.upsert_changes,r.last_error AS run_error FROM gomogie_news_sources s LEFT JOIN gomogie_news_source_runs r ON r.source_id=s.id WHERE s.id IN ("+videoPlaceholders+") ORDER BY s.name,s.id").bind(...videoSourceIds).all():{results:[]};
     return json({mode,region,interests,refreshed,sourceStatus:{name:source?.name||"BERNAMA",lastCheckedAt:source?.last_checked_at||null,lastError:source?.last_error||null},sourceStatuses:sourceStatuses.results||[],items:(rows.results||[]).map(x=>({...x,title:decodeNewsXml(x.title).replace(/Â/g,""),summary:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.summary).replace(/Â/g,""),body_text:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.body_text).replace(/Â/g,""),trendScore:Number(x.trend_score||0)}))});

@@ -101,7 +101,7 @@ jobs:
       - name: Validate PWA manifest and icons
         run: |
           python - <<'PY'
-          import json, struct, re
+          import json, struct
           from pathlib import Path
           manifest = json.loads(Path('manifest.webmanifest').read_text())
           assert manifest['display'] == 'standalone'
@@ -128,71 +128,7 @@ jobs:
           assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
-          cache_declaration = next((line for line in worker.splitlines() if line.startswith("const CACHE_NAME=CACHE_PREFIX+")), "")
-          assert cache_declaration.startswith('const CACHE_NAME=CACHE_PREFIX+"v') and cache_declaration.endswith('";'), "Service worker cache name must use the canonical version declaration."
-          assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
-          assert 'const musicPlaylistVisibilityRequest = method === "PATCH"' in api and 'communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest' in api, 'Playlist privacy PATCH endpoint must authenticate the original owner.'
-          assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'
-          assert 'musicPublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Public playlists must render inside the existing My Playlists list with playback only.'
-          assert 'p.owner?.id!==currentUser?.id' in html, 'Own public playlists must not be duplicated in the shared playlist list.'
-          assert 'p.visibility==="public"' in html, 'Private playlists must be filtered from public discovery on the client.'
-          assert '// The cloud is the sole authority for playlist ownership and contents.' in html and 'musicPlaylists=[];' in html, 'Never restore device-local playlist data as account-owned playlists.'
-          assert 'localStorage.getItem(MUSIC_PLAYLIST_KEY+":"+userId)' not in html, 'Do not read per-account playlist caches; the server is authoritative.'
-          assert "const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id):[]" in html, "Do not render cached private playlists until the signed-in owner account has synced."
-          assert 'function resetMusicPlaylistAccount(userId="")' in html and 'musicPlaylistStateUserId===userId' in html, "Playlist state must be isolated by authenticated account."
-          assert 'musicPlaylistLoadUserId===userId' in html and 'generation!==musicPlaylistLoadGeneration' in html, "A stale playlist request from a previous account must never overwrite the active account state."
-          assert 'signOut(showMessage=true){await clearAccessToken();resetMusicPlaylistAccount("")' in html, "Signing out must clear playlist state before another account can sign in."
-          assert 'currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"")' in html, "Successful login must reset playlist state to the newly authenticated account."
-          assert 'currentUser=null;resetMusicPlaylistAccount("");syncAuthButton();' in html, "Do not trust a remembered profile before the access token identity is verified."
-          assert 'currentUser={...data.user,...data.profile};resetMusicPlaylistAccount(currentUser.id||"");' in html, "Reset playlist state only after /auth/me verifies the actual account."
-          assert 'data?.ownerId!==userId' in html, "Block playlist responses whose authenticated owner does not match the active account."
-          assert 'musicPublicPlaylistsGeneration++' in html and 'generation!==musicPublicPlaylistsGeneration' in html, "Ignore public playlist requests started before an account reset."
-
-          assert 'generation!==musicPlaylistLoadGeneration' in html, "Stale requests from previous accounts must not overwrite current playlist state."
-          print('Validated PWA registration, manifest and iOS/Android icons.')
-          PY
-
-  deploy:
-    needs: validate
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Configure and enable GitHub Pages
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Stamp a unique service-worker build revision
-        run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          path = Path('sw.js')
-          lines = path.read_text().splitlines()
-          matches = [i for i, line in enumerate(lines) if line.startswith('const CACHE_NAME=CACHE_PREFIX+')]
-          assert len(matches) == 1, f'Expected one cache revision declaration, found {len(matches)}'
-          revision = os.environ['GITHUB_RUN_ID'] + '-' + os.environ['GITHUB_RUN_ATTEMPT']
-          lines[matches[0]] = 'const CACHE_NAME=CACHE_PREFIX+"build-' + revision + '";'
-          path.write_text('\n'.join(lines) + '\n')
-          print('Stamped service worker build revision: ' + revision)
-          PY
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v4
-        with:
-          name: github-pages-${{ github.run_attempt }}
-          path: .
-      - name: Wait for Pages artifact indexing
-        run: sleep 15
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          artifact_name: github-pages-${{ github.run_attempt }}
-, worker, re.M), "Service worker cache name must use the canonical version declaration."
+          assert 'const CACHE_NAME=CACHE_PREFIX+"v57"' in worker, 'Service worker cache must refresh the home-screen app shell after playlist privacy changes'
           assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
           assert 'const musicPlaylistVisibilityRequest = method === "PATCH"' in api and 'communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest' in api, 'Playlist privacy PATCH endpoint must authenticate the original owner.'
           assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'

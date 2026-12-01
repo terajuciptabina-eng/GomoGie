@@ -151,7 +151,8 @@ jobs:
           assert 'NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary")' in worker, 'News source diagnostics must not reference per-feed loop state'
           assert 'NEWS_FEEDS.filter(feed=>effectiveFeed.contentType' not in worker, 'Out-of-scope effectiveFeed reference can break Pulse and Watch API'
           assert 'category-matched global fallback' in worker, 'Global Pulse fallback audit reason missing'
-          assert 'if(!sourceRow||!Number(sourceRow.active))continue;' in worker, 'Inactive Pulse sources must remain excluded from ingestion'
+          assert 'const sourceRow=activeSourceRows.get(feed.id);if(!sourceRow)continue;' in worker, 'Pulse sources missing from the registry must remain excluded from ingestion'
+          assert 'if(!Number(sourceRow.active)&&!isInactiveRecovery)continue;' in worker, 'Inactive Pulse sources may only re-enter ingestion through eligible automatic recovery'
           assert '// Keep archived Pulse articles' in worker, 'Pulse archive preservation guard missing'
           print('Verified frontend/media origins and automated Pulse source recovery.')
           PY

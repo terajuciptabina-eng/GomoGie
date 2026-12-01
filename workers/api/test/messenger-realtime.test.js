@@ -364,7 +364,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /groupCallMatch/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);
-  assert.match(worker, /group\\.call\\.offer/);
+  assert.match(worker, /group\.call\.offer/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
 });

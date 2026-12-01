@@ -2770,7 +2770,7 @@ async function route(request, env) {
     return json({declined:true});
   }
   if (path === "/v1/conversations" && method === "GET") {
-    const rows = await env.DB.prepare(
+    const directRows = await env.DB.prepare(
       "SELECT c.id,c.type,c.title,c.created_at,other.user_id AS other_id,u.username,p.display_name,p.avatar_url," +
       "(SELECT m.content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message," +
       "(SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at," +
@@ -2780,13 +2780,26 @@ async function route(request, env) {
       "JOIN users u ON u.id=other.user_id AND u.status='active' LEFT JOIN profiles p ON p.user_id=other.user_id " +
       "WHERE c.type='direct' AND NOT EXISTS (SELECT 1 FROM gomogie_message_requests mr WHERE mr.conversation_id=c.id AND mr.status='pending') ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100"
     ).bind(auth.sub, auth.sub, auth.sub).all();
-    return json({ items: (rows.results || []).map(row => ({
-      id: row.id, type: row.type, title: row.title,
-      createdAt: row.created_at, lastMessage: row.last_message || "",
-      lastMessageAt: row.last_message_at || row.created_at,
-      unreadCount: Number(row.unread_count || 0),
-      participant: { id: row.other_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: row.avatar_url }
-    })) });
+    const groupRows = await env.DB.prepare(
+      "SELECT c.id,c.title,c.created_at," +
+      "(SELECT m.content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message," +
+      "(SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at," +
+      "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id AND m.sender_id<>? AND m.created_at>COALESCE(mine.last_read_at,'1970-01-01T00:00:00.000Z')) AS unread_count " +
+      "FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=? " +
+      "WHERE c.type='group' ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100"
+    ).bind(auth.sub, auth.sub).all();
+    const groups = [];
+    for (const row of groupRows.results || []) {
+      const members = await env.DB.prepare(
+        "SELECT u.id,u.username,COALESCE(p.display_name,u.username) AS display_name,p.avatar_url " +
+        "FROM conversation_members cm JOIN users u ON u.id=cm.user_id AND u.status='active' " +
+        "LEFT JOIN profiles p ON p.user_id=u.id WHERE cm.conversation_id=? ORDER BY cm.joined_at ASC"
+      ).bind(row.id).all();
+      const participants = (members.results || []).map(member => ({ id: member.id, username: member.username, displayName: member.display_name, avatarUrl: member.avatar_url }));
+      groups.push({ id: row.id, type: "group", title: row.title || "Group conversation", createdAt: row.created_at, lastMessage: row.last_message || "", lastMessageAt: row.last_message_at || row.created_at, unreadCount: Number(row.unread_count || 0), participants, participant: participants.find(member => member.id !== auth.sub) || participants[0] || null });
+    }
+    const directs = (directRows.results || []).map(row => ({ id: row.id, type: row.type, title: row.title, createdAt: row.created_at, lastMessage: row.last_message || "", lastMessageAt: row.last_message_at || row.created_at, unreadCount: Number(row.unread_count || 0), participant: { id: row.other_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: row.avatar_url } }));
+    return json({ items: [...directs, ...groups].sort((left,right) => String(right.lastMessageAt).localeCompare(String(left.lastMessageAt))).slice(0,100) });
   }
 
   if (path === "/v1/conversations" && method === "POST") {

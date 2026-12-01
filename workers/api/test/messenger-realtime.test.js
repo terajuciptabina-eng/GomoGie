@@ -149,9 +149,6 @@ test("Messenger receipts require conversation membership and are wired end-to-en
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const inlineScripts = [...frontend.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)].filter(([, attrs]) => !/\\btype\\s*=\\s*["\']application\\//i.test(attrs)).map(([, , source]) => source).filter(source => source.trim());
-  assert.ok(inlineScripts.length > 0, "frontend inline scripts must be present");
-  for (const [index, source] of inlineScripts.entries()) assert.doesNotThrow(() => new Function(source), `frontend inline script ${index + 1} must parse`);
   const schema = await readFile(new URL("../sql/0033_messenger_delivery_receipts.sql", import.meta.url), "utf8");
   assert.ok(worker.includes("messageAcknowledgeMatch=path.match"));
   assert.ok(worker.includes("conversation_members WHERE conversation_id=? AND user_id=?"));
@@ -384,6 +381,9 @@ test("group-call session schema and authenticated membership/action routes are w
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const inlineScripts = [...frontend.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(([, attrs]) => !/\btype\s*=\s*["']application\//i.test(attrs)).map(([, , source]) => source).filter(source => source.trim());
+  assert.ok(inlineScripts.length > 0, "frontend inline scripts must be present");
+  for (const [index, source] of inlineScripts.entries()) assert.doesNotThrow(() => new Function(source), \`frontend inline script \${index + 1} must parse\`);
   assert.match(worker, /turn-credentials/);
   assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
   assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);

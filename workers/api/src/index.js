@@ -111,6 +111,7 @@ function detectImageType(bytes) {
   return null;
 }
 function mediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/media/" + encodeURIComponent(id); }
+function storyMediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
 function videoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/videos/" + encodeURIComponent(id); }
 function isMp4(bytes) { return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp"; }
 const VIDEO_LIMIT = 50 * 1024 * 1024;
@@ -1422,6 +1423,26 @@ async function route(request, env) {
     return json({ deletionScheduled: true, scheduledFor: scheduled.toISOString(), recoveryDays: 30, message: "Permintaan pemadaman dijadualkan selepas 30 hari. Log masuk semula dalam tempoh ini untuk membatalkannya." });
   }
 
+  const storyMediaMatch=path.match(/^\/v1\/stories\/media\/([0-9a-f-]{36})$/i);
+  if(storyMediaMatch&&method==="GET"){
+    if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable"},503);
+    const now=new Date().toISOString();
+    const asset=await env.DB.prepare(
+      "SELECT m.object_key,m.mime_type,m.size_bytes FROM gomogie_stories s " +
+      "JOIN gomogie_media_assets m ON m.id=s.media_id JOIN users u ON u.id=s.user_id " +
+      "LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.media_id=? AND s.expires_at>? " +
+      "AND m.status='ready' AND u.status='active' AND (" +
+      "s.user_id=? OR (s.visibility='public' AND COALESCE(p.is_private,0)=0) OR " +
+      "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +
+      "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
+      ")"
+    ).bind(storyMediaMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub).first();
+    if(!asset)return json({error:"story_media_not_found"},404);
+    const object=await env.MEDIA_BUCKET.get(asset.object_key);
+    if(!object)return json({error:"story_media_not_found"},404);
+    return new Response(object.body,{headers:{"content-type":asset.mime_type,"content-length":String(asset.size_bytes),"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+  }
+
   if (path === "/v1/stories" && method === "GET") {
     const now = new Date().toISOString();
     const rows = await env.DB.prepare(
@@ -1435,7 +1456,7 @@ async function route(request, env) {
       ") ORDER BY s.created_at ASC LIMIT 200"
     ).bind(now,auth.sub,auth.sub,auth.sub,auth.sub).all();
     return json({items:(rows.results||[]).map(row=>({
-      id:row.id,userId:row.user_id,mediaId:row.media_id,url:mediaUrl(row.media_id),
+      id:row.id,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
       caption:row.caption||"",visibility:row.visibility,createdAt:row.created_at,expiresAt:row.expires_at,
       author:{id:row.user_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||""}
     }))});
@@ -1456,7 +1477,7 @@ async function route(request, env) {
       env.DB.prepare("INSERT INTO gomogie_stories (id,user_id,media_id,caption,visibility,created_at,expires_at) VALUES (?,?,?,?,?,?,?)").bind(id,auth.sub,mediaId,caption,visibility,createdAt,expiresAt)
     ]);
     const user=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
-    return json({story:{id,userId:auth.sub,mediaId,url:mediaUrl(mediaId),caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
+    return json({story:{id,userId:auth.sub,mediaId,url:storyMediaUrl(mediaId),caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
   }
   const storyMatch=path.match(/^\/v1\/stories\/([0-9a-f-]{36})$/i);
   if (storyMatch && method === "DELETE") {

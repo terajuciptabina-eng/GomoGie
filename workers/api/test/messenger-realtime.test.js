@@ -385,7 +385,7 @@ test("TURN credentials use server-side Cloudflare secrets and Messenger ICE fall
 test("TURN response filters browser-incompatible port 53 relay URLs", async () => {
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.match(worker, /!\/:53\(\?:\\\\\?\|\$\)\//);
+  assert.ok(worker.includes("!/:53(?:\\?|$)/"));
   assert.match(worker, /generate-ice-servers/);
 });
 
@@ -417,7 +417,7 @@ test("group conversation history includes the authenticated member roster", asyn
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   assert.match(worker, /conversationInfo\?\.type==="group"/);
-  assert.match(worker, /conversation: \{type:conversationInfo\?\.type\|\|"direct"/);
+  assert.match(worker, /conversation:\{type:conversationInfo\?\.type\|\|"direct"/);
   assert.match(worker, /members\}\);/);
   assert.match(frontend, /data\.members\|\|\[\]/);
   assert.match(frontend, /data-type=/);

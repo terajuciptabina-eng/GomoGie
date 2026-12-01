@@ -38,9 +38,9 @@
 - Test responsive layouts on desktop, iPad Safari and iPhone.
 
 ## Service-worker cache version consistency
-- `sw.js` is the single source of truth for the active service-worker cache version. Bump the version there when app-shell changes require existing clients to fetch a fresh shell.
-- Never pin a specific cache version (for example, `v56` or `v57`) in CI assertions, regression tests or workflow scripts. Validate the canonical declaration format and cache invalidation behaviour instead, so a normal version bump cannot break deployment validation.
-- Do not duplicate the active cache version across workflow files, tests or documentation. If a version reference is genuinely unavoidable, update every dependent reference in the same change and verify them together.
+- `sw.js` is the source of truth for the active service-worker cache version. Bump it when app-shell changes require existing clients to fetch a fresh shell.
+- A cache-version bump must update every dependent version assertion in the same change, including both GitHub Actions workflows, regression tests and any other repository references. Never update `sw.js` alone.
+- Before committing a cache-version bump, search the entire repository for the previous version and confirm no stale assertions remain. Then inspect the diff and run both Pages and Cloudflare Worker validation workflows.
 - Keep cache cleanup scoped to the GomoGie cache prefix and preserve unrelated origin caches. Confirm the deployed service worker activates and replaces the previous app shell before declaring the update complete.
 
 ## Frontend runtime and startup verification

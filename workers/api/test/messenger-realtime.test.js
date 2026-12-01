@@ -234,6 +234,9 @@ test("Messenger video calling, incoming alerts and invitation recovery are wired
   assert.ok(worker.includes('["audio", "video"].includes(payload.mediaType)'));
   assert.ok(frontend.includes('id="chatVideoCall"'));
   assert.ok(frontend.includes("startCallRingtone"));
+  assert.ok(frontend.includes("startCallVibration"));
+  assert.ok(frontend.includes("stopCallVibration"));
+  assert.ok(frontend.includes("navigator.vibrate([250,120,250,120,500])"));
   assert.ok(frontend.includes("startCallWaitingTone"));
   assert.ok(frontend.includes("resumeCallAudio"));
   assert.ok(frontend.includes('video:mediaType==="video"'));

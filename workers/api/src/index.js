@@ -828,7 +828,7 @@ async function route(request, env) {
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
-  const groupCallMatch = path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/group-call$/i);
+  const groupCallMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/group-call$/i);
   if (groupCallMatch && auth) {
     const conversationId = groupCallMatch[1];
     const membership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
@@ -847,7 +847,7 @@ async function route(request, env) {
       if (participants.length < 3) return json({ error: "group_call_requires_three_members" }, 400);
       if (participants.length > 6) return json({ error: "group_call_limit", maxParticipants: 6 }, 409);
       const now = new Date().toISOString();
-      const existing = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' AND expires_at>? LIMIT 1").bind(conversationId, now).first();
+      const existing = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' LIMIT 1").bind(conversationId).first();
       if (existing) return json({ error: "group_call_already_active", callId: existing.call_id }, 409);
       const expiresAt = new Date(Date.now() + 45000).toISOString();
       await env.DB.batch([

@@ -103,8 +103,8 @@ jobs:
           feed_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-feed.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/feed?limit=1')"
           news_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-news.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/news?mode=for-you&limit=1')"
           developer_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-developer.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/developer/me')"
-          stories_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-stories.json -w '%{http_code}' 'https://gomogie-api.terajucibina.workers.dev/v1/stories')"
-          story_media_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-story-media.json -w '%{http_code}' 'https://gomogie-api.terajucibina.workers.dev/v1/stories/media/00000000-0000-4000-8000-000000000000')"
+          stories_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-stories.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/stories')"
+          story_media_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-story-media.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/00000000-0000-4000-8000-000000000000')"
           if [ "$developer_status" != "401" ]; then
             echo "::error::Unauthenticated Developer API must return HTTP 401, received $developer_status."
             cat /tmp/gomogie-developer.json

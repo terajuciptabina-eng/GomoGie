@@ -385,6 +385,9 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /input\?\.type === "group"/);
   assert.match(worker, /only_group_creator_can_add_members/);
   assert.match(worker, /group_members_must_be_friends/);
+  assert.match(worker, /receiptRecipients/);
+  assert.match(worker, /Promise\.all\(recipients\.map/);
+  assert.match(worker, /group_call_already_active/);
   assert.match(worker, /group_call_requires_three_members/);
   assert.match(worker, /group_call_limit/);
   assert.match(worker, /group\.call\.offer/);
@@ -392,4 +395,5 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /\["invited", "joined"\]\.includes\(participant\.status\)/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_calls/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_group_call_participants/);
+  assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS idx_gomogie_group_calls_one_active/);
 });

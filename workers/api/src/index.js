@@ -2990,12 +2990,17 @@ async function route(request, env) {
       for(const item of verified)await env.DB.prepare("INSERT INTO gomogie_message_attachments (id,message_id,attachment_type,media_id,video_id,file_id,position,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(uuid(),id,item.type,item.type==="image"?item.id:null,item.type==="video"?item.id:null,item.type==="file"?item.id:null,item.position,now).run();
       try{await broadcastConversationEvent(env,conversationId,{type:"message.created",messageId:id,senderId:auth.sub,createdAt:now})}
       catch(error){console.error("Realtime message broadcast failed",conversationId,error)}
-      const recipient=await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>? LIMIT 1").bind(conversationId,auth.sub).first();
-      if(recipient){
+      const recipientsQuery=await env.DB.prepare("SELECT user_id FROM conversation_members WHERE conversation_id=? AND user_id<>?").bind(conversationId,auth.sub).all();
+      const recipients=recipientsQuery.results||[];
+      if(recipients.length){
         const isPendingRequest=requestRow?.status==="pending";
         const preview=input.content.trim().replace(/\s+/g," ").slice(0,120);
-        try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,message_id,is_read,created_at) VALUES (?,?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,isPendingRequest?"message_request":"message",conversationId,id,now).run();}catch(error){console.error("New message in-app notification failed",conversationId,error);}
-        try{await notifyPushDevices(env,recipient.user_id,{id,actorId:auth.sub,type:isPendingRequest?"message_request":"message",preview,entityId:conversationId});}catch(error){console.error("New message push notification failed",conversationId,error);}
+        await Promise.all(recipients.map(async recipient=>{
+          try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,message_id,is_read,created_at) VALUES (?,?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,isPendingRequest?"message_request":"message",conversationId,id,now).run();}
+          catch(error){console.error("New message in-app notification failed",conversationId,recipient.user_id,error);}
+          try{await notifyPushDevices(env,recipient.user_id,{id:id+"-"+recipient.user_id,actorId:auth.sub,type:isPendingRequest?"message_request":"message",preview,entityId:conversationId});}
+          catch(error){console.error("New message push notification failed",conversationId,recipient.user_id,error);}
+        }));
       }
       return json({ message: { id, conversationId, senderId: auth.sub, content: input.content.trim(), mediaId: null, status: "sent", createdAt: now } }, 201);
     }

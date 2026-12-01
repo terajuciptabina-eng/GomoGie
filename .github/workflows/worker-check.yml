@@ -109,14 +109,15 @@ jobs:
           developer_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-developer.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/developer/me')"
           stories_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-stories.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/stories')"
           story_media_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-story-media.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/00000000-0000-4000-8000-000000000000')"
+          story_video_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -o /tmp/gomogie-story-video.json -w '%{http_code}' 'https://gomogie-api.terajuciptabina.workers.dev/v1/stories/video/00000000-0000-4000-8000-000000000000')"
           if [ "$developer_status" != "401" ]; then
             echo "::error::Unauthenticated Developer API must return HTTP 401, received $developer_status."
             cat /tmp/gomogie-developer.json
             exit 1
           fi
-          if [ "$stories_status" != "401" ] || [ "$story_media_status" != "401" ]; then
-            echo "::error::Unauthenticated Stories and Story media routes must both return HTTP 401 (received $stories_status and $story_media_status)."
-            cat /tmp/gomogie-stories.json /tmp/gomogie-story-media.json
+          if [ "$stories_status" != "401" ] || [ "$story_media_status" != "401" ] || [ "$story_video_status" != "401" ]; then
+            echo "::error::Unauthenticated Stories, Story image and Story video routes must all return HTTP 401 (received $stories_status, $story_media_status and $story_video_status)."
+            cat /tmp/gomogie-stories.json /tmp/gomogie-story-media.json /tmp/gomogie-story-video.json
             exit 1
           fi
           if [ "$feed_status" = "200" ]; then
@@ -160,6 +161,10 @@ jobs:
           assert 'path.startsWith("/v1/stories")' in worker, 'Stories endpoints must require authentication'
           assert 'Date.now()+24*60*60*1000' in worker, 'Stories must expire after 24 hours'
           assert 'const storyMediaMatch=path.match' in worker, 'Story media must use a dedicated protected delivery route'
+          assert 'const storyVideoMatch=path.match' in worker and 'storyVideoUrl(videoId)' in worker, 'Story videos must use a protected audience-checked route'
+          assert 'musicHostAllowed' in worker and 'CC BY-SA' in worker, 'Story soundtrack must be limited to verified open-licence catalogue hosts'
+          story_media_schema = Path('sql/0045_story_video_music.sql').read_text()
+          assert 'ADD COLUMN media_type' in story_media_schema and 'ADD COLUMN video_id' in story_media_schema and 'ADD COLUMN music_json' in story_media_schema, 'Story video and music metadata migration missing'
           assert 'path.startsWith("/v1/stories")' in worker and 'const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null' in worker, 'Story media must retain authenticated API access'
           assert '.bind(storyMediaMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub)' in worker, 'Story media must enforce the requesting viewer audience'
           assert 'cache-control":"private, no-store"' in worker, 'Private Story media must not be cached publicly'

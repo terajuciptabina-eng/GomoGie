@@ -2801,6 +2801,34 @@ async function route(request, env) {
     await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_message_requests WHERE conversation_id=?").bind(id),env.DB.prepare("DELETE FROM messages WHERE conversation_id=?").bind(id),env.DB.prepare("DELETE FROM conversation_members WHERE conversation_id=?").bind(id),env.DB.prepare("DELETE FROM conversations WHERE id=?").bind(id)]);
     return json({declined:true});
   }
+  if (path === "/v1/conversations/group" && method === "POST" && auth) {
+    const input = await readJson(request);
+    const title = typeof input?.title === "string" ? input.title.trim().replace(/\s+/g, " ").slice(0, 60) : "";
+    const usernames = Array.isArray(input?.usernames) ? [...new Set(input.usernames.map(value => typeof value === "string" ? value.trim().replace(/^@/, "") : "").filter(value => /^[a-zA-Z0-9_]{3,24}$/.test(value) && value.toLowerCase() !== String(auth.username || "").toLowerCase()))] : [];
+    if (!title || usernames.length < 2 || usernames.length > 5) return json({ error: "invalid_group_conversation", message: "Masukkan nama kumpulan dan 2 hingga 5 username rakan." }, 400);
+    const placeholders = usernames.map(() => "?").join(",");
+    const rows = await env.DB.prepare("SELECT id,username FROM users WHERE status='active' AND username COLLATE NOCASE IN (" + placeholders + ")").bind(...usernames).all();
+    const recipients = rows.results || [];
+    if (recipients.length !== usernames.length) return json({ error: "group_member_not_found", message: "Satu atau lebih username tidak ditemui." }, 404);
+    for (const member of recipients) {
+      const friendship = await env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(auth.sub, member.id, member.id, auth.sub).first();
+      if (!friendship) return json({ error: "group_members_must_be_friends", username: member.username, message: "Group hanya boleh dibuat bersama rakan yang sudah diterima." }, 403);
+    }
+    const id = uuid(), now = new Date().toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO conversations (id,type,title,created_by,created_at) VALUES (?,'group',?,?,?)").bind(id, title, auth.sub, now),
+      env.DB.prepare("INSERT INTO conversation_members (conversation_id,user_id,joined_at,last_read_at) VALUES (?,?,?,?)").bind(id, auth.sub, now, now),
+      ...recipients.map(member => env.DB.prepare("INSERT INTO conversation_members (conversation_id,user_id,joined_at,last_read_at) VALUES (?,?,?,NULL)").bind(id, member.id, now))
+    ]);
+    await Promise.all(recipients.map(async member => {
+      try {
+        await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(), member.id, auth.sub, "group_conversation", id, now).run();
+        await notifyPushDevices(env, member.id, { id: "group-chat-" + id + "-" + member.id, type: "message", actorId: auth.sub, preview: title, ttl: 86400, url: "./?gomogieNotification=message&entity=" + encodeURIComponent(id) });
+      } catch (error) { console.warn("Group conversation notification deferred", member.id, error); }
+    }));
+    return json({ created: true, conversation: { id, type: "group", title }, members: [{ id: auth.sub, username: auth.username }, ...recipients] }, 201);
+  }
+
   if (path === "/v1/conversations" && method === "GET") {
     const rows = await env.DB.prepare(
       "SELECT c.id,c.type,c.title,c.created_at,other.user_id AS other_id,u.username,p.display_name,p.avatar_url," +
@@ -2812,13 +2840,30 @@ async function route(request, env) {
       "JOIN users u ON u.id=other.user_id AND u.status='active' LEFT JOIN profiles p ON p.user_id=other.user_id " +
       "WHERE c.type='direct' AND NOT EXISTS (SELECT 1 FROM gomogie_message_requests mr WHERE mr.conversation_id=c.id AND mr.status='pending') ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100"
     ).bind(auth.sub, auth.sub, auth.sub).all();
-    return json({ items: (rows.results || []).map(row => ({
+    const directItems = (rows.results || []).map(row => ({
       id: row.id, type: row.type, title: row.title,
       createdAt: row.created_at, lastMessage: row.last_message || "",
       lastMessageAt: row.last_message_at || row.created_at,
       unreadCount: Number(row.unread_count || 0),
       participant: { id: row.other_id, username: row.username, displayName: row.display_name || row.username, avatarUrl: row.avatar_url }
-    })) });
+    }));
+    const groups = await env.DB.prepare(
+      "SELECT c.id,c.title,c.created_at," +
+      "(SELECT m.content FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message," +
+      "(SELECT m.created_at FROM messages m WHERE m.conversation_id=c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message_at," +
+      "(SELECT COUNT(*) FROM messages m WHERE m.conversation_id=c.id AND m.sender_id<>? AND m.created_at>COALESCE(mine.last_read_at,'1970-01-01T00:00:00.000Z')) AS unread_count," +
+      "(SELECT COUNT(*) FROM conversation_members cm WHERE cm.conversation_id=c.id) AS member_count " +
+      "FROM conversations c JOIN conversation_members mine ON mine.conversation_id=c.id AND mine.user_id=? " +
+      "WHERE c.type='group' ORDER BY COALESCE(last_message_at,c.created_at) DESC LIMIT 100"
+    ).bind(auth.sub, auth.sub).all();
+    const groupItems = (groups.results || []).map(row => ({
+      id: row.id, type: "group", title: row.title || "Group conversation",
+      createdAt: row.created_at, lastMessage: row.last_message || "",
+      lastMessageAt: row.last_message_at || row.created_at,
+      unreadCount: Number(row.unread_count || 0), memberCount: Number(row.member_count || 0),
+      participant: { id: row.id, username: "group", displayName: row.title || "Group conversation", avatarUrl: null }
+    }));
+    return json({ items: [...directItems, ...groupItems].sort((a,b) => String(b.lastMessageAt).localeCompare(String(a.lastMessageAt))).slice(0,100) });
   }
 
   if (path === "/v1/conversations" && method === "POST") {

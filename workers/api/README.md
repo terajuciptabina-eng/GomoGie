@@ -2,6 +2,19 @@
 
 This Worker targets the existing `gomogie-db` D1 schema. It does not create, drop, or rename the user's existing tables.
 
+## WebRTC TURN relay configuration
+
+Messenger requests short-lived Cloudflare Realtime TURN credentials from the authenticated Worker endpoint. The long-lived TURN key and API token must remain server-side; never add either value to `index.html`, `wrangler.toml`, GitHub source, or a public build.
+
+Before real cross-network call testing:
+1. Create a TURN key in the Cloudflare Dashboard under Realtime / TURN.
+2. Add the TURN key ID as the Worker secret `REALTIME_TURN_TOKEN_ID`.
+3. Add the key's secret/API token as the Worker secret `REALTIME_TURN_TOKEN_SECRET`.
+4. Deploy the Worker only through the normal approved release path, then verify the authenticated `POST /v1/realtime/turn-credentials` endpoint returns temporary ICE servers.
+5. Verify the returned relay URLs exclude port 53 and include TURN plus STUN. The Worker issues credentials with a four-hour TTL and the frontend caches them only until shortly before expiry.
+
+The app has a STUN-only fallback so the UI remains usable when TURN is not configured, but that is not production-ready for restrictive NATs, carrier networks, or corporate firewalls. Do not treat a successful STUN-only call as completion of TURN validation.
+
 ## Implemented routes
 
 ## Group calling foundation (backend phase)

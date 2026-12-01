@@ -3626,14 +3626,15 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(message.type==="group.call.offer"){
     if(!group.accepted){group.pendingOffers.set(peerId,message.sdp);showGroupCallPanel("Incoming group call from "+groupMemberName(peerId),false,true);return}
     const peer=await makeGroupPeer(group,peerId,false);
-    if(!peer.remoteDescription)await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:message.sdp}));
+    if(peer.signalingState==="have-local-offer")await peer.setLocalDescription({type:"rollback"});
+    if(peer.signalingState==="stable")await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:message.sdp}));
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
     groupSignal("group.call.answer",group,peerId,{sdp:peer.localDescription.sdp});
     for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));
     group.pendingCandidates.delete(peerId);return;
    }
    if(message.type==="group.call.answer"){
-    const peer=group.peers.get(peerId);if(peer&&!peer.remoteDescription){await peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));group.pendingCandidates.delete(peerId)}return;
+    const peer=group.peers.get(peerId);if(peer&&peer.signalingState==="have-local-offer"){await peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));group.pendingCandidates.delete(peerId)}return;
    }
    if(message.type==="group.call.ice"&&message.candidate){
     const peer=group.peers.get(peerId);

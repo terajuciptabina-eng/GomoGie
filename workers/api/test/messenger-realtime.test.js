@@ -382,7 +382,7 @@ test("group-call session schema and authenticated membership/action routes are w
   const migration = await readFile(new URL("../sql/0036_messenger_group_calls.sql", import.meta.url), "utf8");
   assert.match(worker, /groupCallMatch/);
   assert.match(worker, /groupMembersMatch/);
-  assert.match(worker, /input\\?\\.type === "group"/);
+  assert.match(worker, /input\?\.type === "group"/);
   assert.match(worker, /only_group_creator_can_add_members/);
   assert.match(worker, /group_members_must_be_friends/);
   assert.match(worker, /group_call_requires_three_members/);

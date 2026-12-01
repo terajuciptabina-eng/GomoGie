@@ -1032,6 +1032,24 @@ async function route(request, env) {
     }
     if (!admin) return json({ error:"developer_access_required" },403);
     if (path === "/v1/developer/me" && method === "GET") return json({ role:admin.role, capabilities: admin.role==="super_admin" ? ["system","users","content","analytics","settings","admins","logs"] : admin.role==="admin" ? ["users","content","analytics","logs"] : admin.role==="moderator" ? ["content"] : admin.role==="support" ? ["users"] : ["analytics","logs"] });
+    if (path === "/v1/developer/news/sources" && method === "GET") {
+      if (!["super_admin","admin","moderator"].includes(admin.role)) return json({error:"insufficient_permissions"},403);
+      try {
+        const [sources,bySource,runDiagnostics] = await Promise.all([
+          env.DB.prepare("SELECT id,name,feed_url,active,last_checked_at,last_error FROM gomogie_news_sources ORDER BY name,id").all(),
+          env.DB.prepare("SELECT s.id,COUNT(CASE WHEN n.status='published' THEN 1 END) AS published_count,MAX(n.published_at) AS latest_published_at,(SELECT title FROM gomogie_news_items x WHERE x.source_id=s.id AND x.status='published' ORDER BY x.published_at DESC LIMIT 1) AS latest_title FROM gomogie_news_sources s LEFT JOIN gomogie_news_items n ON n.source_id=s.id GROUP BY s.id").all(),
+          env.DB.prepare("SELECT source_id,last_attempt_at,last_success_at,last_http_status,feed_item_count,accepted_count,upsert_changes,last_error FROM gomogie_news_source_runs").all()
+        ]);
+        const statsBySource = new Map((bySource.results || []).map(row => [row.id,row]));
+        const runsBySource = new Map((runDiagnostics.results || []).map(row => [row.source_id,row]));
+        return json({checkedAt:new Date().toISOString(),schedule:"*/15 * * * *",sources:(sources.results || []).map(row=>{
+          const stats=statsBySource.get(row.id)||{},run=runsBySource.get(row.id)||{};
+          return {id:row.id,name:row.name,feedUrl:row.feed_url,active:Boolean(row.active),lastCheckedAt:row.last_checked_at||null,lastError:row.last_error||null,lastAttemptAt:run.last_attempt_at||null,lastSuccessAt:run.last_success_at||null,lastHttpStatus:run.last_http_status??null,feedItemCount:Number(run.feed_item_count||0),acceptedCount:Number(run.accepted_count||0),upsertChanges:Number(run.upsert_changes||0),runError:run.last_error||null,publishedCount:Number(stats.published_count||0),latestPublishedAt:stats.latest_published_at||null,latestTitle:stats.latest_title||null};
+        })});
+      } catch(error) {
+        return json({error:"developer_news_sources_unavailable",message:String(error.message||error).slice(0,240)},503);
+      }
+    }
     if (path === "/v1/developer/overview" && method === "GET") {
       const [users,activeUsers,posts,news,admins] = await Promise.all([
         env.DB.prepare("SELECT COUNT(*) AS total FROM users").first(),

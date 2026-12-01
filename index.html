@@ -2579,7 +2579,7 @@ async function openConversation(id,title){
    return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
   };
   const messageMarkup=m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>';
-  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions"><button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><video id="chatLocalVideo" autoplay muted playsinline></video></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
+  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions"><button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview"><video id="chatLocalVideo" autoplay muted playsinline></video></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
   const history=document.getElementById("messageHistory");if(history)history.scrollTop=history.scrollHeight;
   hydrateChatAudio(panel);hydrateChatVideo(panel);
   let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null,threadHistoryRefreshQueued=false;
@@ -2731,14 +2731,23 @@ async function openConversation(id,title){
    }
   };
   const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
-  let localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
-  if(localVideo&&callMedia&&!localPreviewFrame){
-   localPreviewFrame=document.createElement("div");
-   localPreviewFrame.id="chatLocalPreviewFrame";
-   localPreviewFrame.setAttribute("aria-label","Self camera preview");
-   localVideo.parentNode.insertBefore(localPreviewFrame,localVideo);
-   localPreviewFrame.appendChild(localVideo);
-  }
+  const localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
+  const attachLocalCallPreview=stream=>{
+   const track=stream?.getVideoTracks?.()[0];
+   if(!localVideo||!track||!localPreviewFrame)return;
+   const previewStream=new MediaStream([track]);
+   localVideo.pause();
+   localVideo.autoplay=true;localVideo.muted=true;localVideo.defaultMuted=true;localVideo.playsInline=true;
+   localVideo.srcObject=previewStream;
+   const startPreview=()=>{
+    if(localVideo.srcObject!==previewStream||track.readyState!=="live")return;
+    localVideo.play().catch(error=>console.warn("Self-view playback deferred",error));
+   };
+   localVideo.onloadedmetadata=startPreview;
+   localVideo.onloadeddata=startPreview;
+   track.addEventListener("unmute",startPreview,{once:true});
+   if(localVideo.readyState>=2)startPreview();
+  };
   let remoteVideoBackdrop=null;
   const syncPortraitCallFrame=()=>{
    if(!remoteVideo?.videoWidth||!remoteVideo?.videoHeight||!callPanel||!callMedia)return;
@@ -2858,8 +2867,8 @@ async function openConversation(id,title){
    try{
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[]};activeCall=call;
-    if(mediaType==="video"){localVideo.srcObject=localStream;localVideo.play().catch(error=>console.warn("Local video preview deferred",error))}
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
+    if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
     try{await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"POST",body:JSON.stringify({callId:call.callId,mediaType,sdp:peer.localDescription.sdp})})}catch(error){console.warn("Call push invitation could not be stored",error)}
@@ -2879,7 +2888,7 @@ async function openConversation(id,title){
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(activeCall!==call){localStream.getTracks().forEach(track=>track.stop());return}
     call.localStream=localStream;
-    if(call.mediaType==="video"){localVideo.srcObject=localStream;localVideo.play().catch(error=>console.warn("Local video preview deferred",error))}
+    if(call.mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
@@ -2891,15 +2900,28 @@ async function openConversation(id,title){
    finally{callAccept.disabled=false;callReject.disabled=false}
   };
   const switchCallCamera=async()=>{
-   const call=activeCall;if(!call||call.mediaType!=="video"||!call.localStream)return;
+   const call=activeCall;if(!call||call.mediaType!=="video"||!call.localStream||call.cameraSwitching)return;
    const current=call.localStream.getVideoTracks()[0];if(!current)return;
-   const facing=current.getSettings().facingMode==="environment"?"user":"environment";
+   const facing=call.cameraFacingMode==="environment"?"user":"environment";
+   call.cameraSwitching=true;callSwitchCamera.disabled=true;
+   let replacementStream=null;
    try{
-    const replacementStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing}}});
+    replacementStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:facing}}});
+    if(activeCall!==call){replacementStream.getTracks().forEach(track=>track.stop());return}
     const replacement=replacementStream.getVideoTracks()[0],sender=call.peer?.getSenders().find(item=>item.track?.kind==="video");
     if(!replacement||!sender)throw new Error("Camera track unavailable");
-    await sender.replaceTrack(replacement);call.localStream.removeTrack(current);call.localStream.addTrack(replacement);current.stop();localVideo.srcObject=call.localStream;
-   }catch(error){showGomoToast("Unable to switch camera on this device.","error");console.warn("Camera switch failed",error)}
+    await sender.replaceTrack(replacement);
+    call.localStream.removeTrack(current);call.localStream.addTrack(replacement);
+    call.cameraFacingMode=facing;
+    attachLocalCallPreview(new MediaStream([replacement]));
+    current.stop();
+    replacementStream=null;
+   }catch(error){
+    replacementStream?.getTracks().forEach(track=>{if(!call.localStream.getTracks().includes(track))track.stop()});
+    showGomoToast("Unable to switch camera on this device.","error");console.warn("Camera switch failed",error);
+   }finally{
+    call.cameraSwitching=false;callSwitchCamera.disabled=false;
+   }
   };
   callButton.onclick=()=>startVoiceCall("audio");
   videoCallButton.onclick=()=>startVoiceCall("video");
@@ -2918,7 +2940,7 @@ async function openConversation(id,title){
    if(message.type==="call.offer"){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
-    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null};
+    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null,cameraFacingMode:"user",cameraSwitching:false};
     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall.status="ended";activeCall=null;stopCallRingtone();showGomoToast("Call declined.","info");return}
     callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId&&activeCall.status==="ringing"){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";showCallPanel("Answering incoming "+(message.mediaType==="video"?"video":"voice")+" call…",{incoming:true});void acceptVoiceCall();}
@@ -5680,83 +5702,48 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 </style>
 
 
-<style id="gomogie-whatsapp-portrait-call">
+
+
+
+
+
+
+
+<style id="gomogie-call-ui-authoritative">
+/* Single source of truth for call layout and camera preview. */
+#chatLocalPreviewFrame{
+ position:absolute;z-index:5;top:12px;right:12px;
+ width:clamp(76px,19%,132px);aspect-ratio:3/4;
+ margin:0;padding:0;box-sizing:border-box;overflow:hidden;
+ border:2px solid rgba(255,255,255,.96);border-radius:14px;
+ background:#10202d;box-shadow:0 8px 26px rgba(0,0,0,.32);
+}
+#chatLocalPreviewFrame #chatLocalVideo{
+ position:absolute;inset:0;display:block;
+ width:100%;height:100%;min-width:0;min-height:0;
+ max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
+ box-sizing:border-box;object-fit:cover;object-position:50% 50%;
+ background:transparent;transform:none;
+}
 @media(max-width:700px){
  body.connect-chat-open.connect-call-active{overflow:hidden!important;background:#07141b!important}
  body.connect-chat-open.connect-call-active .top,
  body.connect-chat-open.connect-call-active .mobile-nav{display:none!important}
  body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
-  position:fixed!important;z-index:1200!important;inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;
-  width:100vw!important;height:100dvh!important;min-height:0!important;max-height:none!important;margin:0!important;
-  padding:0!important;border:0!important;border-radius:0!important;background:#07141b!important;
-  box-shadow:none!important;overflow:hidden!important;
- }
- body.connect-chat-open.connect-call-active .chat-head{
-  flex:0 0 auto!important;min-height:calc(58px + env(safe-area-inset-top))!important;
-  padding:calc(8px + env(safe-area-inset-top)) 14px 8px!important;
-  border:0!important;background:#07141b!important;color:#fff!important;
- }
- body.connect-chat-open.connect-call-active .chat-person-title h3{color:#fff!important;font-size:16px!important}
- body.connect-chat-open.connect-call-active .chat-person-title small{color:#aab9c0!important}
- body.connect-chat-open.connect-call-active .chat-status-dot{box-shadow:0 0 0 4px rgba(0,174,156,.16)!important}
- body.connect-chat-open.connect-call-active .chat-close{background:rgba(255,255,255,.1)!important;color:#fff!important}
- body.connect-chat-open.connect-call-active .chat-call-button{background:rgba(0,174,156,.16)!important;color:#36d4c0!important}
- body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){
-  position:relative!important;display:flex!important;flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;
-  gap:8px!important;padding:4px 0 calc(8px + env(safe-area-inset-bottom))!important;
-  border:0!important;border-radius:0!important;background:#07141b!important;overflow:hidden!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-state{
-  flex:0 0 auto!important;margin:0 16px!important;padding:4px 0 8px!important;
-  color:#fff!important;font-size:14px!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-state:before{box-shadow:0 0 0 4px rgba(0,174,156,.18)!important}
- body.connect-chat-open.connect-call-active .chat-call-media{
-  flex:0 1 auto!important;align-self:center!important;
-  width:var(--call-video-width,100%)!important;max-width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;
-  max-height:100%!important;aspect-ratio:var(--call-video-ratio,3/4)!important;
-  border-radius:20px!important;background:#101f29!important;
-  box-shadow:0 12px 34px rgba(0,0,0,.3)!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo{
-  object-fit:cover!important;object-position:center center!important;transform:none!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{
-  top:12px!important;right:12px!important;width:clamp(78px,22%,112px)!important;
-  border:2px solid rgba(255,255,255,.95)!important;border-radius:13px!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-actions{
-  left:10px!important;right:10px!important;bottom:calc(10px + env(safe-area-inset-bottom))!important;
-  gap:4px!important;padding:14px 2px 4px!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:clamp(46px,12vw,56px)!important;height:clamp(46px,12vw,56px)!important}
- body.connect-chat-open.connect-call-active .chat-call-actions .call-action-label{font-size:11px!important}
- body.connect-chat-open.connect-call-active .chat-composer{display:none!important}
- body.connect-chat-open.connect-call-active .chat-history{display:none!important}
-}
-@media(max-width:700px) and (orientation:landscape){
- body.connect-chat-open.connect-call-active .chat-call-media{
-  width:100%!important;height:auto!important;max-width:100%!important;aspect-ratio:16/9!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){gap:4px!important}
- body.connect-chat-open.connect-call-active .chat-call-state{padding:0 0 3px!important}
- body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:40px!important;height:40px!important}
-}
-</style>
-<style id="gomogie-camera-no-crop">@media(max-width:700px){body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo,body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{transform:none!important}}</style>
-<style id="gomogie-fullscreen-whatsapp-call">
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
   position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
-  max-height:100dvh!important;background:#07141b!important;overflow:hidden!important;
+  min-height:0!important;max-height:100dvh!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:#07141b!important;overflow:hidden!important;
  }
  body.connect-chat-open.connect-call-active .chat-head{
   position:absolute!important;z-index:8!important;top:0!important;left:0!important;right:0!important;
   min-height:calc(66px + env(safe-area-inset-top))!important;
   padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;
-  background:linear-gradient(180deg,rgba(3,13,19,.78),rgba(3,13,19,.25))!important;
-  border:0!important;
+  border:0!important;background:linear-gradient(180deg,rgba(3,13,19,.78),rgba(3,13,19,.25))!important;
  }
+ body.connect-chat-open.connect-call-active .chat-person-title h3{color:#fff!important;font-size:16px!important}
+ body.connect-chat-open.connect-call-active .chat-person-title small{color:#aab9c0!important}
+ body.connect-chat-open.connect-call-active .chat-close{background:rgba(255,255,255,.1)!important;color:#fff!important}
+ body.connect-chat-open.connect-call-active .chat-call-button{background:rgba(0,174,156,.16)!important;color:#36d4c0!important}
  body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){
   position:absolute!important;inset:0!important;z-index:2!important;display:block!important;
   width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
@@ -5768,12 +5755,12 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
   background:rgba(4,18,25,.55)!important;color:#fff!important;font-size:13px!important;
   backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
  }
- body.connect-chat-open.connect-call-active .chat-call-state:before{width:7px!important;height:7px!important;flex-basis:7px!important}
  body.connect-chat-open.connect-call-active .chat-call-media{
   position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
   width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
   min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;
-  aspect-ratio:auto!important;border-radius:0!important;background:#07141b!important;box-shadow:none!important;overflow:hidden!important;
+  aspect-ratio:auto!important;border:0!important;border-radius:0!important;
+  background:#07141b!important;box-shadow:none!important;overflow:hidden!important;
  }
  body.connect-chat-open.connect-call-active .chat-call-media .chat-video-backdrop{
   position:absolute!important;z-index:0!important;inset:-24px!important;display:block!important;
@@ -5782,13 +5769,19 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
  body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo{
   position:absolute!important;z-index:1!important;inset:0!important;width:100%!important;height:100%!important;
-  object-fit:contain!important;object-position:center!important;background:transparent!important;transform:none!important;
+  object-fit:cover!important;object-position:center!important;background:transparent!important;transform:none!important;
  }
- body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{
-  z-index:5!important;top:calc(env(safe-area-inset-top) + 112px)!important;right:14px!important;
-  width:clamp(82px,21vw,112px)!important;max-height:19vh!important;object-fit:contain!important;
-  border:2px solid rgba(255,255,255,.95)!important;border-radius:14px!important;
-  box-shadow:0 8px 26px rgba(0,0,0,.32)!important;
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
+  position:absolute!important;z-index:7!important;top:calc(env(safe-area-inset-top) + 112px)!important;
+  right:14px!important;left:auto!important;width:clamp(104px,27vw,126px)!important;
+  height:auto!important;aspect-ratio:3/4!important;max-width:34vw!important;max-height:none!important;
+ }
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame #chatLocalVideo{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;box-sizing:border-box!important;
+  object-fit:cover!important;object-position:50% 50%!important;background:transparent!important;transform:none!important;
  }
  body.connect-chat-open.connect-call-active .chat-call-actions{
   position:absolute!important;z-index:9!important;left:12px!important;right:12px!important;
@@ -5809,73 +5802,13 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  body.connect-chat-open.connect-call-active .chat-history{display:none!important}
 }
 @media(max-width:700px) and (orientation:landscape){
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
+  top:calc(env(safe-area-inset-top) + 76px)!important;width:clamp(84px,16vw,108px)!important;
+ }
  body.connect-chat-open.connect-call-active .chat-call-state{top:calc(env(safe-area-inset-top) + 58px)!important}
- body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{top:calc(env(safe-area-inset-top) + 76px)!important;max-height:28vh!important}
- body.connect-chat-open.connect-call-active .chat-call-actions{left:8px!important;right:8px!important;bottom:calc(5px + env(safe-area-inset-bottom))!important;padding:8px 4px 4px!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions{
+  left:8px!important;right:8px!important;bottom:calc(5px + env(safe-area-inset-bottom))!important;padding:8px 4px 4px!important;
+ }
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:42px!important;height:42px!important}
-}
-</style>
-
-<style id="gomogie-call-video-fill-screen">
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo{
-  object-fit:cover!important;object-position:center center!important;
-  width:100%!important;height:100%!important;inset:0!important;transform:none!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{
-  object-fit:cover!important;object-position:center center!important;transform:none!important;
- }
-}
-</style>
-<style id="gomogie-self-preview-fill">
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{
-  display:block!important;position:absolute!important;z-index:7!important;
-  top:calc(env(safe-area-inset-top) + 112px)!important;right:14px!important;left:auto!important;
-  width:clamp(104px,27vw,126px)!important;
-  height:clamp(138px,36vw,168px)!important;
-  min-width:0!important;min-height:0!important;max-width:34vw!important;max-height:21vh!important;
-  aspect-ratio:auto!important;box-sizing:border-box!important;
-  object-fit:cover!important;object-position:center center!important;
-  padding:0!important;background:#10202d!important;
-  border:2px solid rgba(255,255,255,.96)!important;border-radius:16px!important;
-  overflow:hidden!important;transform:none!important;
- }
-}
-@media(max-width:700px) and (orientation:landscape){
- body.connect-chat-open.connect-call-active .chat-call-media #chatLocalVideo{
-  top:calc(env(safe-area-inset-top) + 76px)!important;
-  width:clamp(84px,16vw,108px)!important;height:clamp(112px,21vw,144px)!important;
-  max-height:28vh!important;
- }
-}
-</style>
-<style id="gomogie-self-preview-stable-frame">
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
-  display:block!important;position:absolute!important;z-index:7!important;
-  top:calc(env(safe-area-inset-top) + 112px)!important;right:14px!important;left:auto!important;
-  width:clamp(104px,27vw,126px)!important;height:clamp(138px,36vw,168px)!important;
-  min-width:104px!important;min-height:138px!important;max-width:34vw!important;max-height:21vh!important;
-  margin:0!important;padding:0!important;box-sizing:border-box!important;
-  overflow:hidden!important;aspect-ratio:3/4!important;
-  border:2px solid rgba(255,255,255,.97)!important;border-radius:16px!important;
-  background:#10202d!important;box-shadow:0 8px 26px rgba(0,0,0,.32)!important;
- }
- body.connect-chat-open.connect-call-active #chatLocalPreviewFrame #chatLocalVideo{
-  display:block!important;position:absolute!important;inset:0!important;
-  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-  max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
-  border:0!important;border-radius:0!important;box-sizing:border-box!important;
-  object-fit:cover!important;object-position:50% 50%!important;
-  background:transparent!important;transform:none!important;
- }
-}
-@media(max-width:700px) and (orientation:landscape){
- body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
-  top:calc(env(safe-area-inset-top) + 76px)!important;
-  width:clamp(84px,16vw,108px)!important;height:clamp(112px,21vw,144px)!important;
-  min-width:84px!important;min-height:112px!important;max-height:28vh!important;
- }
 }
 </style></body></html>

@@ -828,6 +828,83 @@ async function route(request, env) {
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
+  const groupCallMatch = path.match(/^\\/v1\\/conversations\\/([0-9a-f-]+)\\/group-call$/i);
+  if (groupCallMatch && auth) {
+    const conversationId = groupCallMatch[1];
+    const membership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
+    if (!membership) return json({ error: "conversation_not_found" }, 404);
+    if (method === "POST") {
+      const input = await readJson(request);
+      const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId);
+      const mediaType = ["audio", "video"].includes(input?.mediaType) ? input.mediaType : "";
+      if (!callId || !mediaType) return json({ error: "invalid_group_call" }, 400);
+      const conversation = await env.DB.prepare("SELECT type,title FROM conversations WHERE id=?").bind(conversationId).first();
+      if (!conversation || conversation.type !== "group") return json({ error: "group_conversation_required" }, 400);
+      const members = await env.DB.prepare(
+        "SELECT cm.user_id AS userId,u.username,p.display_name AS displayName,p.avatar_url AS avatarUrl FROM conversation_members cm JOIN users u ON u.id=cm.user_id AND u.status='active' LEFT JOIN profiles p ON p.user_id=cm.user_id WHERE cm.conversation_id=? ORDER BY cm.joined_at ASC"
+      ).bind(conversationId).all();
+      const participants = members.results || [];
+      if (participants.length < 3) return json({ error: "group_call_requires_three_members" }, 400);
+      if (participants.length > 6) return json({ error: "group_call_limit", maxParticipants: 6 }, 409);
+      const now = new Date().toISOString();
+      const existing = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' AND expires_at>? LIMIT 1").bind(conversationId, now).first();
+      if (existing) return json({ error: "group_call_already_active", callId: existing.call_id }, 409);
+      const expiresAt = new Date(Date.now() + 45000).toISOString();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO gomogie_group_calls (call_id,conversation_id,initiator_id,media_type,status,started_at,expires_at,ended_at) VALUES (?,?,?,?,'active',?,?,NULL)").bind(callId, conversationId, auth.sub, mediaType, now, expiresAt),
+        ...participants.map(member => env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,?,?,?,NULL)").bind(callId, member.userId, member.userId === auth.sub ? "joined" : "invited", now, member.userId === auth.sub ? now : null))
+      ]);
+      await Promise.all(participants.filter(member => member.userId !== auth.sub).map(async member => {
+        const notificationId = uuid();
+        await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId, member.userId, auth.sub, "call", conversationId, now).run();
+        try { await notifyPushDevices(env, member.userId, { id: "group-call-" + callId + "-" + member.userId, type: "call", actorId: auth.sub, mediaType, groupCallId: callId, preview: conversation.title || "Group call", ttl: 45, urgency: "high", url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId) }); }
+        catch (error) { console.warn("Group call push notification deferred", member.userId, error); }
+      }));
+      return json({ created: true, callId, conversationId, mediaType, expiresAt, participants }, 201);
+    }
+    if (method === "GET") {
+      const now = new Date().toISOString();
+      const session = await env.DB.prepare(
+        "SELECT gc.call_id AS callId,gc.initiator_id AS initiatorId,gc.media_type AS mediaType,gc.started_at AS startedAt,gc.expires_at AS expiresAt FROM gomogie_group_calls gc JOIN gomogie_group_call_participants mine ON mine.call_id=gc.call_id WHERE gc.conversation_id=? AND mine.user_id=? AND gc.status='active' AND (mine.status='joined' OR (mine.status='invited' AND gc.expires_at>?)) ORDER BY gc.started_at DESC LIMIT 1"
+      ).bind(conversationId, auth.sub, now).first();
+      if (!session) return json({ session: null });
+      const rows = await env.DB.prepare(
+        "SELECT p.user_id AS userId,p.status,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM gomogie_group_call_participants p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.call_id=? ORDER BY p.invited_at ASC"
+      ).bind(session.callId).all();
+      return json({ session, participants: rows.results || [] });
+    }
+    if (method === "PATCH") {
+      const input = await readJson(request);
+      const action = ["accept", "decline", "leave", "end"].includes(input?.action) ? input.action : "";
+      const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId) ? input.callId : "";
+      if (!action || !callId) return json({ error: "invalid_group_call_action" }, 400);
+      const call = await env.DB.prepare("SELECT call_id,initiator_id,media_type,status,expires_at FROM gomogie_group_calls WHERE call_id=? AND conversation_id=?").bind(callId, conversationId).first();
+      if (!call || call.status !== "active") return json({ error: "group_call_not_found" }, 404);
+      const participant = await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(callId, auth.sub).first();
+      if (!participant) return json({ error: "group_call_forbidden" }, 403);
+      const now = new Date().toISOString();
+      if (action === "end") {
+        if (call.initiator_id !== auth.sub) return json({ error: "group_call_end_forbidden" }, 403);
+        await env.DB.batch([
+          env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId),
+          env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId)
+        ]);
+        return json({ updated: true, status: "ended" });
+      }
+      if (action === "accept") {
+        if (participant.status !== "invited" || call.expires_at <= now) return json({ error: "group_call_invitation_expired" }, 409);
+        await env.DB.prepare("UPDATE gomogie_group_call_participants SET status='joined',joined_at=?,left_at=NULL WHERE call_id=? AND user_id=? AND status='invited'").bind(now, callId, auth.sub).run();
+        await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, call.initiator_id, conversationId).run();
+        return json({ updated: true, status: "joined" });
+      }
+      const nextStatus = action === "decline" ? "declined" : "left";
+      await env.DB.prepare("UPDATE gomogie_group_call_participants SET status=?,left_at=? WHERE call_id=? AND user_id=? AND status IN ('invited','joined')").bind(nextStatus, now, callId, auth.sub).run();
+      const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(callId).first();
+      if (Number(active?.count || 0) === 0) await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
+      return json({ updated: true, status: nextStatus });
+    }
+  }
+
   const callInvitationMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/call-invitation$/i);
   if (callInvitationMatch && auth) {
     const conversationId = callInvitationMatch[1];
@@ -3182,7 +3259,7 @@ export class GomoGieMessageRoom {
         this.broadcast({ type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() }, socket);
         return;
       }
-      if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
+      if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy", "group.call.offer", "group.call.answer", "group.call.ice", "group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
       if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
       const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);
       const validSdp = value => typeof value === "string" && value.length <= 12000 && value.includes("v=0");
@@ -3190,10 +3267,22 @@ export class GomoGieMessageRoom {
       const validAnswer = payload?.type === "call.answer" && callId && validSdp(payload.sdp);
       const validCandidate = payload?.type === "call.ice" && callId && payload.candidate && typeof payload.candidate.candidate === "string" && payload.candidate.candidate.length <= 4000;
       const validEnd = ["call.end", "call.reject", "call.busy"].includes(payload?.type) && callId;
-      if (!(validOffer || validAnswer || validCandidate || validEnd)) { socket.close(1008, "invalid_call_signal"); return; }
+      const groupType = typeof payload?.type === "string" && payload.type.startsWith("group.call.");
+      const groupTarget = text(payload?.targetUserId, 64) && text(payload?.peerUserId, 64) && payload.targetUserId !== attachment?.userId;
+      const validGroupOffer = payload?.type === "group.call.offer" && callId && groupTarget && ["audio", "video"].includes(payload.mediaType) && validSdp(payload.sdp);
+      const validGroupAnswer = payload?.type === "group.call.answer" && callId && groupTarget && validSdp(payload.sdp);
+      const validGroupCandidate = payload?.type === "group.call.ice" && callId && groupTarget && payload.candidate && typeof payload.candidate.candidate === "string" && payload.candidate.candidate.length <= 4000;
+      const validGroupState = ["group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type) && callId && groupTarget;
+      if (!(validOffer || validAnswer || validCandidate || validEnd || validGroupOffer || validGroupAnswer || validGroupCandidate || validGroupState)) { socket.close(1008, "invalid_call_signal"); return; }
       const event = { type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, callId: payload.callId };
       if (validOffer) { event.mediaType = payload.mediaType; event.sdp = payload.sdp; }
       if (validAnswer) event.sdp = payload.sdp;
+      if (groupType) { event.targetUserId = payload.targetUserId; event.peerUserId = payload.peerUserId; }
+      if (validGroupOffer) { event.mediaType = payload.mediaType; event.sdp = payload.sdp; }
+      if (validGroupAnswer) event.sdp = payload.sdp;
+      if (validGroupCandidate) {
+        event.candidate = { candidate: payload.candidate.candidate, sdpMid: typeof payload.candidate.sdpMid === "string" ? payload.candidate.sdpMid.slice(0, 256) : null, sdpMLineIndex: Number.isInteger(payload.candidate.sdpMLineIndex) ? payload.candidate.sdpMLineIndex : null, usernameFragment: typeof payload.candidate.usernameFragment === "string" ? payload.candidate.usernameFragment.slice(0, 256) : null };
+      }
       if (validCandidate) {
         event.candidate = {
           candidate: payload.candidate.candidate,
@@ -3202,7 +3291,14 @@ export class GomoGieMessageRoom {
           usernameFragment: typeof payload.candidate.usernameFragment === "string" ? payload.candidate.usernameFragment.slice(0, 256) : null
         };
       }
-      this.broadcast(event, socket);
+      if (groupType) {
+        for (const peer of this.state.getWebSockets()) {
+          if (peer === socket) continue;
+          const peerAttachment = peer.deserializeAttachment();
+          if (peerAttachment?.conversationId !== attachment.conversationId || peerAttachment?.userId !== payload.targetUserId) continue;
+          try { peer.send(JSON.stringify(event)); } catch { try { peer.close(1011, "delivery_failed"); } catch {} }
+        }
+      } else this.broadcast(event, socket);
     } catch { try { socket.close(1008, "invalid_message"); } catch {} }
   }
   webSocketClose(socket) {

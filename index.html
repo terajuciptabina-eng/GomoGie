@@ -2092,7 +2092,7 @@ function openStoryComposer(){
   try{
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:640},height:{ideal:960}},audio:false});if(cancelled){cleanup();return}
    live.srcObject=stream;await live.play();record.onclick=async()=>{
-    record.disabled=true;status.textContent="Recording…";
+    record.disabled=true;capture.querySelector("[data-boomerang-close]").disabled=true;status.textContent="Recording…";
     try{
      const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");canvas.width=360;canvas.height=640;
      const frames=[],captureStart=performance.now();
@@ -2109,7 +2109,7 @@ function openStoryComposer(){
      const file=new File([blob],"gomogie-boomerang.mp4",{type:"video/mp4"}),url=URL.createObjectURL(file);
      if(selectedVideo)revokeFile(selectedVideo);selectedVideo={file,url,duration:sequence.length/12};
      const preview=q(".story-video-preview video");preview.src=url;q(".story-video-preview span").hidden=true;cleanup();setMode("video");toast("Boomerang ready. Review before sharing.");
-    }catch(error){status.textContent=error.message||"Boomerang recording failed.";record.disabled=false}
+    }catch(error){status.textContent=error.message||"Boomerang recording failed.";record.disabled=false;capture.querySelector("[data-boomerang-close]").disabled=false}
    };
   }catch(error){cleanup();toast("Kebenaran kamera diperlukan untuk Boomerang. "+(error.message||""))}
  };

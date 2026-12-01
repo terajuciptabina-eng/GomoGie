@@ -460,6 +460,6 @@ test("group-call audio tiles attach remote audio and preserve early ICE candidat
   assert.match(frontend, /<audio autoplay playsinline><\/audio><span class="group-call-avatar">/);
   assert.match(frontend, /querySelector\("video,audio"\)/);
   assert.match(frontend, /pendingCandidates:new Map\(\)/);
-  assert.match(frontend, /pendingCandidates\.get\(uid\)\|\|\[\]/);
+  assert.match(frontend, /pendingCandidates\?\.get\(uid\)\|\|\[\]/);
   assert.match(frontend, /pendingCandidates\.set\(uid,\[\]\)/);
 });

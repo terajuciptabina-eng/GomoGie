@@ -2,7 +2,7 @@ name: Validate GomoGie Messenger pull request
 
 on:
   pull_request:
-    branches: [main, fix/messenger-audio-call-mode, feature/messenger-group-calls]
+    branches: [main, fix/messenger-audio-call-mode, feature/messenger-group-calls, feature/messenger-group-conversations-v2]
     paths:
       - "index.html"
       - "workers/api/**"
@@ -80,7 +80,7 @@ jobs:
               "Durable Object binding": 'name = "MESSAGE_ROOMS"' in config,
               "SQLite Durable Object migration": 'new_sqlite_classes = ["GomoGieMessageRoom"]' in config,
               "ticket table": "CREATE TABLE IF NOT EXISTS gomogie_realtime_tickets" in migration,
-              "no production deploy on PR": "github.event_name != 'pull_request'" in worker_check,
+              "production migrations and deploy are restricted to main pushes": "github.event_name == 'push' && github.ref == 'refs/heads/main'" in worker_check and "github.event_name != 'pull_request'" not in worker_check,
               "worker check applies realtime ticket schema": "sql/0032_realtime_message_tickets.sql" in worker_check,
               "frontend ticket request": "/realtime-ticket" in frontend,
               "frontend WebSocket": "new WebSocket(socketUrl.toString())" in frontend,

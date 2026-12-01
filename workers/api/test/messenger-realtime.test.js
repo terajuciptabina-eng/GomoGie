@@ -541,3 +541,19 @@ test("group creation does not call the Connect-local showTab function", async ()
   assert.doesNotMatch(createGroup, /showTab\s*\(/);
   assert.match(createGroup, /openConversation\(result\.conversation\.id,details\.title,"group",\[\]\)/);
 });
+
+
+test("New Group button uses a direct isolated click handler", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const connectStart = frontend.indexOf("function connect()");
+  const connectEnd = frontend.indexOf("function studio()", connectStart);
+  assert.notEqual(connectStart, -1);
+  assert.notEqual(connectEnd, -1);
+  const connectSource = frontend.slice(connectStart, connectEnd);
+  assert.match(connectSource, /createGroupButton=content\.querySelector\("\[data-create-group-conversation\]"\)/);
+  assert.match(connectSource, /createGroupButton\.addEventListener\("click",async event=>\{/);
+  assert.match(connectSource, /event\.stopPropagation\(\)/);
+  assert.match(connectSource, /await createGroupConversation\(\)/);
+  assert.doesNotMatch(connectSource, /if\(b\.dataset\.createGroupConversation\)/);
+});

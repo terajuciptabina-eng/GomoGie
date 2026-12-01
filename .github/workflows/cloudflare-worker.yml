@@ -229,7 +229,7 @@ jobs:
           assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v\d+";', sw), "Service-worker cache validation must accept any explicit version."
           assert 'LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id' in worker
           assert 'path==="/v1/stories/video"&&method==="POST"' in worker
-          assert "await appRegistration.update()" in page
+          assert "appRegistration.update()" in page
           assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
           assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()
           assert "JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id" in worker

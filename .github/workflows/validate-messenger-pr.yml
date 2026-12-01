@@ -1,8 +1,3 @@
-              "group conversations are created and listed": "groupMembersMatch" in worker and 'input?.type === "group"' in worker and 'WHERE c.type=\'group\'' in worker,
-              "group conversation management is visible in Messenger": "createGroupConversation" in frontend and "chatGroupMembers" in frontend and "conversationType===\"group\"" in frontend,
-              "group voice and video calls use participant mesh": "startGroupCall" in frontend and "makeGroupPeer" in frontend and "group.call.offer" in frontend and "group.call.answer" in frontend and "chatGroupCallGrid" in frontend,
-              "group-call participant can explicitly rejoin after reconnect": "participant.status === \"joined\"" in worker and "tap Rejoin" in frontend and "group.call.join" in frontend,
-              "group-call invite, accept, leave and end lifecycle": "restorePendingGroupCall" in frontend and "acceptGroupCall" in frontend and "stopGroupCall" in frontend and "group.call.invite" in worker,
 name: Validate GomoGie Messenger pull request
 
 on:
@@ -68,6 +63,11 @@ jobs:
               "persistent call history and status events are wired": "gomogie_call_events" in worker and "callEventMatch" in worker and "call.history" in worker,
               "call history migration exists": "CREATE TABLE IF NOT EXISTS gomogie_call_events" in Path("workers/api/sql/0035_messenger_call_history.sql").read_text(),
               "group call sessions and participants schema": "groupCallMatch" in worker and "group.call.offer" in worker and "CREATE TABLE IF NOT EXISTS gomogie_group_calls" in Path("workers/api/sql/0047_messenger_group_calls.sql").read_text() and "CREATE TABLE IF NOT EXISTS gomogie_group_call_participants" in Path("workers/api/sql/0047_messenger_group_calls.sql").read_text(),
+              "group conversations are created and listed": "groupMembersMatch" in worker and 'input?.type === "group"' in worker and "WHERE c.type='group'" in worker,
+              "group conversation management is visible in Messenger": "createGroupConversation" in frontend and "chatGroupMembers" in frontend and 'conversationType==="group"' in frontend,
+              "group voice and video calls use participant mesh": "startGroupCall" in frontend and "makeGroupPeer" in frontend and "group.call.offer" in frontend and "group.call.answer" in frontend and "chatGroupCallGrid" in frontend,
+              "group-call participant can explicitly rejoin after reconnect": 'participant.status === "joined"' in worker and "tap Rejoin" in frontend and "group.call.join" in frontend,
+              "group-call invite, accept, leave and end lifecycle": "restorePendingGroupCall" in frontend and "acceptGroupCall" in frontend and "stopGroupCall" in frontend and "group.call.invite" in worker,
               "group call signaling is target-addressed": "payload.targetUserId" in worker and "peerAttachment?.userId !== payload.targetUserId" in worker,
               "call history renders in Messenger": "callEventMarkup" in frontend and "recordCallEvent" in frontend,
               "incoming call push offers Answer and Decline actions": "actions:Array.isArray(data.actions)" in service_worker and 'event.action==="decline"' in service_worker,

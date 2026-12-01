@@ -51,6 +51,8 @@ jobs:
           assert 'async function loadStories(force=false)' in html, 'Stories must load from the authenticated API'
           assert 'data-story-create' in html and 'data-story-user=' in html, 'Stories rail must expose create and view actions'
           assert 'function openStoryViewer(userId)' in html and 'function openStoryComposer()' in html, 'Story viewer and composer are required'
+          assert 'document.body.style.position="fixed"' in html and 'window.scrollTo(0,storyScrollY)' in html, 'Opening and closing Story must lock and restore the background scroll position'
+          assert '.story-viewer-layer{position:fixed' in html and 'touch-action:pan-x' in html and 'overscroll-behavior:none' in html, 'Story viewer must prevent vertical page gestures from reaching the Home Screen viewport'
           assert 'async function storyMediaObjectUrl(item)' in html and 'authorization:"Bearer "+token' in html, 'Story images must be fetched with the authenticated session'
           assert 'data-story-media-id' in html and 'hydrateStoryMedia(view)' in html, 'Story rail thumbnails must hydrate from authenticated image responses'
           assert 'storyMediaObjectUrl(item).then' in html, 'Story viewer must load media through the authenticated image fetch'

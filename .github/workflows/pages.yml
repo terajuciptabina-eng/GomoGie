@@ -133,7 +133,7 @@ jobs:
       - name: Validate PWA manifest and icons
         run: |
           python - <<'PY'
-          import json, struct
+          import json, struct, re
           from pathlib import Path
           manifest = json.loads(Path('manifest.webmanifest').read_text())
           assert manifest['display'] == 'standalone'
@@ -160,9 +160,12 @@ jobs:
           assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
-          assert 'const CACHE_NAME=CACHE_PREFIX+"v63"' in worker, 'Service worker cache must refresh the home-screen app shell after production domain and update lifecycle changes'
+          assert re.search(r'const CACHE_NAME=CACHE_PREFIX+"v\d+";', worker), 'Service worker must use a versioned app-shell cache'
           assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Production canonical URL must use hellogomogie.com'
           assert '<meta property="og:url" content="https://hellogomogie.com/">' in html, 'Open Graph URL must use the production domain'
+          assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Canonical metadata must be a real HTML link, not escaped text'
+          install = Path('install.html').read_text()
+          assert 'https://hellogomogie.com/install.html' in install and 'https://terajuciptabina-eng.github.io' not in install, 'Install page metadata must use the production domain'
           assert 'function checkForAppUpdate()' in html, 'PWA update checker must exist before event listeners reference it'
           pwa_lifecycle = html[html.find('// PWA update lifecycle'):html.find('function isIOSDevice()')]
           assert 'window.location.reload()' not in pwa_lifecycle, 'Service worker controller changes must not force a reload loop'

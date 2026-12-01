@@ -100,6 +100,7 @@ jobs:
           assert 'ADD COLUMN media_type' in story_media_schema and 'ADD COLUMN music_json' in story_media_schema, 'Story video/music schema missing'
           assert 'searchPublicMusic(term' in html and 'story-music-results' in html, 'Story composer must search the open-licence music catalogue'
           assert 'data-story-video-input' in html and 'generateStoryVideoPoster' in html, 'Story composer must support video upload with a poster'
+          assert 'async function uploadStoryVideo(file' in html and 'video/quicktime' in html, 'Story composer must support native iPhone MOV and MP4 uploads'
           assert 'path.startsWith("/v1/stories")' in api, 'Stories API must require authentication'
           story_schema = Path('workers/api/sql/0044_stories.sql').read_text()
           assert 'CREATE TABLE IF NOT EXISTS gomogie_user_stories' in story_schema and 'expires_at' in story_schema, 'Stories persistence schema missing'

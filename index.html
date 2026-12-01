@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#10202d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="GomoGie — Connect. Share. Discover. Landscape social preview.">
-<meta property="og:type" content="website">
+<meta property="og:type" content="website">\n<link rel="canonical" href="https://hellogomogie.com/">
 <meta property="og:site_name" content="GomoGie">
 <meta property="og:title" content="GomoGie — Connect. Share. Discover.">
 <meta property="og:description" content="A social space to connect with friends, share moments and discover what matters.">
-<meta property="og:url" content="https://terajuciptabina-eng.github.io/GomoGie/">
-<meta property="og:image" content="https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3">
-<meta property="og:image:secure_url" content="https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3">
+<meta property="og:url" content="https://hellogomogie.com/">
+<meta property="og:image" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3">
+<meta property="og:image:secure_url" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -17,7 +17,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="GomoGie — Connect. Share. Discover.">
 <meta name="twitter:description" content="A social space to connect with friends, share moments and discover what matters.">
-<meta name="twitter:image" content="https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3">
+<meta name="twitter:image" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3">
 <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-icon.png?v=4">
 <meta name="apple-mobile-web-app-title" content="GomoGie">
@@ -4406,7 +4406,7 @@ async function hydratePostLinkPreviews(root=document){
   let fallback;
   try{
    const target=new URL(href),isGomoGie=target.hostname==="terajuciptabina-eng.github.io"&&target.pathname.replace(/\/+$/,"").toLowerCase()==="/gomogie";
-   fallback=isGomoGie?{title:"GomoGie — Connect. Share. Discover.",description:"Connect with friends, share moments and discover what matters.",hostname:"terajuciptabina-eng.github.io",image:"https://terajuciptabina-eng.github.io/GomoGie/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3"}:{title:target.hostname,description:"Open this link to view the shared page.",hostname:target.hostname,image:""};
+   fallback=isGomoGie?{title:"GomoGie — Connect. Share. Discover.",description:"Connect with friends, share moments and discover what matters.",hostname:"hellogomogie.com",image:"https://hellogomogie.com/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3"}:{title:target.hostname,description:"Open this link to view the shared page.",hostname:target.hostname,image:""};
    const response=await fetch(API_BASE+"/v1/link-preview?url="+encodeURIComponent(href),{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(7000)});
    if(response.ok){const data=await response.json();if(data&&data.title)fallback={...fallback,...data,hostname:data.hostname||fallback.hostname,image:data.image||fallback.image}}
   }catch(error){console.warn("Link preview unavailable; using a safe fallback:",error)}
@@ -5921,37 +5921,32 @@ document.addEventListener("touchend",()=>{
  else{pullDistance=0;setPullOffset(0)}
 },{passive:true});
 document.addEventListener("touchcancel",()=>{if(!pullArmed)return;pullArmed=false;const wasActive=pullActive;pullActive=false;pullDistance=0;if(wasActive)springBack();else setPullOffset(0)},{passive:true});
-// PWA update lifecycle: check on launch, return to foreground, and reconnect.
+// PWA update lifecycle: update checks never force a page reload.
+// A newly activated worker takes control without interrupting the current session;
+// the next normal navigation receives the current network version.
 if("serviceWorker" in navigator){
- const hadController=!!navigator.serviceWorker.controller;
- let reloadingForUpdate=false,pendingAppReload=false;
- let appRegistration=null;
- const hasActiveMusicPlayback=()=>{
-  const audioPlaying=!!(musicAudio&&!musicAudio.paused&&!musicAudio.ended);
-  const video=musicDock?.querySelector("#musicDockVideo");
-  const videoPlaying=!!(video&&!video.paused&&!video.ended);
-  return audioPlaying||videoPlaying||!!musicYoutubeIsPlaying;
- };
- function reloadAfterPlaybackStops(){
-  if(!pendingAppReload||reloadingForUpdate||hasActiveMusicPlayback())return;
-  pendingAppReload=false;reloadingForUpdate=true;window.location.reload();
+ let appRegistration=null,appUpdateCheckPromise=null;
+ function checkForAppUpdate(){
+  if(!appRegistration||!navigator.onLine||document.visibilityState==="hidden")return Promise.resolve();
+  if(appUpdateCheckPromise)return appUpdateCheckPromise;
+  appUpdateCheckPromise=appRegistration.update().catch(error=>{
+   console.warn("GomoGie update check deferred:",error);
+  }).finally(()=>{appUpdateCheckPromise=null});
+  return appUpdateCheckPromise;
  }
- document.addEventListener("pause",()=>window.setTimeout(reloadAfterPlaybackStops,1200),true);
- document.addEventListener("ended",()=>window.setTimeout(reloadAfterPlaybackStops,1200),true);
  navigator.serviceWorker.addEventListener("controllerchange",()=>{
-  if(!hadController||reloadingForUpdate)return;
-  if(hasActiveMusicPlayback()){pendingAppReload=true;return}
-  reloadingForUpdate=true;window.location.reload();
+  // Do not reload here: Safari can deliver controller changes during launch.
+  // Reload loops are avoided; navigation fetches are network-first in sw.js.
  });
  window.addEventListener("load",async()=>{
   try{
    appRegistration=await navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"});
-   await appRegistration.update();
-   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){checkForAppUpdate();window.setTimeout(reloadAfterPlaybackStops,1200)}});
-   window.addEventListener("focus",checkForAppUpdate);
-   window.addEventListener("pageshow",checkForAppUpdate);
-   window.addEventListener("online",checkForAppUpdate);
-   window.setInterval(checkForAppUpdate,5*60*1000);
+   await checkForAppUpdate();
+   document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void checkForAppUpdate()});
+   window.addEventListener("focus",()=>void checkForAppUpdate());
+   window.addEventListener("pageshow",()=>void checkForAppUpdate());
+   window.addEventListener("online",()=>void checkForAppUpdate());
+   window.setInterval(()=>void checkForAppUpdate(),15*60*1000);
   }catch(error){console.warn("GomoGie update check unavailable:",error)}
  });
 }

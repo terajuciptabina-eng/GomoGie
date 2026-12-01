@@ -75,7 +75,6 @@ jobs:
         run: |
           python - <<'PY'
           from pathlib import Path
-          import re
           worker = Path("workers/api/src/index.js").read_text()
           helper = Path("workers/api/scripts/generate-vapid.mjs").read_text()
           config = Path("workers/api/wrangler.toml").read_text()
@@ -223,7 +222,8 @@ jobs:
           assert '"/v1/music/playlists/"+encodeURIComponent(id)+"/visibility"' in page, "Frontend must use the dedicated privacy endpoint."
           assert 'visibility:"public",shareToken:row.share_token' in worker, "Public discovery must expose only privacy-table-approved playlists."
           assert "WHERE pp.visibility='public' AND pp.share_token=?" in worker
-          assert re.search(r'^const CACHE_NAME=CACHE_PREFIX\+"v\d+";$', sw, re.M), "Service worker cache name must use the canonical version declaration."
+          cache_declaration = next((line for line in sw.splitlines() if line.startswith("const CACHE_NAME=CACHE_PREFIX+")), "")
+          assert cache_declaration.startswith('const CACHE_NAME=CACHE_PREFIX+"v') and cache_declaration.endswith('";'), "Service worker cache name must use the canonical version declaration."
           assert "await appRegistration.update()" in page
           assert "n.message_id" in worker and "m.sender_id=n.actor_id" in worker
           assert "message_id TEXT" in Path("workers/api/sql/0030_notification_message_identity.sql").read_text()

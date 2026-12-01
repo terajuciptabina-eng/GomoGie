@@ -841,11 +841,15 @@ async function route(request, env) {
       });
       if (!response.ok) return json({ error: "turn_credentials_unavailable" }, 503);
       const payload = await response.json();
-      const iceServers = Array.isArray(payload?.iceServers) ? payload.iceServers.filter(server =>
-        server && (typeof server.urls === "string" || Array.isArray(server.urls)) &&
-        (!server.username || typeof server.username === "string") &&
-        (!server.credential || typeof server.credential === "string")
-      ) : [];
+      const iceServers = Array.isArray(payload?.iceServers) ? payload.iceServers.map(server => {
+        if (!server || (typeof server.urls !== "string" && !Array.isArray(server.urls)) ||
+            (server.username && typeof server.username !== "string") ||
+            (server.credential && typeof server.credential !== "string")) return null;
+        const urls = (Array.isArray(server.urls) ? server.urls : [server.urls])
+          .filter(value => typeof value === "string" && !/:53(?:\\?|$)/.test(value));
+        if (!urls.length) return null;
+        return { urls, ...(server.username ? { username: server.username } : {}), ...(server.credential ? { credential: server.credential } : {}) };
+      }).filter(Boolean) : [];
       const hasTurn = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("turn:")));
       const hasStun = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("stun:")));
       if (!hasTurn || !hasStun) return json({ error: "turn_response_invalid" }, 502);

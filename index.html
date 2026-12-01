@@ -3346,6 +3346,7 @@ async function openConversation(id,title,conversationType="direct"){
    call.peers.clear();call.localStream?.getTracks().forEach(track=>track.stop());
    activeGroupCall=null;
    if(groupCallGrid){groupCallGrid.hidden=true;groupCallGrid.innerHTML=""}
+   callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
    if(!activeCall){callPanel.hidden=true;delete callPanel.dataset.callMedia;document.body.classList.remove("connect-call-active")}
   };
   const sendGroupCallSignal=(type,targetUserId,details={})=>{

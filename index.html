@@ -3328,13 +3328,13 @@ async function openConversation(id,title,conversationType="direct"){
    groupCallGrid.innerHTML=people.map(person=>{
     const uid=groupParticipantId(person),name=groupParticipantName(person),peer=call.peers.get(uid),self=uid===currentUser.id;
     const status=self?"You":person.status==="joined"?(peer?.peer.connectionState==="connected"?"Connected":"Joining…"):person.status==="invited"?"Invited":person.status||"Left";
-    return '<div class="chat-group-call-tile" data-group-call-user="'+esc(uid)+'">'+(call.mediaType==="video"?'<video autoplay playsinline '+(self?'muted':'')+'></video>':'<span class="group-call-avatar">'+esc(name.slice(0,1).toUpperCase())+'</span>')+'<span class="group-call-status">'+esc(status)+'</span><span class="group-call-name">'+esc(self?"You":name)+'</span></div>';
+    return '<div class="chat-group-call-tile" data-group-call-user="'+esc(uid)+'">'+(call.mediaType==="video"?'<video autoplay playsinline '+(self?'muted':'')+'></video>':'<audio autoplay playsinline></audio><span class="group-call-avatar">'+esc(name.slice(0,1).toUpperCase())+'</span>')+'<span class="group-call-status">'+esc(status)+'</span><span class="group-call-name">'+esc(self?"You":name)+'</span></div>';
    }).join("");
    for(const person of people){
-    const uid=groupParticipantId(person),tile=groupCallGrid.querySelector('[data-group-call-user="'+CSS.escape(uid)+'"]'),video=tile?.querySelector("video");
-    if(!video)continue;
+    const uid=groupParticipantId(person),tile=groupCallGrid.querySelector('[data-group-call-user="'+CSS.escape(uid)+'"]'),media=tile?.querySelector("video,audio");
+    if(!media)continue;
     const stream=uid===currentUser.id?call.localStream:call.peers.get(uid)?.remoteStream;
-    if(stream&&video.srcObject!==stream){video.srcObject=stream;video.play().catch(()=>{})}
+    if(stream&&media.srcObject!==stream){media.srcObject=stream;if(uid===currentUser.id&&media.tagName==="AUDIO")media.muted=true;media.play().catch(()=>{})}
    }
    if(call.mediaType==="video")groupCallGrid.hidden=false;
   };
@@ -3356,7 +3356,7 @@ async function openConversation(id,title,conversationType="direct"){
    const call=activeGroupCall,uid=groupParticipantId(participant);
    if(!call||!uid||uid===currentUser.id||call.peers.has(uid)||!call.localStream)return call?.peers.get(uid)||null;
    const peer=new RTCPeerConnection({iceServers:call.iceServers||[{urls:"stun:stun.cloudflare.com:3478"}]});
-   const entry={peer,participant,remoteStream:null,remoteCandidates:[]};call.peers.set(uid,entry);
+   const entry={peer,participant,remoteStream:null,remoteCandidates:call.pendingCandidates?.get(uid)||[]};call.pendingCandidates?.delete(uid);call.peers.set(uid,entry);
    call.localStream.getTracks().forEach(track=>peer.addTrack(track,call.localStream));
    peer.onicecandidate=event=>{if(event.candidate&&activeGroupCall===call)sendGroupCallSignal("group.call.ice",uid,{candidate:event.candidate.toJSON()})};
    peer.ontrack=event=>{
@@ -3397,7 +3397,7 @@ async function openConversation(id,title,conversationType="direct"){
      if(!activeGroupCall||activeGroupCall.callId!==session.callId){
       if(activeGroupCall)finishGroupCallLocal();
       const mine=participants.find(person=>groupParticipantId(person)===currentUser.id);
-      activeGroupCall={callId:session.callId,role:session.initiatorId===currentUser.id?"caller":"invitee",status:mine?.status==="invited"?"ringing":"connecting",mediaType:session.mediaType,initiatorId:session.initiatorId,participants,localStream:null,iceServers:null,peers:new Map()};
+      activeGroupCall={callId:session.callId,role:session.initiatorId===currentUser.id?"caller":"invitee",status:mine?.status==="invited"?"ringing":"connecting",mediaType:session.mediaType,initiatorId:session.initiatorId,participants,localStream:null,iceServers:null,peers:new Map(),pendingCandidates:new Map()};
       if(activeGroupCall.role==="invitee"&&mine?.status==="invited"){
        showCallPanel(session.mediaType==="video"?"Incoming group video call":"Incoming group voice call",{incoming:true});
        callRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===session.callId&&activeGroupCall.status==="ringing")void declineGroupCall(true)},44000);
@@ -3435,7 +3435,7 @@ async function openConversation(id,title,conversationType="direct"){
     localStream=results[0];
     const callId=crypto.randomUUID();
     const created=await apiRequest(groupCallEndpoint,{method:"POST",body:JSON.stringify({callId,mediaType})});
-    activeGroupCall={callId,role:"caller",status:"connecting",mediaType,initiatorId:currentUser.id,participants:created.participants||[],localStream,iceServers:results[1],peers:new Map()};
+    activeGroupCall={callId,role:"caller",status:"connecting",mediaType,initiatorId:currentUser.id,participants:created.participants||[],localStream,iceServers:results[1],peers:new Map(),pendingCandidates:new Map()};
     showCallPanel(mediaType==="video"?"Starting group video call…":"Starting group voice call…",{connected:true});
     updateGroupCallGrid();
     void refreshGroupCallSession();
@@ -3501,6 +3501,7 @@ async function openConversation(id,title,conversationType="direct"){
     const entry=activeGroupCall.peers.get(uid);
     if(entry?.peer.remoteDescription){try{await entry.peer.addIceCandidate(new RTCIceCandidate(message.candidate))}catch(error){console.warn("Group call ICE candidate rejected",error)}}
     else if(entry)entry.remoteCandidates.push(message.candidate);
+    else{if(!activeGroupCall.pendingCandidates.has(uid))activeGroupCall.pendingCandidates.set(uid,[]);activeGroupCall.pendingCandidates.get(uid).push(message.candidate)}
    }
   };
   const switchGroupCallCamera=async()=>{

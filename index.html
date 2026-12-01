@@ -3432,7 +3432,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    activeGroupCall=null;stopCallRingtone();
    if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}
    try{
-    if(decline)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:group.status==="joined"?"leave":"decline",callId:group.callId})});
+    if(decline)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:group.role==="host"?"end":group.status==="joined"?"leave":"decline",callId:group.callId})});
     else if(notify)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:group.role==="host"?"end":"leave",callId:group.callId})});
    }catch(error){console.warn("Group call state update failed",error)}
    if(notify||decline){

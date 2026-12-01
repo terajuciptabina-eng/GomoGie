@@ -287,3 +287,25 @@ test("video-call self-view uses one authoritative full-frame CSS rule and refres
   assert.match(frontend, /#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{[\s\S]*?width:100%;height:100%;[\s\S]*?object-fit:cover/);
   assert.match(serviceWorker, /const CACHE_NAME=CACHE_PREFIX\+"v62";/);
 });
+
+
+test("Stories enforce authenticated MP4/MOV media, audience checks and licensed music metadata", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const schema = await readFile(new URL("../sql/0045_story_video_music.sql", import.meta.url), "utf8");
+  const videoSchema = await readFile(new URL("../sql/0046_story_video_assets.sql", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
+  assert.match(source, /path==="\/v1\/stories\/video"&&method==="POST"/);
+  assert.match(source, /path\.startsWith\("\/v1\/stories"\)/);
+  assert.match(source, /gomogie_story_video_assets/);
+  assert.match(source, /musicHostAllowed/);
+  assert.match(source, /s\.visibility='followers'/);
+  assert.match(source, /s\.visibility='friends'/);
+  assert.match(schema, /ADD COLUMN music_json/);
+  assert.match(videoSchema, /video\/quicktime/);
+  assert.match(frontend, /async function uploadStoryVideo\(file/);
+  assert.match(frontend, /captureBoomerang/);
+  assert.match(frontend, /new Audio\(music\.stream\)/);
+  assert.match(serviceWorker, /const CACHE_NAME=CACHE_PREFIX\+"v62";/);
+});

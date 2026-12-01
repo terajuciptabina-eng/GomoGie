@@ -850,10 +850,16 @@ async function route(request, env) {
       const existing = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' LIMIT 1").bind(conversationId).first();
       if (existing) return json({ error: "group_call_already_active", callId: existing.call_id }, 409);
       const expiresAt = new Date(Date.now() + 45000).toISOString();
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO gomogie_group_calls (call_id,conversation_id,initiator_id,media_type,status,started_at,expires_at,ended_at) VALUES (?,?,?,?,'active',?,?,NULL)").bind(callId, conversationId, auth.sub, mediaType, now, expiresAt),
-        ...participants.map(member => env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,?,?,?,NULL)").bind(callId, member.userId, member.userId === auth.sub ? "joined" : "invited", now, member.userId === auth.sub ? now : null))
-      ]);
+      try {
+  await env.DB.batch([
+          env.DB.prepare("INSERT INTO gomogie_group_calls (call_id,conversation_id,initiator_id,media_type,status,started_at,expires_at,ended_at) VALUES (?,?,?,?,'active',?,?,NULL)").bind(callId, conversationId, auth.sub, mediaType, now, expiresAt),
+          ...participants.map(member => env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,?,?,?,NULL)").bind(callId, member.userId, member.userId === auth.sub ? "joined" : "invited", now, member.userId === auth.sub ? now : null))
+        ])
+      } catch (error) {
+        const active = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' LIMIT 1").bind(conversationId).first();
+        if (active) return json({ error: "group_call_already_active", callId: active.call_id }, 409);
+        throw error;
+      }
       await Promise.all(participants.filter(member => member.userId !== auth.sub).map(async member => {
         const notificationId = uuid();
         await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId, member.userId, auth.sub, "call", conversationId, now).run();

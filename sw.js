@@ -1,5 +1,5 @@
 const CACHE_PREFIX="gomogie-shell-";
-const CACHE_NAME=CACHE_PREFIX+"v62";
+const CACHE_NAME=CACHE_PREFIX+"v63";
 const APP_SHELL=["./","./index.html","./install.html","./manifest.webmanifest","./assets/brand/favicon.svg","./assets/brand/apple-touch-icon.png","./assets/brand/icon-192.png","./assets/brand/icon-512.png","./assets/brand/GomoGie-wordmark-transparent.svg","./assets/brand/brand-tokens.css"];
 const scopedURL=path=>new URL(path,self.registration.scope).href;
 const normalizedDataURL=value=>{const clean=new URL(value);clean.search="";clean.hash="";return clean.href};
@@ -34,24 +34,40 @@ self.addEventListener("fetch",event=>{
  }
  if(url.origin!==self.location.origin)return;
  if(request.mode==="navigate"||request.destination==="document"){
-  // Keep dedicated HTML routes distinct. Previously every navigation was
-  // served from index.html, so /install.html incorrectly opened the app home.
+  // Network-first prevents a previous app shell from being shown on every launch.
+  // The cache is an offline fallback only, never the online source of truth.
   const relativePath=url.pathname.slice(new URL(self.registration.scope).pathname.length);
   const pagePath=relativePath==="install.html"?"./install.html":"./index.html";
-  const key=scopedURL(pagePath),cachePromise=caches.open(CACHE_NAME);
-  const refreshPromise=cachePromise.then(cache=>fetch(request,{cache:"no-store"}).then(async response=>{if(response.ok)await cache.put(key,response.clone());return response}));
-  event.waitUntil(refreshPromise.catch(()=>{}));
-  event.respondWith(cachePromise.then(cache=>cache.match(key)).then(cached=>cached||refreshPromise));
+  const key=scopedURL(pagePath);
+  event.respondWith((async()=>{
+   const cache=await caches.open(CACHE_NAME);
+   try{
+    const response=await fetch(request,{cache:"no-store"});
+    if(response.ok)await cache.put(key,response.clone());
+    return response;
+   }catch(error){
+    const cached=await cache.match(key);
+    if(cached)return cached;
+    throw error;
+   }
+  })());
   return;
  }
  if(["style","script","image","font"].includes(request.destination)){
-  event.respondWith(caches.open(CACHE_NAME).then(async cache=>{
-   const cached=await cache.match(request);
-   if(cached)return cached;
-   const response=await fetch(request);
-   if(response.ok)await cache.put(request,response.clone());
-   return response;
-  }));
+  // Static assets are also network-first so deployments cannot remain pinned
+  // to an old cached stylesheet or script while the device is online.
+  event.respondWith((async()=>{
+   const cache=await caches.open(CACHE_NAME);
+   try{
+    const response=await fetch(request,{cache:"no-store"});
+    if(response.ok&&response.type!=="opaque")await cache.put(request,response.clone());
+    return response;
+   }catch(error){
+    const cached=await cache.match(request);
+    if(cached)return cached;
+    throw error;
+   }
+  })());
  }
 });
 self.addEventListener("push",event=>{

@@ -3582,12 +3582,22 @@ async function openConversation(id,title,conversationType="direct",conversationP
      return;
     }
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
+    group.participants=data.participants||group.participants;
+    if(mine?.status==="invited"&&!group.accepted){
+     group.status="ringing";
+     showGroupCallPanel("Incoming group "+group.mediaType+" call",false,true);
+     startCallRingtone();
+     if(!groupCallRingTimer){
+      const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
+      groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&!group.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
+     }
+     return;
+    }
     if(!mine||mine.status!=="joined"){
      await stopGroupCall({notify:false});
      showGomoToast("You are no longer in this group call.","info");
      return;
     }
-    group.participants=data.participants||group.participants;
     const tracks=group.localStream?.getTracks?.()||[];
     const mediaReady=tracks.some(track=>track.kind==="audio"&&track.readyState==="live")&&
       (group.mediaType!=="video"||tracks.some(track=>track.kind==="video"&&track.readyState==="live"));

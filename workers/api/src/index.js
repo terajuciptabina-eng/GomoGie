@@ -14,10 +14,13 @@ const fromB64url = (value) => Uint8Array.from(atob(value.replace(/-/g, "+").repl
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+const PRIMARY_FRONTEND_ORIGIN = "https://hellogomogie.com";
+const LEGACY_FRONTEND_ORIGINS = new Set(["https://terajuciptabina-eng.github.io", "http://hellogomogie.com"]);
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
-  const allowed = (env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
-  if (!origin || !allowed.includes(origin)) return {};
+  const configured = (env.ALLOWED_ORIGINS || "").split(",").map(value => value.trim()).filter(Boolean);
+  const allowed = new Set([PRIMARY_FRONTEND_ORIGIN, ...configured.filter(value => !LEGACY_FRONTEND_ORIGINS.has(value))]);
+  if (!origin || !allowed.has(origin)) return {};
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
@@ -273,7 +276,7 @@ async function syncNewsFeeds(env){
   if(["429","503","TIMEOUT","FETCH_ERROR"].includes(String(lifecycleBefore?.last_failure_code||""))&&Number.isFinite(lastFailureAt)&&Date.now()-lastFailureAt<backoffMs){sourceResults.push({id:feed.id,name:feed.name,status:"backoff",retryInMs:backoffMs-(Date.now()-lastFailureAt)});continue;}
   let httpStatus=0,feedItemCount=0,acceptedCount=0,upsertChanges=0;
   try{
-   const feedHeaders={headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieContentDiscovery/1.0 (+https://terajuciptabina-eng.github.io/GomoGie/)"}};
+   const feedHeaders={headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieContentDiscovery/1.0 (+https://hellogomogie.com/)"}};
    let res=await fetch(effectiveFeed.url,{...feedHeaders,signal:AbortSignal.timeout(12000)});
    httpStatus=res.status;
    // One bounded retry for transient rate limiting or upstream service outages.

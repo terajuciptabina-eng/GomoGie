@@ -143,7 +143,7 @@ const NEWS_FEEDS=[
 {id:"koreaboo-entertainment",name:"Koreaboo",url:"https://www.koreaboo.com/feed/",language:"en",contentType:"article",category:"entertainment"},
 {id:"variety-entertainment",name:"Variety",url:"https://variety.com/feed/",language:"en",contentType:"article",category:"entertainment"},
 {id:"cloudflare-developers",name:"Cloudflare Developers",url:"https://blog.cloudflare.com/rss/",language:"en",contentType:"article",category:"technology"},
-{id:"cloudflare-changelog",name:"Cloudflare Changelog",url:"https://developers.cloudflare.com/changelog/rss/",language:"en",contentType:"article",category:"technology"},
+{id:"cloudflare-changelog",name:"Cloudflare Changelog",url:"https://developers.cloudflare.com/changelog/rss/developer-platform.xml",language:"en",contentType:"article",category:"technology"},
 {id:"github-blog",name:"GitHub Blog",url:"https://github.blog/feed/",language:"en",contentType:"article",category:"technology"},
 {id:"github-changelog",name:"GitHub Changelog",url:"https://github.blog/changelog/feed/",language:"en",contentType:"article",category:"technology"},
 {id:"google-developers",name:"Google Developers",url:"https://developers.googleblog.com/feeds/posts/default/",language:"en",contentType:"article",category:"technology"},

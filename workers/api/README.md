@@ -25,7 +25,15 @@ The Messenger API includes an authenticated group-call session foundation for gr
 - `PATCH /v1/conversations/{id}/group-call` accepts, declines, leaves, or ends a session (only the initiator can end the whole session).
 - Group WebRTC signaling messages are addressed to one participant and delivered only to that user's sockets in the same conversation.
 
-This is backend groundwork only. The current conversation-list route still filters to direct conversations, and the current thread UI has no group participant/member management. Group conversation creation/listing, participant media grid, per-participant peer connections, incoming group-call accept flow, reconnect handling, and device testing must be completed before group calling is enabled or deployed. Current supported group-call ceiling is six participants; a production SFU architecture should be evaluated before increasing that limit.
+Group chat creation/listing and the first frontend group-call flow are now implemented on the feature branch:
+- Messenger can create a group of 3–6 accepted friends and lists group conversations for their members.
+- Group-call voice/video controls are shown in group threads; the existing direct-call controls remain hidden there.
+- The initiator creates one WebRTC peer connection per accepted participant (star mesh, maximum six people); audio and video participant tiles are rendered in the call panel.
+- Invitees can open the group from the call notification, accept or decline, and join after granting microphone/camera access.
+- Group call session changes are broadcast through the conversation Durable Object so the initiator can start offers after members accept; early ICE candidates are buffered until peer negotiation is ready.
+- Expired invitations are marked missed and stale call notifications are cleared.
+
+This remains a draft implementation, not a production release. No real-device iPhone Safari, desktop, background/foreground, restrictive-network TURN, or multi-network call test has been completed. Reconnect recovery, member add/remove administration, per-member message read receipts, and production SFU evaluation remain follow-up work. The six-person ceiling is a conservative mesh limit, not an SFU scalability claim.
 
 
 - `GET /health/live` — Worker liveness.

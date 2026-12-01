@@ -2770,7 +2770,7 @@ async function openConversation(id,title){
    if("serviceWorker"in navigator)void navigator.serviceWorker.getRegistration().then(registration=>registration?.getNotifications?.({tag:"call-"+callId})).then(notifications=>(notifications||[]).forEach(notification=>notification.close())).catch(()=>{});
   };
   const showCallPanel=(message,{incoming=false,connected=false}={})=>{
-   callPanel.hidden=false;callState.textContent=message;callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
+   document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
    const video=activeCall?.mediaType==="video";callMedia.hidden=!video||!activeCall?.localStream;
    callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;
   };
@@ -2786,7 +2786,7 @@ async function openConversation(id,title){
    if(remoteAudio){remoteAudio.pause();remoteAudio.srcObject=null}
    if(remoteVideo){remoteVideo.pause();remoteVideo.srcObject=null}
    if(localVideo){localVideo.pause();localVideo.srcObject=null}
-   callPanel.hidden=true;callButton.disabled=false;videoCallButton.disabled=false;callMute.textContent="Mute mic";callCamera.textContent="Turn camera off";
+   callPanel.hidden=true;document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;callMute.textContent="Mute mic";callCamera.textContent="Turn camera off";
   };
   const makeVoicePeer=call=>{
    const peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});call.peer=peer;
@@ -5642,5 +5642,46 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .music-playlist-track-title{flex:1 1 auto;width:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:420px){.music-playlist-actions{gap:6px}.music-playlist-actions button[data-play-playlist],.music-playlist-actions button.music-playlist-share-action{width:35px;min-width:35px;height:35px}.music-playlist-actions button[data-delete-playlist]{min-width:62px;height:35px;padding:0 9px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){.music-playlist-actions button{transition:none}}
+</style>
+
+<style id="messenger-call-viewport-fix">
+/* Keep an active call inside the mobile chat card's actual available height. */
+@media(max-width:700px){
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-history{display:none!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-panel:not([hidden]){
+  flex:1 1 0!important;min-height:0!important;height:auto!important;max-height:none!important;
+  gap:8px!important;padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important;
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+ }
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-state{flex:0 0 auto!important;padding:2px 2px 0!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-media{
+  flex:1 1 0!important;width:100%!important;height:auto!important;min-height:180px!important;
+  max-height:none!important;aspect-ratio:4/5!important;
+ }
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-actions{
+  flex:0 0 auto!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important;
+ }
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-actions button{
+  min-width:0!important;min-height:58px!important;padding:8px 3px!important;border-radius:14px!important;
+  font-size:clamp(9px,2.6vw,12px)!important;line-height:1.2!important;white-space:normal!important;
+  overflow-wrap:anywhere!important;
+ }
+}
+@media(max-width:380px){
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-actions{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-actions button{min-height:54px!important;padding:6px 2px!important;font-size:9px!important}
+}
+@media(max-width:700px) and (orientation:landscape){
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-head{padding:7px 12px!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-panel:not([hidden]){gap:6px!important;padding:6px 10px!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-state{font-size:12px!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-media{min-height:110px!important;aspect-ratio:auto!important;border-radius:12px!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-call-actions button{min-height:46px!important;padding:5px 2px!important;font-size:10px!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-composer{padding:6px 10px calc(6px + env(safe-area-inset-bottom))!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-composer-tools{display:none!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-compose-row textarea{min-height:40px!important;max-height:64px!important;padding:8px 10px!important;font-size:13px!important}
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]) .chat-send-button{width:40px!important;height:40px!important;flex-basis:40px!important}
+}
 </style>
 </body></html>

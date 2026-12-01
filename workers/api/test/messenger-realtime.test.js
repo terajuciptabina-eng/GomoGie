@@ -310,3 +310,21 @@ test("Stories enforce authenticated MP4/MOV media, audience checks and licensed 
   assert.match(frontend, /new Audio\(music\.stream\)/);
   assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v\d+";$/m);
 });
+
+
+test("voice calls always render audio-only UI and never expose video preview controls", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const callButton = frontend.indexOf('id="chatVoiceCall"');
+  const videoButton = frontend.indexOf('id="chatVideoCall"');
+  const show = frontend.indexOf("const showCallPanel=");
+  const stop = frontend.indexOf("const stopVoiceCall=");
+  const handler = frontend.indexOf('callButton.onclick=()=>startVoiceCall("audio")');
+  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>startVoiceCall("video")');
+  assert.ok(callButton >= 0 && videoButton > callButton);
+  assert.ok(handler >= 0 && videoHandler > handler);
+  assert.match(frontend.slice(show, stop), /callPanel\.dataset\.callMedia=video\?"video":"audio"/);
+  assert.match(frontend, /\.chat-call-media\[hidden\],\.chat-call-panel\[data-call-media="audio"\] \.chat-call-media\{display:none!important\}/);
+  assert.match(frontend.slice(show, stop), /callMute\.hidden=!connected;callCamera\.hidden=!connected\|\|!video;callSwitchCamera\.hidden=!connected\|\|!video/);
+  assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
+});

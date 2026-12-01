@@ -1890,10 +1890,10 @@ async function loadStories(force=false){
 function openStoryComposer(){
  if(!currentUser){openAuth();return}
  const layer=document.createElement("div");layer.className="story-compose-layer story-create-screen";
- layer.innerHTML='<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story"><header class="story-create-header"><button type="button" class="story-create-close">×</button><strong>Create story</strong><button type="button" class="story-camera-button" aria-label="Camera">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header><div class="story-create-tools"><button class="story-tool active" type="button" data-story-mode="photos"><span>▧</span><b>Photo</b></button><button class="story-tool" type="button" data-story-mode="text"><span>Aa</span><b>Text</b></button><button class="story-tool" type="button" data-story-unavailable="Music"><span>♫</span><b>Music</b></button><button class="story-tool" type="button" data-story-unavailable="Boomerang"><span>∞</span><b>Boomerang</b></button><button class="story-tool" type="button" data-story-mode="templates"><span>▣</span><b>Templates</b></button></div><section class="story-library"><div class="story-library-heading"><button type="button" class="story-album-button">Camera roll⌄</button><div class="story-library-actions"><button type="button" class="story-search-button">⌕</button><button type="button" class="story-multiple-button">▧ Select multiple</button></div></div><div class="story-selection-grid" hidden></div><div class="story-empty-library"><div>▧</div><b>Select photos from Camera Roll</b><span>Choose one or more photos to share</span><button type="button" class="story-open-library">Open Camera Roll</button></div></section><section class="story-text-editor" hidden><div class="story-text-canvas"><textarea maxlength="500" placeholder="Start typing..."></textarea></div><div class="story-template-swatches"><button data-story-bg="teal"></button><button data-story-bg="purple"></button><button data-story-bg="sunset"></button><button data-story-bg="dark"></button></div></section><select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select><footer class="story-create-footer"><span class="story-selected-count">No photos selected</span><button type="button" class="story-next-button" disabled>Next</button></footer><input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden></div>';
+ layer.innerHTML='<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story"><header class="story-create-header"><button type="button" class="story-create-close">×</button><strong>Create story</strong><button type="button" class="story-camera-button" aria-label="Camera">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header><div class="story-create-tools"><button class="story-tool active" type="button" data-story-mode="photos"><span>▧</span><b>Photo</b></button><button class="story-tool" type="button" data-story-mode="text"><span>Aa</span><b>Text</b></button><button class="story-tool" type="button" data-story-unavailable="Music"><span>♫</span><b>Music</b></button><button class="story-tool" type="button" data-story-unavailable="Boomerang"><span>∞</span><b>Boomerang</b></button><button class="story-tool" type="button" data-story-mode="templates"><span>▣</span><b>Templates</b></button></div><section class="story-library"><div class="story-library-heading"><button type="button" class="story-album-button">Camera roll⌄</button><div class="story-library-actions"><button type="button" class="story-search-button">⌕</button><button type="button" class="story-multiple-button">▧ Select multiple</button></div></div><div class="story-selection-grid" hidden></div><div class="story-empty-library"><div>▧</div><b>Select photos from Camera Roll</b><span>Choose one or more photos to share</span><button type="button" class="story-open-library">Open Camera Roll</button></div></section><section class="story-text-editor" hidden><div class="story-text-canvas"><textarea maxlength="500" placeholder="Start typing..."></textarea></div><div class="story-template-swatches"><button data-story-bg="teal"></button><button data-story-bg="purple"></button><button data-story-bg="sunset"></button><button data-story-bg="dark"></button></div></section><select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select><footer class="story-create-footer"><span class="story-selected-count">No photos selected</span><button type="button" class="story-next-button" disabled>Next</button></footer><input class="story-library-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input class="story-camera-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" capture="environment" hidden></div>';
  document.body.appendChild(layer);
  const q=s=>layer.querySelector(s),lib=q(".story-library-input"),camera=q(".story-camera-input"),grid=q(".story-selection-grid"),empty=q(".story-empty-library"),next=q(".story-next-button"),textArea=q(".story-text-canvas textarea"),textEditor=q(".story-text-editor");
- let files=[],mode="photos",bg="teal",busy=false;
+ let files=[],mode="photos",bg="teal",busy=false,published=0;
  const release=()=>files.forEach(x=>URL.revokeObjectURL(x.url));
  const close=()=>{if(!busy){release();layer.remove()}};
  q(".story-create-close").onclick=close;layer.addEventListener("click",e=>{if(e.target===layer)close()});
@@ -1901,14 +1901,14 @@ function openStoryComposer(){
  const draw=()=>{
   grid.innerHTML=files.map((x,i)=>'<button type="button" class="story-selection-item" data-remove="'+i+'"><img src="'+x.url+'" alt=""><span>'+(i+1)+'</span><i>×</i></button>').join("");
   grid.hidden=!files.length;empty.hidden=!!files.length;
-  q(".story-selected-count").textContent=mode==="photos"?(files.length?files.length+" selected":"No photos selected"):"Text Story";
+  q(".story-selected-count").textContent=mode==="photos"?(files.length?files.length+" selected · Visible for 24 hours":"No photos selected"):"Text Story · Visible for 24 hours";
   next.disabled=busy||(mode==="photos"?!files.length:!textArea.value.trim());
   next.textContent=busy?"Sharing…":mode==="photos"&&files.length>1?"Share "+files.length+" Stories":mode==="text"?"Share Story":"Next";
  };
  const choose=()=>lib.click();
  q(".story-album-button").onclick=choose;q(".story-multiple-button").onclick=choose;q(".story-open-library").onclick=choose;q(".story-camera-button").onclick=()=>camera.click();
  q(".story-audience-button").onclick=()=>q(".story-audience-select").focus();
- q(".story-search-button").onclick=()=>toast("Gunakan carian dalam pemilih Photos iPhone untuk mencari gambar.");
+ q(".story-search-button").onclick=choose;
  [lib,camera].forEach(input=>input.onchange=()=>{
   const picked=Array.from(input.files||[]);input.value="";
   const room=Math.max(0,Math.min(20-storyItems.filter(x=>x.userId===currentUser.id).length,20)-files.length);
@@ -1949,11 +1949,11 @@ function openStoryComposer(){
   busy=true;draw();
   try{
    const batch=selectedMode==="photos"?files.map(x=>x.file):[await textImage()];
-   for(let i=0;i<batch.length;i++){
+   for(let i=published;i<batch.length;i++){
     const media=await uploadImage(batch[i],"post");
     const response=await apiRequest("/v1/stories",{method:"POST",body:JSON.stringify({mediaId:media.id,caption:"",visibility:q(".story-audience-select").value})});
     if(!response.story)throw new Error("Story "+(i+1)+" gagal diterbitkan.");
-    storyItems.push(response.story);
+    storyItems.push(response.story);published=i+1;
    }
    storyLastLoad=Date.now();busy=false;release();layer.remove();if(active==="home")render();showGomoToast(batch.length>1?batch.length+" Stories shared.":"Story shared. It will expire in 24 hours.","success");
   }catch(error){busy=false;draw();toast(error.message||"Unable to publish Story.");}

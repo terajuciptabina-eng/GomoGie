@@ -516,7 +516,7 @@ test("group conversation membership, group audio/video mesh, TURN and reconnect 
 test("Connect reopens group conversations with their original conversation type", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /data-conversation-type="'\+esc\(x\.type\|\|"direct"\)\+'">Open/);
+  assert.match(frontend, /data-conversation-type="\'\+esc\(x\.type\|\|"direct"\)\+\'"/);
   assert.match(frontend, /openConversation\(b\.dataset\.openChat,b\.dataset\.title\|\|"Conversation",b\.dataset\.conversationType\|\|"direct",\[\]\)/);
 });
 

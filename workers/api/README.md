@@ -86,6 +86,7 @@ Implemented image routes:
 The authenticated Developer Console exposes role-gated operations:
 
 - `GET /v1/developer/system` — Owner-only D1 and R2 dependency checks.
+- `GET /v1/developer/news/sources` — Admin/Moderator/Owner read-only Pulse source monitor, including feed URL, active state, last attempt/success, HTTP status, ingestion counts, published count and last error.
 - `GET /v1/developer/settings` — Owner-only safe runtime configuration summary; secrets are never returned.
 - `GET /v1/developer/users?q=&status=&limit=&offset=` — Admin/Support/Owner account directory; returns public operational fields only, never email or credential hashes.
 - `PATCH /v1/developer/users/:id/status` — Admin/Owner activate or deactivate a member account, revoking existing sessions and writing an audit record. Self-status changes and changes to another Developer account by non-Owner roles are blocked; accounts pending deletion cannot be changed.

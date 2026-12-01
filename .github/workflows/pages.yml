@@ -85,7 +85,7 @@ jobs:
           assert 'Date.now()+24*60*60*1000' in api, 'Stories must expire after 24 hours'
           assert 'path.startsWith("/v1/stories")' in api, 'Stories API must require authentication'
           story_schema = Path('workers/api/sql/0044_stories.sql').read_text()
-          assert 'CREATE TABLE IF NOT EXISTS gomogie_user_stories' in story_schema and 'expires_at' in story_schema, 'Stories persistence schema missing'
+          assert 'CREATE TABLE IF NOT EXISTS gomogie_story_records_v2_20261201' in story_schema and 'expires_at' in story_schema, 'Stories persistence schema missing'
           assert 'input.content.length > 20000' in api, 'API must accept long-form posts'
           assert 'if (commentMatch && method === "PATCH")' in api and 'if (commentMatch && method === "DELETE")' in api, 'API must expose reply edit and delete routes'
           assert "status='deleted'" in api and 'c.status IN (\'published\',\'deleted\')' in api, 'Deleted replies must preserve nested conversation context'

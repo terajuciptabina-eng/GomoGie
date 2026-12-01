@@ -66,7 +66,7 @@ jobs:
               "group conversations are created and listed": "groupMembersMatch" in worker and 'input?.type === "group"' in worker and "WHERE c.type='group'" in worker,
               "group conversation management is visible in Messenger": "createGroupConversation" in frontend and "chatGroupMembers" in frontend and 'conversationType==="group"' in frontend,
               "group voice and video calls use participant mesh": "startGroupCall" in frontend and "makeGroupPeer" in frontend and "group.call.offer" in frontend and "group.call.answer" in frontend and "chatGroupCallGrid" in frontend,
-              "group-call participant can explicitly rejoin after reconnect": 'participant.status === "joined"' in worker and "tap Rejoin" in frontend and "group.call.join" in frontend,
+              "group-call participant can explicitly rejoin after reconnect": '["invited", "joined"].includes(participant.status)' in worker and "tap Rejoin" in frontend and "group.call.join" in frontend,
               "group-call invite, accept, leave and end lifecycle": "restorePendingGroupCall" in frontend and "acceptGroupCall" in frontend and "stopGroupCall" in frontend and "group.call.invite" in worker,
               "group call signaling is target-addressed": "payload.targetUserId" in worker and "peerAttachment?.userId !== payload.targetUserId" in worker,
               "call history renders in Messenger": "callEventMarkup" in frontend and "recordCallEvent" in frontend,

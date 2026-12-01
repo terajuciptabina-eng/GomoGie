@@ -66,7 +66,7 @@ jobs:
               "call invitation migration exists": "CREATE TABLE IF NOT EXISTS gomogie_call_invitations" in Path("workers/api/sql/0034_messenger_call_invitations.sql").read_text(),
               "persistent call history and status events are wired": "gomogie_call_events" in worker and "callEventMatch" in worker and "call.history" in worker,
               "call history migration exists": "CREATE TABLE IF NOT EXISTS gomogie_call_events" in Path("workers/api/sql/0035_messenger_call_history.sql").read_text(),
-              "group call sessions and participants schema": "groupCallMatch" in worker and "group.call.offer" in worker and "CREATE TABLE IF NOT EXISTS gomogie_group_calls" in Path("workers/api/sql/0036_messenger_group_calls.sql").read_text() and "CREATE TABLE IF NOT EXISTS gomogie_group_call_participants" in Path("workers/api/sql/0036_messenger_group_calls.sql").read_text(),
+              "group call sessions and participants schema": "groupCallMatch" in worker and "group.call.offer" in worker and "CREATE TABLE IF NOT EXISTS gomogie_group_calls" in Path("workers/api/sql/0047_messenger_group_calls.sql").read_text() and "CREATE TABLE IF NOT EXISTS gomogie_group_call_participants" in Path("workers/api/sql/0047_messenger_group_calls.sql").read_text(),
               "group call signaling is target-addressed": "payload.targetUserId" in worker and "peerAttachment?.userId !== payload.targetUserId" in worker,
               "call history renders in Messenger": "callEventMarkup" in frontend and "recordCallEvent" in frontend,
               "incoming call push offers Answer and Decline actions": "actions:Array.isArray(data.actions)" in service_worker and 'event.action==="decline"' in service_worker,

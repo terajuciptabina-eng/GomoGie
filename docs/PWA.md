@@ -3,7 +3,7 @@
 ## Product behaviour
 GomoGie is an online social network. Internet access is required for publishing, messaging, reactions that reach other members, fresh feeds, notifications, uploads and streaming.
 
-The installed web app remains available from the iPhone/iPad Home Screen. Its shell is refreshed network-first and a previously loaded app shell is used only as a fallback when the network is unavailable.
+The installed web app remains available from the iPhone/iPad Home Screen. Its shell and static assets are fetched network-first; the last successfully cached copy is used only when the network request fails. Service-worker activation must not force a page reload: the active session continues uninterrupted, and the next navigation loads the latest published shell. The canonical production origin is https://hellogomogie.com/; the legacy GitHub Pages project URL is not a production entry point.
 
 ## Offline experience in the static prototype
 - A clear offline notice appears when the device loses connectivity.

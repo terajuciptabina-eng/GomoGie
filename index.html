@@ -1135,6 +1135,12 @@ body.post-composer-open{overflow:hidden!important;overscroll-behavior:none}
 .composer.is-expanded .composer-music-picker{position:fixed;inset:0;z-index:130;background:#10232d66;display:grid;align-items:end;padding:12px}
 .composer.is-expanded .composer-music-picker[hidden]{display:none!important}
 .composer.is-expanded .composer-music-picker-panel{max-height:82dvh;overflow:auto;border-radius:22px 22px 12px 12px;background:#fff;padding:18px}
+/* Compact the editor only while the iOS keyboard reduces the visual viewport. */
+.composer.is-expanded.keyboard-open .composer-editor-scroll{padding:12px 16px 18px}
+.composer.is-expanded.keyboard-open .composer-author-and-text{gap:7px}
+.composer.is-expanded.keyboard-open .composer-row textarea{min-height:72px;max-height:24dvh}
+.composer.is-expanded.keyboard-open .composer-add-label{margin-top:12px;margin-bottom:8px}
+.composer.is-expanded.keyboard-open .compose-actions button{min-height:44px}
 @media(max-width:700px){.composer.is-expanded .composer-editor-scroll{padding:20px 16px calc(64px + env(safe-area-inset-bottom));scroll-padding-bottom:64px}.composer.is-expanded .compose-actions{padding-bottom:12px}.composer.is-expanded .composer-row>.avatar{width:44px;height:44px;flex-basis:44px}.composer.is-expanded .composer-row textarea{min-height:170px;font-size:17px!important}.composer.is-expanded .composer-add-label,.composer.is-expanded .compose-actions{margin-left:58px}.composer.is-expanded .composer-full-footer{gap:7px;padding-left:12px;padding-right:12px}.composer.is-expanded .composer-post-options{gap:6px;font-size:12px}.composer.is-expanded .composer-post-options svg{width:19px;height:19px}.composer.is-expanded .privacy-picker-trigger{gap:5px;padding:7px 8px;font-size:11px}.composer.is-expanded .composer-post-button{min-width:66px;padding:0 16px}}
 /* Music player header and control layout refinement */
 .music-player-dock.video-mode,.music-player-dock.youtube-compact-mode{box-sizing:border-box;padding:14px;gap:12px;border:1px solid #dce8e6;border-radius:26px;background:rgba(255,255,255,.98);box-shadow:0 16px 42px rgba(17,43,49,.14)}
@@ -4680,12 +4686,17 @@ function bindComposer(){
   if(remove)remove.onclick=()=>{composerText.value=composerText.value.split(clean).join("").replace(/\s{2,}/g," ").trim();linkPreviewValue="";updateComposerLinkPreview()};
  };
  const composerRoot=document.getElementById("postComposer");
+ let composerViewportBaseline=window.visualViewport?.height||window.innerHeight;
  const syncPostComposerViewport=()=>{
   const viewport=window.visualViewport;
   const height=viewport?.height||window.innerHeight;
   const top=viewport?.offsetTop||0;
+  const textareaFocused=document.activeElement===composerText;
+  if(!textareaFocused&&height>composerViewportBaseline-80)composerViewportBaseline=height;
+  const keyboardOpen=!!viewport&&textareaFocused&&composerViewportBaseline-height>120;
   document.documentElement.style.setProperty("--post-composer-vh",Math.max(0,height)+"px");
   document.documentElement.style.setProperty("--post-composer-top",Math.max(0,top)+"px");
+  composerRoot?.classList.toggle("keyboard-open",keyboardOpen);
  };
  if(!document.documentElement.dataset.postComposerViewport){
   document.documentElement.dataset.postComposerViewport="true";

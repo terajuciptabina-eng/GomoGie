@@ -45,6 +45,18 @@ test("Marketplace Buy Now payload uses the Worker contract", async () => {
   assert.match(worker, /!Number\.isSafeInteger\(price\)/);
 });
 
+test("Marketplace product detail dialog renders the listing image and a full-width action", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("function marketplacePage(){");
+  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const page = frontend.slice(start, end);
+  assert.ok(page.includes("marketplace-dialog-image"));
+  assert.ok(page.includes('item.imageUrl||""'));
+  assert.ok(page.includes("data-dialog-buy>Request to buy"));
+  assert.ok(frontend.includes(".marketplace-dialog-actions>.discover-market-buy{width:100%;min-height:48px"));
+  assert.ok(frontend.includes(".marketplace-dialog-image img{display:block;width:100%;height:100%;min-height:360px;object-fit:cover"));
+});
+
 test("Marketplace upload uses the existing validated image pipeline and server-side limits", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");

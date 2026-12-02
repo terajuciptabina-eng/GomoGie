@@ -843,7 +843,7 @@ async function route(request, env) {
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const globalSearchRequest = method === "GET" && path === "/v1/search";
-  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Your session could not be verified. Please sign in again." }, 401);
@@ -1844,6 +1844,85 @@ stage = "create_call_and_participants";
     return json({ accessToken: await signToken(auth, env, 2592000), tokenType: "Bearer", expiresIn: 2592000 });
   }
 
+
+  // Marketplace: persisted listings, bids, favourites and order requests.
+  if (path === "/v1/marketplace" && method === "GET") {
+    const type = url.searchParams.get("type") || "all";
+    const q = (url.searchParams.get("q") || "").trim().slice(0,80);
+    const limit = Math.min(40, Math.max(1, Number(url.searchParams.get("limit") || 24)));
+    const offset = Math.max(0, Number(url.searchParams.get("offset") || 0));
+    const rows = await env.DB.prepare(
+      "SELECT l.id,l.seller_id,l.title,l.description,l.category,l.listing_type,l.price_sen,l.currency,l.condition,l.image_url,l.location,l.status,l.ends_at,l.created_at,u.username seller_username,p.display_name seller_name,p.avatar_url seller_avatar," +
+      "(SELECT COUNT(*) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) bid_count," +
+      "(SELECT MAX(b.amount_sen) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) highest_bid," +
+      "EXISTS(SELECT 1 FROM gomogie_marketplace_favourites f WHERE f.listing_id=l.id AND f.user_id=?) is_favourite " +
+      "FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=l.seller_id " +
+      "WHERE l.status='active' AND (?='all' OR l.listing_type=?) AND (?='' OR l.title LIKE '%'||?||'%' OR l.description LIKE '%'||?||'%' OR l.category LIKE '%'||?||'%') " +
+      "ORDER BY l.created_at DESC LIMIT ? OFFSET ?"
+    ).bind(auth.sub,type,type,q,q,q,q,limit,offset).all();
+    return json({items:(rows.results||[]).map(x=>({id:x.id,sellerId:x.seller_id,title:x.title,description:x.description,category:x.category,type:x.listing_type,priceSen:Number(x.price_sen),currency:x.currency,condition:x.condition,imageUrl:x.image_url,location:x.location,status:x.status,endsAt:x.ends_at,createdAt:x.created_at,seller:{username:x.seller_username,displayName:x.seller_name||x.seller_username,avatarUrl:x.seller_avatar||""},bidCount:Number(x.bid_count||0),currentBidSen:Number(x.highest_bid||x.price_sen),isFavourite:Boolean(x.is_favourite)})),limit,offset});
+  }
+  if (path === "/v1/marketplace" && method === "POST") {
+    const input=await readJson(request,12000),title=String(input?.title||"").trim(),description=String(input?.description||"").trim();
+    const category=String(input?.category||"Other").trim(),type=input?.type,condition=input?.condition||"used";
+    const price=Number(input?.priceSen),imageUrl=String(input?.imageUrl||"").trim(),location=String(input?.location||"").trim(),endsAt=input?.endsAt?String(input.endsAt):null;
+    if(!text(title,100)||title.length<3||description.length>3000||!text(category,40)||!["fixed","auction","live"].includes(type)||!Number.isSafeInteger(price)||price<100||price>100000000000||!["new","used","refurbished"].includes(condition)||location.length>120||imageUrl.length>1000|| (imageUrl&&!(/^https:\/\//i.test(imageUrl)||/^\/v1\/media\/[0-9a-f-]+$/i.test(imageUrl)))) return json({error:"validation_error",message:"Check the item details, price, condition and image."},400);
+    if(type!=="fixed"&&(!endsAt||!Number.isFinite(Date.parse(endsAt))||Date.parse(endsAt)<=Date.now()))return json({error:"auction_end_required",message:"Choose a future end time for bidding."},400);
+    const id=uuid(),now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO gomogie_marketplace_listings(id,seller_id,title,description,category,listing_type,price_sen,currency,condition,image_url,location,status,ends_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'MYR',?,?,?,'active',?,?,?)")
+      .bind(id,auth.sub,title,description,category,type,price,condition,imageUrl,location,endsAt,now,now).run();
+    return json({listing:{id,title,description,category,type,priceSen:price,condition,imageUrl,location,status:"active",endsAt,createdAt:now}},201);
+  }
+  const marketItem=path.match(/^\/v1\/marketplace\/([0-9a-f-]+)(?:\/(bid|favourite|orders|status))?$/i);
+  if(marketItem){
+    const id=marketItem[1],action=marketItem[2]||"";
+    const listing=await env.DB.prepare("SELECT * FROM gomogie_marketplace_listings WHERE id=?").bind(id).first();
+    if(!listing)return json({error:"listing_not_found"},404);
+    if(!action&&method==="GET"){
+      const bids=await env.DB.prepare("SELECT b.amount_sen,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 20").bind(id).all();
+      return json({listing:{id:listing.id,sellerId:listing.seller_id,title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:bids.results||[]});
+    }
+    if(action==="bid"&&method==="POST"){
+      if(listing.seller_id===auth.sub)return json({error:"seller_cannot_bid"},403);
+      const input=await readJson(request,2048),amount=Number(input?.amountSen);
+      if(listing.status!=="active"||!["auction","live"].includes(listing.listing_type)||(listing.ends_at&&Date.parse(listing.ends_at)<=Date.now()))return json({error:"auction_closed"},409);
+      if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"invalid_bid"},400);
+      const result=await env.DB.prepare("INSERT INTO gomogie_marketplace_bids(id,listing_id,bidder_id,amount_sen,created_at) SELECT ?,?,?,?,? WHERE ? > MAX(?,COALESCE((SELECT MAX(amount_sen) FROM gomogie_marketplace_bids WHERE listing_id=?),0)) AND EXISTS(SELECT 1 FROM gomogie_marketplace_listings WHERE id=? AND status='active' AND (ends_at IS NULL OR ends_at>?))")
+        .bind(uuid(),id,auth.sub,amount,new Date().toISOString(),amount,Number(listing.price_sen),id,id,new Date().toISOString()).run();
+      if(!Number(result.meta?.changes||0))return json({error:"bid_too_low",message:"Your bid must be higher than the current bid."},409);
+      const current=await env.DB.prepare("SELECT MAX(amount_sen) amount,COUNT(*) count FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first();
+      return json({bidAccepted:true,currentBidSen:Number(current?.amount||amount),bidCount:Number(current?.count||1)},201);
+    }
+    if(action==="favourite"&&(method==="POST"||method==="DELETE")){
+      if(method==="POST")await env.DB.prepare("INSERT OR IGNORE INTO gomogie_marketplace_favourites(user_id,listing_id,created_at) VALUES(?,?,?)").bind(auth.sub,id,new Date().toISOString()).run();
+      else await env.DB.prepare("DELETE FROM gomogie_marketplace_favourites WHERE user_id=? AND listing_id=?").bind(auth.sub,id).run();
+      return json({isFavourite:method==="POST"});
+    }
+    if(action==="orders"&&method==="POST"){
+      if(listing.seller_id===auth.sub)return json({error:"cannot_buy_own_listing"},403);
+      if(listing.status!=="active"||listing.listing_type!=="fixed")return json({error:"listing_unavailable"},409);
+      const input=await readJson(request,2048),quantity=Math.max(1,Math.min(20,Math.floor(Number(input?.quantity)||1))),orderId=uuid(),now=new Date().toISOString();
+      const result=await env.DB.prepare("INSERT INTO gomogie_marketplace_orders(id,listing_id,buyer_id,seller_id,quantity,unit_price_sen,status,created_at,updated_at) SELECT ?,?,?,?,?,?,'requested',?,? WHERE NOT EXISTS(SELECT 1 FROM gomogie_marketplace_orders WHERE listing_id=? AND status IN ('requested','accepted'))")
+        .bind(orderId,id,auth.sub,listing.seller_id,quantity,listing.price_sen,now,now,id).run();
+      if(!Number(result.meta?.changes||0))return json({error:"order_already_requested",message:"An order request is already pending for this item."},409);
+      return json({order:{id:orderId,listingId:id,quantity,unitPriceSen:Number(listing.price_sen),status:"requested",paymentStatus:"not_started"}},201);
+    }
+    if(action==="orders"&&method==="GET"){
+      const rows=await env.DB.prepare("SELECT o.*,l.title,l.image_url,b.username buyer_username,s.username seller_username FROM gomogie_marketplace_orders o JOIN gomogie_marketplace_listings l ON l.id=o.listing_id JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id WHERE o.listing_id=? AND (o.buyer_id=? OR o.seller_id=?) ORDER BY o.created_at DESC").bind(id,auth.sub,auth.sub).all();
+      return json({orders:rows.results||[]});
+    }
+    if(action==="status"&&method==="PATCH"){
+      const input=await readJson(request,2048),status=String(input?.status||"");
+      if(listing.seller_id!==auth.sub)return json({error:"seller_only"},403);
+      if(!["sold","removed"].includes(status))return json({error:"invalid_status"},400);
+      await env.DB.prepare("UPDATE gomogie_marketplace_listings SET status=?,updated_at=? WHERE id=? AND seller_id=? AND status='active'").bind(status,new Date().toISOString(),id,auth.sub).run();
+      return json({updated:true,status});
+    }
+  }
+  if(path==="/v1/marketplace/orders"&&method==="GET"){
+    const rows=await env.DB.prepare("SELECT o.*,l.title,l.image_url,b.username buyer_username,s.username seller_username FROM gomogie_marketplace_orders o JOIN gomogie_marketplace_listings l ON l.id=o.listing_id JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 100").bind(auth.sub,auth.sub).all();
+    return json({orders:rows.results||[]});
+  }
 
   // Communities: all membership and content access is enforced server-side.
   if (path === "/v1/communities" && method === "GET") {

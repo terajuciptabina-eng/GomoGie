@@ -7499,4 +7499,89 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
   width:calc((100% - 12px)/3)!important;
  }
 }
+
+/* Marketplace All Listings — familiar Facebook Marketplace-style browse grid */
+.marketplace-page .discover-market-card-row.marketplace-page-grid{
+ display:grid!important;
+ grid-template-columns:repeat(4,minmax(0,1fr))!important;
+ grid-auto-flow:row!important;
+ grid-auto-columns:unset!important;
+ gap:14px!important;
+ width:100%;
+ overflow:visible!important;
+ overflow-x:visible!important;
+ overflow-y:visible!important;
+ scroll-snap-type:none!important;
+ scroll-behavior:auto;
+ padding:0!important;
+ touch-action:pan-y;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid>.discover-market-card{
+ display:flex;
+ flex-direction:column;
+ width:auto!important;
+ min-width:0!important;
+ max-width:none!important;
+ flex:initial!important;
+ scroll-snap-align:unset!important;
+ border:1px solid #e1e9eb;
+ border-radius:15px;
+ overflow:hidden;
+ background:#fff;
+ box-shadow:0 2px 8px rgba(20,43,55,.045);
+ cursor:pointer;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid>.discover-market-card .discover-market-product{
+ width:100%;
+ aspect-ratio:1/1!important;
+ flex:0 0 auto;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid>.discover-market-card .discover-market-product img{
+ width:100%;
+ height:100%;
+ object-fit:cover;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy{
+ padding:10px 10px 11px;
+ gap:5px;
+ min-width:0;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy>strong{
+ min-height:2.4em;
+ font-size:13px;
+ line-height:1.2;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-price{
+ font-size:16px;
+ line-height:1.2;
+ font-weight:900;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-meta{
+ min-height:20px;
+ font-size:10px;
+}
+.marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-buy{
+ min-height:32px;
+ height:32px;
+ font-size:11px;
+}
+@media(min-width:701px) and (max-width:1050px){
+ .marketplace-page .discover-market-card-row.marketplace-page-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px!important}
+}
+@media(max-width:700px){
+ .marketplace-page .discover-market-card-row.marketplace-page-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:10px!important;
+ }
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy{padding:8px 8px 9px;gap:4px}
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy>strong{font-size:12px;min-height:2.4em}
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-price{font-size:15px}
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-meta{font-size:9px}
+}
+@media(max-width:370px){
+ .marketplace-page .discover-market-card-row.marketplace-page-grid{gap:8px!important}
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy{padding:7px 6px}
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy>strong{font-size:11px}
+ .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-price{font-size:14px}
+}
 </style></body></html>

@@ -4,7 +4,7 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }
 });
 
-const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
+const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;\nexport const normalizeGroupTitle = value => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 60 ? value.trim() : null;
 const b64url = (bytes) => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -2861,7 +2861,7 @@ async function route(request, env) {
   if (path === "/v1/conversations" && method === "POST") {
     const input = await readJson(request);
     if (input?.type === "group") {
-      const title = text(input.title, 60);
+      const title = normalizeGroupTitle(input.title);
       const requested = Array.isArray(input.members) ? input.members : [];
       if (!title || requested.length < 2 || requested.length > 5 || requested.some(name => typeof name !== "string" || !/^[a-zA-Z0-9_]{3,24}$/.test(name.trim()))) return json({ error: "invalid_group_conversation", message: "Nama kumpulan dan 2 hingga 5 username ahli diperlukan." }, 400);
       const usernames = [...new Set(requested.map(name => name.trim().toLowerCase()))];
@@ -2919,7 +2919,7 @@ async function route(request, env) {
     if (!membership) return json({ error: "conversation_not_found" }, 404);
     if (group.created_by !== auth.sub) return json({ error: "only_group_creator_can_rename" }, 403);
     const input = await readJson(request);
-    const title = text(input?.title, 60);
+    const title = normalizeGroupTitle(input?.title);
     if (!title) return json({ error: "invalid_group_title", message: "Nama kumpulan mesti diisi (maksimum 60 aksara)." }, 400);
     await env.DB.prepare("UPDATE conversations SET title=? WHERE id=? AND type='group' AND created_by=?").bind(title, conversationId, auth.sub).run();
     return json({ updated: true, title });

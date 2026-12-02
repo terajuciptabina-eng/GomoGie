@@ -613,4 +613,6 @@ test("group rename API is authenticated, creator-only, and validates the persist
   assert.match(frontend, /id="chatRenameGroup"/);
   assert.match(frontend, /apiRequest\("\/v1\/conversations\/".*?\/rename".*?method:"PATCH"/);
   assert.match(frontend, /titleNode\.textContent=title/);
+  assert.match(frontend, /rowTitle\.textContent=title/);
+  assert.match(frontend, /row\.dataset\.searchText=\[title,previousSearch\]/);
 });

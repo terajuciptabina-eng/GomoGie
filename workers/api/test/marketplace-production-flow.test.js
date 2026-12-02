@@ -88,7 +88,7 @@ test("Second-chance auction offers are buyer-owned, time-limited and create a st
   const route = worker.slice(start, end);
   assert.match(route, /offer\.buyer_id!==auth\.sub/);
   assert.match(route, /offer\.expires_at<=now/);
-  assert.match(route, /action==="accept"/);
+  assert.match(route, /action!=="accept"/);
   assert.match(route, /order_source,payment_deadline_at/);
   assert.match(route, /auction_second_chance/);
 });

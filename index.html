@@ -1704,7 +1704,7 @@ async function apiRequestUncached(path,options={}){
   if(response.ok)saveAuthDiagnostic({stage:"public_read_recovered_from_stale_session",path});
  }
  const payload=response.status===204?null:await response.json().catch(()=>({}));
- if(!response.ok){const error=new Error(payload?.message||payload?.error||"Request failed ("+response.status+")");error.status=response.status;error.code=String(payload?.code||payload?.error||"unknown");error.requestId=String(payload?.requestId||"");if(path==="/v1/auth/me")saveAuthDiagnostic({stage:"auth_me_rejected",status:response.status,hasToken:!!token,code:error.code,message:String(payload?.message||payload?.error||"")});throw error}
+ if(!response.ok){const error=new Error(payload?.message||payload?.error||"Request failed ("+response.status+")");error.status=response.status;error.code=String(payload?.code||payload?.error||"unknown");error.fields=Array.isArray(payload?.fields)?payload.fields:[];error.requestId=String(payload?.requestId||"");if(path==="/v1/auth/me")saveAuthDiagnostic({stage:"auth_me_rejected",status:response.status,hasToken:!!token,code:error.code,message:String(payload?.message||payload?.error||"")});throw error}
  if(path==="/v1/auth/me")saveAuthDiagnostic({stage:"auth_me_ok",status:response.status,hasToken:!!token});
  return payload
 }
@@ -4440,7 +4440,14 @@ function marketplacePage(){
  document.querySelector("[data-market-orders]")?.addEventListener("click",()=>{mode="orders";activeType="all";if(panel)panel.hidden=true;void load()});
  document.querySelector("[data-market-mine]")?.addEventListener("click",()=>{mode="mine";activeType="all";if(panel)panel.hidden=true;void load()});
  document.getElementById("marketplaceSearch")?.addEventListener("input",event=>{query=event.target.value.trim().toLowerCase();paint()});
- document.getElementById("marketplaceSellForm")?.querySelector('[name="type"]')?.addEventListener("change",event=>{const end=panel.querySelector(".marketplace-auction-end");if(end)end.hidden=event.target.value==="fixed"});
+ const marketplaceTypeInput=document.querySelector('#marketplaceSellForm [name="type"]');
+  const marketplaceAuctionEnd=panel.querySelector(".marketplace-auction-end");
+  const syncMarketplaceAuctionEnd=()=>{
+   const isFixed=marketplaceTypeInput?.value==="fixed";
+   if(marketplaceAuctionEnd){marketplaceAuctionEnd.hidden=isFixed;marketplaceAuctionEnd.style.display=isFixed?"none":"";}
+  };
+  marketplaceTypeInput?.addEventListener("change",syncMarketplaceAuctionEnd);
+  syncMarketplaceAuctionEnd();
   const marketImageInput=document.querySelector('#marketplaceSellForm [name="image"]');
   const marketImagePreview=document.getElementById("marketplaceImagePreview");
   const marketImagePreviewImg=document.getElementById("marketplaceImagePreviewImg");
@@ -4505,7 +4512,8 @@ function marketplacePage(){
    clearMarketplaceImagePreview();form.reset();if(panel)panel.hidden=true;mode="all";activeType="all";await load();
    say("Listing published: "+(result.listing.title||payload.title));
   }catch(error){
-   const message=error?.message||"Listing could not be published. Please try again.";
+   const fields=Array.isArray(error?.fields)?error.fields:[];
+   const message=(error?.message||"Listing could not be published. Please try again.")+(fields.length?" (Check: "+fields.join(", ")+")":"");
    showFormStatus(message,"error");say(message);
   }finally{submit.disabled=false;submit.textContent="Publish listing";}
  });

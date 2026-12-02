@@ -1866,7 +1866,16 @@ stage = "create_call_and_participants";
     const input=await readJson(request,12000),title=String(input?.title||"").trim(),description=String(input?.description||"").trim();
     const category=String(input?.category||"Other").trim(),type=input?.type,condition=input?.condition||"used";
     const price=Number(input?.priceSen),imageUrl=String(input?.imageUrl||"").trim(),location=String(input?.location||"").trim(),endsAt=input?.endsAt?String(input.endsAt):null;
-    if(!text(title,100)||title.length<3||description.length>3000||!text(category,40)||!["fixed","auction","live"].includes(type)||!Number.isSafeInteger(price)||price<100||price>100000000000||!["new","used","refurbished"].includes(condition)||location.length>120||imageUrl.length>1000|| (imageUrl&&!(/^https:\/\//i.test(imageUrl)||/^\/v1\/media\/[0-9a-f-]+$/i.test(imageUrl)))) return json({error:"validation_error",message:"Check the item details, price, condition and image."},400);
+    const invalidFields=[];
+    if(!text(title,100)||title.length<3)invalidFields.push("title");
+    if(description.length>3000)invalidFields.push("description");
+    if(!text(category,40))invalidFields.push("category");
+    if(!["fixed","auction","live"].includes(type))invalidFields.push("type");
+    if(!Number.isSafeInteger(price)||price<100||price>100000000000)invalidFields.push("price");
+    if(!["new","used","refurbished"].includes(condition))invalidFields.push("condition");
+    if(location.length>120)invalidFields.push("location");
+    if(imageUrl.length>1000|| (imageUrl&&!(/^https:\/\//i.test(imageUrl)||/^\/v1\/media\/[0-9a-f-]+$/i.test(imageUrl))))invalidFields.push("image");
+    if(invalidFields.length)return json({error:"validation_error",message:"Some listing details are invalid. Check the highlighted fields and try again.",fields:invalidFields},400);
     if(type!=="fixed"&&(!endsAt||!Number.isFinite(Date.parse(endsAt))||Date.parse(endsAt)<=Date.now()))return json({error:"auction_end_required",message:"Choose a future end time for bidding."},400);
     const id=uuid(),now=new Date().toISOString();
     await env.DB.prepare("INSERT INTO gomogie_marketplace_listings(id,seller_id,title,description,category,listing_type,price_sen,currency,condition,image_url,location,status,ends_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,'MYR',?,?,?,'active',?,?,?)")

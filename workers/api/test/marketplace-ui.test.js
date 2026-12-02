@@ -416,3 +416,22 @@ test("Marketplace notification deep links restore every standard and Live Auctio
   assert.ok(handler.includes(type), "reload deep link must restore " + type);
  }
 });
+
+test("Auction checkout migration adds deadlines, reminder markers and second-chance offers", async () => {
+ const migration = await readFile(new URL("../sql/0052_marketplace_auction_checkout.sql", import.meta.url), "utf8");
+ for (const column of ["order_source","payment_deadline_at","payment_reminder_12h_at","payment_reminder_final_at","payment_expired_at","cancellation_reason"]) assert.ok(migration.includes(column));
+ assert.ok(migration.includes("gomogie_marketplace_auction_offers"));
+ assert.ok(migration.includes("auction_second_chance"));
+ assert.ok(migration.includes("UNIQUE(listing_id,buyer_id)"));
+});
+
+test("My Orders renders auction payment deadlines and actionable second-chance offers", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes("Payment deadline: "));
+ assert.ok(frontend.includes("SECOND CHANCE"));
+ assert.ok(frontend.includes('data-offer-action="accept"'));
+ assert.ok(frontend.includes('data-offer-action="decline"'));
+ assert.ok(frontend.includes('/v1/marketplace/auction-offers/'));
+ assert.ok(frontend.includes('data.auctionOffers||[]'));
+ assert.ok(frontend.includes("marketplace_order_auction_payment_final_reminder"));
+});

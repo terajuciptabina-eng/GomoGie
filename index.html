@@ -3664,8 +3664,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;
    const rejoining=!!activeGroupCall&&activeGroupCall.status==="joined"&&!activeGroupCall.accepted;
    const host=activeGroupCall?.role==="host";
-   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin Conference":"Accept call");
-   callReject.querySelector(".call-action-label").textContent=rejoining?(host?"End call":"Leave"):"Decline";callReject.setAttribute("aria-label",rejoining?(host?"End Conference":"Leave Conference"):"Decline call");
+   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin Conference":"Accept Conference");
+   callReject.querySelector(".call-action-label").textContent=rejoining?(host?"End Conference":"Leave Conference"):"Decline";callReject.setAttribute("aria-label",rejoining?(host?"End Conference":"Leave Conference"):"Decline Conference");
    callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!activeGroupCall?.accepted;
    callPanel.dataset.callMedia=activeGroupCall?.mediaType||"audio";
    callMedia.hidden=activeGroupCall?.mediaType!=="video";

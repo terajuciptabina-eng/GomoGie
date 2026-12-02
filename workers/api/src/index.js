@@ -929,6 +929,7 @@ async function route(request, env) {
       if(exists)return json({error:"conference_user_already_invited",username:person.username},409);
       const friend=await env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(auth.sub,person.id,person.id,auth.sub).first();
       if(!friend)return json({error:"conference_invites_require_friends",username:person.username},403);
+    for(const person of people){
       let dm=await env.DB.prepare("SELECT c.id FROM conversations c JOIN conversation_members a ON a.conversation_id=c.id AND a.user_id=? JOIN conversation_members b ON b.conversation_id=c.id AND b.user_id=? WHERE c.type='direct' AND (SELECT COUNT(*) FROM conversation_members x WHERE x.conversation_id=c.id)=2 LIMIT 1").bind(auth.sub,person.id).first();
       if(!dm){const dmId=uuid();await env.DB.batch([
         env.DB.prepare("INSERT INTO conversations (id,type,title,created_by,created_at) VALUES (?,'direct',NULL,?,?)").bind(dmId,auth.sub,now),
@@ -936,9 +937,10 @@ async function route(request, env) {
         env.DB.prepare("INSERT INTO conversation_members (conversation_id,user_id,joined_at,last_read_at) VALUES (?,?,?,NULL)").bind(dmId,person.id,now)
       ]);dm={id:dmId};}
       await env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,'invited',?,NULL,NULL)").bind(conferenceId,person.id,now).run();
-      await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),person.id,auth.sub,"call",dm.id,now).run();
+      try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),person.id,auth.sub,"call",dm.id,now).run()}catch(error){console.warn("Conference inbox notification deferred",person.id,error)}
       try{await notifyPushDevices(env,person.id,{id:"conference-"+conferenceId+"-"+person.id,type:"call",actorId:auth.sub,mediaType:session.media_type,groupCallId:conferenceId,preview:"Conference",ttl:60,urgency:"high",url:"./?gomogieNotification=message&entity="+encodeURIComponent(dm.id)+"&gomogieConference="+encodeURIComponent(conferenceId)})}catch(error){console.warn("Conference push deferred",person.id,error)}
       added.push({userId:person.id,username:person.username,displayName:person.displayName,avatarUrl:person.avatarUrl,status:"invited"});
+    }
     }
     return json({added,conferenceId});
   }

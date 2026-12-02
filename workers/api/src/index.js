@@ -850,7 +850,7 @@ async function route(request, env) {
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Your session could not be verified. Please sign in again." }, 401);
   // Marketplace listings and auctions. All bid validation is performed by D1, never by the browser.
   if (marketplaceRequest && auth) {
-    const listingMatch = path.match(/^\\/v1\\/marketplace\\/([0-9a-f-]{36})(?:\\/(bids))?$/i);
+    const listingMatch = path.match(/^\/v1\/marketplace\/([0-9a-f-]{36})(?:\/(bids))?$/i);
     if (path === "/v1/marketplace" && method === "GET") {
       const rows = await env.DB.prepare(
         "SELECT l.id,l.seller_id,l.title,l.description,l.category,l.listing_type,l.starting_price,l.current_price,l.currency,l.status,l.ends_at,l.created_at,u.username,p.display_name,p.avatar_url,(SELECT COUNT(*) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) AS bid_count FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=l.seller_id WHERE l.status='active' AND (l.ends_at IS NULL OR l.ends_at>?) ORDER BY l.created_at DESC LIMIT 60"

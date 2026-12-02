@@ -26,6 +26,27 @@ jobs:
       - name: Run Marketplace UI regression tests
         working-directory: workers/api
         run: node --test test/marketplace-ui.test.js
+      - name: Validate Marketplace Worker syntax and D1 lifecycle migration
+        run: |
+          node --check workers/api/src/index.js
+          python - <<'PY'
+          import sqlite3
+          from pathlib import Path
+          db = sqlite3.connect(":memory:")
+          db.executescript("""
+          CREATE TABLE gomogie_marketplace_orders (
+            id TEXT PRIMARY KEY, listing_id TEXT NOT NULL, buyer_id TEXT NOT NULL,
+            seller_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1,
+            unit_price_sen INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'requested',
+            created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+          );
+          """)
+          db.executescript(Path("workers/api/sql/0050_marketplace_order_lifecycle.sql").read_text())
+          columns = {row[1] for row in db.execute("PRAGMA table_info(gomogie_marketplace_orders)")}
+          required = {"payment_status","fulfillment_method","delivery_status","tracking_reference","payment_confirmed_at","dispatched_at","received_at"}
+          assert required <= columns, f"Missing lifecycle columns: {required-columns}"
+          print("Marketplace order lifecycle D1 migration syntax and columns validated.")
+          PY
       - name: Validate frontend inline JavaScript syntax
         run: |
           python - <<'PY'

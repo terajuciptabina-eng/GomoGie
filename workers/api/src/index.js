@@ -610,6 +610,7 @@ async function route(request, env) {
       "DELETE FROM gomogie_realtime_tickets WHERE token_hash=? AND conversation_id=? AND expires_at>? RETURNING user_id"
     ).bind(ticketHash, realtimeSocketMatch[1], new Date().toISOString()).first();
     if (!ticketRow) return json({ error: "realtime_ticket_expired_or_used" }, 401);
+    stage = "membership";
     const membership = await env.DB.prepare(
       "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
     ).bind(realtimeSocketMatch[1], ticketRow.user_id).first();
@@ -863,9 +864,13 @@ async function route(request, env) {
   const groupCallMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/group-call$/i);
   if (groupCallMatch && auth) {
     const conversationId = groupCallMatch[1];
+    const requestId = crypto.randomUUID();
+    let stage = "membership";
+    try {
     const membership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
     if (!membership) return json({ error: "conversation_not_found" }, 404);
     const cleanupNow = new Date().toISOString();
+    stage = "expired_call_lookup";
     const expiredUnanswered = await env.DB.prepare(
       "SELECT call_id,initiator_id FROM gomogie_group_calls gc WHERE gc.conversation_id=? AND gc.status='active' AND gc.expires_at<=? AND NOT EXISTS (SELECT 1 FROM gomogie_group_call_participants p WHERE p.call_id=gc.call_id AND p.user_id<>gc.initiator_id AND p.status='joined')"
     ).bind(conversationId, cleanupNow).all();
@@ -873,6 +878,7 @@ async function route(request, env) {
     if (expiredCalls.length) {
       const expiredIds = expiredCalls.map(call => call.call_id);
       const placeholders = expiredIds.map(() => "?").join(",");
+      stage = "expired_call_cleanup";
       await env.DB.batch([
         env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id IN (" + placeholders + ") AND status='active' AND expires_at<=? AND NOT EXISTS (SELECT 1 FROM gomogie_group_call_participants p WHERE p.call_id=gomogie_group_calls.call_id AND p.user_id<>gomogie_group_calls.initiator_id AND p.status='joined')").bind(cleanupNow, ...expiredIds, cleanupNow),
         env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' WHEN status='joined' THEN 'ended' ELSE status END,left_at=COALESCE(left_at,?) WHERE call_id IN (SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='ended' AND ended_at=?) AND status IN ('invited','joined')").bind(cleanupNow, conversationId, cleanupNow),
@@ -880,12 +886,15 @@ async function route(request, env) {
       ]);
     }
     if (method === "POST") {
+      stage = "read_create_request";
       const input = await readJson(request);
-      const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId);
+      const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId) ? input.callId : "";
       const mediaType = ["audio", "video"].includes(input?.mediaType) ? input.mediaType : "";
       if (!callId || !mediaType) return json({ error: "invalid_group_call" }, 400);
+      stage = "load_conversation";
       const conversation = await env.DB.prepare("SELECT type,title FROM conversations WHERE id=?").bind(conversationId).first();
       if (!conversation || conversation.type !== "group") return json({ error: "group_conversation_required" }, 400);
+      stage = "load_participants";
       const members = await env.DB.prepare(
         "SELECT cm.user_id AS userId,u.username,p.display_name AS displayName,p.avatar_url AS avatarUrl FROM conversation_members cm JOIN users u ON u.id=cm.user_id AND u.status='active' LEFT JOIN profiles p ON p.user_id=cm.user_id WHERE cm.conversation_id=? ORDER BY cm.joined_at ASC"
       ).bind(conversationId).all();
@@ -893,10 +902,12 @@ async function route(request, env) {
       if (participants.length < 3) return json({ error: "group_call_requires_three_members" }, 400);
       if (participants.length > 6) return json({ error: "group_call_limit", maxParticipants: 6 }, 409);
       const now = new Date().toISOString();
+      stage = "check_active_call";
       const existing = await env.DB.prepare("SELECT call_id FROM gomogie_group_calls WHERE conversation_id=? AND status='active' LIMIT 1").bind(conversationId).first();
       if (existing) return json({ error: "group_call_already_active", callId: existing.call_id }, 409);
       const expiresAt = new Date(Date.now() + 45000).toISOString();
       try {
+stage = "create_call_and_participants";
   await env.DB.batch([
           env.DB.prepare("INSERT INTO gomogie_group_calls (call_id,conversation_id,initiator_id,media_type,status,started_at,expires_at,ended_at) VALUES (?,?,?,?,'active',?,?,NULL)").bind(callId, conversationId, auth.sub, mediaType, now, expiresAt),
           ...participants.map(member => env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,?,?,?,NULL)").bind(callId, member.userId, member.userId === auth.sub ? "joined" : "invited", now, member.userId === auth.sub ? now : null))
@@ -907,19 +918,25 @@ async function route(request, env) {
         throw error;
       }
       await Promise.all(participants.filter(member => member.userId !== auth.sub).map(async member => {
-        const notificationId = uuid();
-        await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId, member.userId, auth.sub, "call", conversationId, now).run();
+        try {
+          const notificationId = uuid();
+          await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId, member.userId, auth.sub, "call", conversationId, now).run();
+        } catch (error) {
+          console.warn("Group call in-app notification deferred", { callId, recipientId: member.userId, error });
+        }
         try { await notifyPushDevices(env, member.userId, { id: "group-call-" + callId + "-" + member.userId, type: "call", actorId: auth.sub, mediaType, groupCallId: callId, preview: conversation.title || "Group call", ttl: 45, urgency: "high", url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId) }); }
         catch (error) { console.warn("Group call push notification deferred", member.userId, error); }
       }));
       return json({ created: true, callId, conversationId, mediaType, expiresAt, participants }, 201);
     }
     if (method === "GET") {
+      stage = "load_active_session";
       const now = new Date().toISOString();
       const session = await env.DB.prepare(
         "SELECT gc.call_id AS callId,gc.initiator_id AS initiatorId,gc.media_type AS mediaType,gc.started_at AS startedAt,gc.expires_at AS expiresAt FROM gomogie_group_calls gc JOIN gomogie_group_call_participants mine ON mine.call_id=gc.call_id WHERE gc.conversation_id=? AND mine.user_id=? AND gc.status='active' AND (mine.status='joined' OR (mine.status='invited' AND gc.expires_at>?)) ORDER BY gc.started_at DESC LIMIT 1"
       ).bind(conversationId, auth.sub, now).first();
       if (!session) return json({ session: null });
+      stage = "load_session_participants";
       const rows = await env.DB.prepare(
         "SELECT p.user_id AS userId,p.status,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM gomogie_group_call_participants p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.call_id=? ORDER BY p.invited_at ASC"
       ).bind(session.callId).all();
@@ -930,8 +947,10 @@ async function route(request, env) {
       const action = ["accept", "decline", "leave", "end"].includes(input?.action) ? input.action : "";
       const callId = typeof input?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(input.callId) ? input.callId : "";
       if (!action || !callId) return json({ error: "invalid_group_call_action" }, 400);
+      stage = "load_call";
       const call = await env.DB.prepare("SELECT call_id,initiator_id,media_type,status,expires_at FROM gomogie_group_calls WHERE call_id=? AND conversation_id=?").bind(callId, conversationId).first();
       if (!call || call.status !== "active") return json({ error: "group_call_not_found" }, 404);
+      stage = "load_call_participant";
       const participant = await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(callId, auth.sub).first();
       if (!participant) return json({ error: "group_call_forbidden" }, 403);
       const now = new Date().toISOString();
@@ -959,6 +978,10 @@ async function route(request, env) {
       const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(callId).first();
       if (Number(active?.count || 0) === 0) await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
       return json({ updated: true, status: nextStatus });
+    }
+    } catch (error) {
+      console.error("GomoGie group call operation failed", { requestId, method, conversationId, stage, error });
+      return json({ error: "group_call_internal_error", requestId }, 500);
     }
   }
 

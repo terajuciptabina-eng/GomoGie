@@ -839,3 +839,10 @@ test("mobile voice call keeps GomoGie teal background and horizontal call contro
   assert.match(frontend, /#chatCallEnd \.call-action-icon\{\s*background:linear-gradient\(145deg,#e34b61,#c92d49\)!important/);
   assert.match(frontend, /#chatCallAddPeople \.call-action-icon\{\s*background:linear-gradient\(145deg,#0c8d83,#08736d\)!important/);
 });
+
+test("mobile call controls must preserve hidden state for unavailable actions", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /\.chat-call-actions button\[hidden\]\{\s*display:none!important;\s*\}/,
+    "hidden Accept/Decline and camera controls must stay hidden despite the flex layout");
+});

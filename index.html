@@ -7019,4 +7019,13 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
 }
 </style>
+
+<style id="gomogie-call-hidden-controls-fix">
+/* Preserve the native hidden state after the audio-call flex layout. */
+@media(max-width:700px){
+ body.connect-chat-open.connect-call-active .chat-call-actions button[hidden]{
+  display:none!important;
+ }
+}
+</style>
 </body></html>

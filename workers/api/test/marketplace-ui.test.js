@@ -120,12 +120,12 @@ test("Marketplace order cards expose role-specific accept, decline, cancel and r
 test("Marketplace order API enforces seller and buyer lifecycle transitions", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.ok(worker.includes('const marketplaceOrderAction=path.match(/^\\/v1\\/marketplace\\/orders\\/([0-9a-f-]+)$/i)'));
-  assert.ok(worker.includes('if(order.seller_id===auth.sub)'));
+  assert.ok(worker.includes('const now=new Date().toISOString(),isSeller=order.seller_id===auth.sub'));
   assert.ok(worker.includes('["accepted","declined"].includes(action)'));
   assert.ok(worker.includes('action==="cancelled"&&order.status==="requested"'));
   assert.ok(worker.includes('action==="completed"&&order.status==="accepted"&&["dispatched","ready_for_collection"].includes(order.delivery_status)'));
   assert.ok(worker.includes('action==="payment_received"'));
-  assert.ok(worker.includes('action==="dispatched"||action==="ready_for_collection"'));
+  assert.ok(worker.includes('["dispatched","ready_for_collection"].includes(action)'));
   assert.ok(worker.includes('payment_status=\'confirmed\''));
   assert.ok(worker.includes('notifyPushDevices(env,recipientId'));
   assert.ok(worker.includes('return json({order:{id:orderId,...updates,updatedAt:now}})'));

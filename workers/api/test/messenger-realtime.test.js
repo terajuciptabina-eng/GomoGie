@@ -384,7 +384,9 @@ test("voice calls always render audio-only UI and never expose video preview con
     "Voice calls must use a compact panel instead of the full-screen video layout");
   assert.match(frontend, /\.chat-call-panel\[data-call-media="audio"\] \.chat-call-state\{color:#fff!important\}/,
     "Voice call status must remain legible on the dark call surface");
-  assert.match(frontend.slice(show, stop), /callMute\.hidden=!connected;callCamera\.hidden=!connected\|\|!video;callSwitchCamera\.hidden=!connected\|\|!video/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,!!isConnected\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callCamera,!!isConnected&&video\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSwitchCamera,!!isConnected&&video\)/);
   assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
 });
 
@@ -845,4 +847,16 @@ test("mobile call controls must preserve hidden state for unavailable actions", 
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   assert.match(frontend, /\.chat-call-actions button\[hidden\]\{\s*display:none!important;\s*\}/,
     "hidden Accept/Decline and camera controls must stay hidden despite the flex layout");
+});
+
+test("direct and Conference calls enforce role-specific action visibility at runtime", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const setCallActionVisible=\(button,visible\)=>\{[\s\S]*?button\.style\.setProperty\("display",visible\?"flex":"none","important"\)/);
+  assert.match(frontend, /const waitingForAnswer=activeCall\?\.role==="callee"&&incoming/);
+  assert.match(frontend, /setCallActionVisible\(callAccept,waitingForAnswer\)/);
+  assert.match(frontend, /setCallActionVisible\(callReject,waitingForAnswer\)/);
+  assert.match(frontend, /setCallActionVisible\(callMute,!!isConnected\)/);
+  assert.match(frontend, /setCallActionVisible\(callAddPeople,!!isConnected\)/);
+  assert.match(frontend, /setCallActionVisible\(callAddPeople,!!activeGroupCall\?\.conferenceOnly&&groupAccepted&&activeGroupCall\?\.role==="host"\)/);
 });

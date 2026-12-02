@@ -4508,20 +4508,26 @@ function marketplacePage(){
  const money=sen=>"RM"+(Number(sen||0)/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
  const typeLabel=type=>type==="fixed"?"BUY NOW":type==="live"?"LIVE BIDDING":"♟ BIDDING";
  const renderOrderCard=order=>{
-  const rawStatus=String(order.orderStatus||"requested"),status=rawStatus.replace(/_/g," ");
-  const statusLabel=({requested:"Awaiting seller response",accepted:"Accepted · Arrange payment and delivery",declined:"Declined by seller",cancelled:"Cancelled",completed:"Completed · Buyer confirmed receipt"})[rawStatus]||status;
+  const rawStatus=String(order.orderStatus||"requested"),payment=String(order.paymentStatus||"not_started"),delivery=String(order.deliveryStatus||"not_started");
+  const statusLabel=rawStatus==="requested"?"Awaiting seller response":rawStatus==="declined"?"Declined by seller":rawStatus==="cancelled"?"Cancelled":rawStatus==="completed"?"Completed · Buyer confirmed receipt":payment!=="confirmed"?"Accepted · Payment pending":delivery==="not_started"?"Payment confirmed · Arrange fulfilment":delivery==="dispatched"?"Dispatched · Awaiting receipt":"Ready for collection";
   const image=order.imageUrl?'<img src="'+esc(order.imageUrl)+'" alt="'+esc(order.title)+'" loading="lazy" decoding="async">':'';
   const otherParty=order.role==="Buyer"?"Seller: @"+String(order.sellerUsername||"member"):"Buyer: @"+String(order.buyerUsername||"member");
   const date=order.createdAt?new Date(order.createdAt).toLocaleDateString("en-MY",{day:"numeric",month:"short",year:"numeric"}):"";
   let actions="";
   if(order.role==="Seller"&&rawStatus==="requested")actions='<div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-order-action="accepted">Accept request</button><button type="button" class="marketplace-order-decline" data-order-action="declined">Decline</button></div>';
   else if(order.role==="Buyer"&&rawStatus==="requested")actions='<div class="marketplace-order-actions"><button type="button" class="marketplace-order-cancel" data-order-action="cancelled">Cancel request</button></div>';
-  else if(order.role==="Buyer"&&rawStatus==="accepted")actions='<p class="marketplace-order-next-step">After you receive the item, confirm it here.</p><div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-order-action="completed">Confirm received</button></div>';
-  else if(order.role==="Seller"&&rawStatus==="accepted")actions='<p class="marketplace-order-next-step">Contact the buyer to arrange payment and delivery. Waiting for buyer to confirm receipt.</p>';
+  else if(order.role==="Seller"&&rawStatus==="accepted"&&payment!=="confirmed")actions='<p class="marketplace-order-next-step">Contact the buyer in Messenger to arrange payment. Only mark this after payment is received.</p><div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-order-action="payment_received">Mark payment received</button></div>';
+  else if(order.role==="Seller"&&rawStatus==="accepted"&&payment==="confirmed"&&delivery==="not_started")actions='<p class="marketplace-order-next-step">Choose how the item will be handed over. Add a tracking reference if available.</p><label class="marketplace-order-tracking-label">Tracking reference (optional)<input class="marketplace-order-tracking" data-order-tracking maxlength="80" placeholder="Enter tracking number"></label><div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-order-action="dispatched">Mark as dispatched</button><button type="button" class="marketplace-order-accept" data-order-action="ready_for_collection">Ready for collection</button></div>';
+  else if(order.role==="Buyer"&&rawStatus==="accepted"&&payment!=="confirmed")actions='<p class="marketplace-order-next-step">The seller accepted your request. Contact the seller in Messenger to arrange payment. Do not confirm receipt yet.</p>';
+  else if(order.role==="Buyer"&&rawStatus==="accepted"&&payment==="confirmed"&&delivery==="not_started")actions='<p class="marketplace-order-next-step">Payment has been marked received. Waiting for the seller to arrange delivery or collection.</p>';
+  else if(order.role==="Buyer"&&rawStatus==="accepted"&&["dispatched","ready_for_collection"].includes(delivery))actions='<p class="marketplace-order-next-step">'+(delivery==="dispatched"?"The seller marked this item as dispatched. Confirm only after it arrives.":"The seller marked this item ready for collection. Confirm only after you collect it.")+'</p><div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-order-action="completed">Confirm received</button></div>';
+  else if(order.role==="Seller"&&rawStatus==="accepted"&&["dispatched","ready_for_collection"].includes(delivery))actions='<p class="marketplace-order-next-step">'+(delivery==="dispatched"?"Item dispatched. Waiting for buyer to confirm receipt.":"Item ready for collection. Waiting for buyer to confirm collection.")+'</p>';
   else if(rawStatus==="declined")actions='<p class="marketplace-order-next-step">This request was declined. No payment was made.</p>';
   else if(rawStatus==="cancelled")actions='<p class="marketplace-order-next-step">This request was cancelled. No payment was made.</p>';
-  else if(rawStatus==="completed")actions='<p class="marketplace-order-next-step">The buyer confirmed receipt. Mark this listing as sold.</p>';
-  return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+'</div></article>';
+  else if(rawStatus==="completed")actions='<p class="marketplace-order-next-step">The buyer confirmed receipt. This order is complete.</p>';
+  const tracking=order.trackingReference?'<small class="marketplace-order-tracking-value">Tracking: '+esc(order.trackingReference)+'</small>':'';
+  const method=order.fulfillmentMethod?'<small class="marketplace-order-tracking-value">Fulfilment: '+(order.fulfillmentMethod==="delivery"?"Delivery":"Collection")+'</small>':'';
+  return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><small class="marketplace-order-tracking-value">Payment: '+(payment==="confirmed"?"Confirmed by seller":"Not confirmed")+'</small>'+method+tracking+'<p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+'</div></article>';
  };
  const renderCard=item=>{
   if(item.isSynthetic)return renderDiscoverDemoMarketplaceCard(item.demoTuple,item.id);
@@ -4544,7 +4550,7 @@ function marketplacePage(){
   try{
    const endpoint=mode==="orders"?"/v1/marketplace/orders":"/v1/marketplace?type=all&limit=40"+(mode==="mine"?"&mine=1":"");
    const data=await apiRequest(endpoint,{cacheTtlMs:0});
-   if(mode==="orders")listings=(data.orders||[]).map(o=>({id:o.id,listingId:o.listing_id,title:o.title||"Marketplace order",description:"",type:"fixed",quantity:Number(o.quantity||1),priceSen:Number(o.unit_price_sen||0)*Number(o.quantity||1),unitPriceSen:Number(o.unit_price_sen||0),imageUrl:o.image_url||"",category:"Order",orderStatus:o.status,buyerId:o.buyer_id,sellerId:o.seller_id,buyerUsername:o.buyer_username,sellerUsername:o.seller_username,createdAt:o.created_at,role:String(o.buyer_id)===String(currentUser?.id)?"Buyer":"Seller"}));
+   if(mode==="orders")listings=(data.orders||[]).map(o=>({id:o.id,listingId:o.listing_id,title:o.title||"Marketplace order",description:"",type:"fixed",quantity:Number(o.quantity||1),priceSen:Number(o.unit_price_sen||0)*Number(o.quantity||1),unitPriceSen:Number(o.unit_price_sen||0),imageUrl:o.image_url||"",category:"Order",orderStatus:o.status,buyerId:o.buyer_id,sellerId:o.seller_id,buyerUsername:o.buyer_username,sellerUsername:o.seller_username,createdAt:o.created_at,role:String(o.buyer_id)===String(currentUser?.id)?"Buyer":"Seller",paymentStatus:o.payment_status||"not_started",deliveryStatus:o.delivery_status||"not_started",fulfillmentMethod:o.fulfillment_method||"",trackingReference:o.tracking_reference||""}));
    else{
     const liveItems=Array.isArray(data.items)?data.items:[];
     const syntheticTuples=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS];
@@ -4658,14 +4664,15 @@ function marketplacePage(){
   const button=event.target.closest("button"),orderCard=event.target.closest("[data-order-id]");
   if(mode==="orders"&&orderCard&&button?.dataset.orderAction){
    const order=listings.find(x=>String(x.id)===orderCard.dataset.orderId);if(!order)return;
-   const action=button.dataset.orderAction,labels={accepted:"Accepting…",declined:"Declining…",cancelled:"Cancelling…",completed:"Confirming…"};
+   const action=button.dataset.orderAction,labels={accepted:"Accepting…",declined:"Declining…",cancelled:"Cancelling…",completed:"Confirming…",payment_received:"Saving payment…",dispatched:"Updating delivery…",ready_for_collection:"Saving collection…"};
+   const trackingReference=orderCard.querySelector("[data-order-tracking]")?.value?.trim()||"";
    button.disabled=true;button.textContent=labels[action]||"Saving…";
    try{
-    const result=await apiRequest("/v1/marketplace/orders/"+encodeURIComponent(order.id),{method:"PATCH",body:{status:action}});
-    if(!result?.order?.id||result.order.status!==action)throw new Error("The server did not confirm this order update.");
-    say(action==="accepted"?"Request accepted. Contact the buyer to arrange payment and delivery.":action==="declined"?"Request declined.":action==="cancelled"?"Request cancelled.":"Receipt confirmed. Order completed.");
+    const result=await apiRequest("/v1/marketplace/orders/"+encodeURIComponent(order.id),{method:"PATCH",body:{action,trackingReference}});
+    if(!result?.order?.id)throw new Error("The server did not confirm this order update.");
+    say(({accepted:"Request accepted. The buyer will be notified.",declined:"Request declined.",cancelled:"Request cancelled.",completed:"Receipt confirmed. Order completed.",payment_received:"Payment marked as received. The buyer will be notified.",dispatched:"Item marked as dispatched. The buyer will be notified.",ready_for_collection:"Item marked ready for collection. The buyer will be notified."})[action]||"Order updated.");
     await load();
-   }catch(error){button.disabled=false;button.textContent=action==="accepted"?"Accept request":action==="declined"?"Decline":action==="cancelled"?"Cancel request":"Confirm received";say(error?.message||"Could not update this order. Refresh and try again.");}
+   }catch(error){button.disabled=false;button.textContent=({accepted:"Accept request",declined:"Decline",cancelled:"Cancel request",completed:"Confirm received",payment_received:"Mark payment received",dispatched:"Mark as dispatched",ready_for_collection:"Ready for collection"})[action]||"Retry";say(error?.message||"Could not update this order. Refresh and try again.");}
    return;
   }
   const card=event.target.closest("[data-market-card]");if(!card)return;
@@ -8114,4 +8121,6 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  #discoverMarketCards>.discover-market-card{flex-basis:calc((100% - 16px)/2)!important;width:calc((100% - 16px)/2)!important;min-width:calc((100% - 16px)/2)!important}
 }
 
+
+.marketplace-order-tracking-label{display:grid;gap:6px;margin:10px 0;color:var(--muted,#667784);font-size:12px;font-weight:650}.marketplace-order-tracking{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line,#e3eaed);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#10202d);font:inherit}.marketplace-order-tracking-value{display:block;margin-top:6px;color:var(--muted,#667784);font-size:11px;overflow-wrap:anywhere}.marketplace-order-next-step{line-height:1.5;overflow-wrap:anywhere}
 </style></body></html>

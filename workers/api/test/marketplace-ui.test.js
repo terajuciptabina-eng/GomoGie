@@ -191,3 +191,11 @@ test("Marketplace synthetic and real detail dialogs share the same mobile dimens
  assert.ok(frontend.includes("max-height:min(78dvh,540px)!important"));
  assert.ok(frontend.includes("height:clamp(190px,52vw,230px)!important"));
 });
+
+test("Final mobile CSS cascade keeps My Orders compact and shared modal dimensions", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const finalBlock = frontend.slice(frontend.lastIndexOf("/* Final cascade guard:"));
+ assert.ok(finalBlock.indexOf("grid-template-columns:repeat(2,minmax(0,1fr))!important") > -1);
+ assert.ok(finalBlock.indexOf("max-height:min(78dvh,540px)!important") > -1);
+ assert.ok(finalBlock.indexOf("object-fit:contain!important") > -1);
+});

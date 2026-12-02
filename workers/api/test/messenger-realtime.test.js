@@ -744,3 +744,17 @@ test("restored group call keeps header call buttons actionable for accept and re
   assert.match(frontend, /callButton\.onclick=\(\)=>handleCallButton\("audio"\)/);
   assert.match(frontend, /videoCallButton\.onclick=\(\)=>handleCallButton\("video"\)/);
 });
+
+
+test("Messenger realtime WebSocket route does not reference an undeclared stage variable", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const routeStart = worker.indexOf('const realtimeSocketMatch = path.match');
+  const routeEnd = worker.indexOf('if (path === "/v1/health"', routeStart);
+  assert.notEqual(routeStart, -1);
+  assert.notEqual(routeEnd, -1);
+  const realtimeRoute = worker.slice(routeStart, routeEnd);
+  assert.match(realtimeRoute, /DELETE FROM gomogie_realtime_tickets/);
+  assert.match(realtimeRoute, /MESSAGE_ROOMS\.get\(roomId\)\.fetch/);
+  assert.doesNotMatch(realtimeRoute, /\\bstage\\s*=/);
+});

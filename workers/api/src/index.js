@@ -610,7 +610,6 @@ async function route(request, env) {
       "DELETE FROM gomogie_realtime_tickets WHERE token_hash=? AND conversation_id=? AND expires_at>? RETURNING user_id"
     ).bind(ticketHash, realtimeSocketMatch[1], new Date().toISOString()).first();
     if (!ticketRow) return json({ error: "realtime_ticket_expired_or_used" }, 401);
-    stage = "membership";
     const membership = await env.DB.prepare(
       "SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?"
     ).bind(realtimeSocketMatch[1], ticketRow.user_id).first();

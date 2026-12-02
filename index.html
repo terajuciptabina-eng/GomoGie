@@ -3001,6 +3001,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
   if(conversationType==="group"){
    try{const groupData=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/members");conversationParticipants=groupData.items||[];groupCreatorId=groupData.creatorId||"";}
    catch(error){console.warn("Unable to load group participants",error)}
+  }else{
+   try{const peerData=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/members");conversationParticipants=peerData.items||conversationParticipants;}
+   catch(error){console.warn("Unable to load direct-call participants",error)}
   }
   let threadDisposed=false;
   const chatAudioObjectUrls=new Set();

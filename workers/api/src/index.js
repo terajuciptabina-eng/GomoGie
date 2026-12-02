@@ -1883,27 +1883,35 @@ stage = "create_call_and_participants";
       .bind(id,auth.sub,title,description,category,type,price,condition,imageUrl,location,endsAt,now,now).run();
     return json({listing:{id,title,description,category,type,priceSen:price,condition,imageUrl,location,status:"active",endsAt,createdAt:now}},201);
   }
-  const marketplaceOrderAction=path.match(/^\/v1\/marketplace\/orders\/([0-9a-f-]+)$/i);
+  const marketplaceOrderAction=path.match(/^\\/v1\\/marketplace\\/orders\\/([0-9a-f-]+)$/i);
   if(marketplaceOrderAction&&method==="PATCH"){
-    const orderId=marketplaceOrderAction[1],input=await readJson(request,2048),nextStatus=String(input?.status||"");
+    const orderId=marketplaceOrderAction[1],input=await readJson(request,2048),action=String(input?.action||input?.status||"");
     const order=await env.DB.prepare("SELECT * FROM gomogie_marketplace_orders WHERE id=?").bind(orderId).first();
     if(!order)return json({error:"order_not_found"},404);
-    const now=new Date().toISOString();
-    let result;
-    if(order.seller_id===auth.sub){
-      if(order.status!=="requested")return json({error:"order_not_actionable",message:"This request is no longer awaiting the seller's response."},409);
-      if(!["accepted","declined"].includes(nextStatus))return json({error:"invalid_order_action"},400);
-      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status=?,updated_at=? WHERE id=? AND seller_id=? AND status='requested'").bind(nextStatus,now,orderId,auth.sub).run();
-    }else if(order.buyer_id===auth.sub){
-      if(nextStatus==="cancelled"&&order.status==="requested"){
-        result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status='cancelled',updated_at=? WHERE id=? AND buyer_id=? AND status='requested'").bind(now,orderId,auth.sub).run();
-      }else if(nextStatus==="completed"&&order.status==="accepted"){
-        result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status='completed',updated_at=? WHERE id=? AND buyer_id=? AND status='accepted'").bind(now,orderId,auth.sub).run();
-        if(Number(result.meta?.changes||0))await env.DB.prepare("UPDATE gomogie_marketplace_listings SET status='sold',updated_at=? WHERE id=? AND seller_id=? AND status='active'").bind(now,order.listing_id,order.seller_id).run();
-      }else return json({error:"invalid_order_action",message:"This action is not available for your order status."},409);
-    }else return json({error:"forbidden"},403);
-    if(!Number(result.meta?.changes||0))return json({error:"order_update_conflict",message:"The order changed before this action could be saved. Refresh and try again."},409);
-    return json({order:{id:orderId,status:nextStatus,updatedAt:now},paymentStatus:"not_started"});
+    if(order.seller_id!==auth.sub&&order.buyer_id!==auth.sub)return json({error:"forbidden"},403);
+    const now=new Date().toISOString(),isSeller=order.seller_id===auth.sub;
+    let result,updates={},recipientId=isSeller?order.buyer_id:order.seller_id;
+    if(isSeller&&order.status==="requested"&&["accepted","declined"].includes(action)){
+      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status=?,updated_at=? WHERE id=? AND seller_id=? AND status='requested'").bind(action,now,orderId,auth.sub).run();
+      updates.status=action;
+    }else if(isSeller&&order.status==="accepted"&&action==="payment_received"){
+      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET payment_status='confirmed',payment_confirmed_at=?,updated_at=? WHERE id=? AND seller_id=? AND status='accepted' AND payment_status='not_started'").bind(now,now,orderId,auth.sub).run();
+      updates.paymentStatus="confirmed";
+    }else if(isSeller&&order.status==="accepted"&&order.payment_status==="confirmed"&&["dispatched","ready_for_collection"].includes(action)){
+      const method=action==="dispatched"?"delivery":"collection",tracking=String(input?.trackingReference||"").trim().slice(0,80);
+      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET fulfillment_method=?,delivery_status=?,tracking_reference=?,dispatched_at=?,updated_at=? WHERE id=? AND seller_id=? AND status='accepted' AND payment_status='confirmed' AND delivery_status='not_started'").bind(method,action,tracking,now,now,orderId,auth.sub).run();
+      updates.fulfillmentMethod=method;updates.deliveryStatus=action;updates.trackingReference=tracking;
+    }else if(!isSeller&&action==="cancelled"&&order.status==="requested"){
+      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status='cancelled',updated_at=? WHERE id=? AND buyer_id=? AND status='requested'").bind(now,orderId,auth.sub).run();
+      updates.status="cancelled";
+    }else if(!isSeller&&action==="completed"&&order.status==="accepted"&&["dispatched","ready_for_collection"].includes(order.delivery_status)){
+      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status='completed',received_at=?,updated_at=? WHERE id=? AND buyer_id=? AND status='accepted' AND delivery_status IN ('dispatched','ready_for_collection')").bind(now,now,orderId,auth.sub).run();
+      if(Number(result?.meta?.changes||0))await env.DB.prepare("UPDATE gomogie_marketplace_listings SET status='sold',updated_at=? WHERE id=? AND seller_id=? AND status='active'").bind(now,order.listing_id,order.seller_id).run();
+      updates.status="completed";
+    }else return json({error:"invalid_order_action",message:"This action is not available for your role or the current order stage."},409);
+    if(!Number(result?.meta?.changes||0))return json({error:"order_update_conflict",message:"The order changed before this action could be saved. Refresh and try again."},409);
+    try{await notifyPushDevices(env,recipientId,{type:"marketplace_order",actorId:auth.sub,orderId,preview:action,url:"./?marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-"+action})}catch(error){console.error("Marketplace order notification failed",orderId,error)}
+    return json({order:{id:orderId,...updates,updatedAt:now}});
   }
   const marketItem=path.match(/^\/v1\/marketplace\/([0-9a-f-]+)(?:\/(bid|favourite|orders|status))?$/i);
   if(marketItem){

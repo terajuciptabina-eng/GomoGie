@@ -3492,8 +3492,16 @@ async function openConversation(id,title,conversationType="direct",conversationP
     call.cameraSwitching=false;callSwitchCamera.disabled=false;
    }
   };
-  callButton.onclick=()=>conversationType==="group"?startGroupCall("audio"):startVoiceCall("audio");
-  videoCallButton.onclick=()=>conversationType==="group"?startGroupCall("video"):startVoiceCall("video");
+  const handleCallButton=(mediaType)=>{
+   if(activeGroupCall){
+    if(!activeGroupCall.accepted){void acceptGroupCall();return}
+    showGomoToast("A group call is already active. Use the call controls to manage it.","info");return;
+   }
+   if(activeCall){showGomoToast("A call is already in progress. Use the call controls to manage it.","info");return}
+   if(conversationType==="group")void startGroupCall(mediaType);else void startVoiceCall(mediaType);
+  };
+  callButton.onclick=()=>handleCallButton("audio");
+  videoCallButton.onclick=()=>handleCallButton("video");
   callAccept.onclick=()=>activeGroupCall?acceptGroupCall():acceptVoiceCall();
   callReject.onclick=()=>{if(activeGroupCall){void stopGroupCall({decline:true});return}if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
   callEnd.onclick=()=>activeGroupCall?void stopGroupCall({notify:true}):stopVoiceCall(true);
@@ -3608,7 +3616,6 @@ async function openConversation(id,title,conversationType="direct",conversationP
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     if(!mine||!["invited","joined"].includes(mine.status))return;
     activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),cameraFacingMode:"user",cameraSwitching:false,accepted:false};
-    callButton.disabled=true;videoCallButton.disabled=true;
     if(mine.status==="invited"){
      showGroupCallPanel("Incoming group "+data.session.mediaType+" call",false,true);
      startCallRingtone();

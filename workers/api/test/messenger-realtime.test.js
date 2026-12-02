@@ -344,10 +344,11 @@ test("voice calls always render audio-only UI and never expose video preview con
   const videoButton = frontend.indexOf('id="chatVideoCall"');
   const show = frontend.indexOf("const showCallPanel=");
   const stop = frontend.indexOf("const stopVoiceCall=");
-  const handler = frontend.indexOf('callButton.onclick=()=>conversationType==="group"?startGroupCall("audio"):startVoiceCall("audio")');
-  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>conversationType==="group"?startGroupCall("video"):startVoiceCall("video")');
+  const handler = frontend.indexOf('callButton.onclick=()=>handleCallButton("audio")');
+  const videoHandler = frontend.indexOf('videoCallButton.onclick=()=>handleCallButton("video")');
   assert.ok(callButton >= 0 && videoButton > callButton);
   assert.ok(handler >= 0 && videoHandler > handler);
+  assert.match(frontend, /const handleCallButton=\(mediaType\)=>/);
   assert.match(frontend.slice(show, stop), /callPanel\.dataset\.callMedia=video\?"video":"audio"/);
   assert.match(frontend, /\.chat-call-media\[hidden\],\.chat-call-panel\[data-call-media="audio"\] \.chat-call-media\{display:none!important\}/);
   assert.match(frontend.slice(show, stop), /callMute\.hidden=!connected;callCamera\.hidden=!connected\|\|!video;callSwitchCamera\.hidden=!connected\|\|!video/);
@@ -488,8 +489,9 @@ test("group conversation membership, group audio/video mesh, TURN and reconnect 
   const migration = await readFile(new URL("../sql/0047_messenger_group_calls.sql", import.meta.url), "utf8");
   const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
 
-  assert.match(frontend, /callButton\.onclick=\(\)=>conversationType==="group"\?startGroupCall\("audio"\):startVoiceCall\("audio"\)/);
-  assert.match(frontend, /videoCallButton\.onclick=\(\)=>conversationType==="group"\?startGroupCall\("video"\):startVoiceCall\("video"\)/);
+  assert.match(frontend, /callButton\.onclick=\(\)=>handleCallButton\("audio"\)/);
+  assert.match(frontend, /videoCallButton\.onclick=\(\)=>handleCallButton\("video"\)/);
+  assert.match(frontend, /if\(!activeGroupCall\.accepted\)\{void acceptGroupCall\(\);return\}/);
   assert.match(frontend, /const startGroupCall=async\(mediaType\)=>/);
   assert.match(frontend, /const renderGroupCallTile=\(group,userId,stream\)=>/);
   assert.match(frontend, /const audio=document\.createElement\("audio"\)/);
@@ -726,4 +728,19 @@ test("direct voice and video call startup recovers Messenger realtime before req
   assert.match(callSource, /finally\{voiceCallStartPending=false/);
   assert.doesNotMatch(callSource, /!realtimeSocket\|\|realtimeSocket\.readyState!==WebSocket\.OPEN/);
   assert.match(frontend, /groupCallStartPending\|\|voiceCallStartPending/);
+});
+
+ 
+test("restored group call keeps header call buttons actionable for accept and rejoin", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const restoreStart = frontend.indexOf("const restorePendingGroupCall=async()=>");
+  const restoreEnd = frontend.indexOf("let groupCallStartPending=false", restoreStart);
+  assert.notEqual(restoreStart, -1);
+  const restoreSource = frontend.slice(restoreStart, restoreEnd);
+  assert.doesNotMatch(restoreSource, /callButton\.disabled=true|videoCallButton\.disabled=true/);
+  assert.match(frontend, /const handleCallButton=\(mediaType\)=>/);
+  assert.match(frontend, /if\(!activeGroupCall\.accepted\)\{void acceptGroupCall\(\);return\}/);
+  assert.match(frontend, /callButton\.onclick=\(\)=>handleCallButton\("audio"\)/);
+  assert.match(frontend, /videoCallButton\.onclick=\(\)=>handleCallButton\("video"\)/);
 });

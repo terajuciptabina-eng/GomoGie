@@ -643,3 +643,11 @@ test("group member management uses a themed accepted-friends picker and explicit
   assert.match(frontend, /title:"Remove group member",confirmLabel:"Remove member",danger:true/);
   assert.doesNotMatch(frontend, /Enter a username to add, or type REMOVE/);
 });
+
+
+test("group member picker friend avatars stay constrained to the branded 40px avatar size", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /\.gomogie-member-row img,\.gomogie-friend-option img,\.gomogie-member-avatar\{display:block;width:40px;height:40px;min-width:40px;max-width:40px;flex:0 0 40px;border-radius:50%;object-fit:cover/);
+  assert.match(frontend, /class="gomogie-friend-option"[^>]*data-add-friend/);
+});

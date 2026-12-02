@@ -427,6 +427,12 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
   assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
   assert.ok(frontend.includes("resumeActiveGroupCall"));
+  assert.ok(frontend.includes("realtimeTicketPending"), "realtime ticket requests must be deduplicated during resume events");
+  assert.ok(frontend.includes("const recoverRealtimeConnection=()=>"), "Messenger must actively recover its realtime socket after app resume");
+  assert.ok(frontend.includes("resume_stale_connection"), "stale iOS Safari sockets must be closed and reconnected");
+  assert.ok(frontend.includes('window.addEventListener("pageshow",realtimeResumeHandler)'));
+  assert.ok(frontend.includes('window.addEventListener("focus",realtimeResumeHandler)'));
+  assert.ok(frontend.includes('document.removeEventListener("visibilitychange",realtimeResumeHandler)'), "resume listeners must be cleaned up when the thread closes");
   assert.ok(frontend.includes("Connection restored — tap Rejoin"));
   assert.ok(frontend.includes('textContent=rejoining?"Rejoin":"Accept"'));
   assert.ok(frontend.includes('textContent=rejoining?(host?"End call":"Leave"):"Decline"'));
@@ -686,4 +692,17 @@ test("group-call API preserves client call IDs and isolates notification failure
   assert.ok(worker.includes('error: "group_call_internal_error", requestId'));
   assert.ok(worker.includes('Group call in-app notification deferred'));
   assert.ok(frontend.includes('Unable to start or update the group call.'));
+});
+
+
+test("starting a group call waits for Messenger recovery instead of failing immediately", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const waitForRealtimeReady=async\(timeoutMs=15000\)=>/);
+  assert.match(frontend, /recoverRealtimeConnection\(\)/);
+  assert.match(frontend, /socket\?\.readyState===WebSocket\.OPEN&&Date\.now\(\)-lastRealtimePong<=55000/);
+  assert.match(frontend, /Messenger is still reconnecting\. Please wait and try again\./);
+  assert.match(frontend, /let groupCallStartPending=false/);
+  assert.match(frontend, /activeCall\|\|groupCallStartPending\)return/);
+  assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
 });

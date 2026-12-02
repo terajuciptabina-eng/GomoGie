@@ -128,12 +128,14 @@ test("Marketplace order API enforces seller and buyer lifecycle transitions", as
 });
 
 
-test("Marketplace My Orders uses full-width mobile cards with contained status and action controls", async () => {
+test("Marketplace My Orders uses compact two-column mobile cards with contained status and actions", async () => {
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
  assert.ok(frontend.includes('cards.classList.toggle("is-orders",mode==="orders")'));
- assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders{grid-template-columns:minmax(0,1fr)!important"));
- assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"));
- assert.ok(frontend.includes("overflow-wrap:anywhere;line-height:1.4"));
+ assert.ok(frontend.includes("/* GomoGie Marketplace final mobile layout: must follow legacy full-width overrides */"));
+ const finalLayout = frontend.slice(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:"));
+ assert.ok(finalLayout.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+ assert.ok(finalLayout.includes("aspect-ratio:1.25/1!important"));
+ assert.ok(finalLayout.includes("overflow-wrap:anywhere!important"));
 });
 
 test("Marketplace tabs show the selected mode and keep its active control visible", async () => {
@@ -193,10 +195,10 @@ test("Marketplace synthetic and real detail dialogs share the same mobile dimens
  assert.ok(frontend.includes("height:clamp(190px,52vw,230px)!important"));
 });
 
-test("Final mobile CSS cascade keeps My Orders compact and shared modal dimensions", async () => {
+test("Final mobile CSS cascade overrides legacy one-column My Orders rule", async () => {
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
- const finalBlock = frontend.slice(frontend.lastIndexOf("/* Final cascade guard:"));
- assert.ok(finalBlock.indexOf("grid-template-columns:repeat(2,minmax(0,1fr))!important") > -1);
- assert.ok(finalBlock.indexOf("max-height:min(78dvh,540px)!important") > -1);
- assert.ok(finalBlock.indexOf("object-fit:contain!important") > -1);
+ const finalBlock = frontend.slice(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:"));
+ assert.ok(finalBlock.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+ assert.ok(frontend.lastIndexOf("grid-template-columns:repeat(2,minmax(0,1fr))!important") > frontend.lastIndexOf("grid-template-columns:minmax(0,1fr)!important"));
+ assert.ok(finalBlock.includes("aspect-ratio:1.25/1!important"));
 });

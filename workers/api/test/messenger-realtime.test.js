@@ -436,7 +436,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes('document.removeEventListener("visibilitychange",realtimeResumeHandler)'), "resume listeners must be cleaned up when the thread closes");
   assert.ok(frontend.includes("Connection restored — tap Rejoin"));
   assert.ok(frontend.includes('textContent=rejoining?"Rejoin":"Accept"'));
-  assert.ok(frontend.includes('textContent=rejoining?(host?"End call":"Leave"):"Decline"'));
+  assert.ok(frontend.includes('textContent=rejoining?(host?"End Conference":"Leave Conference"):"Decline"'));
   assert.ok(frontend.includes('activeGroupCall.status="reconnecting"'));
   assert.ok(frontend.includes("createOffer({iceRestart:true})"));
   assert.ok(frontend.includes("peer.restartIce()"));

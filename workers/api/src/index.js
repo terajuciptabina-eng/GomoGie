@@ -1848,6 +1848,7 @@ stage = "create_call_and_participants";
   // Marketplace: persisted listings, bids, favourites and order requests.
   if (path === "/v1/marketplace" && method === "GET") {
     const type = url.searchParams.get("type") || "all";
+    const scope = url.searchParams.get("scope") === "mine" ? "mine" : "public";
     const q = (url.searchParams.get("q") || "").trim().slice(0,80);
     const limit = Math.min(40, Math.max(1, Number(url.searchParams.get("limit") || 24)));
     const offset = Math.max(0, Number(url.searchParams.get("offset") || 0));
@@ -1857,9 +1858,9 @@ stage = "create_call_and_participants";
       "(SELECT MAX(b.amount_sen) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) highest_bid," +
       "EXISTS(SELECT 1 FROM gomogie_marketplace_favourites f WHERE f.listing_id=l.id AND f.user_id=?) is_favourite " +
       "FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=l.seller_id " +
-      "WHERE l.status='active' AND (?='all' OR l.listing_type=?) AND (?='' OR l.title LIKE '%'||?||'%' OR l.description LIKE '%'||?||'%' OR l.category LIKE '%'||?||'%') " +
+      "WHERE ((?='mine' AND l.seller_id=?) OR (?='public' AND l.status='active' AND (?='all' OR l.listing_type=?))) AND (?='' OR l.title LIKE '%'||?||'%' OR l.description LIKE '%'||?||'%' OR l.category LIKE '%'||?||'%' ) " +
       "ORDER BY l.created_at DESC LIMIT ? OFFSET ?"
-    ).bind(auth.sub,type,type,q,q,q,q,limit,offset).all();
+    ).bind(auth.sub,scope,auth.sub,scope,type,type,q,q,q,q,limit,offset).all();
     return json({items:(rows.results||[]).map(x=>({id:x.id,sellerId:x.seller_id,title:x.title,description:x.description,category:x.category,type:x.listing_type,priceSen:Number(x.price_sen),currency:x.currency,condition:x.condition,imageUrl:x.image_url,location:x.location,status:x.status,endsAt:x.ends_at,createdAt:x.created_at,seller:{username:x.seller_username,displayName:x.seller_name||x.seller_username,avatarUrl:x.seller_avatar||""},bidCount:Number(x.bid_count||0),currentBidSen:Number(x.highest_bid||x.price_sen),isFavourite:Boolean(x.is_favourite)})),limit,offset});
   }
   if (path === "/v1/marketplace" && method === "POST") {

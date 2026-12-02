@@ -1910,7 +1910,8 @@ stage = "create_call_and_participants";
       updates.status="completed";
     }else return json({error:"invalid_order_action",message:"This action is not available for your role or the current order stage."},409);
     if(!Number(result?.meta?.changes||0))return json({error:"order_update_conflict",message:"The order changed before this action could be saved. Refresh and try again."},409);
-    try{await notifyPushDevices(env,recipientId,{type:"marketplace_order",actorId:auth.sub,orderId,preview:action,url:"./?marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-"+action})}catch(error){console.error("Marketplace order notification failed",orderId,error)}
+    try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipientId,auth.sub,"marketplace_order",orderId,now).run()}catch(error){console.warn("Marketplace inbox notification deferred",orderId,error)}
+    try{await notifyPushDevices(env,recipientId,{type:"marketplace_order",actorId:auth.sub,orderId,preview:action,url:"./?gomogieNotification=marketplace_order&marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-"+action})}catch(error){console.error("Marketplace order notification failed",orderId,error)}
     return json({order:{id:orderId,...updates,updatedAt:now}});
   }
   const marketItem=path.match(/^\/v1\/marketplace\/([0-9a-f-]+)(?:\/(bid|favourite|orders|status))?$/i);

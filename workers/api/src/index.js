@@ -1946,6 +1946,9 @@ stage = "create_call_and_participants";
       const result=await env.DB.prepare("INSERT INTO gomogie_marketplace_orders(id,listing_id,buyer_id,seller_id,quantity,unit_price_sen,status,created_at,updated_at) SELECT ?,?,?,?,?,?,'requested',?,? WHERE NOT EXISTS(SELECT 1 FROM gomogie_marketplace_orders WHERE listing_id=? AND status IN ('requested','accepted'))")
         .bind(orderId,id,auth.sub,listing.seller_id,quantity,listing.price_sen,now,now,id).run();
       if(!Number(result.meta?.changes||0))return json({error:"order_already_requested",message:"An order request is already pending for this item."},409);
+      // A newly created order must notify the seller immediately, not wait for a later status change.
+      try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,auth.sub,"marketplace_order",orderId,now).run()}catch(error){console.warn("Marketplace new-order inbox notification deferred",orderId,error)}
+      try{await notifyPushDevices(env,listing.seller_id,{type:"marketplace_order",actorId:auth.sub,orderId,preview:"new_order",url:"./?gomogieNotification=marketplace_order&marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-new-order"})}catch(error){console.error("Marketplace new-order push notification failed",orderId,error)}
       return json({order:{id:orderId,listingId:id,quantity,unitPriceSen:Number(listing.price_sen),status:"requested",paymentStatus:"not_started"}},201);
     }
     if(action==="orders"&&method==="GET"){

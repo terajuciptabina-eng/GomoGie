@@ -880,7 +880,7 @@ async function route(request, env) {
   }
 
   const conferenceCreate=path==="/v1/conferences"&&method==="POST";
-  const conferencePending=path==="/v1/conferences/pending"&&method==="GET";
+  const conferencePending=path==="/v1/conferences/active"&&method==="GET";
   const conferenceMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)$/i);
   const conferenceInviteMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/participants$/i);
   const conferenceTicketMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/realtime-ticket$/i);
@@ -904,7 +904,7 @@ async function route(request, env) {
   }
   if(auth&&conferencePending){
     const now=new Date().toISOString();
-    const row=await env.DB.prepare("SELECT s.conference_id AS conferenceId,s.media_type AS mediaType,s.initiator_id AS initiatorId,s.started_at AS startedAt,s.expires_at AS expiresAt,s.source_conversation_id AS sourceConversationId FROM gomogie_conference_sessions s JOIN gomogie_group_call_participants p ON p.call_id=s.conference_id WHERE p.user_id=? AND p.status='invited' AND s.status='active' AND s.expires_at>? ORDER BY s.started_at DESC LIMIT 1").bind(auth.sub,now).first();
+    const row=await env.DB.prepare("SELECT s.conference_id AS conferenceId,s.media_type AS mediaType,s.initiator_id AS initiatorId,s.started_at AS startedAt,s.expires_at AS expiresAt,s.source_conversation_id AS sourceConversationId,p.status AS participantStatus FROM gomogie_conference_sessions s JOIN gomogie_group_call_participants p ON p.call_id=s.conference_id WHERE p.user_id=? AND p.status IN ('invited','joined') AND s.status='active' AND s.expires_at>? ORDER BY s.started_at DESC LIMIT 1").bind(auth.sub,now).first();
     if(!row)return json({invitation:null});
     const host=await env.DB.prepare("SELECT username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM users u LEFT JOIN profiles pr ON pr.user_id=u.id WHERE u.id=?").bind(row.initiatorId).first();
     return json({invitation:{...row,host:host||null}});

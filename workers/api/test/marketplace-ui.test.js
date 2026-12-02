@@ -306,3 +306,26 @@ test("Marketplace order cards expose payment, delivery and collection stages for
  assert.ok(page.includes("type===\"marketplace_order\""));
  assert.ok(page.includes("marketplaceOrder=url.searchParams.get(\"order\")||\"\""));
 });
+
+
+test("A newly placed Marketplace order creates a seller inbox notification and sends Web Push", async () => {
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ const start = worker.indexOf('if(action==="orders"&&method==="POST")');
+ const end = worker.indexOf('if(action==="orders"&&method==="GET")', start);
+ const route = worker.slice(start, end);
+ assert.ok(route.includes('INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at)'));
+ assert.ok(route.includes('listing.seller_id,auth.sub,"marketplace_order_request",orderId,now'));
+ assert.ok(route.includes('notifyPushDevices(env,listing.seller_id'));
+ assert.ok(route.includes('type:"marketplace_order_request"'));
+ assert.ok(route.includes('preview:"new_order"'));
+ assert.ok(route.indexOf('if(!Number(result.meta?.changes||0))') < route.indexOf('INSERT INTO notifications'));
+ assert.ok(route.includes('order_already_requested'));
+});
+test("Seller receives a distinct new-order notification with a direct My Orders destination", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ assert.ok(worker.includes('marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request.'));
+ assert.ok(frontend.includes('type==="marketplace_order_request")return {verb:"sent you a Marketplace order request"'));
+ assert.ok(frontend.includes('type==="marketplace_order"||type==="marketplace_order_request"'));
+ assert.ok(frontend.includes('window.gomogiePendingMarketplaceOrderId=entity'));
+});

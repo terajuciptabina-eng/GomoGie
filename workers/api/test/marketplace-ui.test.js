@@ -20,6 +20,31 @@ test("Marketplace catalogue uses persistent authenticated API actions, not local
   assert.ok(!page.includes('Temporary listing preview added'));
 });
 
+test("API helper serializes plain object request bodies while preserving FormData uploads", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const helperStart = frontend.indexOf("async function apiRequestUncached(");
+  const helperEnd = frontend.indexOf("\nasync function uploadImage(", helperStart);
+  assert.ok(helperStart >= 0 && helperEnd > helperStart, "shared API request helper must exist");
+  const helper = frontend.slice(helperStart, helperEnd);
+  assert.match(helper, /Object\.prototype\.toString\.call\(body\)===\"\[object Object\]\"\?JSON\.stringify\(body\):body/);
+  assert.match(helper, /body:normalizedBody/);
+  assert.match(helper, /options\.body&&!\(options\.body instanceof FormData\)/);
+});
+
+test("Marketplace Buy Now payload uses the Worker contract", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const start = frontend.indexOf("function marketplacePage(){");
+  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const page = frontend.slice(start, end);
+  assert.match(page, /type=String\(data\.get\("type"\)\|\|"fixed"\)/);
+  assert.match(page, /priceSen=Math\.round\(Number\(data\.get\("price"\)\)\*100\)/);
+  assert.match(page, /title:String\(data\.get\("title"\)\|\|""\)\.trim\(\)/);
+  assert.match(worker, /const price=Number\(input\?\.priceSen\)/);
+  assert.match(worker, /!\["fixed","auction","live"\]\.includes\(type\)/);
+  assert.match(worker, /!Number\.isSafeInteger\(price\)/);
+});
+
 test("Marketplace upload uses the existing validated image pipeline and server-side limits", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");

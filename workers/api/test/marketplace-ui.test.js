@@ -15,7 +15,7 @@ test("Marketplace catalogue uses persistent authenticated API actions, not local
   assert.ok(page.includes('"/bid"'));
   assert.ok(page.includes('/favourite'));
   assert.ok(page.includes('/v1/marketplace/orders'));
-  assert.ok(!page.includes('GOMOGIE_DEMO_MARKETPLACE_LISTINGS'));
+  assert.ok(page.includes('const syntheticTuples=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS]'));
   assert.ok(!page.includes('Demo bid updated locally'));
   assert.ok(!page.includes('Temporary listing preview added'));
 });

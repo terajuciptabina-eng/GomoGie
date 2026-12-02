@@ -4320,18 +4320,57 @@ function renderDiscoverConnections(kind){
  if(status)status.textContent=items.length+" "+kind+(items.length===1?"":" · "+(query?"matching":"shown"));
 }
 function bindDiscoverMarketplaceMockup(){
- document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{
-  marketplaceFilter="all";
-  active="marketplace";
-  render();
- }));
+ document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{marketplaceFilter="all";active="marketplace";render()}));
+ const row=document.getElementById("discoverMarketCards");
+ row?.addEventListener("click",event=>{if(event.target.closest("button"))return;const card=event.target.closest("[data-market-card]");if(card)openDiscoverDemoProduct(card)});
+}
+
+
+function openDiscoverDemoProduct(card){
+ if(!card)return;
+ const title=card.querySelector(".discover-market-card-copy>strong")?.textContent?.trim()||card.querySelector(".discover-market-card-copy strong")?.textContent?.trim()||"Marketplace item";
+ const image=card.querySelector(".discover-market-product img")?.src||"";
+ const price=card.querySelector("[data-market-price]")?.textContent?.trim()||"Price on request";
+ const label=card.querySelector(".discover-market-label")?.textContent?.trim()||"DEMO LISTING";
+ const meta=card.querySelector("[data-market-bids]")?.textContent?.trim()||"Available now";
+ document.getElementById("discoverDemoProductDialog")?.remove();
+ const dialog=document.createElement("div");dialog.id="discoverDemoProductDialog";dialog.className="discover-demo-product-backdrop";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label",title+" details");
+ dialog.innerHTML='<section class="discover-demo-product-panel"><button type="button" class="discover-demo-product-close" aria-label="Close details">×</button><div class="discover-demo-product-image"></div><div class="discover-demo-product-content"><span class="discover-eyebrow"></span><h2></h2><strong class="discover-demo-product-price"></strong><p class="discover-demo-product-meta"></p><p class="discover-demo-product-description">This is a synthetic GomoGie marketplace listing created for interface testing. Seller details, bids and purchases are simulated.</p><div class="discover-demo-product-actions"><button type="button" class="discover-demo-product-primary">View demo action</button><button type="button" class="discover-demo-product-secondary">Close</button></div><small>DEMO ONLY · No real seller, bid, payment or purchase</small></div></section>';
+ const imageHost=dialog.querySelector(".discover-demo-product-image");if(image){const img=document.createElement("img");img.src=image;img.alt=title;imageHost.append(img)}
+ dialog.querySelector(".discover-eyebrow").textContent=label;dialog.querySelector("h2").textContent=title;dialog.querySelector(".discover-demo-product-price").textContent=price;dialog.querySelector(".discover-demo-product-meta").textContent=meta+" · Demo seller";
+ const close=()=>dialog.remove();dialog.querySelector(".discover-demo-product-close").addEventListener("click",close);dialog.querySelector(".discover-demo-product-secondary").addEventListener("click",close);dialog.querySelector(".discover-demo-product-primary").addEventListener("click",()=>{const p=dialog.querySelector(".discover-demo-product-description");p.textContent="Demo interaction only. No transaction has been created.";});
+ dialog.addEventListener("click",event=>{if(event.target===dialog)close()});document.body.append(dialog);
 }
 
 function marketplacePage(){
  const categories=[["all","All items"],["fixed","Buy Now"],["auction","Bidding"],["live","Live Auction"],["sell","Sell Item"]];
+ const demoListings=[
+ ["fixed","Sony WH-1000XM5 Headphones","RM1,299","https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=900&q=85","Wireless noise-cancelling headphones","BUY NOW","Available now",""],
+ ["auction","Mechanical Keyboard Kit","RM220","https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85","Custom mechanical keyboard","♟ BIDDING","5 bids","01:24:00"],
+ ["fixed","iPad Pro 11-inch","RM3,299","https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=900&q=85","Tablet device","BUY NOW","Available now",""],
+ ["fixed","Mirrorless Camera","RM2,850","https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=900&q=85","Mirrorless camera body","BUY NOW","Available now",""],
+ ["auction","Smartphone Gimbal","RM180","https://images.unsplash.com/photo-1606983340126-99ab4b4e5c50?auto=format&fit=crop&w=900&q=85","Camera stabilizer","♟ BIDDING","3 bids","03:10:00"],
+ ["fixed","Minimalist Lounge Chair","RM890","https://images.unsplash.com/photo-1503602642458-232111445657?auto=format&fit=crop&w=900&q=85","Modern lounge chair","BUY NOW","Available now",""],
+ ["fixed","Ceramic Table Lamp","RM165","https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=900&q=85","Decorative table lamp","BUY NOW","Available now",""],
+ ["auction","Oak Coffee Table","RM320","https://images.unsplash.com/photo-1499933374294-4584851497cc?auto=format&fit=crop&w=900&q=85","Oak coffee table","♟ BIDDING","8 bids","00:48:00"],
+ ["fixed","Modern Wall Shelf","RM120","https://images.unsplash.com/photo-1594620302200-9a762244a156?auto=format&fit=crop&w=900&q=85","Wall mounted shelf","BUY NOW","Available now",""],
+ ["fixed","Ergonomic Office Chair","RM699","https://images.unsplash.com/photo-1580480055273-228ff5388ef8?auto=format&fit=crop&w=900&q=85","Ergonomic desk chair","BUY NOW","Available now",""],
+ ["fixed","Leather Crossbody Bag","RM240","https://images.unsplash.com/photo-1548036328-c9fa89d128fa?auto=format&fit=crop&w=900&q=85","Leather crossbody bag","BUY NOW","Available now",""],
+ ["auction","Classic Sunglasses","RM95","https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=900&q=85","Classic sunglasses","♟ BIDDING","4 bids","02:12:00"],
+ ["fixed","Canvas Everyday Tote","RM55","https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=900&q=85","Canvas tote bag","BUY NOW","Available now",""],
+ ["fixed","Automatic Wristwatch","RM480","https://images.unsplash.com/photo-1524592094714-0f0654e20314?auto=format&fit=crop&w=900&q=85","Automatic wristwatch","BUY NOW","Available now",""],
+ ["auction","Running Sneakers","RM160","https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85","Running sneakers","♟ BIDDING","6 bids","00:35:00"],
+ ["fixed","Archicad Interior Template","RM85","https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=900&q=85","Interior design digital template","BUY NOW","Instant demo access",""],
+ ["fixed","Modern House 3D Model","RM120","https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=900&q=85","Modern residential 3D model","BUY NOW","Instant demo access",""],
+ ["auction","Architectural Detail Pack","RM45","https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=900&q=85","Architectural drawing detail pack","♟ BIDDING","2 bids","04:20:00"],
+ ["fixed","BIM Object Collection","RM60","https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=900&q=85","BIM object collection","BUY NOW","Instant demo access",""],
+ ["fixed","Landscape Design Kit","RM75","https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=85","Landscape design resource kit","BUY NOW","Instant demo access",""]
+ ];
+
  const card=(type,title,price,image,alt,label,meta,countdown)=>'<article class="discover-market-card" data-market-card data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+alt+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+label+'</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+title+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+price+'</div><div class="discover-market-card-meta"><span data-market-bids>'+meta+'</span>'+(countdown?'<button type="button" class="discover-market-countdown" data-market-bid>◷ '+countdown+'</button>':"")+'</div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-buy>🛒 Buy Now</button>':"")+'</div></article>';
- view.innerHTML='<section class="marketplace-page"><header class="marketplace-page-header"><button type="button" class="marketplace-back" id="marketplaceBack">← <span>Back to Discover</span></button><span class="discover-eyebrow">GOMOGIE COMMERCE</span><h1>Marketplace</h1><p>Discover products, place demo bids and explore listings from the community.</p></header><section class="marketplace-page-hero"><div><span>BUY · SELL · BID</span><h2>Find something worth sharing.</h2><p>Explore community listings in one place.</p></div><div class="marketplace-page-gavel" aria-hidden="true">⚖️</div></section><div class="marketplace-page-toolbar"><label class="marketplace-search"><span aria-hidden="true">⌕</span><input id="marketplaceSearch" type="search" placeholder="Search marketplace items" autocomplete="off"></label><button type="button" class="marketplace-sell-cta" id="marketplaceSellOpen">＋ Sell Item</button></div><nav class="marketplace-category-tabs" aria-label="Marketplace categories">'+categories.map(([key,label])=>'<button type="button" data-market-category="'+key+'" class="'+(marketplaceFilter===key?"active":"")+'">'+label+'</button>').join("")+'</nav><section class="discover-market-sell marketplace-sell-panel" id="marketplaceSellPanel" '+(marketplaceFilter==="sell"?"":"hidden")+'><form id="marketplaceSellForm"><div class="discover-market-sell-heading"><strong>List an item · Demo preview</strong><button type="button" data-market-close aria-label="Close">×</button></div><label>Item name<input name="title" required maxlength="70" placeholder="e.g. Camera, furniture, collectibles"></label><div class="discover-market-sell-fields"><label>Listing type<select name="type"><option value="auction">Bidding</option><option value="fixed">Buy Now</option></select></label><label>Starting price (RM)<input name="price" type="number" min="1" step="1" required placeholder="100"></label></div><button class="discover-market-publish" type="submit">Preview listing</button><small>Mockup only — this listing is temporary and is not published.</small></form></section><div class="marketplace-results-heading"><div><h2 id="marketplaceResultsTitle">All listings</h2><p id="marketplaceResultsCaption">Community marketplace highlights · Demo content</p></div><span id="marketplaceResultCount">3 items</span></div><div class="discover-market-card-row marketplace-page-grid" id="marketplacePageCards">'+card("live","DJI Air 3 Drone","RM3,450","https://images.unsplash.com/photo-1495811853829-7f743aca3770?auto=format&fit=crop&w=900&q=85","Professional camera drone","◉ LIVE BIDDING","12 bids","00:12:36")+card("auction","3D Archicad Template","RM180","https://images.unsplash.com/photo-1742198526562-fd0c0bd4f164?auto=format&fit=crop&w=900&q=85","Detailed architectural scale model","♟ BIDDING","7 bids","02:48:21")+card("fixed","Seiko Prospex Diver","RM2,390","https://images.unsplash.com/photo-1468421201266-ec88b2809284?auto=format&fit=crop&w=900&q=85","Black luxury chronograph watch","BUY NOW","Available now","")+'</div><p class="discover-market-demo-note" id="marketplacePageNote" role="status" aria-live="polite">Demo marketplace · No real bids or purchases will be made.</p></section>';
+ view.innerHTML='<section class="marketplace-page"><header class="marketplace-page-header"><button type="button" class="marketplace-back" id="marketplaceBack">← <span>Back to Discover</span></button><span class="discover-eyebrow">GOMOGIE COMMERCE</span><h1>Marketplace</h1><p>Discover products, place demo bids and explore listings from the community.</p></header><section class="marketplace-page-hero"><div><span>BUY · SELL · BID</span><h2>Find something worth sharing.</h2><p>Explore community listings in one place.</p></div><div class="marketplace-page-gavel" aria-hidden="true">⚖️</div></section><div class="marketplace-page-toolbar"><label class="marketplace-search"><span aria-hidden="true">⌕</span><input id="marketplaceSearch" type="search" placeholder="Search marketplace items" autocomplete="off"></label><button type="button" class="marketplace-sell-cta" id="marketplaceSellOpen">＋ Sell Item</button></div><nav class="marketplace-category-tabs" aria-label="Marketplace categories">'+categories.map(([key,label])=>'<button type="button" data-market-category="'+key+'" class="'+(marketplaceFilter===key?"active":"")+'">'+label+'</button>').join("")+'</nav><section class="discover-market-sell marketplace-sell-panel" id="marketplaceSellPanel" '+(marketplaceFilter==="sell"?"":"hidden")+'><form id="marketplaceSellForm"><div class="discover-market-sell-heading"><strong>List an item · Demo preview</strong><button type="button" data-market-close aria-label="Close">×</button></div><label>Item name<input name="title" required maxlength="70" placeholder="e.g. Camera, furniture, collectibles"></label><div class="discover-market-sell-fields"><label>Listing type<select name="type"><option value="auction">Bidding</option><option value="fixed">Buy Now</option></select></label><label>Starting price (RM)<input name="price" type="number" min="1" step="1" required placeholder="100"></label></div><button class="discover-market-publish" type="submit">Preview listing</button><small>Mockup only — this listing is temporary and is not published.</small></form></section><div class="marketplace-results-heading"><div><h2 id="marketplaceResultsTitle">All listings</h2><p id="marketplaceResultsCaption">Community marketplace highlights · Demo content</p></div><span id="marketplaceResultCount">23 items</span></div><div class="discover-market-card-row marketplace-page-grid" id="marketplacePageCards">'+card("live","DJI Air 3 Drone","RM3,450","https://images.unsplash.com/photo-1495811853829-7f743aca3770?auto=format&fit=crop&w=900&q=85","Professional camera drone","◉ LIVE BIDDING","12 bids","00:12:36")+card("auction","3D Archicad Template","RM180","https://images.unsplash.com/photo-1742198526562-fd0c0bd4f164?auto=format&fit=crop&w=900&q=85","Detailed architectural scale model","♟ BIDDING","7 bids","02:48:21")+card("fixed","Seiko Prospex Diver","RM2,390","https://images.unsplash.com/photo-1468421201266-ec88b2809284?auto=format&fit=crop&w=900&q=85","Black luxury chronograph watch","BUY NOW","Available now","")+demoListings.map(item=>card(...item)).join("")+'</div><p class="discover-market-demo-note" id="marketplacePageNote" role="status" aria-live="polite">Demo marketplace · No real bids or purchases will be made.</p></section>';
  const cards=document.getElementById("marketplacePageCards"),panel=document.getElementById("marketplaceSellPanel"),note=document.getElementById("marketplacePageNote");
+ cards?.addEventListener("click",event=>{if(event.target.closest("button"))return;const card=event.target.closest("[data-market-card]");if(card)openDiscoverDemoProduct(card)});
  const say=message=>{if(note)note.textContent=message};
  const filter=type=>{
   marketplaceFilter=type;
@@ -4381,7 +4420,7 @@ async function loadDiscoverCommunityHighlights(){
    const name=String(c.name||"Community"),description=String(c.description||"Connect with members who share your interests.");
    const initial=name.trim().charAt(0).toUpperCase()||"G";
    const count=Number(c.memberCount)||0;
-   return '<article class="discover-community-card"><div class="discover-community-cover tone-'+(index+1)+'"><span class="discover-community-cover-mark" aria-hidden="true">'+initial+'</span><span class="discover-community-cover-label">GOMOGIE COMMUNITY</span></div><div class="discover-community-card-copy"><strong>'+esc(name)+'</strong><p>'+esc(description)+'</p><div class="discover-community-card-meta"><span>♧ '+count.toLocaleString("en-MY")+' members</span><button type="button" data-discover-community="'+esc(c.slug)+'">Explore</button></div></div></article>';
+   return '<article class="discover-community-card" role="button" tabindex="0" data-community-card-slug="'+esc(c.slug)+'"><div class="discover-community-cover tone-'+(index+1)+'"><span class="discover-community-cover-mark" aria-hidden="true">'+initial+'</span><span class="discover-community-cover-label">GOMOGIE COMMUNITY</span></div><div class="discover-community-card-copy"><strong>'+esc(name)+'</strong><p>'+esc(description)+'</p><div class="discover-community-card-meta"><span>♧ '+count.toLocaleString("en-MY")+' members</span><button type="button" data-discover-community="'+esc(c.slug)+'">Explore</button></div></div></article>';
   }).join(""):'<div class="discover-community-empty">No public communities yet. Be the first to create one.</div>';
  }catch(error){
   if(container.isConnected)container.innerHTML='<div class="discover-community-empty">Communities are temporarily unavailable. Try again later.</div>';
@@ -4396,9 +4435,10 @@ function discoverPage(){
  }));
  document.getElementById("discoverCommunitiesSeeAll")?.addEventListener("click",()=>{active="communities";render()});
  document.getElementById("discoverCommunityCards")?.addEventListener("click",event=>{
-  const button=event.target.closest("[data-discover-community]");if(!button)return;
-  const slug=button.dataset.discoverCommunity;active="communities";render();if(slug)openCommunity(slug);
+  const card=event.target.closest("[data-community-card-slug]");const button=event.target.closest("[data-discover-community]");const slug=button?.dataset.discoverCommunity||card?.dataset.communityCardSlug;if(!slug)return;
+  active="communities";render();openCommunity(slug);
  });
+ document.getElementById("discoverCommunityCards")?.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const card=event.target.closest("[data-community-card-slug]");if(!card)return;event.preventDefault();active="communities";render();openCommunity(card.dataset.communityCardSlug)});
  loadDiscoverCommunityHighlights();
  bindDiscoverMarketplaceMockup();
  if(connectionTab){
@@ -7335,4 +7375,28 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .discover-community-empty,.discover-community-loading{grid-column:1/-1;padding:20px 14px;border:1px solid #e0e9eb;border-radius:15px;background:#fff;color:var(--muted);font-size:12px;text-align:center}
 @media(max-width:700px){.discover-community-card-row{gap:8px}.discover-community-card{border-radius:15px}.discover-community-cover{aspect-ratio:1.35/1;min-height:66px}.discover-community-cover-mark{width:40px;height:40px;border-radius:13px;font-size:22px}.discover-community-card-copy{gap:5px;padding:7px}.discover-community-card-copy>strong{min-height:28px;font-size:10px;line-height:13px}.discover-community-card-copy p{min-height:25px;font-size:8px;line-height:12px}.discover-community-card-meta span{font-size:7px}.discover-community-card-meta button{min-height:23px;padding:3px 7px;font-size:8px}.discover-community-cover-label{font-size:6px;left:6px;bottom:5px}}
 @media(max-width:370px){.discover-community-card-row{gap:6px}.discover-community-card-copy{padding:6px}.discover-community-card-copy>strong{font-size:9px}.discover-community-card-meta button{padding:3px 6px}}
+
+/* Discover horizontal swipe rails and tappable cards */
+.discover-market-card-row,.discover-community-card-row{display:flex;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 1px 10px;overscroll-behavior-x:contain}
+.discover-market-card-row::-webkit-scrollbar,.discover-community-card-row::-webkit-scrollbar{display:none}
+.discover-market-card-row>.discover-market-card{flex:0 0 clamp(220px,29%,280px);min-width:0;scroll-snap-align:start;cursor:pointer}
+.discover-community-card-row>.discover-community-card{flex:0 0 clamp(210px,29%,280px);scroll-snap-align:start;cursor:pointer}
+.discover-market-card:focus-visible,.discover-community-card:focus-visible{outline:3px solid rgba(0,153,135,.35);outline-offset:3px}
+.marketplace-page-grid>.discover-market-card{cursor:pointer}
+.discover-demo-product-backdrop{position:fixed;z-index:10050;inset:0;display:grid;place-items:center;padding:18px;background:rgba(10,24,31,.56);backdrop-filter:blur(7px)}
+.discover-demo-product-panel{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);width:min(760px,100%);max-height:min(88dvh,760px);overflow:auto;border:1px solid #e0e9e9;border-radius:26px;background:#fff;box-shadow:0 24px 80px rgba(0,0,0,.24)}
+.discover-demo-product-close{position:absolute;z-index:2;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.94);color:#25343c;font-size:25px}
+.discover-demo-product-image{min-height:280px;background:#eef4f3}
+.discover-demo-product-image img{display:block;width:100%;height:100%;min-height:280px;object-fit:cover}
+.discover-demo-product-content{display:flex;flex-direction:column;align-items:flex-start;gap:12px;padding:34px 28px}
+.discover-demo-product-content h2{margin:0;font-size:25px;line-height:1.18;color:#172630}
+.discover-demo-product-price{font-size:25px;font-weight:900;color:#008f80}
+.discover-demo-product-meta,.discover-demo-product-description{margin:0;color:#687982;line-height:1.55}
+.discover-demo-product-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:auto}
+.discover-demo-product-actions button{min-height:42px;padding:0 17px;border:1px solid #bce5de;border-radius:999px;font-weight:800}
+.discover-demo-product-primary{background:#008f80;color:white}
+.discover-demo-product-secondary{background:#edf8f5;color:#008f80}
+.discover-demo-product-content>small{font-size:10px;font-weight:800;letter-spacing:.08em;color:#8a999e}
+@media(max-width:700px){.discover-market-card-row>.discover-market-card{flex-basis:min(78vw,285px)}.discover-community-card-row>.discover-community-card{flex-basis:min(72vw,260px)}.discover-demo-product-panel{grid-template-columns:1fr;max-width:440px;border-radius:23px}.discover-demo-product-image,.discover-demo-product-image img{min-height:210px;max-height:260px}.discover-demo-product-content{gap:9px;padding:22px}.discover-demo-product-content h2{font-size:22px}}
+@media(min-width:701px){.discover-market-card-row,.discover-community-card-row{gap:14px}}
 </style></body></html>

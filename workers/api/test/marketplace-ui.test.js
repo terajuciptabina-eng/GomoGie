@@ -153,3 +153,14 @@ test("Marketplace category, My Orders and My Listings expose an explicit persist
  assert.ok(frontend.includes('data-market-orders aria-pressed="false"'));
  assert.ok(frontend.includes('data-market-mine aria-pressed="false"'));
 });
+
+test("Real Marketplace detail dialog matches synthetic mobile panel dimensions and image frame", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes(".discover-demo-product-panel.marketplace-product-dialog{"));
+ assert.ok(frontend.includes("max-height:min(78dvh,540px)!important"));
+ assert.ok(frontend.includes("height:clamp(190px,52vw,230px)!important"));
+ assert.ok(frontend.includes("object-fit:contain!important"));
+ assert.ok(frontend.includes(".marketplace-product-dialog>.marketplace-dialog-content{"));
+ assert.ok(frontend.includes("overflow-y:auto!important;overscroll-behavior:contain!important"));
+ assert.ok(frontend.includes('imageHost.style.backgroundImage="url("+JSON.stringify(photo.currentSrc||photo.src)+")"'));
+});

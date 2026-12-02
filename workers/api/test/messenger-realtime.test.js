@@ -676,9 +676,9 @@ test("unexpected API errors return English copy with a correlatable request refe
 test("group-call errors are translated to actionable English messages", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /A group call needs at least 3 members/);
-  assert.match(frontend, /Group calls support up to 6 members/);
-  assert.match(frontend, /A group call is already in progress/);
+  assert.match(frontend, /A Conference from a group conversation needs at least 3 participants/);
+  assert.match(frontend, /Conferences support up to 6 participants/);
+  assert.match(frontend, /A Conference is already in progress/);
   assert.match(frontend, /Unable to connect to the call relay/);
   assert.match(frontend, /service has reached its daily database write limit/);
 });
@@ -693,7 +693,7 @@ test("group-call API preserves client call IDs and isolates notification failure
   assert.ok(worker.includes('GomoGie group call operation failed'));
   assert.ok(worker.includes('error: "group_call_internal_error", requestId'));
   assert.ok(worker.includes('Group call in-app notification deferred'));
-  assert.ok(frontend.includes('Unable to start or update the group call.'));
+  assert.ok(frontend.includes('Unable to start or update the Conference.'));
 });
 
 

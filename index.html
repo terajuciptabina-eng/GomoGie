@@ -3411,7 +3411,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    peer.onicecandidate=event=>{if(event.candidate&&activeCall===call)sendRealtimeEvent("call.ice",{callId:call.callId,candidate:event.candidate.toJSON()})};
    peer.ontrack=event=>{
     if(activeCall!==call)return;
-    const stream=event.streams?.[0]||new MediaStream([event.track]);
+    call.remoteStream=call.remoteStream||new MediaStream();
+    if(!call.remoteStream.getTracks().some(track=>track.id===event.track.id))call.remoteStream.addTrack(event.track);
+    const stream=event.streams?.[0]||call.remoteStream;
     const audioTracks=stream.getAudioTracks();
     if(audioTracks.length&&remoteAudio){remoteAudio.autoplay=true;remoteAudio.srcObject=new MediaStream(audioTracks);remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
     if(call.mediaType==="video"&&stream.getVideoTracks().length&&remoteVideo){
@@ -3570,8 +3572,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    clearCallInvitation(call.callId);stopCallRingtone();
    if(remoteAudio){remoteAudio.pause();remoteAudio.srcObject=null}
-   if(remoteVideo){remoteVideo.pause();remoteVideo.srcObject=null}
-   if(remoteVideoBackdrop){remoteVideoBackdrop.pause();remoteVideoBackdrop.srcObject=null;remoteVideoBackdrop.remove();remoteVideoBackdrop=null}
+   if(remoteVideo){remoteVideo.pause();remoteVideo.srcObject=null;remoteVideo.hidden=true}
+   if(localVideo){localVideo.pause();localVideo.srcObject=null;localVideo.hidden=true}
+   if(localPreviewFrame)localPreviewFrame.hidden=true;
    const data=participants?{participants}:await apiRequest("/v1/conferences/"+encodeURIComponent(conferenceId));
    const group={callId:conferenceId,conferenceId,conferenceOnly:true,sourceCallId,role,status:"connected",mediaType:mediaType||call.mediaType,participants:data.participants||[],peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,iceServers:await getCallIceServers(),cameraFacingMode:call.cameraFacingMode||"user",cameraSwitching:false,accepted:true};
    activeGroupCall=group;
@@ -6838,6 +6841,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:42px!important;height:42px!important}
 }
+#chatRemoteVideo[hidden],#chatLocalPreviewFrame[hidden],#chatLocalVideo[hidden]{display:none!important}
 </style><style>
 .story-video-panel[hidden],.story-music-panel[hidden]{display:none!important}
 .story-video-panel,.story-music-panel{flex:1;min-height:0;overflow:auto;padding:16px}

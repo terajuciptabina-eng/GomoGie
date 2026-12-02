@@ -6932,17 +6932,11 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
   aspect-ratio:auto!important;border:0!important;border-radius:0!important;background:transparent!important;
   box-shadow:none!important;
  }
- body.connect-chat-open.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame #chatLocalVideo{
-  object-fit:cover!important;object-position:center!important;
- }
  body.connect-chat-open.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame{
   top:calc(env(safe-area-inset-top) + 104px)!important;right:16px!important;left:auto!important;
   width:clamp(104px,27vw,132px)!important;height:auto!important;aspect-ratio:3/4!important;
   max-width:34vw!important;border:2px solid rgba(255,255,255,.96)!important;
   border-radius:18px!important;background:#102a32!important;box-shadow:0 10px 30px rgba(0,0,0,.3)!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame #chatLocalVideo{
-  object-fit:cover!important;
  }
  body.connect-chat-open.connect-call-active .chat-call-media .chat-video-backdrop{
   position:absolute!important;z-index:0!important;inset:-24px!important;display:block!important;

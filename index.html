@@ -4379,7 +4379,7 @@ function openDiscoverDemoProduct(card){
 
 function marketplacePage(){
  const categories=[["all","All items"],["fixed","Buy Now"],["auction","Bidding"],["live","Live Auction"]];
- view.innerHTML='<section class="marketplace-page"><header class="marketplace-page-header"><button type="button" class="marketplace-back" id="marketplaceBack">← <span>Back to Discover</span></button><span class="discover-eyebrow">GOMOGIE COMMERCE</span><h1>Marketplace</h1><p>Buy, sell and bid with the GomoGie community.</p></header><section class="marketplace-page-hero"><div><span>BUY · SELL · BID</span><h2>Find something worth sharing.</h2><p>Community listings, all in one place.</p></div><div class="marketplace-page-gavel" aria-hidden="true">⚖️</div></section><div class="marketplace-page-toolbar"><label class="marketplace-search"><span aria-hidden="true">⌕</span><input id="marketplaceSearch" type="search" placeholder="Search marketplace items" autocomplete="off"></label><button type="button" class="marketplace-sell-cta" id="marketplaceSellOpen">＋ Sell Item</button></div><nav class="marketplace-category-tabs" aria-label="Marketplace categories">'+categories.map(([key,label])=>'<button type="button" data-market-category="'+key+'" class="'+(marketplaceFilter===key?"active":"")+'">'+label+'</button>').join("")+'<button type="button" data-market-orders>My orders</button><button type="button" data-market-mine>My listings</button></nav><section class="discover-market-sell marketplace-sell-panel" id="marketplaceSellPanel" hidden><form id="marketplaceSellForm"><div class="discover-market-sell-heading"><strong>Create a listing</strong><button type="button" data-market-close aria-label="Close">×</button></div><label>Item name<input name="title" required maxlength="100" placeholder="e.g. Camera, furniture, collectibles"></label><label>Description<textarea name="description" maxlength="3000" rows="3" placeholder="Describe condition, features and details"></textarea></label><div class="discover-market-sell-fields"><label>Listing type<select name="type"><option value="fixed">Buy Now</option><option value="auction">Bidding</option><option value="live">Live Auction</option></select></label><label>Price (RM)<input name="price" type="number" min="1" step="0.01" required placeholder="100.00"></label></div><div class="discover-market-sell-fields"><label>Condition<select name="condition"><option value="used">Used</option><option value="new">New</option><option value="refurbished">Refurbished</option></select></label><label>Category<input name="category" maxlength="40" placeholder="Electronics"></label></div><label>Product image<input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif"></label><label>Location<input name="location" maxlength="120" placeholder="e.g. Petaling Jaya"></label><label class="marketplace-auction-end" hidden>Auction end<input name="endsAt" type="datetime-local"></label><button class="discover-market-publish" type="submit">Publish listing</button><small>Image maximum 8 MB. Payment is not collected here.</small></form></section><div class="marketplace-results-heading"><div><h2 id="marketplaceResultsTitle">All listings</h2><p id="marketplaceResultsCaption">Latest items from the community</p></div><span id="marketplaceResultCount">Loading…</span></div><div class="discover-market-card-row marketplace-page-grid" id="marketplacePageCards" aria-live="polite"><div class="discover-community-empty">Loading Marketplace…</div></div><p class="discover-market-demo-note" id="marketplacePageNote" role="status" aria-live="polite"></p></section>';
+ view.innerHTML='<section class="marketplace-page"><header class="marketplace-page-header"><button type="button" class="marketplace-back" id="marketplaceBack">← <span>Back to Discover</span></button><span class="discover-eyebrow">GOMOGIE COMMERCE</span><h1>Marketplace</h1><p>Buy, sell and bid with the GomoGie community.</p></header><section class="marketplace-page-hero"><div><span>BUY · SELL · BID</span><h2>Find something worth sharing.</h2><p>Community listings, all in one place.</p></div><div class="marketplace-page-gavel" aria-hidden="true">⚖️</div></section><div class="marketplace-page-toolbar"><label class="marketplace-search"><span aria-hidden="true">⌕</span><input id="marketplaceSearch" type="search" placeholder="Search marketplace items" autocomplete="off"></label><button type="button" class="marketplace-sell-cta" id="marketplaceSellOpen">＋ Sell Item</button></div><nav class="marketplace-category-tabs" aria-label="Marketplace categories">'+categories.map(([key,label])=>'<button type="button" data-market-category="'+key+'" class="'+(marketplaceFilter===key?"active":"")+'">'+label+'</button>').join("")+'<button type="button" data-market-orders>My orders</button><button type="button" data-market-mine>My listings</button></nav><section class="discover-market-sell marketplace-sell-panel" id="marketplaceSellPanel" hidden><form id="marketplaceSellForm"><div class="discover-market-sell-heading"><strong>Create a listing</strong><button type="button" data-market-close aria-label="Close">×</button></div><label>Item name<input name="title" required maxlength="100" placeholder="e.g. Camera, furniture, collectibles"></label><label>Description<textarea name="description" maxlength="3000" rows="3" placeholder="Describe condition, features and details"></textarea></label><div class="discover-market-sell-fields"><label>Listing type<select name="type"><option value="fixed">Buy Now</option><option value="auction">Bidding</option><option value="live">Live Auction</option></select></label><label>Price (RM)<input name="price" type="number" min="1" step="0.01" required placeholder="100.00"></label></div><div class="discover-market-sell-fields"><label>Condition<select name="condition"><option value="used">Used</option><option value="new">New</option><option value="refurbished">Refurbished</option></select></label><label>Category<input name="category" maxlength="40" placeholder="Electronics"></label></div><label class="marketplace-image-field">Product image<input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><span class="marketplace-image-preview" id="marketplaceImagePreview" hidden><img id="marketplaceImagePreviewImg" alt="Product image preview"><span class="marketplace-image-preview-copy"><strong id="marketplaceImagePreviewName"></strong><small>Image preview · Ready to publish</small></span><button type="button" id="marketplaceImageRemove" aria-label="Remove selected image">×</button></span><small class="marketplace-image-hint">Choose a photo to see its thumbnail here. Maximum 8 MB.</small></label><label>Location<input name="location" maxlength="120" placeholder="e.g. Petaling Jaya"></label><label class="marketplace-auction-end" hidden>Auction end<input name="endsAt" type="datetime-local"></label><button class="discover-market-publish" type="submit">Publish listing</button><small>Image maximum 8 MB. Payment is not collected here.</small></form></section><div class="marketplace-results-heading"><div><h2 id="marketplaceResultsTitle">All listings</h2><p id="marketplaceResultsCaption">Latest items from the community</p></div><span id="marketplaceResultCount">Loading…</span></div><div class="discover-market-card-row marketplace-page-grid" id="marketplacePageCards" aria-live="polite"><div class="discover-community-empty">Loading Marketplace…</div></div><p class="discover-market-demo-note" id="marketplacePageNote" role="status" aria-live="polite"></p></section>';
  const cards=document.getElementById("marketplacePageCards"),panel=document.getElementById("marketplaceSellPanel"),note=document.getElementById("marketplacePageNote");
  let listings=[],activeType=marketplaceFilter==="sell"?"all":marketplaceFilter,query="",mode="all";
  const say=message=>{if(note)note.textContent=message};
@@ -4436,6 +4436,37 @@ function marketplacePage(){
  document.querySelector("[data-market-mine]")?.addEventListener("click",()=>{mode="mine";activeType="all";if(panel)panel.hidden=true;void load()});
  document.getElementById("marketplaceSearch")?.addEventListener("input",event=>{query=event.target.value.trim().toLowerCase();paint()});
  document.getElementById("marketplaceSellForm")?.querySelector('[name="type"]')?.addEventListener("change",event=>{const end=panel.querySelector(".marketplace-auction-end");if(end)end.hidden=event.target.value==="fixed"});
+  const marketImageInput=document.querySelector('#marketplaceSellForm [name="image"]');
+  const marketImagePreview=document.getElementById("marketplaceImagePreview");
+  const marketImagePreviewImg=document.getElementById("marketplaceImagePreviewImg");
+  const marketImagePreviewName=document.getElementById("marketplaceImagePreviewName");
+  let marketImageObjectUrl="";
+  const clearMarketplaceImagePreview=()=>{
+   if(marketImageObjectUrl){URL.revokeObjectURL(marketImageObjectUrl);marketImageObjectUrl="";}
+   if(marketImageInput)marketImageInput.value="";
+   if(marketImagePreview){marketImagePreview.hidden=true;marketImagePreview.removeAttribute("data-ready");}
+   if(marketImagePreviewImg)marketImagePreviewImg.removeAttribute("src");
+   if(marketImagePreviewName)marketImagePreviewName.textContent="";
+  };
+  marketImageInput?.addEventListener("change",()=>{
+   const file=marketImageInput.files?.[0];
+   if(!file){clearMarketplaceImagePreview();return;}
+   if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){
+    clearMarketplaceImagePreview();say("Please choose a JPG, PNG, WebP or GIF image.");return;
+   }
+   if(file.size>8*1024*1024){
+    clearMarketplaceImagePreview();say("Image must be 8 MB or smaller.");return;
+   }
+   if(marketImageObjectUrl)URL.revokeObjectURL(marketImageObjectUrl);
+   marketImageObjectUrl=URL.createObjectURL(file);
+   marketImagePreviewImg.src=marketImageObjectUrl;
+   marketImagePreviewName.textContent=file.name;
+   marketImagePreview.hidden=false;
+   marketImagePreview.dataset.ready="true";
+   say("Image preview ready.");
+  });
+  document.getElementById("marketplaceImageRemove")?.addEventListener("click",clearMarketplaceImagePreview);
+
  document.querySelector("[data-market-close]")?.addEventListener("click",()=>{if(panel)panel.hidden=true});
  cards?.addEventListener("click",async event=>{
   const button=event.target.closest("button"),card=event.target.closest("[data-market-card]");if(!card)return;
@@ -4454,7 +4485,7 @@ function marketplacePage(){
    let imageUrl="";
    if(file instanceof File&&file.size){const upload=new FormData();upload.append("file",file);upload.append("purpose","post");const uploaded=await apiRequest("/v1/media",{method:"POST",body:upload});imageUrl=uploaded.media?.url||"";}
    const payload={title:String(data.get("title")||"").trim(),description:String(data.get("description")||"").trim(),category:String(data.get("category")||"Other").trim()||"Other",type,priceSen,condition:String(data.get("condition")||"used"),imageUrl,location:String(data.get("location")||"").trim(),...(type!=="fixed"?{endsAt:endsRaw?new Date(endsRaw).toISOString():""}:{})};
-   const result=await apiRequest("/v1/marketplace",{method:"POST",body:payload});form.reset();if(panel)panel.hidden=true;mode="all";activeType="all";await load();say("Listing published: "+(result.listing?.title||payload.title));
+   const result=await apiRequest("/v1/marketplace",{method:"POST",body:payload});clearMarketplaceImagePreview();form.reset();if(panel)panel.hidden=true;mode="all";activeType="all";await load();say("Listing published: "+(result.listing?.title||payload.title));
   }catch(error){say(error?.message||"Listing could not be published.");}
   finally{submit.disabled=false;submit.textContent="Publish listing";}
  });
@@ -7539,6 +7570,17 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
 }
 
+/* Marketplace listing image thumbnail preview */
+.marketplace-image-field{display:grid;gap:8px}
+.marketplace-image-field>input[type=file]{width:100%;max-width:100%;min-height:44px;padding:9px;border:1px solid #dce7e8;border-radius:13px;background:#fff;color:var(--ink);font:inherit;font-size:13px}
+.marketplace-image-hint{color:var(--muted);font-size:11px}
+.marketplace-image-preview{display:flex;align-items:center;gap:12px;min-width:0;padding:9px;border:1px solid #cde9e3;border-radius:14px;background:#f2fbf8}
+.marketplace-image-preview[hidden]{display:none}
+.marketplace-image-preview>img{display:block;flex:0 0 88px;width:88px;height:72px;object-fit:cover;border-radius:10px;background:#e5eeee}
+.marketplace-image-preview-copy{display:grid;gap:4px;flex:1;min-width:0}
+.marketplace-image-preview-copy strong{overflow:hidden;color:#172630;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.marketplace-image-preview-copy small{color:#078f80;font-size:10px;font-weight:750}
+.marketplace-image-preview>button{flex:0 0 32px;width:32px;height:32px;border:0;border-radius:50%;background:#e4f3ef;color:#087f75;font-size:22px;line-height:1}
 /* Marketplace All Listings — familiar Facebook Marketplace-style browse grid */
 .marketplace-page .discover-market-card-row.marketplace-page-grid{
  display:grid!important;

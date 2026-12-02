@@ -1,6 +1,13 @@
 name: Marketplace regression tests
 
 on:
+  push:
+    branches:
+      - "fix/marketplace-premium-cards-live-highlights-20261203"
+    paths:
+      - "index.html"
+      - "workers/api/test/marketplace-ui.test.js"
+      - ".github/workflows/marketplace-regression.yml"
   pull_request:
     paths:
       - "index.html"

@@ -395,3 +395,12 @@ test("Marketplace auction detail refreshes live bid totals and supports seller-t
  assert.match(worker, /currentBidSen:Number\(summary\?\.highest_bid\|\|listing\.price_sen\)/);
  assert.match(worker, /bidCount:Number\(summary\?\.bid_count\|\|0\)/);
 });
+
+
+test("Marketplace auction expiry is checked every minute without accelerating news ingestion", async () => {
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
+ assert.match(config, /crons = \["\* \* \* \* \*", "\*\/15 \* \* \* \*", "0 \* \* \* \*"\]/);
+ assert.match(worker, /processMarketplaceAuctionClosures\(env\)/);
+ assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)return;try\{const sync=await syncNewsFeeds\(env\)/);
+});

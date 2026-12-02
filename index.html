@@ -6779,101 +6779,217 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 
 
 <style id="gomogie-call-ui-authoritative">
-/* Single source of truth for call layout and camera preview. */
+/* GomoGie calls: one responsive source of truth for voice, video and Conference. */
 #chatLocalPreviewFrame{
- position:absolute;z-index:5;top:12px;right:12px;
- width:clamp(76px,19%,132px);aspect-ratio:3/4;
- margin:0;padding:0;box-sizing:border-box;overflow:hidden;
- border:2px solid rgba(255,255,255,.96);border-radius:14px;
- background:#10202d;box-shadow:0 8px 26px rgba(0,0,0,.32);
+ position:absolute;z-index:7;top:calc(env(safe-area-inset-top) + 104px);right:16px;
+ width:clamp(104px,27vw,132px);aspect-ratio:3/4;box-sizing:border-box;
+ margin:0;padding:0;overflow:hidden;border:2px solid rgba(255,255,255,.96);
+ border-radius:18px;background:#102a32;box-shadow:0 10px 30px rgba(0,0,0,.3);
 }
 #chatLocalPreviewFrame #chatLocalVideo{
- position:absolute;inset:0;display:block;
- width:100%;height:100%;min-width:0;min-height:0;
- max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;
- box-sizing:border-box;object-fit:cover;object-position:50% 50%;
- background:transparent;transform:none;
+ position:absolute!important;inset:0!important;display:block!important;
+ width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+ max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+ border:0!important;border-radius:0!important;box-sizing:border-box!important;
+ object-fit:cover!important;object-position:center!important;background:transparent!important;
+}
+#chatCallPanel[hidden],#chatCallMedia[hidden],#chatLocalPreviewFrame[hidden],
+#chatLocalVideo[hidden],#chatRemoteVideo[hidden],.chat-call-actions button[hidden]{
+ display:none!important;
 }
 @media(max-width:700px){
- body.connect-chat-open.connect-call-active{overflow:hidden!important;background:#07141b!important}
+ body.connect-chat-open.connect-call-active{
+  position:fixed!important;inset:0!important;overflow:hidden!important;
+  background:radial-gradient(ellipse at 50% 42%,#16434a 0%,#0c2b34 48%,#061820 100%)!important;
+ }
  body.connect-chat-open.connect-call-active .top,
  body.connect-chat-open.connect-call-active .mobile-nav{display:none!important}
  body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
-  position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
-  min-height:0!important;max-height:100dvh!important;margin:0!important;padding:0!important;
-  border:0!important;border-radius:0!important;background:#07141b!important;overflow:hidden!important;
+  position:fixed!important;inset:0!important;display:block!important;
+  width:100vw!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  overflow:hidden!important;background:radial-gradient(ellipse at 50% 40%,#123b42 0%,#0a2831 55%,#061820 100%)!important;
  }
  body.connect-chat-open.connect-call-active .chat-head{
   position:absolute!important;z-index:8!important;top:0!important;left:0!important;right:0!important;
-  min-height:calc(66px + env(safe-area-inset-top))!important;
-  padding:calc(10px + env(safe-area-inset-top)) 14px 10px!important;
-  border:0!important;background:linear-gradient(180deg,rgba(3,13,19,.78),rgba(3,13,19,.25))!important;
+  display:flex!important;box-sizing:border-box!important;min-height:calc(72px + env(safe-area-inset-top))!important;
+  height:auto!important;padding:calc(12px + env(safe-area-inset-top)) 18px 12px!important;
+  border:0!important;border-bottom:1px solid rgba(129,224,211,.12)!important;
+  border-radius:0!important;background:linear-gradient(180deg,rgba(8,34,42,.96),rgba(8,34,42,.76))!important;
+  backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;
  }
- body.connect-chat-open.connect-call-active .chat-person-title h3{color:#fff!important;font-size:16px!important}
- body.connect-chat-open.connect-call-active .chat-person-title small{color:#aab9c0!important}
- body.connect-chat-open.connect-call-active .chat-close{background:rgba(255,255,255,.1)!important;color:#fff!important}
- body.connect-chat-open.connect-call-active .chat-call-button{background:rgba(0,174,156,.16)!important;color:#36d4c0!important}
+ body.connect-chat-open.connect-call-active .chat-person-title h3{color:#f5fffe!important;font-size:16px!important;font-weight:750!important}
+ body.connect-chat-open.connect-call-active .chat-person-title small{color:#a9c1c3!important;font-size:13px!important}
+ body.connect-chat-open.connect-call-active .chat-status-dot{box-shadow:0 0 0 5px rgba(65,210,188,.12)!important}
+ body.connect-chat-open.connect-call-active .chat-head-actions #chatVoiceCall,
+ body.connect-chat-open.connect-call-active .chat-head-actions #chatVideoCall{display:none!important}
+ body.connect-chat-open.connect-call-active .chat-close{
+  width:44px!important;height:44px!important;border-radius:50%!important;
+  background:rgba(255,255,255,.1)!important;color:#f5fffe!important;
+  border:1px solid rgba(255,255,255,.1)!important;
+ }
  body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){
   position:absolute!important;inset:0!important;z-index:2!important;display:block!important;
   width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
-  margin:0!important;padding:0!important;overflow:hidden!important;background:#07141b!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+  border:0!important;background:transparent!important;
  }
  body.connect-chat-open.connect-call-active .chat-call-state{
-  position:absolute!important;z-index:6!important;top:calc(env(safe-area-inset-top) + 76px)!important;left:16px!important;
-  margin:0!important;padding:7px 11px!important;border-radius:999px!important;
-  background:rgba(4,18,25,.55)!important;color:#fff!important;font-size:13px!important;
-  backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
+  position:absolute!important;z-index:6!important;top:calc(env(safe-area-inset-top) + 88px)!important;left:18px!important;
+  display:inline-flex!important;align-items:center!important;gap:10px!important;
+  margin:0!important;padding:9px 13px!important;border:1px solid rgba(135,222,210,.14)!important;
+  border-radius:999px!important;background:rgba(7,29,37,.58)!important;
+  color:#f1fffc!important;font-size:13px!important;font-weight:700!important;
+  backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important;
  }
+ body.connect-chat-open.connect-call-active .chat-call-state:before{
+  width:8px!important;height:8px!important;flex:0 0 8px!important;
+  border-radius:50%!important;background:#16c6aa!important;
+  box-shadow:0 0 0 4px rgba(22,198,170,.16)!important;
+ }
+ /* Voice: a compact centered call card with a clear identity/status hierarchy. */
+ body.connect-chat-open.connect-call-active .connect-thread:has(.chat-call-panel[data-call-media="audio"]:not([hidden])){
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:calc(78px + env(safe-area-inset-top)) 276px!important;
+  align-content:center!important;justify-items:center!important;row-gap:0!important;
+  padding:0 18px!important;
+  background:radial-gradient(ellipse at 50% 48%,#16454a 0%,#0b2932 52%,#061820 100%)!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-head{
+  position:relative!important;inset:auto!important;z-index:3!important;
+  width:min(100%,440px)!important;min-height:78px!important;height:auto!important;
+  padding:12px 16px!important;border:1px solid rgba(115,221,207,.16)!important;
+  border-bottom:0!important;border-radius:24px 24px 0 0!important;
+  background:linear-gradient(145deg,rgba(16,57,64,.98),rgba(9,36,45,.98))!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"]:not([hidden]){
+  position:relative!important;inset:auto!important;z-index:2!important;display:block!important;
+  width:min(100%,440px)!important;height:276px!important;min-height:276px!important;max-height:276px!important;
+  padding:0!important;border:1px solid rgba(115,221,207,.16)!important;
+  border-top:0!important;border-radius:0 0 24px 24px!important;
+  background:linear-gradient(155deg,rgba(16,57,64,.98),rgba(8,32,41,.99))!important;
+  box-shadow:0 24px 70px rgba(0,0,0,.3)!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-state{
+  top:20px!important;left:22px!important;padding:0!important;border:0!important;
+  border-radius:0!important;background:transparent!important;backdrop-filter:none!important;
+  color:#f2fffd!important;font-size:14px!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"] .chat-call-media{display:none!important}
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"]:before{
+  content:"";position:absolute;top:76px;left:50%;width:82px;height:82px;transform:translateX(-50%);
+  border:1px solid rgba(91,224,204,.34);border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,rgba(42,191,172,.34),rgba(9,77,78,.56) 64%,rgba(8,43,51,.92));
+  box-shadow:0 0 0 10px rgba(35,177,159,.06),0 12px 36px rgba(0,0,0,.18);
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions{
+  position:absolute!important;z-index:5!important;left:18px!important;right:18px!important;
+  bottom:22px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  justify-items:center!important;align-items:start!important;gap:10px!important;
+  width:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions button{
+  display:flex!important;min-width:0!important;min-height:0!important;width:100%!important;
+  flex:0 1 auto!important;align-items:center!important;justify-content:flex-start!important;
+  flex-direction:column!important;gap:7px!important;padding:0!important;border:0!important;
+  border-radius:14px!important;background:transparent!important;color:#effffc!important;
+  font-size:12px!important;font-weight:650!important;line-height:1.2!important;text-align:center!important;
+  text-shadow:none!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-icon{
+  display:grid!important;place-items:center!important;width:58px!important;height:58px!important;
+  border:1px solid rgba(126,226,211,.25)!important;border-radius:50%!important;
+  background:linear-gradient(145deg,#0c716d,#084e55)!important;color:#effffc!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.18)!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions #chatCallEnd .call-action-icon,
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions #chatCallReject .call-action-icon{
+  border-color:#ff9aa7!important;background:linear-gradient(145deg,#e34b61,#c92d49)!important;color:#fff!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-label{
+  display:block!important;color:#effffc!important;font-size:12px!important;line-height:1.25!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions:has(#chatCallAccept:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ /* Video: fill the stage with the participant, or the caller's own preview until they join. */
  body.connect-chat-open.connect-call-active .chat-call-media{
   position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
   width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
   min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;
   aspect-ratio:auto!important;border:0!important;border-radius:0!important;
-  background:#07141b!important;box-shadow:none!important;overflow:hidden!important;
+  background:radial-gradient(ellipse at 50% 40%,#143b42,#061820 78%)!important;
+  box-shadow:none!important;overflow:hidden!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatRemoteVideo{
+  position:absolute!important;z-index:2!important;inset:0!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;object-position:center!important;background:transparent!important;transform:none!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame{
+  position:absolute!important;z-index:1!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+  aspect-ratio:auto!important;border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame #chatLocalVideo{
+  object-fit:cover!important;object-position:center!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame{
+  top:calc(env(safe-area-inset-top) + 104px)!important;right:16px!important;left:auto!important;
+  width:clamp(104px,27vw,132px)!important;height:auto!important;aspect-ratio:3/4!important;
+  max-width:34vw!important;border:2px solid rgba(255,255,255,.96)!important;
+  border-radius:18px!important;background:#102a32!important;box-shadow:0 10px 30px rgba(0,0,0,.3)!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame #chatLocalVideo{
+  object-fit:cover!important;
  }
  body.connect-chat-open.connect-call-active .chat-call-media .chat-video-backdrop{
   position:absolute!important;z-index:0!important;inset:-24px!important;display:block!important;
   width:calc(100% + 48px)!important;height:calc(100% + 48px)!important;
-  object-fit:cover!important;filter:blur(22px) brightness(.55)!important;transform:scale(1.04)!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo{
-  position:absolute!important;z-index:1!important;inset:0!important;width:100%!important;height:100%!important;
-  object-fit:cover!important;object-position:center!important;background:transparent!important;transform:none!important;
- }
- body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
-  position:absolute!important;z-index:7!important;top:calc(env(safe-area-inset-top) + 112px)!important;
-  right:14px!important;left:auto!important;width:clamp(104px,27vw,126px)!important;
-  height:auto!important;aspect-ratio:3/4!important;max-width:34vw!important;max-height:none!important;
+  object-fit:cover!important;filter:blur(24px) brightness(.48)!important;transform:scale(1.04)!important;
  }
  body.connect-chat-open.connect-call-active .chat-call-actions{
   position:absolute!important;z-index:9!important;left:12px!important;right:12px!important;
-  bottom:calc(12px + env(safe-area-inset-bottom))!important;width:auto!important;
-  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  gap:clamp(4px,2vw,12px)!important;padding:22px 8px 10px!important;
-  border-radius:24px!important;background:linear-gradient(180deg,rgba(4,16,23,0),rgba(4,16,23,.76) 34%,rgba(4,16,23,.84))!important;
-  backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
+  bottom:calc(14px + env(safe-area-inset-bottom))!important;width:auto!important;
+  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  justify-items:center!important;align-items:start!important;gap:clamp(3px,1.5vw,10px)!important;
+  padding:18px 8px 10px!important;border:1px solid rgba(135,222,210,.12)!important;
+  border-radius:24px!important;background:linear-gradient(180deg,rgba(5,20,27,.08),rgba(5,20,27,.78) 38%,rgba(5,20,27,.9))!important;
+  backdrop-filter:blur(16px)!important;-webkit-backdrop-filter:blur(16px)!important;
  }
- body.connect-chat-open.connect-call-active .chat-call-actions button{color:#fff!important;text-shadow:0 1px 4px #0008!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions button{
+  display:flex!important;min-width:0!important;min-height:0!important;width:100%!important;
+  align-items:center!important;flex-direction:column!important;justify-content:flex-start!important;
+  gap:7px!important;padding:0 1px!important;border:0!important;border-radius:14px!important;
+  background:transparent!important;color:#f4fffd!important;font-size:clamp(9px,2.7vw,12px)!important;
+  line-height:1.2!important;font-weight:650!important;text-align:center!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;text-shadow:0 1px 4px #0008!important;
+ }
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{
-  width:clamp(48px,13vw,60px)!important;height:clamp(48px,13vw,60px)!important;
-  background:rgba(13,35,44,.82)!important;border-color:rgba(255,255,255,.24)!important;color:#fff!important;
+  display:grid!important;place-items:center!important;width:clamp(44px,12vw,58px)!important;
+  height:clamp(44px,12vw,58px)!important;border:1px solid rgba(255,255,255,.2)!important;
+  border-radius:50%!important;background:rgba(13,43,51,.88)!important;color:#effffc!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.2)!important;
  }
- body.connect-chat-open.connect-call-active .chat-call-actions #chatCallEnd .call-action-icon{background:#d9364c!important;border-color:#ff8996!important;color:#fff!important}
- body.connect-chat-open.connect-call-active .chat-call-actions .call-action-label{font-size:clamp(10px,2.8vw,12px)!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions #chatCallEnd .call-action-icon,
+ body.connect-chat-open.connect-call-active .chat-call-actions #chatCallReject .call-action-icon{
+  background:linear-gradient(145deg,#e34b61,#c92d49)!important;border-color:#ff9aa7!important;color:#fff!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-actions .call-action-label{display:block!important;color:#f4fffd!important}
  body.connect-chat-open.connect-call-active .chat-composer,
  body.connect-chat-open.connect-call-active .chat-history{display:none!important}
 }
 @media(max-width:700px) and (orientation:landscape){
- body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{
-  top:calc(env(safe-area-inset-top) + 76px)!important;width:clamp(84px,16vw,108px)!important;
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .connect-thread{
+  grid-template-rows:calc(66px + env(safe-area-inset-top)) 230px!important;
  }
- body.connect-chat-open.connect-call-active .chat-call-state{top:calc(env(safe-area-inset-top) + 58px)!important}
- body.connect-chat-open.connect-call-active .chat-call-actions{
-  left:8px!important;right:8px!important;bottom:calc(5px + env(safe-area-inset-bottom))!important;padding:8px 4px 4px!important;
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"]:not([hidden]){
+  height:230px!important;min-height:230px!important;max-height:230px!important;
  }
+ body.connect-chat-open.connect-call-active .chat-call-state{top:calc(env(safe-area-inset-top) + 76px)!important}
+ body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{top:calc(env(safe-area-inset-top) + 82px)!important;width:clamp(84px,16vw,108px)!important}
+ body.connect-chat-open.connect-call-active .chat-call-actions{bottom:calc(6px + env(safe-area-inset-bottom))!important;padding:8px 4px 4px!important}
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:42px!important;height:42px!important}
 }
-#chatRemoteVideo[hidden],#chatLocalPreviewFrame[hidden],#chatLocalVideo[hidden]{display:none!important}
 </style><style>
 .story-video-panel[hidden],.story-music-panel[hidden]{display:none!important}
 .story-video-panel,.story-music-panel{flex:1;min-height:0;overflow:auto;padding:16px}
@@ -6911,142 +7027,9 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .story-viewer-music.is-playing{background:#009f91e8}
 .story-viewer-video[hidden],.story-viewer-image[hidden]{display:none!important}
 </style><style>.story-viewer-play{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 20px;border:1px solid #ffffff80;border-radius:30px;background:#07131bd9;color:#fff;font-weight:800;box-shadow:0 8px 28px #0006}.story-viewer-play[hidden]{display:none!important}</style><style>.story-viewer-music-credit{position:absolute;z-index:5;left:18px;bottom:calc(106px + env(safe-area-inset-bottom));max-width:82%;color:#fff;font-size:10px;text-shadow:0 1px 5px #000;overflow-wrap:anywhere}.story-viewer-music-credit[hidden]{display:none!important}</style><style>.story-viewer-sound{position:absolute;z-index:6;right:16px;bottom:calc(62px + env(safe-area-inset-bottom));padding:9px 12px;border:1px solid #ffffff50;border-radius:22px;background:#07131bbd;color:#fff;font-size:12px;font-weight:700}.story-viewer-sound[hidden]{display:none!important}</style>
-<style id="gomogie-voice-call-compact-overlay">
-/* Audio calls are a compact dialog. Video calls retain the immersive full-screen layout above. */
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])){
-  overflow:hidden!important;
-  background:#06131a!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .top,
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .mobile-nav{
-  display:none!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .connect-thread:not([hidden]){
-  position:fixed!important;inset:0!important;z-index:10060!important;
-  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
-  grid-template-rows:auto 236px!important;align-content:center!important;justify-items:center!important;
-  gap:0!important;box-sizing:border-box!important;
-  width:100vw!important;height:100dvh!important;min-height:0!important;max-height:100dvh!important;
-  margin:0!important;padding:calc(18px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom))!important;
-  border:0!important;border-radius:0!important;overflow:hidden!important;
-  background:rgba(3,12,17,.94)!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-head{
-  position:relative!important;inset:auto!important;z-index:2!important;
-  display:flex!important;box-sizing:border-box!important;width:min(100%,420px)!important;
-  min-height:82px!important;height:auto!important;margin:0!important;
-  padding:14px 16px!important;border:0!important;border-radius:22px 22px 0 0!important;
-  background:#0b2028!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"]:not([hidden]){
-  position:relative!important;inset:auto!important;z-index:1!important;display:block!important;
-  box-sizing:border-box!important;width:min(100%,420px)!important;height:236px!important;
-  min-height:236px!important;max-height:236px!important;margin:0!important;padding:0!important;
-  border:0!important;border-radius:0 0 22px 22px!important;overflow:hidden!important;
-  background:#0b2028!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-state{
-  position:absolute!important;inset:18px auto auto 20px!important;
-  margin:0!important;padding:0!important;background:transparent!important;
-  color:#fff!important;font-size:14px!important;backdrop-filter:none!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-media{
-  display:none!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions{
-  position:absolute!important;inset:auto 0 18px!important;z-index:4!important;
-  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
-  justify-items:center!important;align-items:center!important;gap:0!important;
-  width:100%!important;margin:0!important;padding:0!important;border:0!important;
-  border-radius:0!important;background:none!important;backdrop-filter:none!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions button{
-  display:flex!important;width:auto!important;min-width:104px!important;min-height:0!important;
-  flex:0 0 auto!important;align-items:center!important;gap:8px!important;padding:0!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-icon{
-  width:62px!important;height:62px!important;background:#d9364c!important;
-  border:1px solid #ff8996!important;color:#fff!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-label{
-  font-size:13px!important;color:#fff!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-history,
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-composer{
-  display:none!important;
- }
-}
-</style>
 
-<style id="gomogie-call-theme-and-controls-fix">
-/* Keep the active call surface in GomoGie's navy/teal palette. */
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active{
-  background:radial-gradient(ellipse at 50% 42%,#123b42 0%,#0a2931 48%,#061820 100%)!important;
- }
- body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
-  background:radial-gradient(ellipse at 50% 35%,#12343c 0%,#0a252d 72%,#071b23 100%)!important;
- }
- body.connect-chat-open.connect-call-active .chat-head{
-  background:linear-gradient(145deg,#10323a,#0b252e)!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){
-  background:linear-gradient(155deg,#10323a 0%,#0b252e 100%)!important;
- }
- body.connect-chat-open.connect-call-active .chat-call-state{
-  color:#f2fffd!important;
- }
- /* Voice calls: place the available actions in one horizontal row. */
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"] #chatCallCamera,
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"] #chatCallSwitchCamera{
-  display:none!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions{
-  position:absolute!important;inset:auto 12px 18px!important;
-  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
-  align-items:flex-start!important;justify-content:center!important;gap:clamp(16px,7vw,34px)!important;
-  width:auto!important;padding:0!important;margin:0!important;
-  border:0!important;border-radius:0!important;background:none!important;
-  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions button{
-  display:flex!important;flex:0 1 88px!important;width:88px!important;min-width:0!important;
-  min-height:0!important;align-items:center!important;justify-content:flex-start!important;
-  flex-direction:column!important;gap:7px!important;padding:0!important;
-  border:0!important;background:transparent!important;color:#f5fffe!important;
-  font-size:12px!important;text-align:center!important;white-space:normal!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-icon{
-  display:grid!important;place-items:center!important;width:58px!important;height:58px!important;
-  border:1px solid rgba(255,255,255,.22)!important;border-radius:50%!important;
-  background:linear-gradient(145deg,#0b766f,#075b59)!important;color:#eafffc!important;
-  box-shadow:0 6px 18px rgba(0,0,0,.18)!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions #chatCallEnd .call-action-icon{
-  background:linear-gradient(145deg,#e34b61,#c92d49)!important;
-  border-color:#ff9aa7!important;color:#fff!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions #chatCallAddPeople .call-action-icon{
-  background:linear-gradient(145deg,#0c8d83,#08736d)!important;
-  border-color:#51cbbd!important;color:#fff!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-icon svg{
-  width:24px!important;height:24px!important;
- }
- body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-label{
-  display:block!important;color:#f5fffe!important;font-size:12px!important;
-  line-height:1.25!important;text-shadow:none!important;
- }
-}
-</style>
 
-<style id="gomogie-call-hidden-controls-fix">
-/* Preserve the native hidden state after the audio-call flex layout. */
-@media(max-width:700px){
- body.connect-chat-open.connect-call-active .chat-call-actions button[hidden]{
-  display:none!important;
- }
-}
-</style>
+
+
+
 </body></html>

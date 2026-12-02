@@ -609,7 +609,10 @@ test("group rename API is authenticated, creator-only, and validates the persist
   assert.match(worker, /groupRenameMatch = path\.match/);
   assert.match(worker, /group\.created_by !== auth\.sub\) return json\(\{ error: "only_group_creator_can_rename" \}, 403\)/);
   assert.match(worker, /UPDATE conversations SET title=\? WHERE id=\? AND type='group' AND created_by=\?/);
-  assert.match(worker, /const title = text\(input\?\.title, 60\)/);
+  assert.match(worker, /const title = normalizeGroupTitle\(input\?\.title\)/);
+  assert.match(worker, /const title = normalizeGroupTitle\(input\.title\)/);
+  assert.match(frontend, /showGroupRenameDialog\(title\)/);
+  assert.doesNotMatch(frontend, /prompt\("Enter a new group name"/);
   assert.match(frontend, /id="chatRenameGroup"/);
   assert.match(frontend, /apiRequest\("\/v1\/conversations\/".*?\/rename".*?method:"PATCH"/);
   assert.match(frontend, /titleNode\.textContent=title/);

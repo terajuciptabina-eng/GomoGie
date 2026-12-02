@@ -47,6 +47,35 @@ function socketMock() {
   };
 }
 
+test("Conference-only realtime rooms route authorized media signaling by conference identity", async () => {
+  const conferenceId = "conference-call-12345678";
+  const roomKey = "conference-" + conferenceId;
+  const host = socketMock(), invited = socketMock(), unrelated = socketMock();
+  host.serializeAttachment({ userId: "host-1", conversationId: roomKey, conferenceId });
+  invited.serializeAttachment({ userId: "member-2", conversationId: roomKey, conferenceId });
+  unrelated.serializeAttachment({ userId: "member-3", conversationId: roomKey, conferenceId });
+  const room = createRoom([host, invited, unrelated], groupCallDbMock({
+    initiatorId: "host-1",
+    participants: { "host-1": "joined", "member-2": "joined", "member-3": "invited" }
+  }));
+
+  await room.webSocketMessage(host, JSON.stringify({
+    type: "group.call.offer",
+    callId: conferenceId,
+    targetUserId: "member-2",
+    peerUserId: "member-2",
+    mediaType: "audio",
+    sdp: "v=0"
+  }));
+
+  assert.equal(invited.sent.length, 1);
+  assert.equal(unrelated.sent.length, 0);
+  const event = JSON.parse(invited.sent[0]);
+  assert.equal(event.conferenceId, conferenceId);
+  assert.equal(event.conversationId, roomKey);
+  assert.equal(event.type, "group.call.offer");
+});
+
 test("broadcast sends only the message-created event fields to connected sockets", async () => {
   const first = socketMock();
   const second = socketMock();

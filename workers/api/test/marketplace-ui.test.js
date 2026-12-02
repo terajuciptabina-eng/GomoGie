@@ -91,12 +91,12 @@ test("Marketplace mobile detail image fills the dialog width without cropping th
 test("Marketplace My Orders renders order status rather than Buy Now listing actions", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.ok(page.includes("const renderOrderCard=order=>"));
-  assert.ok(page.includes("mode===\\"orders\\"?visible.map(renderOrderCard)"));
+  assert.ok(page.includes('mode===\"orders\"?visible.map(renderOrderCard)'));
   assert.ok(page.includes("Purchase requests you sent and requests received"));
-  assert.ok(page.includes("mode===\\"orders\\")return;"));
+  assert.ok(page.includes('if(mode===\"orders\")return;'));
 });
 test("Marketplace My Listings uses the server-side owner filter", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");

@@ -143,3 +143,13 @@ test("Marketplace tabs show the selected mode and keep its active control visibl
  assert.ok(frontend.includes('[data-market-mine]")?.classList.toggle("active",mode==="mine")'));
  assert.ok(frontend.includes('activeTab.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"})'));
 });
+
+
+test("Marketplace category, My Orders and My Listings expose an explicit persistent selected state", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes('button.setAttribute("aria-pressed",selected?"true":"false")'));
+ assert.ok(frontend.includes('tabs.querySelector(\'button[aria-pressed="true"]\')'));
+ assert.ok(frontend.includes('.marketplace-page .marketplace-category-tabs button[aria-pressed="true"]'));
+ assert.ok(frontend.includes('data-market-orders aria-pressed="false"'));
+ assert.ok(frontend.includes('data-market-mine aria-pressed="false"'));
+});

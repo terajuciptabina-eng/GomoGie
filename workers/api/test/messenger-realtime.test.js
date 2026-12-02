@@ -693,3 +693,16 @@ test("group-call API preserves client call IDs and isolates notification failure
   assert.ok(worker.includes('Group call in-app notification deferred'));
   assert.ok(frontend.includes('Unable to start or update the group call.'));
 });
+
+
+test("starting a group call waits for Messenger recovery instead of failing immediately", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const waitForRealtimeReady=async\(timeoutMs=15000\)=>/);
+  assert.match(frontend, /recoverRealtimeConnection\(\)/);
+  assert.match(frontend, /socket\?\.readyState===WebSocket\.OPEN&&Date\.now\(\)-lastRealtimePong<=55000/);
+  assert.match(frontend, /Messenger is still reconnecting\. Please wait and try again\./);
+  assert.match(frontend, /let groupCallStartPending=false/);
+  assert.match(frontend, /activeCall\|\|groupCallStartPending\)return/);
+  assert.match(frontend, /finally\{groupCallStartPending=false;callButton\.disabled=false;videoCallButton\.disabled=false\}/);
+});

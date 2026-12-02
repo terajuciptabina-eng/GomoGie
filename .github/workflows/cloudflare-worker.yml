@@ -501,6 +501,16 @@ jobs:
             echo "Marketplace auction result schema is in an unexpected state ($auction_column_count columns); refusing an unsafe retry."
             exit 1
           fi
+          checkout_column_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_marketplace_orders') WHERE name IN ('order_source','payment_deadline_at','payment_reminder_12h_at','payment_reminder_final_at','payment_expired_at','cancellation_reason');" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          offer_table_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM sqlite_master WHERE type='table' AND name='gomogie_marketplace_auction_offers';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$checkout_column_count" = "0" ] && [ "$offer_table_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0052_marketplace_auction_checkout.sql
+          elif [ "$checkout_column_count" = "6" ] && [ "$offer_table_count" = "1" ]; then
+            echo "Marketplace auction checkout schema is already applied."
+          else
+            echo "Marketplace auction checkout schema is partially applied ($checkout_column_count/6 columns, $offer_table_count/1 offer table); refusing an unsafe retry."
+            exit 1
+          fi
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

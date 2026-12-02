@@ -829,3 +829,13 @@ test("mobile voice calls render as a compact dialog while video calls keep immer
   assert.match(frontend, /grid-template-columns:minmax\(0,1fr\)!important/);
   assert.match(frontend, /\.chat-call-actions \.call-action-icon\{\s*width:62px!important;height:62px!important;background:#d9364c!important/);
 });
+
+test("mobile voice call keeps GomoGie teal background and horizontal call controls", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /background:radial-gradient\(ellipse at 50% 42%,#123b42 0%,#0a2931 48%,#061820 100%\)!important/);
+  assert.match(frontend, /display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important/);
+  assert.match(frontend, /#chatCallCamera,\s*body\.connect-chat-open[\s\S]*?#chatCallSwitchCamera/);
+  assert.match(frontend, /#chatCallEnd \.call-action-icon\{\s*background:linear-gradient\(145deg,#e34b61,#c92d49\)!important/);
+  assert.match(frontend, /#chatCallAddPeople \.call-action-icon\{\s*background:linear-gradient\(145deg,#0c8d83,#08736d\)!important/);
+});

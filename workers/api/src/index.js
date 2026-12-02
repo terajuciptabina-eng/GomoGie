@@ -913,6 +913,8 @@ async function route(request, env) {
     const conferenceId=conferenceInviteMatch[1],session=await env.DB.prepare("SELECT initiator_id,status,media_type FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
     if(!session||session.status!=="active")return json({error:"conference_not_found"},404);
     if(session.initiator_id!==auth.sub)return json({error:"conference_invite_forbidden"},403);
+    const host=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
+    if(host?.status!=="joined")return json({error:"conference_participant_inactive"},403);
     const input=await readJson(request,4096),userIds=Array.isArray(input?.userIds)?[...new Set(input.userIds.filter(v=>typeof v==="string"&&v.length<=64))]:[];
     if(!userIds.length||userIds.length>5)return json({error:"invalid_conference_participants"},400);
     const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status IN ('invited','joined')").bind(conferenceId).first();

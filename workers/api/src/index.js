@@ -2910,6 +2910,21 @@ async function route(request, env) {
     return json({ conversation: { id }, created: true, status }, 201);
   }
 
+  const groupRenameMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/rename$/i);
+  if (groupRenameMatch && method === "PATCH") {
+    const conversationId = groupRenameMatch[1];
+    const group = await env.DB.prepare("SELECT id,type,created_by FROM conversations WHERE id=?").bind(conversationId).first();
+    if (!group || group.type !== "group") return json({ error: "group_conversation_not_found" }, 404);
+    const membership = await env.DB.prepare("SELECT 1 AS member FROM conversation_members WHERE conversation_id=? AND user_id=?").bind(conversationId, auth.sub).first();
+    if (!membership) return json({ error: "conversation_not_found" }, 404);
+    if (group.created_by !== auth.sub) return json({ error: "only_group_creator_can_rename" }, 403);
+    const input = await readJson(request);
+    const title = text(input?.title, 60);
+    if (!title) return json({ error: "invalid_group_title", message: "Nama kumpulan mesti diisi (maksimum 60 aksara)." }, 400);
+    await env.DB.prepare("UPDATE conversations SET title=? WHERE id=? AND type='group' AND created_by=?").bind(title, conversationId, auth.sub).run();
+    return json({ updated: true, title });
+  }
+
   const groupMembersMatch = path.match(/^\/v1\/conversations\/([0-9a-f-]+)\/members$/i);
   if (groupMembersMatch && (method === "GET" || method === "POST" || method === "DELETE")) {
     const conversationId = groupMembersMatch[1];

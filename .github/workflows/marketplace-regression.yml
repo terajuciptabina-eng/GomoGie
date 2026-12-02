@@ -34,6 +34,7 @@ jobs:
           from pathlib import Path
           db = sqlite3.connect(":memory:")
           db.executescript("""
+          CREATE TABLE users (id TEXT PRIMARY KEY);
           CREATE TABLE gomogie_marketplace_orders (
             id TEXT PRIMARY KEY, listing_id TEXT NOT NULL, buyer_id TEXT NOT NULL,
             seller_id TEXT NOT NULL, quantity INTEGER NOT NULL DEFAULT 1,
@@ -53,7 +54,12 @@ jobs:
           db.executescript(Path("workers/api/sql/0051_marketplace_auction_results.sql").read_text())
           auction_columns = {row[1] for row in db.execute("PRAGMA table_info(gomogie_marketplace_listings)")}
           assert "auction_result_notified_at" in auction_columns
-          print("Marketplace order lifecycle and auction-result D1 migrations validated.")
+          db.executescript(Path("workers/api/sql/0052_marketplace_auction_checkout.sql").read_text())
+          checkout_columns = {row[1] for row in db.execute("PRAGMA table_info(gomogie_marketplace_orders)")}
+          checkout_required = {"order_source","payment_deadline_at","payment_reminder_12h_at","payment_reminder_final_at","payment_expired_at","cancellation_reason"}
+          assert checkout_required <= checkout_columns, f"Missing auction checkout columns: {checkout_required-checkout_columns}"
+          assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='gomogie_marketplace_auction_offers'").fetchone()[0] == 1
+          print("Marketplace order lifecycle, auction result and auction checkout D1 migrations validated.")
           PY
       - name: Validate frontend inline JavaScript syntax
         run: |

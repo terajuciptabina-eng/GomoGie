@@ -4541,6 +4541,12 @@ function marketplacePage(){
  const money=sen=>"RM"+(Number(sen||0)/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
  const typeLabel=type=>type==="fixed"?"BUY NOW":type==="live"?"LIVE BIDDING":"♟ BIDDING";
  const renderOrderCard=order=>{
+  if(order.isAuctionOffer){
+   const offerStatus=String(order.offerStatus||"pending"),expires=order.offerExpiresAt?new Date(order.offerExpiresAt).toLocaleString("en-MY",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"";
+   const offerImage=order.imageUrl?'<img src="'+esc(order.imageUrl)+'" alt="'+esc(order.title)+'" loading="lazy" decoding="async">':'';
+   const offerActions=offerStatus==="pending"?'<p class="marketplace-order-next-step">The previous winner did not pay. You can accept this item at the original winning bid price. This offer expires in 24 hours.</p><div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-offer-action="accept">Accept offer</button><button type="button" class="marketplace-order-decline" data-offer-action="decline">Decline</button><button type="button" class="marketplace-order-message" data-offer-messenger data-peer="'+esc(order.sellerUsername||"")+'">Message seller</button></div>':('<p class="marketplace-order-next-step">Second-chance offer '+esc(offerStatus)+'.</p>');
+   return '<article class="discover-market-card marketplace-order-card marketplace-auction-offer-card" data-offer-id="'+esc(order.id)+'"><div class="discover-market-product">'+offerImage+'<span class="discover-market-label auction">SECOND CHANCE</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Offer price</small><div class="discover-market-price">'+money(order.offerPriceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(offerStatus)+'">Offer: '+esc(offerStatus)+'</div><small>Seller: @'+esc(order.sellerUsername||"member")+'</small>'+(expires?'<small>Respond before '+esc(expires)+'</small>':'')+offerActions+'</div></article>';
+  }
   const rawStatus=String(order.orderStatus||"requested"),payment=String(order.paymentStatus||"not_started"),delivery=String(order.deliveryStatus||"not_started");
   const statusLabel=rawStatus==="requested"?"Awaiting seller response":rawStatus==="declined"?"Declined by seller":rawStatus==="cancelled"?"Cancelled":rawStatus==="completed"?"Completed · Buyer confirmed receipt":payment!=="confirmed"?"Accepted · Payment pending":delivery==="not_started"?"Payment confirmed · Arrange fulfilment":delivery==="dispatched"?"Dispatched · Awaiting receipt":"Ready for collection";
   const image=order.imageUrl?'<img src="'+esc(order.imageUrl)+'" alt="'+esc(order.title)+'" loading="lazy" decoding="async">':'';
@@ -4556,13 +4562,14 @@ function marketplacePage(){
   else if(order.role==="Buyer"&&rawStatus==="accepted"&&["dispatched","ready_for_collection"].includes(delivery))actions='<p class="marketplace-order-next-step">'+(delivery==="dispatched"?"The seller marked this item as dispatched. Confirm only after it arrives.":"The seller marked this item ready for collection. Confirm only after you collect it.")+'</p><div class="marketplace-order-actions"><button type="button" class="marketplace-order-accept" data-order-action="completed">Confirm received</button></div>';
   else if(order.role==="Seller"&&rawStatus==="accepted"&&["dispatched","ready_for_collection"].includes(delivery))actions='<p class="marketplace-order-next-step">'+(delivery==="dispatched"?"Item dispatched. Waiting for buyer to confirm receipt.":"Item ready for collection. Waiting for buyer to confirm collection.")+'</p>';
   else if(rawStatus==="declined")actions='<p class="marketplace-order-next-step">This request was declined. No payment was made.</p>';
-  else if(rawStatus==="cancelled")actions='<p class="marketplace-order-next-step">This request was cancelled. No payment was made.</p>';
+  else if(rawStatus==="cancelled")actions=order.cancellationReason==="payment_expired"?'<p class="marketplace-order-next-step">Payment was not completed within 24 hours. This auction order has expired.</p>':'<p class="marketplace-order-next-step">This request was cancelled. No payment was made.</p>';
   else if(rawStatus==="completed")actions='<p class="marketplace-order-next-step">The buyer confirmed receipt. This order is complete.</p>';
   const peerUsername=order.role==="Buyer"?order.sellerUsername:order.buyerUsername;
   const messageAction=["requested","accepted"].includes(rawStatus)?'<div class="marketplace-order-actions"><button type="button" class="marketplace-order-message" data-order-messenger data-peer="'+esc(peerUsername||"")+'">'+(order.role==="Buyer"?"Message seller":"Message buyer")+'</button></div>':"";
   const tracking=order.trackingReference?'<small class="marketplace-order-tracking-value">Tracking: '+esc(order.trackingReference)+'</small>':'';
+  const paymentDeadline=order.paymentDeadlineAt&&rawStatus==="accepted"&&payment!=="confirmed"?'<small class="marketplace-order-next-step">Payment deadline: '+esc(new Date(order.paymentDeadlineAt).toLocaleString("en-MY",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</small>':"";
   const method=order.fulfillmentMethod?'<small class="marketplace-order-tracking-value">Fulfilment: '+(order.fulfillmentMethod==="delivery"?"Delivery":"Collection")+'</small>':'';
-  return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><small class="marketplace-order-tracking-value">Payment: '+(payment==="confirmed"?"Confirmed by seller":"Not confirmed")+'</small>'+method+tracking+'<p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+messageAction+'</div></article>';
+  return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><small class="marketplace-order-tracking-value">Payment: '+(payment==="confirmed"?"Confirmed by seller":"Not confirmed")+'</small>'+method+tracking+paymentDeadline+'<p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+messageAction+'</div></article>';
  };
  const renderCard=item=>{
   if(item.isSynthetic)return renderDiscoverDemoMarketplaceCard(item.demoTuple,item.id);
@@ -4585,7 +4592,7 @@ function marketplacePage(){
   try{
    const endpoint=mode==="orders"?"/v1/marketplace/orders":"/v1/marketplace?type=all&limit=40"+(mode==="mine"?"&mine=1":"");
    const data=await apiRequest(endpoint,{cacheTtlMs:0});
-   if(mode==="orders")listings=(data.orders||[]).map(o=>({id:o.id,listingId:o.listing_id,title:o.title||"Marketplace order",description:"",type:"fixed",quantity:Number(o.quantity||1),priceSen:Number(o.unit_price_sen||0)*Number(o.quantity||1),unitPriceSen:Number(o.unit_price_sen||0),imageUrl:o.image_url||"",category:"Order",orderStatus:o.status,buyerId:o.buyer_id,sellerId:o.seller_id,buyerUsername:o.buyer_username,sellerUsername:o.seller_username,createdAt:o.created_at,role:String(o.buyer_id)===String(currentUser?.id)?"Buyer":"Seller",paymentStatus:o.payment_status||"not_started",deliveryStatus:o.delivery_status||"not_started",fulfillmentMethod:o.fulfillment_method||"",trackingReference:o.tracking_reference||""}));
+   if(mode==="orders")listings=(data.orders||[]).map(o=>({id:o.id,listingId:o.listing_id,title:o.title||"Marketplace order",description:"",type:"fixed",quantity:Number(o.quantity||1),priceSen:Number(o.unit_price_sen||0)*Number(o.quantity||1),unitPriceSen:Number(o.unit_price_sen||0),imageUrl:o.image_url||"",category:"Order",orderStatus:o.status,buyerId:o.buyer_id,sellerId:o.seller_id,buyerUsername:o.buyer_username,sellerUsername:o.seller_username,createdAt:o.created_at,role:String(o.buyer_id)===String(currentUser?.id)?"Buyer":"Seller",paymentStatus:o.payment_status||"not_started",deliveryStatus:o.delivery_status||"not_started",fulfillmentMethod:o.fulfillment_method||"",trackingReference:o.tracking_reference||"",orderSource:o.order_source||"buy_now",paymentDeadlineAt:o.payment_deadline_at||"",cancellationReason:o.cancellation_reason||""})).concat((data.auctionOffers||[]).map(o=>({id:o.id,isAuctionOffer:true,offerStatus:o.status,offerPriceSen:Number(o.offer_price_sen||0),offerExpiresAt:o.expires_at,title:o.title||"Marketplace item",imageUrl:o.image_url||"",sellerUsername:o.seller_username||"member"})));
    else{
     const liveItems=Array.isArray(data.items)?data.items:[];
     const syntheticTuples=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS];
@@ -4716,6 +4723,16 @@ function marketplacePage(){
  document.querySelector("[data-market-close]")?.addEventListener("click",()=>{if(panel)panel.hidden=true});
  cards?.addEventListener("click",async event=>{
   const button=event.target.closest("button"),orderCard=event.target.closest("[data-order-id]");
+  const offerCard=event.target.closest("[data-offer-id]");
+  if(mode==="orders"&&offerCard&&button?.dataset.offerAction){
+   const action=button.dataset.offerAction;button.disabled=true;button.textContent=action==="accept"?"Accepting…":"Declining…";
+   try{const result=await apiRequest("/v1/marketplace/auction-offers/"+encodeURIComponent(offerCard.dataset.offerId),{method:"PATCH",body:{action}});if(!result?.offer?.id)throw new Error("The server did not confirm this offer update.");say(action==="accept"?"Second-chance offer accepted. Your order is now in My Orders.":"Second-chance offer declined.");await load();}
+   catch(error){button.disabled=false;button.textContent=action==="accept"?"Accept offer":"Decline";say(error?.message||"Could not update this offer.");}return;
+  }
+  if(mode==="orders"&&offerCard&&button?.hasAttribute("data-offer-messenger")){
+   const offer=listings.find(x=>x.isAuctionOffer&&String(x.id)===offerCard.dataset.offerId);if(!offer)return;
+   await openMarketplaceMessenger(offer.sellerUsername,{itemTitle:offer.title,offerId:offer.id,role:"buyer",reason:"auction"});return;
+  }
   if(mode==="orders"&&button?.hasAttribute("data-order-messenger")){
    const order=listings.find(x=>String(x.id)===orderCard?.dataset.orderId);if(!order)return;
    const peer=order.role==="Buyer"?order.sellerUsername:order.buyerUsername;
@@ -6890,6 +6907,14 @@ function notificationAction(type,context={}){
  if(type==="marketplace_live_bid_received")return {verb:"placed a Live Auction bid on your listing",icon:"◉"};
  if(type==="marketplace_outbid")return {verb:"placed a higher bid — you have been outbid",icon:"⚖"};
  if(type==="marketplace_live_outbid")return {verb:"outbid you in a Live Auction",icon:"◉"};
+ if(type==="marketplace_order_auction_won")return {verb:"won the auction — arrange payment within 24 hours in My Orders",icon:"🏆"};
+ if(type==="marketplace_order_auction_sold")return {verb:"your auction winner has been confirmed — review My Orders",icon:"🏆"};
+ if(type==="marketplace_order_auction_payment_reminder")return {verb:"payment is due within 24 hours — complete your auction order",icon:"⏳"};
+ if(type==="marketplace_order_auction_payment_final_reminder")return {verb:"final reminder — your auction payment window ends soon",icon:"⏳"};
+ if(type==="marketplace_order_auction_payment_expired")return {verb:"auction payment window expired — review My Orders",icon:"⌛"};
+ if(type==="marketplace_order_second_chance_offer")return {verb:"you have a second-chance offer — respond within 24 hours",icon:"★"};
+ if(type==="marketplace_order_second_chance_accepted")return {verb:"accepted the second-chance offer — arrange payment",icon:"✓"};
+ if(type==="marketplace_order_second_chance_declined")return {verb:"declined the second-chance offer",icon:"▣"};
  if(type==="marketplace_auction_won")return {verb:"you won the Marketplace auction",icon:"🏆"};
  if(type==="marketplace_auction_ended")return {verb:"your Marketplace auction has ended",icon:"⚖"};
  if(type==="marketplace_live_auction_won")return {verb:"you won the Live Auction",icon:"🏆"};

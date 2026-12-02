@@ -444,7 +444,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes('mine?.status==="invited"&&!group.accepted'));
   assert.ok(frontend.includes('groupSignal("group.call.invite",group,peerId,{mediaType:group.mediaType})'));
   assert.ok(frontend.includes('const rejoining=group.status==="joined"'));
-  assert.ok(frontend.includes('if(!rejoining)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call"'));
+  assert.ok(frontend.includes('if(!rejoining)await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call"'));
   assert.ok(frontend.includes('if(rejoining){'));
   assert.ok(frontend.includes('if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop())'));
   assert.ok(frontend.includes('group.pendingOffers.clear();group.pendingCandidates.clear()'));

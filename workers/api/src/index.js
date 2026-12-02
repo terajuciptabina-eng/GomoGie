@@ -3822,7 +3822,7 @@ async function processMarketplaceAuctionClosures(env){
   try{await notifyPushDevices(env,listing.seller_id,{type:sellerType,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification="+sellerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-ended"})}catch(error){console.error("Marketplace auction-ended push failed",listing.id,error)}
   if(listing.winner_id){
    try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.winner_id,listing.seller_id,winnerType,listing.id,now).run()}catch(error){console.warn("Marketplace winner inbox notification deferred",listing.id,error)}
-   try{await notifyPushDevices(env,listing.winner_id,{type:"marketplace_auction_won",actorId:listing.seller_id,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification=marketplace_auction_won&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-won"})}catch(error){console.error("Marketplace winner push failed",listing.id,error)}
+   try{await notifyPushDevices(env,listing.winner_id,{type:winnerType,actorId:listing.seller_id,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification="+winnerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-won"})}catch(error){console.error("Marketplace winner push failed",listing.id,error)}
   }
  }
  return {processed,checked:(expired.results||[]).length};

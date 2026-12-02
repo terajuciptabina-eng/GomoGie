@@ -6957,4 +6957,66 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
 }
 </style>
+
+<style id="gomogie-call-theme-and-controls-fix">
+/* Keep the active call surface in GomoGie's navy/teal palette. */
+@media(max-width:700px){
+ body.connect-chat-open.connect-call-active{
+  background:radial-gradient(ellipse at 50% 42%,#123b42 0%,#0a2931 48%,#061820 100%)!important;
+ }
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
+  background:radial-gradient(ellipse at 50% 35%,#12343c 0%,#0a252d 72%,#071b23 100%)!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-head{
+  background:linear-gradient(145deg,#10323a,#0b252e)!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){
+  background:linear-gradient(155deg,#10323a 0%,#0b252e 100%)!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-state{
+  color:#f2fffd!important;
+ }
+ /* Voice calls: place the available actions in one horizontal row. */
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"] #chatCallCamera,
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-panel[data-call-media="audio"] #chatCallSwitchCamera{
+  display:none!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions{
+  position:absolute!important;inset:auto 12px 18px!important;
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:flex-start!important;justify-content:center!important;gap:clamp(16px,7vw,34px)!important;
+  width:auto!important;padding:0!important;margin:0!important;
+  border:0!important;border-radius:0!important;background:none!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions button{
+  display:flex!important;flex:0 1 88px!important;width:88px!important;min-width:0!important;
+  min-height:0!important;align-items:center!important;justify-content:flex-start!important;
+  flex-direction:column!important;gap:7px!important;padding:0!important;
+  border:0!important;background:transparent!important;color:#f5fffe!important;
+  font-size:12px!important;text-align:center!important;white-space:normal!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-icon{
+  display:grid!important;place-items:center!important;width:58px!important;height:58px!important;
+  border:1px solid rgba(255,255,255,.22)!important;border-radius:50%!important;
+  background:linear-gradient(145deg,#0b766f,#075b59)!important;color:#eafffc!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.18)!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions #chatCallEnd .call-action-icon{
+  background:linear-gradient(145deg,#e34b61,#c92d49)!important;
+  border-color:#ff9aa7!important;color:#fff!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions #chatCallAddPeople .call-action-icon{
+  background:linear-gradient(145deg,#0c8d83,#08736d)!important;
+  border-color:#51cbbd!important;color:#fff!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-icon svg{
+  width:24px!important;height:24px!important;
+ }
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions .call-action-label{
+  display:block!important;color:#f5fffe!important;font-size:12px!important;
+  line-height:1.25!important;text-shadow:none!important;
+ }
+}
+</style>
 </body></html>

@@ -262,5 +262,5 @@ test("Marketplace Highlights keep price, bid metadata and action button inside c
 });
 test("Marketplace listing images degrade to an intentional placeholder when an image URL fails", async () => {
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
- assert.ok(frontend.includes("className:'discover-market-image-placeholder',textContent:'Image unavailable'"));
+ assert.ok(frontend.includes("className:&quot;discover-market-image-placeholder&quot;,textContent:&quot;Image unavailable&quot;"));
 });

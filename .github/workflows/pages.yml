@@ -90,6 +90,9 @@ jobs:
           assert 'composerViewportBaseline-height>120' in html and 'classList.toggle("keyboard-open",keyboardOpen)' in html, 'Composer must detect the reduced iPhone visual viewport while the editor is focused'
           assert '.composer.is-expanded.keyboard-open .composer-row textarea{min-height:72px;max-height:24dvh}' in html, 'Composer must compact the text editor when the iPhone keyboard is open'
           assert '.composer.is-expanded.keyboard-open .composer-editor-scroll{padding:12px 16px 18px}' in html, 'Composer editor must reserve compact scroll space above the fixed footer'
+          assert 'grid-template-columns:repeat(3,minmax(0,1fr))' in html and 'width:calc(100% - 58px)' in html, 'Composer attachment actions must use an aligned three-column full-width grid'
+          assert 'min-height:82px' in html and 'border-radius:20px' in html, 'Composer attachment actions must render as spacious grouped cards'
+          assert 'id="choosePostMusic"><svg viewBox="0 0 24 24"' in html, 'Music action must use the same icon system as Photo and Video'
           assert 'async e=>{' in html and 'method:"PATCH"' in html and 'method:"DELETE"' in html, 'Reply edit and delete actions must be wired'
           api = Path('workers/api/src/index.js').read_text()
           assert 'if (path === "/v1/stories" && method === "GET")' in api, 'Stories API read route missing'

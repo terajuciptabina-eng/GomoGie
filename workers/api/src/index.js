@@ -1883,7 +1883,7 @@ stage = "create_call_and_participants";
       .bind(id,auth.sub,title,description,category,type,price,condition,imageUrl,location,endsAt,now,now).run();
     return json({listing:{id,title,description,category,type,priceSen:price,condition,imageUrl,location,status:"active",endsAt,createdAt:now}},201);
   }
-  const marketplaceOrderAction=path.match(/^\\/v1\\/marketplace\\/orders\\/([0-9a-f-]+)$/i);
+  const marketplaceOrderAction=path.match(/^\/v1\/marketplace\/orders\/([0-9a-f-]+)$/i);
   if(marketplaceOrderAction&&method==="PATCH"){
     const orderId=marketplaceOrderAction[1],input=await readJson(request,2048),action=String(input?.action||input?.status||"");
     const order=await env.DB.prepare("SELECT * FROM gomogie_marketplace_orders WHERE id=?").bind(orderId).first();

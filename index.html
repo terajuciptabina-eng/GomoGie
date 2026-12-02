@@ -6911,6 +6911,8 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
   display:block!important;color:#effffc!important;font-size:12px!important;line-height:1.25!important;
  }
  body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions:has(#chatCallAccept:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions:has(#chatCallEnd:not([hidden])):not(:has(#chatCallMute:not([hidden]))):not(:has(#chatCallAccept:not([hidden]))){grid-template-columns:minmax(0,1fr)!important}
+
  /* Video: fill the stage with the participant, or the caller's own preview until they join. */
  body.connect-chat-open.connect-call-active .chat-call-media{
   position:absolute!important;z-index:1!important;inset:0!important;display:block!important;

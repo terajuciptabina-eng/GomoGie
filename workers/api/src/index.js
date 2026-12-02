@@ -1910,8 +1910,9 @@ stage = "create_call_and_participants";
       updates.status="completed";
     }else return json({error:"invalid_order_action",message:"This action is not available for your role or the current order stage."},409);
     if(!Number(result?.meta?.changes||0))return json({error:"order_update_conflict",message:"The order changed before this action could be saved. Refresh and try again."},409);
-    try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipientId,auth.sub,"marketplace_order",orderId,now).run()}catch(error){console.warn("Marketplace inbox notification deferred",orderId,error)}
-    try{await notifyPushDevices(env,recipientId,{type:"marketplace_order",actorId:auth.sub,orderId,preview:action,url:"./?gomogieNotification=marketplace_order&marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-"+action})}catch(error){console.error("Marketplace order notification failed",orderId,error)}
+    const orderNotificationType=({accepted:"marketplace_order_accepted",declined:"marketplace_order_declined",payment_received:"marketplace_order_payment_received",dispatched:"marketplace_order_dispatched",ready_for_collection:"marketplace_order_ready_for_collection",completed:"marketplace_order_completed",cancelled:"marketplace_order_cancelled"})[action]||"marketplace_order";
+    try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipientId,auth.sub,orderNotificationType,orderId,now).run()}catch(error){console.warn("Marketplace inbox notification deferred",orderId,error)}
+    try{await notifyPushDevices(env,recipientId,{type:orderNotificationType,actorId:auth.sub,orderId,preview:action,url:"./?gomogieNotification="+orderNotificationType+"&marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-"+action})}catch(error){console.error("Marketplace order notification failed",orderId,error)}
     return json({order:{id:orderId,...updates,updatedAt:now}});
   }
   const marketItem=path.match(/^\/v1\/marketplace\/([0-9a-f-]+)(?:\/(bid|favourite|orders|status))?$/i);
@@ -3557,6 +3558,7 @@ function notificationDeepLink(notification){
  if(["message","message_request","message_request_accepted","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
  else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
+ else if(String(notification.type||"").startsWith("marketplace_order")){params.set("marketplace","orders");params.set("order",notification.orderId||notification.entityId||"");}
  else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}
  return "./?"+params.toString();
 }
@@ -3582,6 +3584,13 @@ async function notifyPushDevices(env,userId,notification){
   call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},
   call_ended:{title:"Call ended",body:name+" ended the call."},
   marketplace_order:{title:"Marketplace order update",body:"Your GomoGie Marketplace order has a new update. Open My orders to review it."},
+  marketplace_order_accepted:{title:"Order accepted",body:"The seller accepted your order request. Message the seller to arrange payment in My Orders."},
+  marketplace_order_declined:{title:"Order declined",body:"The seller declined your order request. Review the update in My Orders."},
+  marketplace_order_payment_received:{title:"Payment confirmed",body:"The seller marked payment as received. Check the fulfilment update in My Orders."},
+  marketplace_order_dispatched:{title:"Your item is on the way",body:"The seller marked your order as dispatched. Confirm receipt in My Orders only after it arrives."},
+  marketplace_order_ready_for_collection:{title:"Item ready for collection",body:"The seller marked your order ready for collection. Confirm collection in My Orders after you collect it."},
+  marketplace_order_completed:{title:"Order completed",body:"The buyer confirmed receipt. Your Marketplace order is complete."},
+  marketplace_order_cancelled:{title:"Order cancelled",body:"The Marketplace order was cancelled. Review the status in My Orders."},
   marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request. Open My orders to review it."},
   marketplace_bid_received:{title:"New Marketplace bid",body:name+" placed a bid on "+(preview||"your listing")+". Open Marketplace to review it."},
   marketplace_live_bid_received:{title:"New Live Auction bid",body:name+" placed a live bid on "+(preview||"your listing")+". Open Live Auction to review it."},

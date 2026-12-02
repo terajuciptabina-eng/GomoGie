@@ -3857,7 +3857,6 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const conferenceEvent=!!group?.conferenceOnly&&message.conferenceId===group.conferenceId;
    if(message.userId===currentUser.id||!message.callId||(!conferenceEvent&&(conversationType!=="group"||message.conversationId!==id)))return;
    if(message.type==="group.call.invite"){if(!conferenceEvent)await restorePendingGroupCall();return}
-   let group=activeGroupCall;
    if(!group||group.callId!==message.callId)return;
    const peerId=message.userId;
    if(message.type==="group.call.join"&&group.accepted){

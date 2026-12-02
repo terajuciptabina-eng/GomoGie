@@ -267,3 +267,5 @@ test("Marketplace listing images degrade to an intentional placeholder when an i
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
  assert.ok(frontend.includes("className:&quot;discover-market-image-placeholder&quot;,textContent:&quot;Image unavailable&quot;"));
 });
+
+// CI trigger: validate the compact Discover Marketplace Highlights layout.

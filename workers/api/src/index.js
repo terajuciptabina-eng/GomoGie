@@ -828,7 +828,7 @@ async function route(request, env) {
   const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
-  if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Sesi tidak dapat disahkan." }, 401);
+  if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Your session could not be verified. Please sign in again." }, 401);
   if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {
     const turnKeyId = env.REALTIME_TURN_TOKEN_ID || "";
     const turnApiToken = env.REALTIME_TURN_TOKEN_SECRET || "";
@@ -3556,19 +3556,20 @@ export default {
       }
       return new Response(response.body, { status: response.status, statusText: response.statusText, headers: resultHeaders });
     } catch (error) {
-      console.error("GomoGie API error", error);
+      const requestId = crypto.randomUUID();
+      console.error("GomoGie API error", { requestId, method: request.method, path: new URL(request.url).pathname, error });
       const detail = String(error?.message || "");
       if (/D1's free tier daily row read limit/i.test(detail)) {
-        return json({ error: "d1_daily_read_limit", message: "Had bacaan harian D1 pelan percuma telah dicapai. Data tidak dipadam; kandungan akan pulih selepas had ditetapkan semula pada 00:00 UTC." }, 503, {
+        return json({ error: "d1_daily_read_limit", message: "The daily database read limit has been reached. Your data is safe; reads will resume when the limit resets at 00:00 UTC." }, 503, {
           "retry-after": "3600"
         });
       }
       if (/D1's free tier daily row write limit/i.test(detail)) {
-        return json({ error: "d1_daily_write_limit", message: "Had penulisan harian D1 pelan percuma telah dicapai. Data tidak dipadam; fungsi tulis akan pulih selepas had ditetapkan semula pada 00:00 UTC." }, 503, {
+        return json({ error: "d1_daily_write_limit", message: "The daily database write limit has been reached. Your data is safe; writes will resume when the limit resets at 00:00 UTC." }, 503, {
           "retry-after": "3600"
         });
       }
-      return json({ error: "internal_error", message: "Ralat pelayan. Cuba lagi." }, 500, {
+      return json({ error: "internal_error", message: "Server error. Please try again.", requestId }, 500, {
         ...headers,
         "x-content-type-options": "nosniff",
         "referrer-policy": "no-referrer",

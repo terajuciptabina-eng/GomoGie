@@ -651,3 +651,26 @@ test("group member picker friend avatars stay constrained to the branded 40px av
   assert.match(frontend, /\.gomogie-member-row img,\.gomogie-friend-option img,\.gomogie-member-avatar\{display:block;width:40px;height:40px;min-width:40px;max-width:40px;flex:0 0 40px;border-radius:50%;object-fit:cover/);
   assert.match(frontend, /class="gomogie-friend-option"[^>]*data-add-friend/);
 });
+
+
+test("unexpected API errors return English copy with a correlatable request reference", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /const requestId = crypto\.randomUUID\(\)/);
+  assert.match(worker, /console\.error\("GomoGie API error", \{ requestId, method: request\.method, path: new URL\(request\.url\)\.pathname, error \}\)/);
+  assert.match(worker, /message: "Server error\. Please try again\.", requestId/);
+  assert.doesNotMatch(worker, /message: "Ralat pelayan\. Cuba lagi\."/);
+  assert.match(frontend, /error\.requestId=String\(payload\?\.requestId\|\|""\)/);
+  assert.match(frontend, /if\(code\.includes\("internal_error"\)\)return"Server error\. Please try again\."\+\(error\?\.requestId\?" Reference: "\+error\.requestId:""\)/);
+});
+
+test("group-call errors are translated to actionable English messages", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /A group call needs at least 3 members/);
+  assert.match(frontend, /Group calls support up to 6 members/);
+  assert.match(frontend, /A group call is already in progress/);
+  assert.match(frontend, /Unable to connect to the call relay/);
+  assert.match(frontend, /service has reached its daily database write limit/);
+});

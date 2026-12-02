@@ -107,3 +107,10 @@ Do not claim a feature, test, deployment or security property is complete withou
 - Group member management must use the accepted-friends picker and visible member list. Never require users to remember or manually type usernames to add or remove group members. Respect the server-enforced six-member group limit and creator-only management permissions.
 - Before every UI change, audit the complete affected interaction flow and nearby components for inconsistent buttons, icons, borders, surfaces, typography, states and native dialogs. Fix the underlying shared component or token where possible instead of patching individual screens.
 - Add regression tests that prevent native application dialogs and unbranded controls from returning. Verify the actual iPhone Safari experience after deployment; passing CI alone is not proof of visual completion.
+
+
+## Product language rules
+- English is the default language for all GomoGie user-facing interface text, buttons, dialogs, toasts, validation messages, call states, server/API error messages and notifications.
+- Do not display Malay text merely because the device, browser, network or server environment uses a Malay locale. Use another language only when the user explicitly selects that language in a supported language setting.
+- Keep server diagnostics and internal error codes out of user-facing copy. Return a safe English explanation and a non-sensitive request reference when an unexpected server error occurs; correlate it with structured server logs.
+- Translate known call and group-call API error codes into clear English guidance. Never show raw machine error codes or generic localized server text to users.

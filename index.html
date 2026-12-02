@@ -4592,7 +4592,11 @@ function marketplacePage(){
    if(pendingListingId&&mode==="all"){
     const target=listings.find(item=>String(item.id)===String(pendingListingId));
     if(target){pendingListingId="";requestAnimationFrame(()=>{if(document.getElementById("marketplacePageCards")?.isConnected)openDetails(target)})}
-    else say("This auction may have ended or the listing is no longer available. Check My listings or Marketplace for its latest status.");
+    else{
+     const requestedId=pendingListingId;pendingListingId="";
+     try{const detail=await apiRequest("/v1/marketplace/"+encodeURIComponent(requestedId),{cacheTtlMs:0});if(detail?.listing){const endedItem=detail.listing;requestAnimationFrame(()=>openDetails(endedItem))}else say("This Marketplace listing could not be found.");}
+     catch(error){say(error?.message||"This Marketplace listing is no longer available.");}
+    }
    }
    if(!listings.length)say(mode==="orders"?"You have no order requests yet.":mode==="mine"?"You have not published any listings yet.":"No active listings yet. Be the first to sell an item.");
   }catch(error){cards.innerHTML='<div class="discover-community-empty">Marketplace could not load. Please try again.</div>';say(error?.message||"Marketplace is temporarily unavailable.");}
@@ -4608,7 +4612,7 @@ function marketplacePage(){
  };
  const openDetails=item=>{
   const isOwnListing=String(item.sellerId||"")===String(currentUser?.id||"");
-  const buyAction=item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
+  const buyAction=item.status!=="active"?'<p class="marketplace-order-status" role="status">'+(item.status==="ended"?"Auction ended":"This listing is no longer available")+'</p>':item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
   const orderHint=isOwnListing?'<p class="marketplace-order-status" role="status">You cannot request to buy your own listing.</p>':(item.type==="fixed"?'<p class="marketplace-order-status" role="status" hidden></p>':'');
   const messageSeller=!isOwnListing&&item.seller?.username?'<button type="button" class="marketplace-order-message" data-dialog-message>Message seller</button>':"";
   const messageBidder=isOwnListing&&item.type!=="fixed"&&Number(item.bidCount||0)>0?'<button type="button" class="marketplace-order-message" data-dialog-message-bidder>Message highest bidder</button>':"";

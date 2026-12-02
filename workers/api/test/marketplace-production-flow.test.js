@@ -40,7 +40,7 @@ test("Marketplace order lifecycle enforces buyer and seller permissions through 
 });
 
 test("Marketplace notifications open the specific order and auction listing", () => {
-  assert.ok(frontend.includes('type==="marketplace_order"||type==="marketplace_order_request"'));
+  assert.ok(frontend.includes('String(type||"").startsWith("marketplace_order")'));
   assert.ok(frontend.includes('window.gomogiePendingMarketplaceOrderId=marketplaceOrder'));
   assert.ok(frontend.includes('marketplace_live_auction_won","marketplace_live_auction_ended'));
   assert.ok(frontend.includes("function openMarketplaceMessenger(username"));

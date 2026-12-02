@@ -3427,11 +3427,13 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const queued=call.remoteCandidates.splice(0);
    for(const candidate of queued){try{await call.peer.addIceCandidate(new RTCIceCandidate(candidate))}catch(error){console.warn("Call ICE candidate rejected",error)}}
   };
+  let voiceCallStartPending=false;
   const startVoiceCall=async(mediaType="audio")=>{
-   if(activeCall||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN){showGomoToast("Messenger must be connected before starting a call.","error");return}
-   if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
-   callButton.disabled=true;videoCallButton.disabled=true;
+   if(activeCall||activeGroupCall||voiceCallStartPending)return;
+   voiceCallStartPending=true;callButton.disabled=true;videoCallButton.disabled=true;
    try{
+    if(!await waitForRealtimeReady()){showGomoToast("Messenger is still reconnecting. Please wait and try again.","error");return}
+    if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
     const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
@@ -3444,7 +3446,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});
     showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;void startCallWaitingTone();
    }catch(error){stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(mediaType==="video"?"Camera and microphone permission are required.":"Microphone permission is required to make a call."):"Unable to start call. Please try again.","error")}
-   finally{if(!activeCall){callButton.disabled=false;videoCallButton.disabled=false}}
+   finally{voiceCallStartPending=false;if(!activeCall&&!activeGroupCall){callButton.disabled=false;videoCallButton.disabled=false}}
   };
   const acceptVoiceCall=async()=>{
    const call=activeCall;if(!call||call.role!=="callee"||!call.remoteSdp||call.status!=="ringing")return;
@@ -3632,7 +3634,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    return !!realtimeSocket&&realtimeSocket.readyState===WebSocket.OPEN&&Date.now()-lastRealtimePong<=55000;
   };
   const startGroupCall=async(mediaType)=>{
-   if(conversationType!=="group"||activeGroupCall||activeCall||groupCallStartPending)return;
+   if(conversationType!=="group"||activeGroupCall||activeCall||groupCallStartPending||voiceCallStartPending)return;
    groupCallStartPending=true;callButton.disabled=true;videoCallButton.disabled=true;
    let localStream=null;
    try{

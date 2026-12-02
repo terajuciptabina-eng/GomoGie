@@ -1883,6 +1883,28 @@ stage = "create_call_and_participants";
       .bind(id,auth.sub,title,description,category,type,price,condition,imageUrl,location,endsAt,now,now).run();
     return json({listing:{id,title,description,category,type,priceSen:price,condition,imageUrl,location,status:"active",endsAt,createdAt:now}},201);
   }
+  const marketplaceOrderAction=path.match(/^\/v1\/marketplace\/orders\/([0-9a-f-]+)$/i);
+  if(marketplaceOrderAction&&method==="PATCH"){
+    const orderId=marketplaceOrderAction[1],input=await readJson(request,2048),nextStatus=String(input?.status||"");
+    const order=await env.DB.prepare("SELECT * FROM gomogie_marketplace_orders WHERE id=?").bind(orderId).first();
+    if(!order)return json({error:"order_not_found"},404);
+    const now=new Date().toISOString();
+    let result;
+    if(order.seller_id===auth.sub){
+      if(order.status!=="requested")return json({error:"order_not_actionable",message:"This request is no longer awaiting the seller's response."},409);
+      if(!["accepted","declined"].includes(nextStatus))return json({error:"invalid_order_action"},400);
+      result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status=?,updated_at=? WHERE id=? AND seller_id=? AND status='requested'").bind(nextStatus,now,orderId,auth.sub).run();
+    }else if(order.buyer_id===auth.sub){
+      if(nextStatus==="cancelled"&&order.status==="requested"){
+        result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status='cancelled',updated_at=? WHERE id=? AND buyer_id=? AND status='requested'").bind(now,orderId,auth.sub).run();
+      }else if(nextStatus==="completed"&&order.status==="accepted"){
+        result=await env.DB.prepare("UPDATE gomogie_marketplace_orders SET status='completed',updated_at=? WHERE id=? AND buyer_id=? AND status='accepted'").bind(now,orderId,auth.sub).run();
+        if(Number(result.meta?.changes||0))await env.DB.prepare("UPDATE gomogie_marketplace_listings SET status='sold',updated_at=? WHERE id=? AND seller_id=? AND status='active'").bind(now,order.listing_id,order.seller_id).run();
+      }else return json({error:"invalid_order_action",message:"This action is not available for your order status."},409);
+    }else return json({error:"forbidden"},403);
+    if(!Number(result.meta?.changes||0))return json({error:"order_update_conflict",message:"The order changed before this action could be saved. Refresh and try again."},409);
+    return json({order:{id:orderId,status:nextStatus,updatedAt:now},paymentStatus:"not_started"});
+  }
   const marketItem=path.match(/^\/v1\/marketplace\/([0-9a-f-]+)(?:\/(bid|favourite|orders|status))?$/i);
   if(marketItem){
     const id=marketItem[1],action=marketItem[2]||"";
@@ -1930,7 +1952,7 @@ stage = "create_call_and_participants";
     }
   }
   if(path==="/v1/marketplace/orders"&&method==="GET"){
-    const rows=await env.DB.prepare("SELECT o.*,l.title,l.image_url,b.username buyer_username,s.username seller_username FROM gomogie_marketplace_orders o JOIN gomogie_marketplace_listings l ON l.id=o.listing_id JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 100").bind(auth.sub,auth.sub).all();
+    const rows=await env.DB.prepare("SELECT o.*,l.title,l.image_url,l.location,l.condition,b.username buyer_username,s.username seller_username FROM gomogie_marketplace_orders o JOIN gomogie_marketplace_listings l ON l.id=o.listing_id JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id WHERE o.buyer_id=? OR o.seller_id=? ORDER BY o.created_at DESC LIMIT 100").bind(auth.sub,auth.sub).all();
     return json({orders:rows.results||[]});
   }
 

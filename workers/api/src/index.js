@@ -1947,8 +1947,8 @@ stage = "create_call_and_participants";
         .bind(orderId,id,auth.sub,listing.seller_id,quantity,listing.price_sen,now,now,id).run();
       if(!Number(result.meta?.changes||0))return json({error:"order_already_requested",message:"An order request is already pending for this item."},409);
       // A newly created order must notify the seller immediately, not wait for a later status change.
-      try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,auth.sub,"marketplace_order",orderId,now).run()}catch(error){console.warn("Marketplace new-order inbox notification deferred",orderId,error)}
-      try{await notifyPushDevices(env,listing.seller_id,{type:"marketplace_order",actorId:auth.sub,orderId,preview:"new_order",url:"./?gomogieNotification=marketplace_order&marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-new-order"})}catch(error){console.error("Marketplace new-order push notification failed",orderId,error)}
+      try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,auth.sub,"marketplace_order_request",orderId,now).run()}catch(error){console.warn("Marketplace new-order inbox notification deferred",orderId,error)}
+      try{await notifyPushDevices(env,listing.seller_id,{type:"marketplace_order_request",actorId:auth.sub,orderId,preview:"new_order",url:"./?gomogieNotification=marketplace_order&marketplace=orders&order="+encodeURIComponent(orderId),id:"marketplace-"+orderId+"-new-order"})}catch(error){console.error("Marketplace new-order push notification failed",orderId,error)}
       return json({order:{id:orderId,listingId:id,quantity,unitPriceSen:Number(listing.price_sen),status:"requested",paymentStatus:"not_started"}},201);
     }
     if(action==="orders"&&method==="GET"){
@@ -3566,7 +3566,8 @@ async function notifyPushDevices(env,userId,notification){
   call_declined:{title:"Call declined",body:name+" declined your call."},
   call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},
   call_ended:{title:"Call ended",body:name+" ended the call."},
-  marketplace_order:{title:"Marketplace order update",body:"Your GomoGie Marketplace order has a new update. Open My orders to review it."}
+  marketplace_order:{title:"Marketplace order update",body:"Your GomoGie Marketplace order has a new update. Open My orders to review it."},
+  marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request. Open My orders to review it."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
  for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",ttl:notification.ttl,urgency:notification.urgency,actions:notification.type==="call"?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}

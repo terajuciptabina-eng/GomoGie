@@ -3619,13 +3619,25 @@ async function openConversation(id,title,conversationType="direct",conversationP
     }
    }catch(error){console.warn("Group call restore failed",error)}
   };
+  let groupCallStartPending=false;
+  const waitForRealtimeReady=async(timeoutMs=15000)=>{
+   const deadline=Date.now()+timeoutMs;
+   let lastRecoveryAt=0;
+   while(!threadDisposed&&Date.now()<deadline){
+    const socket=realtimeSocket;
+    if(socket?.readyState===WebSocket.OPEN&&Date.now()-lastRealtimePong<=55000)return true;
+    if(Date.now()-lastRecoveryAt>=1200){lastRecoveryAt=Date.now();recoverRealtimeConnection()}
+    await new Promise(resolve=>setTimeout(resolve,250));
+   }
+   return !!realtimeSocket&&realtimeSocket.readyState===WebSocket.OPEN&&Date.now()-lastRealtimePong<=55000;
+  };
   const startGroupCall=async(mediaType)=>{
-   if(conversationType!=="group"||activeGroupCall||activeCall)return;
-   if(!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN){showGomoToast("Messenger must be connected before starting a group call.","error");return}
-   if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
-   callButton.disabled=true;videoCallButton.disabled=true;
+   if(conversationType!=="group"||activeGroupCall||activeCall||groupCallStartPending)return;
+   groupCallStartPending=true;callButton.disabled=true;videoCallButton.disabled=true;
    let localStream=null;
    try{
+    if(!await waitForRealtimeReady()){showGomoToast("Messenger is still reconnecting. Please wait and try again.","error");return}
+    if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
     const [capturedStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getGroupCallIceServers()]);
     localStream=capturedStream;
     const callId=crypto.randomUUID();
@@ -3636,7 +3648,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id)groupSignal("group.call.invite",group,peerId,{mediaType})}
     showGroupCallPanel("Calling group…",false,false);callEnd.hidden=false;
     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&group.peers.size===0){void stopGroupCall({notify:true});showGomoToast("No one joined the group call.","info")}},45000);
-   }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;callButton.disabled=false;videoCallButton.disabled=false;showGomoToast(friendlyGomoError(error),"error")}
+   }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;showGomoToast(friendlyGomoError(error),"error")}
+   finally{groupCallStartPending=false;callButton.disabled=false;videoCallButton.disabled=false}
   };
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;

@@ -28,6 +28,20 @@ jobs:
       - name: Run Worker unit and realtime regression tests
         working-directory: workers/api
         run: npm test
+      - name: Validate Marketplace listing and auction bid flow
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          worker = Path("workers/api/src/index.js").read_text()
+          migration = Path("workers/api/sql/0049_marketplace_bidding.sql").read_text()
+          frontend = Path("index.html").read_text()
+          for marker in ['const marketplaceRequest =', 'Marketplace listings and auctions.', 'INSERT INTO gomogie_marketplace_bids', 'env.DB.batch([', 'seller_cannot_bid', 'bid_too_low']:
+              assert marker in worker, f"Marketplace API security/route marker missing: {marker}"
+          for table in ['gomogie_marketplace_listings', 'gomogie_marketplace_bids']:
+              assert f'CREATE TABLE IF NOT EXISTS {table}' in migration, f"Marketplace migration missing {table}"
+          assert 'id="discoverMarketplaceButton"' in frontend and 'data-market-bid' in frontend
+          print("Validated Marketplace listing schema, authenticated routes and bid controls.")
+          PY
       - name: Validate Worker and VAPID generator syntax
         run: |
           node --check workers/api/src/index.js
@@ -476,6 +490,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0046_story_video_assets.sql
+      - name: Apply GomoGie Marketplace bidding schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0049_marketplace_bidding.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

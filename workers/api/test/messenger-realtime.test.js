@@ -427,6 +427,12 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.match(worker, /REALTIME_TURN_TOKEN_ID/);
   assert.match(worker, /REALTIME_TURN_TOKEN_SECRET/);
   assert.ok(frontend.includes("resumeActiveGroupCall"));
+  assert.ok(frontend.includes("realtimeTicketPending"), "realtime ticket requests must be deduplicated during resume events");
+  assert.ok(frontend.includes("const recoverRealtimeConnection=()=>"), "Messenger must actively recover its realtime socket after app resume");
+  assert.ok(frontend.includes("resume_stale_connection"), "stale iOS Safari sockets must be closed and reconnected");
+  assert.ok(frontend.includes('window.addEventListener("pageshow",realtimeResumeHandler)'));
+  assert.ok(frontend.includes('window.addEventListener("focus",realtimeResumeHandler)'));
+  assert.ok(frontend.includes('document.removeEventListener("visibilitychange",realtimeResumeHandler)'), "resume listeners must be cleaned up when the thread closes");
   assert.ok(frontend.includes("Connection restored — tap Rejoin"));
   assert.ok(frontend.includes('textContent=rejoining?"Rejoin":"Accept"'));
   assert.ok(frontend.includes('textContent=rejoining?(host?"End call":"Leave"):"Decline"'));

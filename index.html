@@ -4546,7 +4546,10 @@ async function openThread(postId){
  const renderComments=(parentId=null,depth=0)=>items.filter(c=>(c.parentId||null)===parentId).map(c=>{
   const avatar=c.author?.avatarUrl||c.author?.avatar_url||"";
   const created=Date.parse(c.createdAt||c.created_at||"");
-  const time=Number.isFinite(created)?new Intl.RelativeTimeFormat("en",{numeric:"auto"}).format(-Math.max(1,Math.round((Date.now()-created)/60000)),"minute"):"";
+  const elapsed=Number.isFinite(created)?Math.max(0,Date.now()-created):NaN;
+  const timeUnit=elapsed<3600000?"minute":elapsed<86400000?"hour":"day";
+  const timeDivisor=timeUnit==="minute"?60000:timeUnit==="hour"?3600000:86400000;
+  const time=Number.isFinite(elapsed)?new Intl.RelativeTimeFormat("en",{numeric:"auto"}).format(-Math.max(1,Math.round(elapsed/timeDivisor)),timeUnit):"";
   return '<article class="thread-item '+(depth?'reply':'')+'"><img class="thread-avatar" src="'+esc(avatar)+'" alt="" loading="lazy"><div class="thread-author-line"><span class="thread-author">'+esc(c.author?.displayName||c.author?.username||"Member")+'</span><span class="thread-handle">@'+esc(c.author?.username||"member")+'</span>'+(time?'<time class="thread-time">'+esc(time)+'</time>':'')+'</div><div class="thread-content '+(c.deleted?'thread-deleted':'')+'">'+(c.deleted?'This reply was deleted.':postTextHtml(c.content))+'</div>'+(!c.deleted&&currentUser&&c.userId===currentUser.id?'<details class="thread-more"><summary aria-label="Reply options">⋯</summary><div class="thread-more-panel"><button type="button" data-thread-edit="'+esc(c.id)+'">Edit</button><button type="button" data-thread-delete="'+esc(c.id)+'">Delete</button></div></details>':'')+(!c.deleted?'<button class="thread-reply" type="button" data-thread-reply="'+esc(c.id)+'">Reply</button>':'')+renderComments(c.id,depth+1)+'</article>';
  }).join("");
  const load=async()=>{const data=await apiRequest("/v1/posts/"+encodeURIComponent(postId)+"/comments?limit=50");items=data.items||[];list.innerHTML=items.length?renderComments():'<div class="empty">No replies yet. Start the conversation.</div>'};

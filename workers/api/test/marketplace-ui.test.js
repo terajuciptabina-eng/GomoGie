@@ -126,3 +126,20 @@ test("Marketplace order API enforces seller and buyer lifecycle transitions", as
   assert.ok(worker.includes('nextStatus==="completed"&&order.status==="accepted"'));
   assert.ok(worker.includes('return json({order:{id:orderId,status:nextStatus,updatedAt:now},paymentStatus:"not_started"})'));
 });
+
+
+test("Marketplace My Orders uses full-width mobile cards with contained status and action controls", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes('cards.classList.toggle("is-orders",mode==="orders")'));
+ assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders{grid-template-columns:minmax(0,1fr)!important"));
+ assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"));
+ assert.ok(frontend.includes("overflow-wrap:anywhere;line-height:1.4"));
+});
+
+test("Marketplace tabs show the selected mode and keep its active control visible", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes("const syncMarketplaceTabs=()=>"));
+ assert.ok(frontend.includes('[data-market-orders]")?.classList.toggle("active",mode==="orders")'));
+ assert.ok(frontend.includes('[data-market-mine]")?.classList.toggle("active",mode==="mine")'));
+ assert.ok(frontend.includes('activeTab.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"})'));
+});

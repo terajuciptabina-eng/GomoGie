@@ -139,8 +139,9 @@ test("Marketplace My Orders uses full-width mobile cards with contained status a
 test("Marketplace tabs show the selected mode and keep its active control visible", async () => {
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
  assert.ok(frontend.includes("const syncMarketplaceTabs=()=>"));
- assert.ok(frontend.includes('[data-market-orders]")?.classList.toggle("active",mode==="orders")'));
- assert.ok(frontend.includes('[data-market-mine]")?.classList.toggle("active",mode==="mine")'));
+ assert.ok(frontend.includes('button.hasAttribute("data-market-orders")?mode==="orders"'));
+ assert.ok(frontend.includes('button.hasAttribute("data-market-mine")?mode==="mine"'));
+ assert.ok(frontend.includes('button.classList.toggle("active",selected)'));
  assert.ok(frontend.includes('activeTab.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"})'));
 });
 

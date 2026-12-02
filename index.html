@@ -3687,7 +3687,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     for(const member of group.participants||[]){
      const peerId=member.userId||member.id;if(!peerId||peerId===currentUser.id)continue;
      if(group.role==="host")groupSignal("group.call.end",group,peerId);
-     else if(member.status==="joined"||group.peers.has(peerId))groupSignal("group.call.leave",group,peerId);
+     else if(group.accepted&&(member.status==="joined"||group.peers.has(peerId)))groupSignal("group.call.leave",group,peerId);
     }
    }
    if(group.conferencePing){clearInterval(group.conferencePing);group.conferencePing=null}

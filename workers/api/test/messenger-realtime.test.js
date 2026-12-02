@@ -846,3 +846,15 @@ test("mobile call controls must preserve hidden state for unavailable actions", 
   assert.match(frontend, /\.chat-call-actions button\[hidden\]\{\s*display:none!important;\s*\}/,
     "hidden Accept/Decline and camera controls must stay hidden despite the flex layout");
 });
+
+test("direct and Conference calls enforce role-specific action visibility at runtime", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const setCallActionVisible=\(button,visible\)=>\{[\s\S]*?button\.style\.setProperty\("display",visible\?"flex":"none","important"\)/);
+  assert.match(frontend, /const waitingForAnswer=activeCall\?\.role==="callee"&&incoming/);
+  assert.match(frontend, /setCallActionVisible\(callAccept,waitingForAnswer\)/);
+  assert.match(frontend, /setCallActionVisible\(callReject,waitingForAnswer\)/);
+  assert.match(frontend, /setCallActionVisible\(callMute,!!isConnected\)/);
+  assert.match(frontend, /setCallActionVisible\(callAddPeople,!!isConnected\)/);
+  assert.match(frontend, /setCallActionVisible\(callAddPeople,!!activeGroupCall\?\.conferenceOnly&&groupAccepted&&activeGroupCall\?\.role==="host"\)/);
+});

@@ -4367,6 +4367,11 @@ function renderDiscoverConnections(kind){
  if(status)status.textContent=items.length+" "+kind+(items.length===1?"":" · "+(query?"matching":"shown"));
 }
 
+const GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS=[
+ ["live","DJI Air 3 Drone","RM3,450","https://images.unsplash.com/photo-1495811853829-7f743aca3770?auto=format&fit=crop&w=640&q=82","Professional camera drone","◉ LIVE BIDDING","12 bids","00:12:36"],
+ ["auction","3D Archicad Template","RM180","https://images.unsplash.com/photo-1742198526562-fd0c0bd4f164?auto=format&fit=crop&w=640&q=82","Detailed architectural scale model","♟ BIDDING","7 bids","02:48:21"],
+ ["fixed","Seiko Prospex Diver","RM2,390","https://images.unsplash.com/photo-1468421201266-ec88b2809284?auto=format&fit=crop&w=640&q=82","Black luxury chronograph watch","BUY NOW","Available now",""]
+];
 const GOMOGIE_DEMO_MARKETPLACE_LISTINGS=[
  ["fixed","Sony WH-1000XM5 Headphones","RM1,299","https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=900&q=85","Wireless noise-cancelling headphones","BUY NOW","Available now",""],
  ["auction","Mechanical Keyboard Kit","RM220","https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85","Custom mechanical keyboard","♟ BIDDING","5 bids","01:24:00"],
@@ -4390,9 +4395,9 @@ const GOMOGIE_DEMO_MARKETPLACE_LISTINGS=[
  ["fixed","Landscape Design Kit","RM75","https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=85","Landscape design resource kit","BUY NOW","Instant demo access",""]
  ];
 
-function renderDiscoverDemoMarketplaceCard(item){
+function renderDiscoverDemoMarketplaceCard(item,id=""){
  const [type,title,price,image,alt,label,meta,countdown]=item;
- return '<article class="discover-market-card" data-market-card data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+esc(alt)+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+esc(label)+'</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+esc(title)+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+esc(price)+'</div><div class="discover-market-card-meta"><span data-market-bids>'+esc(meta)+'</span>'+(countdown?'<button type="button" class="discover-market-countdown" data-market-bid>◷ '+esc(countdown)+'</button>':"")+'</div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-buy>🛒 Buy Now</button>':"")+'</div></article>';
+ return '<article class="discover-market-card marketplace-synthetic-card" data-market-card data-synthetic-market-card data-market-id="'+esc(id||("demo-"+title.toLowerCase().replace(/[^a-z0-9]+/g,"-")))+'" data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+esc(alt)+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+esc(label)+'</span><button type="button" class="discover-market-favourite" aria-label="Save demo item" aria-pressed="false" data-demo-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+esc(title)+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+esc(price)+'</div><div class="discover-market-card-meta"><span data-market-bids>'+esc(meta)+'</span>'+(countdown?'<span class="discover-market-countdown">◷ '+esc(countdown)+'</span>':"")+'</div><button type="button" class="discover-market-buy" data-demo-view>View demo</button></div></article>';
 }
 async function bindDiscoverMarketplaceHighlights(){
  document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{marketplaceFilter="all";active="marketplace";render()}));
@@ -4410,13 +4415,20 @@ async function bindDiscoverMarketplaceHighlights(){
   const data=await apiRequest("/v1/marketplace?type=all&limit=12",{cacheTtlMs:0});
   const items=(Array.isArray(data.items)?data.items:[]).filter(item=>item&&item.id&&item.status==="active").sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0));
   if(!row.isConnected)return;
-  row.innerHTML=items.length?items.map(renderItem).join(""):'<div class="discover-community-empty">No active listings yet. New community listings will appear here.</div>';
-  if(note)note.textContent=items.length?"Showing the "+Math.min(items.length,12)+" newest active listings · Latest upload appears first.":"No active listings yet.";
+  const synthetic=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS];
+  row.innerHTML=[...items.map(renderItem),...synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard(demo,"synthetic-"+(index+1)))].join("")||'<div class="discover-community-empty">No active listings yet.</div>';
+  if(note)note.textContent="Latest real listings first · "+items.length+" community listings · 23 synthetic demo items retained.";
   const openItem=async id=>{
    const item=items.find(entry=>String(entry.id)===String(id));if(!item)return;
    openDiscoverMarketplaceListing(item);
   };
   row.onclick=async event=>{
+   const syntheticCard=event.target.closest("[data-synthetic-market-card]");
+   if(syntheticCard){
+    const demoFavourite=event.target.closest("[data-demo-favourite]");
+    if(demoFavourite){event.preventDefault();event.stopPropagation();const saved=demoFavourite.classList.toggle("saved");demoFavourite.textContent=saved?"♥":"♡";demoFavourite.setAttribute("aria-pressed",String(saved));return;}
+    openDiscoverDemoProduct(syntheticCard);return;
+   }
    const favourite=event.target.closest("[data-market-favourite]");
    if(favourite){
     event.preventDefault();event.stopPropagation();
@@ -4512,6 +4524,7 @@ function marketplacePage(){
   return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+'</div></article>';
  };
  const renderCard=item=>{
+  if(item.isSynthetic)return renderDiscoverDemoMarketplaceCard(item.demoTuple,item.id);
   const title=esc(item.title||"Marketplace item"),type=item.type||"fixed",image=String(item.imageUrl||"");
   const price=type==="fixed"?money(item.priceSen):money(item.currentBidSen||item.priceSen);
   const meta=type==="fixed"?"Available now":String(item.bidCount||0)+" bids";
@@ -4532,7 +4545,12 @@ function marketplacePage(){
    const endpoint=mode==="orders"?"/v1/marketplace/orders":"/v1/marketplace?type=all&limit=40"+(mode==="mine"?"&mine=1":"");
    const data=await apiRequest(endpoint,{cacheTtlMs:0});
    if(mode==="orders")listings=(data.orders||[]).map(o=>({id:o.id,listingId:o.listing_id,title:o.title||"Marketplace order",description:"",type:"fixed",quantity:Number(o.quantity||1),priceSen:Number(o.unit_price_sen||0)*Number(o.quantity||1),unitPriceSen:Number(o.unit_price_sen||0),imageUrl:o.image_url||"",category:"Order",orderStatus:o.status,buyerId:o.buyer_id,sellerId:o.seller_id,buyerUsername:o.buyer_username,sellerUsername:o.seller_username,createdAt:o.created_at,role:String(o.buyer_id)===String(currentUser?.id)?"Buyer":"Seller"}));
-   else listings=Array.isArray(data.items)?data.items:[];
+   else{
+    const liveItems=Array.isArray(data.items)?data.items:[];
+    const syntheticTuples=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS];
+    const syntheticItems=mode==="all"?syntheticTuples.map((tuple,index)=>({id:"synthetic-"+(index+1),title:tuple[1],description:tuple[4],type:tuple[0],priceSen:Math.round(Number(String(tuple[2]).replace(/[^0-9.]/g,""))*100),currentBidSen:Math.round(Number(String(tuple[2]).replace(/[^0-9.]/g,""))*100),bidCount:Number.parseInt(tuple[6],10)||0,imageUrl:tuple[3],category:"Demo",status:"active",isSynthetic:true,demoTuple:tuple})): [];
+    listings=[...liveItems.sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)),...syntheticItems];
+   }
    paint();
    if(!listings.length)say(mode==="orders"?"You have no order requests yet.":mode==="mine"?"You have not published any listings yet.":"No active listings yet. Be the first to sell an item.");
   }catch(error){cards.innerHTML='<div class="discover-community-empty">Marketplace could not load. Please try again.</div>';say(error?.message||"Marketplace is temporarily unavailable.");}
@@ -4652,6 +4670,11 @@ function marketplacePage(){
   }
   const card=event.target.closest("[data-market-card]");if(!card)return;
   if(mode==="orders")return;
+  if(card.hasAttribute("data-synthetic-market-card")){
+   const demoFavourite=event.target.closest("[data-demo-favourite]");
+   if(demoFavourite){const saved=demoFavourite.classList.toggle("saved");demoFavourite.textContent=saved?"♥":"♡";demoFavourite.setAttribute("aria-pressed",String(saved));return;}
+   openDiscoverDemoProduct(card);return;
+  }
   const item=listings.find(x=>String(x.id)===card.dataset.marketId);if(!item)return;
   if(button?.hasAttribute("data-market-favourite")){
    try{const saved=!item.isFavourite;await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite",{method:saved?"POST":"DELETE"});item.isFavourite=saved;paint();say(saved?"Item saved to favourites.":"Item removed from favourites.");}catch(error){say(error?.message||"Could not update favourite.");}return;

@@ -52,3 +52,43 @@ test("Marketplace auction closure runs every minute without increasing news inge
   assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)return;try\{const sync=await syncNewsFeeds\(env\)/);
   assert.match(worker, /async function processMarketplaceAuctionClosures\(env\)/);
 });
+
+test("Expired auctions automatically create a 24-hour winner checkout order and notify both parties", () => {
+  const start = worker.indexOf("async function processMarketplaceAuctionClosures(env){");
+  const end = worker.indexOf("\\nasync function processMarketplaceAuctionPaymentReminders", start);
+  assert.ok(start >= 0 && end > start);
+  const closure = worker.slice(start, end);
+  assert.match(closure, /INSERT INTO gomogie_marketplace_orders/);
+  assert.match(closure, /'auction_winner'/);
+  assert.match(closure, /payment_deadline_at/);
+  assert.match(closure, /24\\*60\\*60\\*1000/);
+  assert.match(closure, /marketplace_order_auction_won/);
+  assert.match(closure, /marketplace_order_auction_sold/);
+  assert.match(worker, /processMarketplaceAuctionPaymentReminders\\(env\\)/);
+});
+
+test("Auction winner payment reminders expire unpaid orders and offer the winning price to the next bidder", () => {
+  const start = worker.indexOf("async function processMarketplaceAuctionPaymentReminders(env){");
+  const end = worker.indexOf("\\nexport default {", start);
+  assert.ok(start >= 0 && end > start);
+  const reminders = worker.slice(start, end);
+  assert.match(reminders, /payment_reminder_12h_at/);
+  assert.match(reminders, /payment_reminder_final_at/);
+  assert.match(reminders, /payment_deadline_at<=\\?/);
+  assert.match(reminders, /cancellation_reason='payment_expired'/);
+  assert.match(reminders, /gomogie_marketplace_auction_offers/);
+  assert.match(reminders, /second_bidder_id/);
+  assert.match(reminders, /'auction_second_chance'/);
+});
+
+test("Second-chance auction offers are buyer-owned, time-limited and create a standard order on acceptance", () => {
+  const start = worker.indexOf("const marketplaceAuctionOffer=path.match");
+  const end = worker.indexOf("const marketplaceOrderAction=path.match", start);
+  assert.ok(start >= 0 && end > start);
+  const route = worker.slice(start, end);
+  assert.match(route, /offer\\.buyer_id!==auth\\.sub/);
+  assert.match(route, /offer\\.expires_at<=now/);
+  assert.match(route, /action==="accept"/);
+  assert.match(route, /order_source,payment_deadline_at/);
+  assert.match(route, /auction_second_chance/);
+});

@@ -4397,7 +4397,7 @@ const GOMOGIE_DEMO_MARKETPLACE_LISTINGS=[
 
 function renderDiscoverDemoMarketplaceCard(item,id=""){
  const [type,title,price,image,alt,label,meta,countdown]=item;
- return '<article class="discover-market-card marketplace-synthetic-card" data-market-card data-synthetic-market-card data-market-id="'+esc(id||("demo-"+title.toLowerCase().replace(/[^a-z0-9]+/g,"-")))+'" data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+esc(alt)+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+esc(label)+'</span><button type="button" class="discover-market-favourite" aria-label="Save demo item" aria-pressed="false" data-demo-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+esc(title)+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+esc(price)+'</div><div class="discover-market-card-meta"><span data-market-bids>'+esc(meta)+'</span>'+(countdown?'<span class="discover-market-countdown">◷ '+esc(countdown)+'</span>':"")+'</div><button type="button" class="discover-market-buy" data-demo-view>View demo</button></div></article>';
+ return '<article class="discover-market-card marketplace-synthetic-card" data-market-card data-synthetic-market-card data-market-id="'+esc(id||("demo-"+title.toLowerCase().replace(/[^a-z0-9]+/g,"-")))+'" data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+esc(alt)+'" loading="lazy" decoding="async" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement(&quot;div&quot;),{className:&quot;discover-market-image-placeholder&quot;,textContent:&quot;Image unavailable&quot;}))"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+esc(label)+'</span><button type="button" class="discover-market-favourite" aria-label="Save demo item" aria-pressed="false" data-demo-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+esc(title)+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+esc(price)+'</div><div class="discover-market-card-meta"><span data-market-bids>'+esc(meta)+'</span>'+(countdown?'<span class="discover-market-countdown">◷ '+esc(countdown)+'</span>':"")+'</div><button type="button" class="discover-market-buy" data-demo-view>View demo</button></div></article>';
 }
 async function bindDiscoverMarketplaceHighlights(){
  document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{marketplaceFilter="all";active="marketplace";render()}));
@@ -4407,7 +4407,7 @@ async function bindDiscoverMarketplaceHighlights(){
   const type=item.type||"fixed",label=type==="live"?"◉ LIVE BIDDING":type==="auction"?"♟ BIDDING":"BUY NOW";
   const price=type==="fixed"?Number(item.priceSen||0):Number(item.currentBidSen||item.priceSen||0);
   const moneyText="RM"+(price/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
-  const image=item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="'+esc(item.title||"Marketplace item")+'" loading="lazy" decoding="async">':'<div class="discover-market-image-placeholder">▧</div>';
+  const image=item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="'+esc(item.title||"Marketplace item")+'" loading="lazy" decoding="async" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement(&quot;div&quot;),{className:&quot;discover-market-image-placeholder&quot;,textContent:&quot;Image unavailable&quot;}))">':'<div class="discover-market-image-placeholder">▧</div>';
   return '<article class="discover-market-card" role="button" tabindex="0" data-live-market-card data-market-id="'+esc(item.id)+'" data-market-type="'+esc(type)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+label+'</span><button type="button" class="discover-market-favourite '+(item.isFavourite?"saved":"")+'" aria-label="Save item" aria-pressed="'+String(!!item.isFavourite)+'" data-market-favourite="'+esc(item.id)+'">'+(item.isFavourite?"♥":"♡")+'</button></div><div class="discover-market-card-copy"><strong>'+esc(item.title||"Marketplace item")+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price">'+moneyText+'</div><div class="discover-market-card-meta"><span>'+(type==="fixed"?"Available now":Number(item.bidCount||0)+" bids")+'</span></div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-open-item="'+esc(item.id)+'">🛒 View item</button>':'<button type="button" class="discover-market-buy" data-market-open-item="'+esc(item.id)+'">View listing</button>')+'</div></article>';
  };
  try{
@@ -8069,5 +8069,50 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  .marketplace-page .marketplace-page-grid.is-orders .marketplace-order-next-step{font-size:11px!important;line-height:1.35!important;margin:4px 0!important}
 }
 @media(max-width:370px){.marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions{grid-template-columns:minmax(0,1fr)!important}}
+
+
+/* GomoGie Marketplace Highlights: swipeable mobile carousel, independent from All Listings grid */
+@media(max-width:700px){
+ .discover-market-card-row{
+  display:flex!important;flex-flow:row nowrap!important;align-items:stretch!important;
+  gap:12px!important;width:100%!important;max-width:100%!important;
+  overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;
+  -webkit-overflow-scrolling:touch;scroll-snap-type:x mandatory;
+  scroll-padding-inline:2px;padding:2px 2px 10px!important;
+ }
+ .discover-market-card-row>.discover-market-card{
+  display:flex!important;flex:0 0 min(68vw,260px)!important;flex-direction:column!important;
+  width:min(68vw,260px)!important;min-width:min(68vw,260px)!important;max-width:260px!important;
+  scroll-snap-align:start;min-height:100%!important;border-radius:20px!important;
+ }
+ .discover-market-card-row .discover-market-product{flex:0 0 auto!important;width:100%!important;aspect-ratio:1.58/1!important}
+ .discover-market-card-row .discover-market-card-copy{
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-rows:auto auto auto minmax(34px,auto)!important;align-content:start!important;
+  align-items:center!important;column-gap:8px!important;row-gap:5px!important;
+  flex:1 1 auto!important;min-width:0!important;padding:11px 11px 12px!important;
+ }
+ .discover-market-card-row .discover-market-card-copy>strong{
+  grid-column:1/-1!important;min-width:0!important;min-height:34px!important;
+  display:-webkit-box!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;
+  overflow:hidden!important;overflow-wrap:anywhere!important;font-size:13px!important;line-height:1.25!important;
+ }
+ .discover-market-card-row .discover-market-card-copy>small{grid-column:1/-1!important;font-size:10px!important;line-height:1.2!important}
+ .discover-market-card-row .discover-market-price{grid-column:1!important;grid-row:3!important;min-width:0!important;font-size:clamp(16px,4.6vw,19px)!important;line-height:1.15!important;white-space:nowrap!important}
+ .discover-market-card-row .discover-market-card-meta{
+  grid-column:2!important;grid-row:3!important;justify-content:flex-end!important;
+  flex-wrap:wrap!important;min-width:0!important;max-width:100%!important;text-align:right!important;
+  font-size:10px!important;line-height:1.25!important;gap:4px!important;
+ }
+ .discover-market-card-row .discover-market-countdown{font-size:9px!important;padding:5px 6px!important;white-space:nowrap!important}
+ .discover-market-card-row .discover-market-buy{grid-column:1/-1!important;grid-row:4!important;align-self:end!important;
+  width:100%!important;min-width:0!important;min-height:38px!important;padding:8px 10px!important;
+  margin-top:5px!important;font-size:12px!important;line-height:1.2!important;white-space:nowrap!important;
+ }
+ .discover-market-card-row .discover-market-image-placeholder{display:grid;place-items:center;width:100%;height:100%;min-height:120px;background:linear-gradient(135deg,#e8f1ef,#d7e5e2);color:#607b79;font-size:12px;font-weight:700}
+}
+@media(max-width:370px){
+ .discover-market-card-row>.discover-market-card{flex-basis:76vw!important;width:76vw!important;min-width:76vw!important}
+}
 
 </style></body></html>

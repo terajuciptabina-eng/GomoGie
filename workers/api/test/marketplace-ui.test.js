@@ -239,3 +239,28 @@ test("Live Marketplace listings are ordered before the preserved synthetic demo 
  assert.ok(frontend.includes("[...items.map(renderItem),...synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
  assert.ok(frontend.includes("listings=[...liveItems.sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)),...syntheticItems]"));
 });
+
+test("Marketplace Highlights use a swipeable mobile carousel without changing All Listings grid", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const start = frontend.lastIndexOf("/* GomoGie Marketplace Highlights: swipeable mobile carousel");
+ const block = frontend.slice(start);
+ assert.ok(start >= 0, "final Highlights mobile carousel rules must exist");
+ assert.ok(block.includes(".discover-market-card-row{"));
+ assert.ok(block.includes("display:flex!important;flex-flow:row nowrap!important"));
+ assert.ok(block.includes("overflow-x:auto!important"));
+ assert.ok(block.includes("scroll-snap-type:x mandatory"));
+ assert.ok(block.includes("flex:0 0 min(68vw,260px)!important"));
+ assert.ok(block.includes(".discover-market-card-row>.discover-market-card"));
+ assert.ok(frontend.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+});
+test("Marketplace Highlights keep price, bid metadata and action button inside card layout", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const block = frontend.slice(frontend.lastIndexOf("/* GomoGie Marketplace Highlights: swipeable mobile carousel"));
+ assert.ok(block.includes(".discover-market-card-row .discover-market-price{grid-column:1!important;grid-row:3!important"));
+ assert.ok(block.includes(".discover-market-card-row .discover-market-card-meta{"));
+ assert.ok(block.includes(".discover-market-card-row .discover-market-buy{grid-column:1/-1!important;grid-row:4!important"));
+});
+test("Marketplace listing images degrade to an intentional placeholder when an image URL fails", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes("className:&quot;discover-market-image-placeholder&quot;,textContent:&quot;Image unavailable&quot;"));
+});

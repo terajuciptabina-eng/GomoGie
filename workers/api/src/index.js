@@ -942,7 +942,7 @@ async function route(request, env) {
   }
   if(auth&&conferenceMatch&&(method==="GET"||method==="PATCH")){
     const conferenceId=conferenceMatch[1],now=new Date().toISOString();
-    const session=await env.DB.prepare("SELECT conference_id AS conferenceId,source_call_id AS sourceCallId,initiator_id AS initiatorId,media_type AS mediaType,status,started_at AS startedAt,expires_at AS expiresAt FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    const session=await env.DB.prepare("SELECT conference_id AS callId,conference_id AS conferenceId,source_call_id AS sourceCallId,initiator_id AS initiatorId,media_type AS mediaType,status,started_at AS startedAt,expires_at AS expiresAt FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
     if(!session||session.status!=="active")return json({error:"conference_not_found"},404);
     const mine=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
     if(!mine)return json({error:"conference_forbidden"},403);

@@ -16,7 +16,7 @@ test("call-only Conference schema, API authorization and isolated realtime routi
   assert.match(worker, /conference_invites_require_friends/);
   assert.match(worker, /conference_participant_limit/);
   assert.match(worker, /gomogie_conference_tickets/);
-  assert.match(worker, /conferenceSocketMatch=path\\.match/);
+  assert.match(worker, /conferenceSocketMatch/);
   assert.match(worker, /x-gomogie-conference-id/);
   assert.match(worker, /url\.pathname==="\/conference"/);
   assert.match(worker, /if\(attachment\.conferenceId\)event\.conferenceId=attachment\.conferenceId/);

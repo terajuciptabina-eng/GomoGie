@@ -6,10 +6,14 @@ test("call-only Conference schema, API authorization and isolated realtime routi
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0048_gomogie_conferences.sql", import.meta.url), "utf8");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const workerWorkflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
+  const deployWorkflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
 
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_sessions/);
   assert.match(migration, /source_call_id TEXT NOT NULL UNIQUE/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_tickets/);
+  assert.match(workerWorkflow, /sql\/0048_gomogie_conferences\.sql/);
+  assert.match(deployWorkflow, /sql\/0048_gomogie_conferences\.sql/);
   assert.match(worker, /source\.status!=="answered"/);
   assert.match(worker, /gomogie_conference_sessions/);
   assert.match(worker, /conferenceInviteMatch/);

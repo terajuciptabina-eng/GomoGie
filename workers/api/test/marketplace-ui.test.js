@@ -48,7 +48,7 @@ test("Marketplace Buy Now payload uses the Worker contract", async () => {
 test("Marketplace product detail dialog renders the listing image and a full-width action", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.match(page, /marketplace-dialog-image/);
   assert.match(page, /item\\.imageUrl\\|\\|""/);

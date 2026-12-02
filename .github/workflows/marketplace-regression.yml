@@ -6,6 +6,7 @@ on:
       - main
       - "fix/marketplace-premium-cards-live-highlights-20261203"
       - "fix/marketplace-highlights-mobile-carousel-20261203"
+      - "fix/discover-marketplace-card-scale-20261203"
   pull_request:
   workflow_dispatch:
 

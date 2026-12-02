@@ -1920,11 +1920,12 @@ stage = "create_call_and_participants";
     const listing=await env.DB.prepare("SELECT * FROM gomogie_marketplace_listings WHERE id=?").bind(id).first();
     if(!listing)return json({error:"listing_not_found"},404);
     if(!action&&method==="GET"){
-      const [bids,summary]=await Promise.all([
+      const [bids,summary,seller]=await Promise.all([
        env.DB.prepare("SELECT b.amount_sen,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 20").bind(id).all(),
-       env.DB.prepare("SELECT COUNT(*) bid_count,MAX(amount_sen) highest_bid FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first()
+       env.DB.prepare("SELECT COUNT(*) bid_count,MAX(amount_sen) highest_bid FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first(),
+       env.DB.prepare("SELECT u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(listing.seller_id).first()
       ]);
-      return json({listing:{id:listing.id,sellerId:listing.seller_id,title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,currentBidSen:Number(summary?.highest_bid||listing.price_sen),bidCount:Number(summary?.bid_count||0),condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:bids.results||[]});
+      return json({listing:{id:listing.id,sellerId:listing.seller_id,seller:{username:seller?.username||"member",displayName:seller?.display_name||seller?.username||"member",avatarUrl:seller?.avatar_url||""},title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,currentBidSen:Number(summary?.highest_bid||listing.price_sen),bidCount:Number(summary?.bid_count||0),condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:bids.results||[]});
     }
     if(action==="bid"&&method==="POST"){
       if(listing.seller_id===auth.sub)return json({error:"seller_cannot_bid"},403);

@@ -1104,7 +1104,7 @@ body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="aud
 
 /* Full-screen GomoGie post composer */
 .composer-full-head,.composer-full-footer,.composer-author-meta,.composer-add-label{display:none}
-.composer.is-expanded{position:fixed!important;inset:0!important;z-index:120!important;display:flex!important;flex-direction:column!important;width:100%!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;overflow:hidden!important}
+.composer.is-expanded{position:fixed!important;top:var(--post-composer-top,0px)!important;right:0!important;bottom:auto!important;left:0!important;z-index:120!important;display:flex!important;flex-direction:column!important;width:100%!important;height:var(--post-composer-vh,100dvh)!important;max-height:var(--post-composer-vh,100dvh)!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important;overflow:hidden!important}
 body.post-composer-open{overflow:hidden!important;overscroll-behavior:none}
 .composer.is-expanded .composer-full-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;flex:0 0 auto;padding:calc(12px + env(safe-area-inset-top)) 18px 14px;border-bottom:1px solid #e8eeee;background:#fff;color:#172630}
 .composer-full-head>strong{font-size:18px;font-weight:800;white-space:nowrap}
@@ -4680,9 +4680,24 @@ function bindComposer(){
   if(remove)remove.onclick=()=>{composerText.value=composerText.value.split(clean).join("").replace(/\s{2,}/g," ").trim();linkPreviewValue="";updateComposerLinkPreview()};
  };
  const composerRoot=document.getElementById("postComposer");
+ const syncPostComposerViewport=()=>{
+  const viewport=window.visualViewport;
+  const height=viewport?.height||window.innerHeight;
+  const top=viewport?.offsetTop||0;
+  document.documentElement.style.setProperty("--post-composer-vh",Math.max(0,height)+"px");
+  document.documentElement.style.setProperty("--post-composer-top",Math.max(0,top)+"px");
+ };
+ if(!document.documentElement.dataset.postComposerViewport){
+  document.documentElement.dataset.postComposerViewport="true";
+  syncPostComposerViewport();
+  window.visualViewport?.addEventListener("resize",syncPostComposerViewport,{passive:true});
+  window.visualViewport?.addEventListener("scroll",syncPostComposerViewport,{passive:true});
+  window.addEventListener("resize",syncPostComposerViewport,{passive:true});
+ }
  const openPostComposer=()=>{
   if(!currentUser){openAuth();return}
   if(!composerRoot)return;
+  syncPostComposerViewport();
   composerRoot.classList.add("is-expanded");
   document.body.classList.add("post-composer-open");
   composerRoot.setAttribute("role","dialog");
@@ -4695,6 +4710,8 @@ function bindComposer(){
   document.body.classList.remove("post-composer-open");
   composerRoot.removeAttribute("aria-modal");
   composerRoot.removeAttribute("role");
+  document.documentElement.style.removeProperty("--post-composer-vh");
+  document.documentElement.style.removeProperty("--post-composer-top");
   composerText?.blur();
   musicPicker&&(musicPicker.hidden=true);
  };

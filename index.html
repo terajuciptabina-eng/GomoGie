@@ -3918,13 +3918,15 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const restorePendingConference=async()=>{
    if(activeGroupCall||activeCall||threadDisposed||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN)return;
    try{
-    const pending=await apiRequest("/v1/conferences/pending"),invitation=pending?.invitation;
+    const pending=await apiRequest("/v1/conferences/active"),invitation=pending?.invitation;
     if(!invitation||threadDisposed||activeCall||activeGroupCall)return;
     const data=await apiRequest("/v1/conferences/"+encodeURIComponent(invitation.conferenceId));
     const mine=data.participants?.find(person=>person.userId===currentUser.id);
-    if(!mine||mine.status!=="invited")return;
-    activeGroupCall={callId:invitation.conferenceId,conferenceId:invitation.conferenceId,conferenceOnly:true,sourceCallId:"",role:"callee",status:"invited",mediaType:invitation.mediaType,participants:data.participants||[],peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream:null,iceServers:null,cameraFacingMode:"user",cameraSwitching:false,accepted:false};
-    showGroupCallPanel("Incoming Conference "+(invitation.mediaType==="video"?"video":"voice")+" call",false,true);startCallRingtone();
+    if(!mine||!["invited","joined"].includes(mine.status))return;
+    const isIncoming=mine.status==="invited";
+    activeGroupCall={callId:invitation.conferenceId,conferenceId:invitation.conferenceId,conferenceOnly:true,sourceCallId:invitation.sourceCallId||"",role:invitation.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:invitation.mediaType,participants:data.participants||[],peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream:null,iceServers:null,cameraFacingMode:"user",cameraSwitching:false,accepted:false};
+    showGroupCallPanel(isIncoming?"Incoming Conference "+(invitation.mediaType==="video"?"video":"voice")+" call":"Conference in progress — tap Rejoin",false,true);
+    if(isIncoming)startCallRingtone();
     const selectedConference=window.gomogiePendingConferenceId===invitation.conferenceId,callAction=window.gomogiePendingCallAction||"";
     if(selectedConference)window.gomogiePendingConferenceId="";
     if(selectedConference&&callAction==="answer"){window.gomogiePendingCallAction="";void acceptGroupCall()}

@@ -4319,32 +4319,8 @@ function renderDiscoverConnections(kind){
  host.innerHTML=items.length?items.map(person=>'<article class="discover-person"><button type="button" class="discover-person-profile" data-open-profile-username="'+esc(person.username)+'"><img class="discover-avatar" src="'+esc(person.avatarUrl||"")+'" alt="" loading="lazy"><span class="discover-person-copy"><strong>'+esc(person.displayName||person.username)+'</strong><small>@'+esc(person.username)+'</small></span></button><span class="discover-connection-label">'+(kind==="friends"?"Friend":kind==="followers"?"Follows you":"Following")+'</span></article>').join(""):'<div class="discover-empty"><strong>'+(query?"No matching members":"No "+kind+" yet")+'</strong><span>'+(query?"Try another name or username.":"Your "+kind+" list will appear here.")+'</span></div>';
  if(status)status.textContent=items.length+" "+kind+(items.length===1?"":" · "+(query?"matching":"shown"));
 }
-function bindDiscoverMarketplaceMockup(){
- document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{marketplaceFilter="all";active="marketplace";render()}));
- const row=document.getElementById("discoverMarketCards");
- row?.addEventListener("click",event=>{if(event.target.closest("button"))return;const card=event.target.closest("[data-market-card]");if(card)openDiscoverDemoProduct(card)});
-}
 
-
-function openDiscoverDemoProduct(card){
- if(!card)return;
- const title=card.querySelector(".discover-market-card-copy>strong")?.textContent?.trim()||card.querySelector(".discover-market-card-copy strong")?.textContent?.trim()||"Marketplace item";
- const image=card.querySelector(".discover-market-product img")?.src||"";
- const price=card.querySelector("[data-market-price]")?.textContent?.trim()||"Price on request";
- const label=card.querySelector(".discover-market-label")?.textContent?.trim()||"DEMO LISTING";
- const meta=card.querySelector("[data-market-bids]")?.textContent?.trim()||"Available now";
- document.getElementById("discoverDemoProductDialog")?.remove();
- const dialog=document.createElement("div");dialog.id="discoverDemoProductDialog";dialog.className="discover-demo-product-backdrop";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label",title+" details");
- dialog.innerHTML='<section class="discover-demo-product-panel"><button type="button" class="discover-demo-product-close" aria-label="Close details">×</button><div class="discover-demo-product-image"></div><div class="discover-demo-product-content"><span class="discover-eyebrow"></span><h2></h2><strong class="discover-demo-product-price"></strong><p class="discover-demo-product-meta"></p><p class="discover-demo-product-description">This is a synthetic GomoGie marketplace listing created for interface testing. Seller details, bids and purchases are simulated.</p><div class="discover-demo-product-actions"><button type="button" class="discover-demo-product-primary">View demo action</button><button type="button" class="discover-demo-product-secondary">Close</button></div><small>DEMO ONLY · No real seller, bid, payment or purchase</small></div></section>';
- const imageHost=dialog.querySelector(".discover-demo-product-image");if(image){const img=document.createElement("img");img.src=image;img.alt=title;imageHost.append(img)}
- dialog.querySelector(".discover-eyebrow").textContent=label;dialog.querySelector("h2").textContent=title;dialog.querySelector(".discover-demo-product-price").textContent=price;dialog.querySelector(".discover-demo-product-meta").textContent=meta+" · Demo seller";
- const close=()=>dialog.remove();dialog.querySelector(".discover-demo-product-close").addEventListener("click",close);dialog.querySelector(".discover-demo-product-secondary").addEventListener("click",close);dialog.querySelector(".discover-demo-product-primary").addEventListener("click",()=>{const p=dialog.querySelector(".discover-demo-product-description");p.textContent="Demo interaction only. No transaction has been created.";});
- dialog.addEventListener("click",event=>{if(event.target===dialog)close()});document.body.append(dialog);
-}
-
-function marketplacePage(){
- const categories=[["all","All items"],["fixed","Buy Now"],["auction","Bidding"],["live","Live Auction"],["sell","Sell Item"]];
- const demoListings=[
+const GOMOGIE_DEMO_MARKETPLACE_LISTINGS=[
  ["fixed","Sony WH-1000XM5 Headphones","RM1,299","https://images.unsplash.com/photo-1546435770-a3e426bf472b?auto=format&fit=crop&w=900&q=85","Wireless noise-cancelling headphones","BUY NOW","Available now",""],
  ["auction","Mechanical Keyboard Kit","RM220","https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=900&q=85","Custom mechanical keyboard","♟ BIDDING","5 bids","01:24:00"],
  ["fixed","iPad Pro 11-inch","RM3,299","https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&w=900&q=85","Tablet device","BUY NOW","Available now",""],
@@ -4366,6 +4342,44 @@ function marketplacePage(){
  ["fixed","BIM Object Collection","RM60","https://images.unsplash.com/photo-1487958449943-2429e8be8625?auto=format&fit=crop&w=900&q=85","BIM object collection","BUY NOW","Instant demo access",""],
  ["fixed","Landscape Design Kit","RM75","https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=900&q=85","Landscape design resource kit","BUY NOW","Instant demo access",""]
  ];
+
+function renderDiscoverDemoMarketplaceCard(item){
+ const [type,title,price,image,alt,label,meta,countdown]=item;
+ return '<article class="discover-market-card" data-market-card data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+esc(alt)+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+esc(label)+'</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+esc(title)+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+esc(price)+'</div><div class="discover-market-card-meta"><span data-market-bids>'+esc(meta)+'</span>'+(countdown?'<button type="button" class="discover-market-countdown" data-market-bid>◷ '+esc(countdown)+'</button>':"")+'</div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-buy>🛒 Buy Now</button>':"")+'</div></article>';
+}
+function bindDiscoverMarketplaceMockup(){
+ document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{marketplaceFilter="all";active="marketplace";render()}));
+ const row=document.getElementById("discoverMarketCards");
+ if(row&&!row.dataset.demoListingsAdded){
+  row.insertAdjacentHTML("beforeend",GOMOGIE_DEMO_MARKETPLACE_LISTINGS.map(renderDiscoverDemoMarketplaceCard).join(""));
+  row.dataset.demoListingsAdded="1";
+ }
+ row?.addEventListener("click",event=>{if(event.target.closest("button"))return;const card=event.target.closest("[data-market-card]");if(card)openDiscoverDemoProduct(card)});
+ row?.querySelectorAll("[data-market-favourite]").forEach(button=>button.addEventListener("click",()=>{const saved=button.classList.toggle("saved");button.textContent=saved?"♥":"♡";button.setAttribute("aria-pressed",String(saved))}));
+ row?.querySelectorAll("[data-market-bid]").forEach(button=>button.addEventListener("click",()=>{const item=button.closest("[data-market-card]"),price=item?.querySelector("[data-market-price]"),bids=item?.querySelector("[data-market-bids]");if(!price)return;const amount=Number(price.textContent.replace(/[^0-9.]/g,""))||0;price.textContent="RM"+(amount+10).toLocaleString("en-MY");if(bids){const n=Number.parseInt(bids.textContent,10)||0;bids.textContent=(n+1)+" bids"}const note=document.getElementById("discoverMarketDemoNote");if(note)note.textContent="Demo bid updated locally. No real bid was submitted."}));
+ row?.querySelectorAll("[data-market-buy]").forEach(button=>button.addEventListener("click",()=>{const note=document.getElementById("discoverMarketDemoNote");if(note)note.textContent="Buy Now preview selected. No payment or purchase was made."}));
+}
+
+
+function openDiscoverDemoProduct(card){
+ if(!card)return;
+ const title=card.querySelector(".discover-market-card-copy>strong")?.textContent?.trim()||card.querySelector(".discover-market-card-copy strong")?.textContent?.trim()||"Marketplace item";
+ const image=card.querySelector(".discover-market-product img")?.src||"";
+ const price=card.querySelector("[data-market-price]")?.textContent?.trim()||"Price on request";
+ const label=card.querySelector(".discover-market-label")?.textContent?.trim()||"DEMO LISTING";
+ const meta=card.querySelector("[data-market-bids]")?.textContent?.trim()||"Available now";
+ document.getElementById("discoverDemoProductDialog")?.remove();
+ const dialog=document.createElement("div");dialog.id="discoverDemoProductDialog";dialog.className="discover-demo-product-backdrop";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label",title+" details");
+ dialog.innerHTML='<section class="discover-demo-product-panel"><button type="button" class="discover-demo-product-close" aria-label="Close details">×</button><div class="discover-demo-product-image"></div><div class="discover-demo-product-content"><span class="discover-eyebrow"></span><h2></h2><strong class="discover-demo-product-price"></strong><p class="discover-demo-product-meta"></p><p class="discover-demo-product-description">This is a synthetic GomoGie marketplace listing created for interface testing. Seller details, bids and purchases are simulated.</p><div class="discover-demo-product-actions"><button type="button" class="discover-demo-product-primary">View demo action</button><button type="button" class="discover-demo-product-secondary">Close</button></div><small>DEMO ONLY · No real seller, bid, payment or purchase</small></div></section>';
+ const imageHost=dialog.querySelector(".discover-demo-product-image");if(image){const img=document.createElement("img");img.src=image;img.alt=title;imageHost.append(img)}
+ dialog.querySelector(".discover-eyebrow").textContent=label;dialog.querySelector("h2").textContent=title;dialog.querySelector(".discover-demo-product-price").textContent=price;dialog.querySelector(".discover-demo-product-meta").textContent=meta+" · Demo seller";
+ const close=()=>dialog.remove();dialog.querySelector(".discover-demo-product-close").addEventListener("click",close);dialog.querySelector(".discover-demo-product-secondary").addEventListener("click",close);dialog.querySelector(".discover-demo-product-primary").addEventListener("click",()=>{const p=dialog.querySelector(".discover-demo-product-description");p.textContent="Demo interaction only. No transaction has been created.";});
+ dialog.addEventListener("click",event=>{if(event.target===dialog)close()});document.body.append(dialog);
+}
+
+function marketplacePage(){
+ const categories=[["all","All items"],["fixed","Buy Now"],["auction","Bidding"],["live","Live Auction"],["sell","Sell Item"]];
+ const demoListings=GOMOGIE_DEMO_MARKETPLACE_LISTINGS;
 
  const card=(type,title,price,image,alt,label,meta,countdown)=>'<article class="discover-market-card" data-market-card data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+alt+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+label+'</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+title+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+price+'</div><div class="discover-market-card-meta"><span data-market-bids>'+meta+'</span>'+(countdown?'<button type="button" class="discover-market-countdown" data-market-bid>◷ '+countdown+'</button>':"")+'</div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-buy>🛒 Buy Now</button>':"")+'</div></article>';
  view.innerHTML='<section class="marketplace-page"><header class="marketplace-page-header"><button type="button" class="marketplace-back" id="marketplaceBack">← <span>Back to Discover</span></button><span class="discover-eyebrow">GOMOGIE COMMERCE</span><h1>Marketplace</h1><p>Discover products, place demo bids and explore listings from the community.</p></header><section class="marketplace-page-hero"><div><span>BUY · SELL · BID</span><h2>Find something worth sharing.</h2><p>Explore community listings in one place.</p></div><div class="marketplace-page-gavel" aria-hidden="true">⚖️</div></section><div class="marketplace-page-toolbar"><label class="marketplace-search"><span aria-hidden="true">⌕</span><input id="marketplaceSearch" type="search" placeholder="Search marketplace items" autocomplete="off"></label><button type="button" class="marketplace-sell-cta" id="marketplaceSellOpen">＋ Sell Item</button></div><nav class="marketplace-category-tabs" aria-label="Marketplace categories">'+categories.map(([key,label])=>'<button type="button" data-market-category="'+key+'" class="'+(marketplaceFilter===key?"active":"")+'">'+label+'</button>').join("")+'</nav><section class="discover-market-sell marketplace-sell-panel" id="marketplaceSellPanel" '+(marketplaceFilter==="sell"?"":"hidden")+'><form id="marketplaceSellForm"><div class="discover-market-sell-heading"><strong>List an item · Demo preview</strong><button type="button" data-market-close aria-label="Close">×</button></div><label>Item name<input name="title" required maxlength="70" placeholder="e.g. Camera, furniture, collectibles"></label><div class="discover-market-sell-fields"><label>Listing type<select name="type"><option value="auction">Bidding</option><option value="fixed">Buy Now</option></select></label><label>Starting price (RM)<input name="price" type="number" min="1" step="1" required placeholder="100"></label></div><button class="discover-market-publish" type="submit">Preview listing</button><small>Mockup only — this listing is temporary and is not published.</small></form></section><div class="marketplace-results-heading"><div><h2 id="marketplaceResultsTitle">All listings</h2><p id="marketplaceResultsCaption">Community marketplace highlights · Demo content</p></div><span id="marketplaceResultCount">23 items</span></div><div class="discover-market-card-row marketplace-page-grid" id="marketplacePageCards">'+card("live","DJI Air 3 Drone","RM3,450","https://images.unsplash.com/photo-1495811853829-7f743aca3770?auto=format&fit=crop&w=900&q=85","Professional camera drone","◉ LIVE BIDDING","12 bids","00:12:36")+card("auction","3D Archicad Template","RM180","https://images.unsplash.com/photo-1742198526562-fd0c0bd4f164?auto=format&fit=crop&w=900&q=85","Detailed architectural scale model","♟ BIDDING","7 bids","02:48:21")+card("fixed","Seiko Prospex Diver","RM2,390","https://images.unsplash.com/photo-1468421201266-ec88b2809284?auto=format&fit=crop&w=900&q=85","Black luxury chronograph watch","BUY NOW","Available now","")+demoListings.map(item=>card(...item)).join("")+'</div><p class="discover-market-demo-note" id="marketplacePageNote" role="status" aria-live="polite">Demo marketplace · No real bids or purchases will be made.</p></section>';
@@ -4414,7 +4428,7 @@ async function loadDiscoverCommunityHighlights(){
  try{
   const data=await apiRequest("/v1/communities",{cacheTtlMs:30000});
   communityCache=data.items||[];
-  const items=communityCache.filter(c=>c&&c.slug&&c.visibility!=="private").slice(0,3);
+  const items=communityCache.filter(c=>c&&c.slug&&c.visibility!=="private");
   if(!container.isConnected)return;
   container.innerHTML=items.length?items.map((c,index)=>{
    const name=String(c.name||"Community"),description=String(c.description||"Connect with members who share your interests.");
@@ -7435,4 +7449,12 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 @media(max-width:370px){
  .discover-market-card-row,.discover-community-card-row{gap:6px;grid-auto-columns:calc((100% - 12px)/3)}
 }
+
+/* Native iOS horizontal scrolling for Discover item rails */
+.discover-market-card-row,.discover-community-card-row{
+ touch-action:pan-x pan-y;
+ overscroll-behavior-x:contain;
+ -webkit-overflow-scrolling:touch;
+}
+.discover-market-card-row>.discover-market-card,.discover-community-card-row>.discover-community-card{touch-action:pan-x pan-y}
 </style></body></html>

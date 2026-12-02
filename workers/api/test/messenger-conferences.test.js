@@ -1,0 +1,49 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("call-only Conference schema, API authorization and isolated realtime routing are wired", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0048_gomogie_conferences.sql", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_sessions/);
+  assert.match(migration, /source_call_id TEXT NOT NULL UNIQUE/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_tickets/);
+  assert.match(worker, /source\.status!=="answered"/);
+  assert.match(worker, /gomogie_conference_sessions/);
+  assert.match(worker, /conferenceInviteMatch/);
+  assert.match(worker, /conference_invites_require_friends/);
+  assert.match(worker, /conference_participant_limit/);
+  assert.match(worker, /gomogie_conference_tickets/);
+  assert.match(worker, /\/v1\/realtime\/conferences/);
+  assert.match(worker, /x-gomogie-conference-id/);
+  assert.match(worker, /url\.pathname==="\/conference"/);
+  assert.match(worker, /if\(attachment\.conferenceId\)event\.conferenceId=attachment\.conferenceId/);
+  assert.match(worker, /validConferenceStarted/);
+
+  assert.match(frontend, /id="chatCallAddPeople"/);
+  assert.match(frontend, /startConferenceFromPersonalCall/);
+  assert.match(frontend, /inviteMoreConferencePeople/);
+  assert.match(frontend, /connectConferenceRealtime/);
+  assert.match(frontend, /restorePendingConference/);
+  assert.match(frontend, /gomogiePendingConferenceId/);
+  assert.match(frontend, /conference\.started/);
+
+  const inlineScripts = [...frontend.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attrs]) => !/\btype\s*=\s*["']application\//i.test(attrs))
+    .map(([, , source]) => source)
+    .filter(source => source.trim());
+  assert.ok(inlineScripts.length > 0);
+  for (const source of inlineScripts) {
+    assert.doesNotThrow(() => new Function(source), "frontend inline script must parse");
+  }
+});
+
+test("Conference room identities are separate from Messenger conversation identities", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /const roomKey="conference-"\+conferenceId/);
+  assert.match(worker, /env\.MESSAGE_ROOMS\.idFromName\(roomKey\)/);
+  assert.match(worker, /conversationId!=="conference-"\+conferenceId/);
+  assert.match(worker, /SELECT initiator_id,status FROM gomogie_group_calls WHERE call_id=\? AND conversation_id=\?/);
+});

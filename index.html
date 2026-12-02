@@ -3208,9 +3208,18 @@ async function openConversation(id,title,conversationType="direct",conversationP
    renameGroupButton.disabled=true;
    try{
     const result=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/rename",{method:"PATCH",body:JSON.stringify({title:nextTitle})});
+    const previousTitle=title;
     title=result.title||nextTitle;
     const titleNode=panel.querySelector("[data-chat-title]");
     if(titleNode)titleNode.textContent=title;
+    document.querySelectorAll("[data-open-chat]").forEach(row=>{
+     if(row.dataset.openChat!==id)return;
+     row.dataset.title=title;
+     const rowTitle=row.querySelector(".gomogie-chat-topline strong");
+     if(rowTitle)rowTitle.textContent=title;
+     const previousSearch=String(row.dataset.searchText||"").replace(previousTitle.toLowerCase(),"").trim();
+     row.dataset.searchText=[title,previousSearch].filter(Boolean).join(" ").toLowerCase();
+    });
     showGomoToast("Group name updated.");
     await loadConversations();
    }catch(error){showGomoToast(friendlyGomoError(error),"error")}

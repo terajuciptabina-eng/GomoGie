@@ -404,3 +404,15 @@ test("Marketplace auction expiry is checked every minute without accelerating ne
  assert.match(worker, /processMarketplaceAuctionClosures\(env\)/);
  assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)return;try\{const sync=await syncNewsFeeds\(env\)/);
 });
+
+
+test("Marketplace notification deep links restore every standard and Live Auction result after a page reload", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const start = frontend.indexOf("function handleNotificationDeepLink()");
+ const end = frontend.indexOf("\nwindow.addEventListener(\"focus\",()=>{refreshNotificationBadge()", start);
+ assert.ok(start >= 0 && end > start, "notification deep-link handler must exist");
+ const handler = frontend.slice(start, end);
+ for (const type of ["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"]) {
+  assert.ok(handler.includes(type), "reload deep link must restore " + type);
+ }
+});

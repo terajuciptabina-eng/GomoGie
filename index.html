@@ -4442,6 +4442,7 @@ function marketplacePage(){
   closeDialog();const el=document.createElement("div");el.id="marketplaceActionDialog";el.className="discover-demo-product-backdrop";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",title+" dialog");
   const imageMarkup=imageUrl?'<img src="'+esc(imageUrl)+'" alt="'+esc(title)+'" loading="eager" decoding="async">':'<div class="marketplace-dialog-image-placeholder" aria-label="No product image available">▧</div>';
   el.innerHTML='<section class="discover-demo-product-panel marketplace-product-dialog"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-image marketplace-dialog-image">'+imageMarkup+'</div><div class="discover-demo-product-content marketplace-dialog-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(title)+'</h2>'+body+'</div></section>';
+  const photo=el.querySelector(".marketplace-dialog-image img");const imageHost=el.querySelector(".marketplace-dialog-image");if(photo&&imageHost)imageHost.style.backgroundImage="url("+JSON.stringify(photo.currentSrc||photo.src)+")";
   el.querySelector(".discover-demo-product-close").addEventListener("click",closeDialog);el.addEventListener("click",e=>{if(e.target===el)closeDialog()});document.body.append(el);return el;
  };
  const openDetails=item=>{
@@ -7835,6 +7836,42 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .marketplace-page .marketplace-category-tabs button[aria-pressed="false"]{
  background:#fff;
  color:#63737c;
+}
+
+
+/* Real Marketplace detail dialog shares the synthetic dialog's compact premium frame */
+@media(max-width:700px){
+ .discover-demo-product-backdrop:has(.marketplace-product-dialog){padding:12px!important}
+ .discover-demo-product-panel.marketplace-product-dialog{
+  display:flex!important;flex-direction:column!important;grid-template-columns:minmax(0,1fr)!important;
+  width:min(440px,100%)!important;max-width:440px!important;
+  height:auto!important;max-height:min(78dvh,540px)!important;
+  overflow:hidden!important;border-radius:23px!important;
+ }
+ .marketplace-product-dialog>.marketplace-dialog-image{
+  position:relative!important;isolation:isolate!important;display:grid!important;place-items:center!important;
+  flex:0 0 auto!important;width:100%!important;height:clamp(190px,52vw,230px)!important;
+  min-height:0!important;max-height:230px!important;aspect-ratio:16/10!important;
+  overflow:hidden!important;background-color:#dce8e6!important;background-size:cover!important;background-position:center!important;
+ }
+ .marketplace-product-dialog>.marketplace-dialog-image::before{
+  content:"";position:absolute;z-index:0;inset:-18px;background:inherit;background-size:cover;background-position:center;
+  filter:blur(18px) brightness(.68);transform:scale(1.08);
+ }
+ .marketplace-product-dialog>.marketplace-dialog-image img{
+  position:relative!important;z-index:1!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  object-fit:contain!important;object-position:center!important;
+ }
+ .marketplace-product-dialog>.marketplace-dialog-content{
+  display:flex!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;
+  box-sizing:border-box!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+  padding:20px 22px 22px!important;gap:10px!important;
+ }
+ .marketplace-product-dialog .marketplace-dialog-description{font-size:14px!important;line-height:1.45!important}
+ .marketplace-product-dialog .marketplace-dialog-content h2{font-size:22px!important;line-height:1.2!important}
+ .marketplace-product-dialog .discover-demo-product-price{font-size:25px!important;line-height:1.15!important}
+ .marketplace-product-dialog .marketplace-dialog-actions{padding-top:6px!important}
 }
 
 </style></body></html>

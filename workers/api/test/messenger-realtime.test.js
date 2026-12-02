@@ -674,3 +674,16 @@ test("group-call errors are translated to actionable English messages", async ()
   assert.match(frontend, /Unable to connect to the call relay/);
   assert.match(frontend, /service has reached its daily database write limit/);
 });
+
+
+test("group-call API preserves client call IDs and isolates notification failures", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.ok(worker.includes("? input.callId : \"\""));
+  assert.ok(worker.includes('stage = "create_call_and_participants"'));
+  assert.ok(worker.includes('GomoGie group call operation failed'));
+  assert.ok(worker.includes('error: "group_call_internal_error", requestId'));
+  assert.ok(worker.includes('Group call in-app notification deferred'));
+  assert.ok(frontend.includes('Unable to start or update the group call.'));
+});

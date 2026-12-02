@@ -7399,4 +7399,9 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .discover-demo-product-content>small{font-size:10px;font-weight:800;letter-spacing:.08em;color:#8a999e}
 @media(max-width:700px){.discover-market-card-row>.discover-market-card{flex-basis:min(78vw,285px)}.discover-community-card-row>.discover-community-card{flex-basis:min(72vw,260px)}.discover-demo-product-panel{grid-template-columns:1fr;max-width:440px;border-radius:23px}.discover-demo-product-image,.discover-demo-product-image img{min-height:210px;max-height:260px}.discover-demo-product-content{gap:9px;padding:22px}.discover-demo-product-content h2{font-size:22px}}
 @media(min-width:701px){.discover-market-card-row,.discover-community-card-row{gap:14px}}
+
+/* Keep the full Marketplace catalogue as a grid; swipe is for Discover highlights only */
+.marketplace-page .discover-market-card-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));overflow:visible;scroll-snap-type:none;padding:0;overscroll-behavior:auto}
+.marketplace-page .discover-market-card-row>.discover-market-card{flex:initial;scroll-snap-align:none}
+@media(max-width:700px){.marketplace-page .discover-market-card-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.marketplace-page .discover-market-card-row>.discover-market-card{min-width:0}}
 </style></body></html>

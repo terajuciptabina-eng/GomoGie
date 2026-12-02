@@ -897,6 +897,7 @@ async function route(request, env) {
         env.DB.prepare("UPDATE gomogie_marketplace_listings SET current_price=MAX(current_price,?),updated_at=? WHERE id=? AND status='active' AND (ends_at IS NULL OR ends_at>?) AND EXISTS (SELECT 1 FROM gomogie_marketplace_bids WHERE id=?)").bind(amount,now,listingId,now,bidId)
       ]);
       if(!results[0]?.meta?.changes)return json({error:"bid_too_low",message:"Your bid must be at least RM"+(Number(listing.current_price)+1).toLocaleString("en-MY")+". Refresh and try again."},409);
+      try { await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(crypto.randomUUID(),listing.seller_id,auth.sub,"marketplace_bid",listingId,now).run(); } catch(error) { console.warn("Marketplace bid notification deferred",error); }
       return json({accepted:true,bid:{id:bidId,amount,createdAt:now},currentPrice:amount},201);
     }
   }

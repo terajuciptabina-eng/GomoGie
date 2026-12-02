@@ -672,5 +672,5 @@ test("group-call errors are translated to actionable English messages", async ()
   assert.match(frontend, /Group calls support up to 6 members/);
   assert.match(frontend, /A group call is already in progress/);
   assert.match(frontend, /Unable to connect to the call relay/);
-  assert.match(frontend, /daily database write limit has been reached/);
+  assert.match(frontend, /service has reached its daily database write limit/);
 });

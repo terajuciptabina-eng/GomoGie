@@ -3078,7 +3078,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    threadHistoryHasRendered=true;
   };
   renderHistory(items,callEvents);
-  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimeConnectTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false,realtimePollTimer=null,realtimeGeneration=0,lastRealtimePong=0;
+  let realtimeStopped=false,realtimeSocket=null,realtimeRetry=0,realtimeTimer=null,realtimeConnectTimer=null,realtimePing=null,realtimeTypingTimer=null,realtimeTypingActive=false,realtimePollTimer=null,realtimeGeneration=0,lastRealtimePong=0,realtimeTicketPending=false,realtimeResumeHandler=null;
   const presenceStatus=document.getElementById("chatPresenceStatus"),presenceDot=panel.querySelector(".chat-status-dot");
   let peerOnline=false,peerTyping=false;
   const renderPresence=()=>{
@@ -3133,6 +3133,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const stopRealtimeFallbackSync=()=>{if(realtimePollTimer){clearInterval(realtimePollTimer);realtimePollTimer=null}};
   const closeRealtime=()=>{
    realtimeStopped=true;realtimeGeneration++;
+   if(realtimeResumeHandler){document.removeEventListener("visibilitychange",realtimeResumeHandler);window.removeEventListener("pageshow",realtimeResumeHandler);window.removeEventListener("focus",realtimeResumeHandler);window.removeEventListener("online",realtimeResumeHandler);realtimeResumeHandler=null}
    if(realtimeTimer)clearTimeout(realtimeTimer);if(realtimeConnectTimer)clearTimeout(realtimeConnectTimer);if(realtimePing)clearInterval(realtimePing);if(realtimeTypingTimer)clearTimeout(realtimeTypingTimer);stopRealtimeFallbackSync();realtimeTypingActive=false;
    if(realtimeSocket&&realtimeSocket.readyState<2){try{realtimeSocket.close(1000,"chat_closed")}catch{}}
    realtimeSocket=null;
@@ -3146,7 +3147,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    realtimeTimer=setTimeout(()=>{realtimeTimer=null;connectRealtime()},delay);
   };
   const connectRealtime=async()=>{
-   if(realtimeStopped||realtimeSocket?.readyState===WebSocket.CONNECTING||realtimeSocket?.readyState===WebSocket.OPEN)return;
+   if(realtimeStopped||realtimeTicketPending||realtimeSocket?.readyState===WebSocket.CONNECTING||realtimeSocket?.readyState===WebSocket.OPEN)return;
+   realtimeTicketPending=true;
    const generation=++realtimeGeneration;
    try{
     const ticketController=new AbortController();
@@ -3214,6 +3216,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
     startRealtimeFallbackSync();
     if(presenceStatus)presenceStatus.textContent="Reconnecting…";
     scheduleRealtimeReconnect();
+   }finally{
+    realtimeTicketPending=false;
    }
   };
   const renameGroupButton=document.getElementById("chatRenameGroup");
@@ -3800,22 +3804,25 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(invitation&&!activeCall&&!threadDisposed)await handleVoiceCallSignal({type:"call.offer",userId:invitation.callerId,callId:invitation.callId,mediaType:invitation.mediaType,sdp:invitation.sdp});
    }catch(error){console.warn("Unable to restore pending call invitation",error)}
   };
-  document.addEventListener("visibilitychange",()=>{
-   if(document.visibilityState!=="visible"||threadDisposed)return;
-   if(!realtimeSocket||realtimeSocket.readyState>=WebSocket.CLOSING){
-    realtimeSocket=null;
-    if(realtimeTimer){clearTimeout(realtimeTimer);realtimeTimer=null}
-    void connectRealtime();
-   }else if(activeGroupCall)void resumeActiveGroupCall();
-  });
-  window.addEventListener("online",()=>{
-   if(threadDisposed)return;
-   if(!realtimeSocket||realtimeSocket.readyState>=WebSocket.CLOSING){
-    realtimeSocket=null;
-    if(realtimeTimer){clearTimeout(realtimeTimer);realtimeTimer=null}
-    void connectRealtime();
+  const recoverRealtimeConnection=()=>{
+   if(threadDisposed||realtimeStopped||document.visibilityState==="hidden")return;
+   const socket=realtimeSocket;
+   if(socket?.readyState===WebSocket.OPEN){
+    if(Date.now()-lastRealtimePong<=55000){if(activeGroupCall)void resumeActiveGroupCall();return}
+    console.warn("Messenger realtime socket is stale after app resume; reconnecting");
+    try{socket.close(4000,"resume_stale_connection")}catch{}
+    return;
    }
-  });
+   if(socket?.readyState===WebSocket.CONNECTING)return;
+   realtimeSocket=null;
+   if(realtimeTimer){clearTimeout(realtimeTimer);realtimeTimer=null}
+   void connectRealtime();
+  };
+  realtimeResumeHandler=recoverRealtimeConnection;
+  document.addEventListener("visibilitychange",realtimeResumeHandler);
+  window.addEventListener("pageshow",realtimeResumeHandler);
+  window.addEventListener("focus",realtimeResumeHandler);
+  window.addEventListener("online",realtimeResumeHandler);
   connectRealtime();
   const form=document.getElementById("messageSendForm"),input=form.elements.content,preview=document.getElementById("messageAttachmentPreview"),status=document.getElementById("chatUploadStatus");
   let selected=[];

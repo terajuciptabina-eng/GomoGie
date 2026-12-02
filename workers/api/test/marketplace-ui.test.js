@@ -90,7 +90,7 @@ test("Marketplace mobile detail image fills the dialog width without cropping th
 
 test("Marketplace My Orders renders order records and distinguishes buyer from seller", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()"));
+  const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()"));
   assert.ok(page.includes("const renderOrderCard=order=>"));
   assert.ok(page.includes('order.buyer_id||"")===String(currentUser?.id||"")'));
   assert.ok(page.includes("Your purchase requests and requests received for your listings"));
@@ -100,7 +100,7 @@ test("Marketplace My Orders renders order records and distinguishes buyer from s
 test("Marketplace My Listings requests seller-owned listings including inactive statuses", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()"));
+  const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()"));
   assert.ok(page.includes('requestedMode==="mine"?"/v1/marketplace?scope=mine&type=all&limit=100"'));
   assert.ok(worker.includes('url.searchParams.get("scope") === "mine"'));
   assert.ok(worker.includes("(?='mine' AND l.seller_id=?)"));
@@ -109,7 +109,7 @@ test("Marketplace My Listings requests seller-owned listings including inactive 
 
 test("Marketplace tabs switch data mode and prevent stale responses overwriting the selected tab", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()"));
+  const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()"));
   assert.ok(page.includes("const syncTabs=()=>"));
   assert.ok(page.includes("loadSequence=0"));
   assert.ok(page.includes("sequence!==loadSequence||requestedMode!==mode"));

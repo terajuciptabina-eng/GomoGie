@@ -4421,11 +4421,12 @@ function marketplacePage(){
  const closeDialog=()=>document.getElementById("marketplaceActionDialog")?.remove();
  const dialog=(title,body)=>{
   closeDialog();const el=document.createElement("div");el.id="marketplaceActionDialog";el.className="discover-demo-product-backdrop";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",title+" dialog");
-  el.innerHTML='<section class="discover-demo-product-panel"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(title)+'</h2>'+body+'</div></section>';
+  const imageMarkup=imageUrl?'<img src="'+esc(imageUrl)+'" alt="'+esc(title)+'" loading="eager" decoding="async">':'<div class="marketplace-dialog-image-placeholder" aria-label="No product image available">▧</div>';
+  el.innerHTML='<section class="discover-demo-product-panel marketplace-product-dialog"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-image marketplace-dialog-image">'+imageMarkup+'</div><div class="discover-demo-product-content marketplace-dialog-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(title)+'</h2>'+body+'</div></section>';
   el.querySelector(".discover-demo-product-close").addEventListener("click",closeDialog);el.addEventListener("click",e=>{if(e.target===el)closeDialog()});document.body.append(el);return el;
  };
  const openDetails=item=>{
-  const el=dialog(item.title,'<p>'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong><p>'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p>Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+(item.type==="fixed"?'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>':'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>')+'</div>');
+  const el=dialog(item.title,'<p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+(item.type==="fixed"?'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>':'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>')+'</div>',item.imageUrl||"");
   el.querySelector("[data-dialog-buy]")?.addEventListener("click",()=>placeOrder(item));
   el.querySelector("[data-dialog-bid]")?.addEventListener("submit",e=>{e.preventDefault();const amount=Math.round(Number(new FormData(e.currentTarget).get("amount"))*100);submitBid(item,amount)});
  };
@@ -7513,6 +7514,20 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .discover-demo-product-primary{background:#008f80;color:white}
 .discover-demo-product-secondary{background:#edf8f5;color:#008f80}
 .discover-demo-product-content>small{font-size:10px;font-weight:800;letter-spacing:.08em;color:#8a999e}
+.marketplace-product-dialog{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.marketplace-dialog-image{min-height:360px;height:100%;background:#edf4f2;overflow:hidden}
+.marketplace-dialog-image img{display:block;width:100%;height:100%;min-height:360px;object-fit:cover;object-position:center}
+.marketplace-dialog-image-placeholder{display:grid;place-items:center;width:100%;height:100%;min-height:360px;color:#8ca6a1;font-size:54px;background:linear-gradient(145deg,#edf7f4,#e1eeeb)}
+.marketplace-dialog-content{min-width:0;gap:16px;padding:34px 28px 28px}
+.marketplace-dialog-content h2{padding-right:26px}
+.marketplace-dialog-description,.marketplace-dialog-meta,.marketplace-dialog-seller{margin:0;color:#64757d;line-height:1.5}
+.marketplace-dialog-description{font-size:15px;color:#27343b}
+.marketplace-dialog-meta,.marketplace-dialog-seller{font-size:14px}
+.marketplace-dialog-actions{width:100%;margin-top:auto;padding-top:12px}
+.marketplace-dialog-actions>.discover-market-buy{width:100%;min-height:48px;padding:12px 18px;font-size:14px;border-radius:14px}
+.marketplace-dialog-actions form{display:grid;gap:12px;width:100%}
+.marketplace-dialog-actions form .discover-market-buy{min-height:46px;font-size:14px}
+@media(max-width:700px){.marketplace-product-dialog{grid-template-columns:1fr;max-width:440px;max-height:min(88dvh,760px)}.marketplace-dialog-image,.marketplace-dialog-image img,.marketplace-dialog-image-placeholder{min-height:0;height:auto;max-height:260px;aspect-ratio:1.25/1}.marketplace-dialog-content{gap:12px;padding:20px 20px 22px}.marketplace-dialog-content h2{font-size:21px}.marketplace-dialog-actions{padding-top:8px}}
 @media(max-width:700px){.discover-market-card-row>.discover-market-card{flex-basis:min(78vw,285px)}.discover-community-card-row>.discover-community-card{flex-basis:min(72vw,260px)}.discover-demo-product-panel{grid-template-columns:1fr;max-width:440px;border-radius:23px}.discover-demo-product-image,.discover-demo-product-image img{min-height:210px;max-height:260px}.discover-demo-product-content{gap:9px;padding:22px}.discover-demo-product-content h2{font-size:22px}}
 @media(min-width:701px){.discover-market-card-row,.discover-community-card-row{gap:14px}}
 

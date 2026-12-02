@@ -600,3 +600,17 @@ test("Group name is read from its named input and Messages renders a searchable 
   assert.match(inbox, /No conversations found/);
   assert.doesNotMatch(inbox, />Open<\/button>/);
 });
+
+
+test("group rename API is authenticated, creator-only, and validates the persisted title", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /groupRenameMatch = path\.match/);
+  assert.match(worker, /group\.created_by !== auth\.sub\) return json\(\{ error: "only_group_creator_can_rename" \}, 403\)/);
+  assert.match(worker, /UPDATE conversations SET title=\? WHERE id=\? AND type='group' AND created_by=\?/);
+  assert.match(worker, /const title = text\(input\?\.title, 60\)/);
+  assert.match(frontend, /id="chatRenameGroup"/);
+  assert.match(frontend, /apiRequest\("\/v1\/conversations\/".*?\/rename".*?method:"PATCH"/);
+  assert.match(frontend, /titleNode\.textContent=title/);
+});

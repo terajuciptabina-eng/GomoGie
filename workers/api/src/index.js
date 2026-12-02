@@ -3579,6 +3579,7 @@ export class GomoGieMessageRoom {
         this.broadcast({ type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() }, socket);
         return;
       }
+      if (attachment?.conferenceId && !String(payload?.type || "").startsWith("group.call.")) { socket.close(1008, "conference_signal_required"); return; }
       if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy", "group.call.invite", "group.call.offer", "group.call.answer", "group.call.ice", "group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
       if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
       const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);

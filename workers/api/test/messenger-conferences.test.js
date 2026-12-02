@@ -27,6 +27,14 @@ test("call-only Conference schema, API authorization and isolated realtime routi
   assert.match(worker, /validConferenceStarted/);
 
   assert.match(frontend, /id="chatCallAddPeople"/);
+  assert.match(frontend, /gomogie-dialog input:not\(\[type="checkbox"\]\)/,
+    "dialog text/search input sizing must not inflate friend checkboxes");
+  assert.match(frontend, /gomogie-friend-option input\[type="checkbox"\]/,
+    "Conference friend selection must use compact checkbox controls");
+  assert.match(frontend, /p\.avatarUrl\?'<img src="/,
+    "Conference friend picker must render each friend's profile image");
+  assert.match(frontend, /gomogie-conference-friends\{display:grid;gap:8px;max-height:min\(48dvh,520px\)/,
+    "Conference friend list must scroll inside a viewport-bounded dialog");
   assert.match(frontend, /startConferenceFromPersonalCall/);
   assert.match(frontend, /inviteMoreConferencePeople/);
   assert.match(frontend, /connectConferenceRealtime/);

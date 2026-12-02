@@ -3922,9 +3922,10 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!mine||mine.status!=="invited")return;
     activeGroupCall={callId:invitation.conferenceId,conferenceId:invitation.conferenceId,conferenceOnly:true,sourceCallId:"",role:"callee",status:"invited",mediaType:invitation.mediaType,participants:data.participants||[],peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream:null,iceServers:null,cameraFacingMode:"user",cameraSwitching:false,accepted:false};
     showGroupCallPanel("Incoming Conference "+(invitation.mediaType==="video"?"video":"voice")+" call",false,true);startCallRingtone();
-    const acceptAutomatically=window.gomogiePendingConferenceId===invitation.conferenceId;
-    window.gomogiePendingConferenceId="";
-    if(acceptAutomatically)void acceptGroupCall();
+    const selectedConference=window.gomogiePendingConferenceId===invitation.conferenceId,callAction=window.gomogiePendingCallAction||"";
+    if(selectedConference)window.gomogiePendingConferenceId="";
+    if(selectedConference&&callAction==="answer"){window.gomogiePendingCallAction="";void acceptGroupCall()}
+    else if(selectedConference&&callAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true})}
    }catch(error){console.warn("Unable to restore Conference invitation",error)}
   };
   const restorePendingCallInvitation=async()=>{

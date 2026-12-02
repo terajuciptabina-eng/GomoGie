@@ -838,15 +838,67 @@ async function route(request, env) {
   const optionalNewsAuth = path === "/v1/news" && !!request.headers.get("Authorization");
   const newsPreferencesRequest = path === "/v1/news/preferences";
   const communityRequest = path === "/v1/communities" || path.startsWith("/v1/communities/");
+  const marketplaceRequest = path === "/v1/marketplace" || path.startsWith("/v1/marketplace/");
   const publicRelationshipRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(relationships|followers|following)$/.test(path);
   const publicProfileRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(profile|mentions)$/.test(path);
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const globalSearchRequest = method === "GET" && path === "/v1/search";
-  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || marketplaceRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Your session could not be verified. Please sign in again." }, 401);
+  // Marketplace listings and auctions. All bid validation is performed by D1, never by the browser.
+  if (marketplaceRequest && auth) {
+    const listingMatch = path.match(/^\\/v1\\/marketplace\\/([0-9a-f-]{36})(?:\\/(bids))?$/i);
+    if (path === "/v1/marketplace" && method === "GET") {
+      const rows = await env.DB.prepare(
+        "SELECT l.id,l.seller_id,l.title,l.description,l.category,l.listing_type,l.starting_price,l.current_price,l.currency,l.status,l.ends_at,l.created_at,u.username,p.display_name,p.avatar_url,(SELECT COUNT(*) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) AS bid_count FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=l.seller_id WHERE l.status='active' AND (l.ends_at IS NULL OR l.ends_at>?) ORDER BY l.created_at DESC LIMIT 60"
+      ).bind(new Date().toISOString()).all();
+      return json({items:(rows.results||[]).map(row=>({id:row.id,sellerId:row.seller_id,title:row.title,description:row.description,category:row.category,listingType:row.listing_type,startingPrice:row.starting_price,currentPrice:row.current_price,currency:row.currency,status:row.status,endsAt:row.ends_at,createdAt:row.created_at,bidCount:Number(row.bid_count||0),seller:{id:row.seller_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||""}}))});
+    }
+    if (path === "/v1/marketplace" && method === "POST") {
+      const input = await readJson(request, 8192);
+      const title = typeof input?.title === "string" ? input.title.trim() : "";
+      const description = typeof input?.description === "string" ? input.description.trim() : "";
+      const category = typeof input?.category === "string" && /^[a-z0-9_-]{1,32}$/.test(input.category) ? input.category : "other";
+      const listingType = input?.listingType === "auction" ? "auction" : input?.listingType === "fixed" ? "fixed" : "";
+      const price = Number(input?.startingPrice);
+      const endsAt = typeof input?.endsAt === "string" ? input.endsAt : null;
+      if (!text(title,100) || title.length<3 || description.length>3000 || !listingType || !Number.isSafeInteger(price) || price<1) return json({error:"validation_error",message:"Enter a title, listing type and a whole-number price in RM."},400);
+      if (listingType==="auction" && (!endsAt || !Number.isFinite(Date.parse(endsAt)) || Date.parse(endsAt)<Date.now()+5*60*1000 || Date.parse(endsAt)>Date.now()+30*24*60*60*1000)) return json({error:"invalid_auction_end",message:"Auction end must be between 5 minutes and 30 days from now."},400);
+      if (listingType==="fixed" && endsAt) return json({error:"invalid_fixed_listing"},400);
+      const id=crypto.randomUUID(),now=new Date().toISOString();
+      await env.DB.prepare("INSERT INTO gomogie_marketplace_listings(id,seller_id,title,description,category,listing_type,starting_price,current_price,currency,status,ends_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'MYR','active',?,?,?)")
+        .bind(id,auth.sub,title,description,category,listingType,price,price,endsAt,now,now).run();
+      return json({created:true,id},201);
+    }
+    if (path === "/v1/marketplace/mine" && method === "GET") {
+      const rows=await env.DB.prepare("SELECT id,title,description,category,listing_type,starting_price,current_price,status,ends_at,created_at FROM gomogie_marketplace_listings WHERE seller_id=? ORDER BY created_at DESC LIMIT 100").bind(auth.sub).all();
+      return json({items:rows.results||[]});
+    }
+    if (listingMatch && !listingMatch[2] && method === "GET") {
+      const row=await env.DB.prepare("SELECT l.id,l.seller_id,l.title,l.description,l.category,l.listing_type,l.starting_price,l.current_price,l.currency,l.status,l.ends_at,l.created_at,u.username,p.display_name,p.avatar_url,(SELECT COUNT(*) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) AS bid_count FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=u.id WHERE l.id=?").bind(listingMatch[1]).first();
+      if(!row)return json({error:"listing_not_found"},404);
+      const bids=await env.DB.prepare("SELECT b.amount,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount DESC,b.created_at ASC LIMIT 20").bind(row.id).all();
+      return json({item:{id:row.id,sellerId:row.seller_id,title:row.title,description:row.description,category:row.category,listingType:row.listing_type,startingPrice:row.starting_price,currentPrice:row.current_price,currency:row.currency,status:row.status,endsAt:row.ends_at,createdAt:row.created_at,bidCount:Number(row.bid_count||0),seller:{id:row.seller_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||""}},bids:bids.results||[]});
+    }
+    if (listingMatch && listingMatch[2] === "bids" && method === "POST") {
+      const input=await readJson(request,2048),amount=Number(input?.amount),listingId=listingMatch[1];
+      if(!Number.isSafeInteger(amount)||amount<1)return json({error:"invalid_bid",message:"Bid must be a whole-number RM amount."},400);
+      const listing=await env.DB.prepare("SELECT seller_id,listing_type,status,starting_price,current_price,ends_at FROM gomogie_marketplace_listings WHERE id=?").bind(listingId).first();
+      if(!listing)return json({error:"listing_not_found"},404);
+      if(listing.seller_id===auth.sub)return json({error:"seller_cannot_bid"},403);
+      if(listing.listing_type!=="auction"||listing.status!=="active"||(listing.ends_at&&listing.ends_at<=new Date().toISOString()))return json({error:"auction_closed"},409);
+      const bidId=crypto.randomUUID(),now=new Date().toISOString();
+      const result=await env.DB.prepare("INSERT INTO gomogie_marketplace_bids(id,listing_id,bidder_id,amount,created_at) SELECT ?,l.id,?,?,? FROM gomogie_marketplace_listings l WHERE l.id=? AND l.status='active' AND l.listing_type='auction' AND (l.ends_at IS NULL OR l.ends_at>?) AND ? >= l.current_price+1 AND ? >= l.starting_price")
+        .bind(bidId,auth.sub,amount,now,listingId,now,amount,amount).run();
+      if(!result.meta?.changes)return json({error:"bid_too_low",message:"Your bid must be at least RM"+(Number(listing.current_price)+1).toLocaleString("en-MY")+". Refresh and try again."},409);
+      await env.DB.prepare("UPDATE gomogie_marketplace_listings SET current_price=?,updated_at=? WHERE id=? AND status='active'").bind(amount,now,listingId).run();
+      return json({accepted:true,bid:{id:bidId,amount,createdAt:now},currentPrice:amount},201);
+    }
+  }
+
   if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {
     const turnKeyId = env.REALTIME_TURN_TOKEN_ID || "";
     const turnApiToken = env.REALTIME_TURN_TOKEN_SECRET || "";

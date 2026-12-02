@@ -3802,7 +3802,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const group=activeGroupCall;
    if(!group||threadDisposed||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN)return;
    try{
-    const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call");
+    const data=await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call");
     if(activeGroupCall!==group)return;
     if(!data.session||data.session.callId!==group.callId){
      await stopGroupCall({notify:false});

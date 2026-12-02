@@ -87,6 +87,9 @@ jobs:
           assert 'body:JSON.stringify({content,parentId})' in html, 'Nested replies must send the selected parent comment ID'
           assert 'data-thread-edit=' in html and 'data-thread-delete=' in html, 'Own replies must expose edit and delete controls'
           assert 'maxlength="20000"' in html and 'id="composerText" rows="3"' in html, 'Long-form composer must support multiline posts up to 20,000 characters'
+          assert 'composerViewportBaseline-height>120' in html and 'classList.toggle("keyboard-open",keyboardOpen)' in html, 'Composer must detect the reduced iPhone visual viewport while the editor is focused'
+          assert '.composer.is-expanded.keyboard-open .composer-row textarea{min-height:72px;max-height:24dvh}' in html, 'Composer must compact the text editor when the iPhone keyboard is open'
+          assert '.composer.is-expanded.keyboard-open .composer-editor-scroll{padding:12px 16px 18px}' in html, 'Composer editor must reserve compact scroll space above the fixed footer'
           assert 'async e=>{' in html and 'method:"PATCH"' in html and 'method:"DELETE"' in html, 'Reply edit and delete actions must be wired'
           api = Path('workers/api/src/index.js').read_text()
           assert 'if (path === "/v1/stories" && method === "GET")' in api, 'Stories API read route missing'

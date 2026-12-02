@@ -15,7 +15,7 @@ test("Marketplace catalogue uses persistent authenticated API actions, not local
   assert.ok(page.includes('"/bid"'));
   assert.ok(page.includes('/favourite'));
   assert.ok(page.includes('/v1/marketplace/orders'));
-  assert.ok(!page.includes('GOMOGIE_DEMO_MARKETPLACE_LISTINGS'));
+  assert.ok(page.includes('const syntheticTuples=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS]'));
   assert.ok(!page.includes('Demo bid updated locally'));
   assert.ok(!page.includes('Temporary listing preview added'));
 });
@@ -128,19 +128,22 @@ test("Marketplace order API enforces seller and buyer lifecycle transitions", as
 });
 
 
-test("Marketplace My Orders uses full-width mobile cards with contained status and action controls", async () => {
+test("Marketplace My Orders uses compact two-column mobile cards with contained status and actions", async () => {
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
  assert.ok(frontend.includes('cards.classList.toggle("is-orders",mode==="orders")'));
- assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders{grid-template-columns:minmax(0,1fr)!important"));
- assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))"));
- assert.ok(frontend.includes("overflow-wrap:anywhere;line-height:1.4"));
+ assert.ok(frontend.includes("/* GomoGie Marketplace final mobile layout: must follow legacy full-width overrides */"));
+ const finalLayout = frontend.slice(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:"));
+ assert.ok(finalLayout.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+ assert.ok(finalLayout.includes("aspect-ratio:1.25/1!important"));
+ assert.ok(finalLayout.includes("overflow-wrap:anywhere!important"));
 });
 
 test("Marketplace tabs show the selected mode and keep its active control visible", async () => {
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
  assert.ok(frontend.includes("const syncMarketplaceTabs=()=>"));
- assert.ok(frontend.includes('[data-market-orders]")?.classList.toggle("active",mode==="orders")'));
- assert.ok(frontend.includes('[data-market-mine]")?.classList.toggle("active",mode==="mine")'));
+ assert.ok(frontend.includes('button.hasAttribute("data-market-orders")?mode==="orders"'));
+ assert.ok(frontend.includes('button.hasAttribute("data-market-mine")?mode==="mine"'));
+ assert.ok(frontend.includes('button.classList.toggle("active",selected)'));
  assert.ok(frontend.includes('activeTab.scrollIntoView({block:"nearest",inline:"nearest",behavior:"auto"})'));
 });
 
@@ -163,4 +166,76 @@ test("Real Marketplace detail dialog matches synthetic mobile panel dimensions a
  assert.ok(frontend.includes(".marketplace-product-dialog>.marketplace-dialog-content{"));
  assert.ok(frontend.includes("overflow-y:auto!important;overscroll-behavior:contain!important"));
  assert.ok(frontend.includes('imageHost.style.backgroundImage="url("+JSON.stringify(photo.currentSrc||photo.src)+")"'));
+});
+
+test("Marketplace My Orders cards keep the same compact two-column proportions as All listings", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders{"));
+ assert.ok(frontend.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+ assert.ok(frontend.includes("aspect-ratio:1.25/1!important"));
+ assert.ok(frontend.includes("font-size:10px!important;line-height:1.35!important"));
+});
+test("Discover Marketplace Highlights load real active listings sorted newest-first", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes("async function bindDiscoverMarketplaceHighlights()"));
+ assert.ok(frontend.includes('apiRequest("/v1/marketplace?type=all&limit=12",{cacheTtlMs:0})'));
+ assert.ok(frontend.includes(".sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0))"));
+ assert.ok(!frontend.includes("row.insertAdjacentHTML(\"beforeend\",GOMOGIE_DEMO_MARKETPLACE_LISTINGS.map(renderDiscoverDemoMarketplaceCard).join(\"\"))"));
+});
+test("Discover Marketplace highlight actions use real order, bid and favourite API endpoints", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes('"/v1/marketplace/"+encodeURIComponent(item.id)+"/orders"'));
+ assert.ok(frontend.includes('"/v1/marketplace/"+encodeURIComponent(item.id)+"/bid"'));
+ assert.ok(frontend.includes('"/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite"'));
+});
+test("Marketplace synthetic and real detail dialogs share the same mobile dimensions", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes(".discover-demo-product-panel,.discover-demo-product-panel.marketplace-product-dialog{"));
+ assert.ok(frontend.includes("max-height:min(78dvh,540px)!important"));
+ assert.ok(frontend.includes("height:clamp(190px,52vw,230px)!important"));
+});
+
+test("Final mobile CSS cascade overrides legacy one-column My Orders rule", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const finalBlock = frontend.slice(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:"));
+ assert.ok(finalBlock.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+ const legacyFullWidth=frontend.lastIndexOf(".marketplace-page .marketplace-page-grid.is-orders{grid-template-columns:minmax(0,1fr)!important");
+ assert.ok(legacyFullWidth>=0,"legacy full-width My Orders override must be present");
+ assert.ok(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:")>legacyFullWidth,"final two-column rule must follow the legacy full-width override");
+ assert.ok(finalBlock.includes("aspect-ratio:1.25/1!important"));
+});
+
+test("Marketplace retains all 23 original and synthetic demo items beside live listings", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const originalStart = frontend.indexOf("const GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS=[");
+ const demoStart = frontend.indexOf("const GOMOGIE_DEMO_MARKETPLACE_LISTINGS=[");
+ const rendererStart = frontend.indexOf("function renderDiscoverDemoMarketplaceCard");
+ assert.ok(originalStart >= 0 && demoStart > originalStart && rendererStart > demoStart);
+ const originals = frontend.slice(originalStart, demoStart);
+ const demos = frontend.slice(demoStart, rendererStart);
+ assert.equal((originals.match(/\["(?:fixed|auction|live)"/g) || []).length, 3);
+ assert.equal((demos.match(/\["(?:fixed|auction|live)"/g) || []).length, 20);
+ assert.ok(frontend.includes("const synthetic=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS]"));
+ assert.ok(frontend.includes("synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
+ assert.ok(frontend.includes('mode==="all"?syntheticTuples.map((tuple,index)=>'));
+ assert.ok(frontend.includes("isSynthetic:true,demoTuple:tuple"));
+});
+test("Synthetic Marketplace items remain demo-only and never call real order or bid APIs", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const rendererStart = frontend.indexOf("function renderDiscoverDemoMarketplaceCard");
+ const rendererEnd = frontend.indexOf("async function bindDiscoverMarketplaceHighlights", rendererStart);
+ const renderer = frontend.slice(rendererStart, rendererEnd);
+ assert.ok(renderer.includes("data-synthetic-market-card"));
+ assert.ok(renderer.includes("data-demo-view"));
+ assert.ok(!renderer.includes("data-market-buy"));
+ assert.ok(frontend.includes("openDiscoverDemoProduct(syntheticCard)"));
+ assert.ok(frontend.includes("if(card.hasAttribute(\"data-synthetic-market-card\"))"));
+ assert.ok(frontend.includes("openDiscoverDemoProduct(card);return;"));
+});
+test("Live Marketplace listings are ordered before the preserved synthetic demo catalogue", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes('apiRequest("/v1/marketplace?type=all&limit=12",{cacheTtlMs:0})'));
+ assert.ok(frontend.includes(".sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0))"));
+ assert.ok(frontend.includes("[...items.map(renderItem),...synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
+ assert.ok(frontend.includes("listings=[...liveItems.sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)),...syntheticItems]"));
 });

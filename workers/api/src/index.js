@@ -891,10 +891,12 @@ async function route(request, env) {
       if(listing.seller_id===auth.sub)return json({error:"seller_cannot_bid"},403);
       if(listing.listing_type!=="auction"||listing.status!=="active"||(listing.ends_at&&listing.ends_at<=new Date().toISOString()))return json({error:"auction_closed"},409);
       const bidId=crypto.randomUUID(),now=new Date().toISOString();
-      const result=await env.DB.prepare("INSERT INTO gomogie_marketplace_bids(id,listing_id,bidder_id,amount,created_at) SELECT ?,l.id,?,?,? FROM gomogie_marketplace_listings l WHERE l.id=? AND l.status='active' AND l.listing_type='auction' AND (l.ends_at IS NULL OR l.ends_at>?) AND ? >= l.current_price+1 AND ? >= l.starting_price")
-        .bind(bidId,auth.sub,amount,now,listingId,now,amount,amount).run();
-      if(!result.meta?.changes)return json({error:"bid_too_low",message:"Your bid must be at least RM"+(Number(listing.current_price)+1).toLocaleString("en-MY")+". Refresh and try again."},409);
-      await env.DB.prepare("UPDATE gomogie_marketplace_listings SET current_price=?,updated_at=? WHERE id=? AND status='active'").bind(amount,now,listingId).run();
+      const results=await env.DB.batch([
+        env.DB.prepare("INSERT INTO gomogie_marketplace_bids(id,listing_id,bidder_id,amount,created_at) SELECT ?,l.id,?,?,? FROM gomogie_marketplace_listings l WHERE l.id=? AND l.status='active' AND l.listing_type='auction' AND (l.ends_at IS NULL OR l.ends_at>?) AND ? >= l.current_price+1 AND ? >= l.starting_price")
+          .bind(bidId,auth.sub,amount,now,listingId,now,amount,amount),
+        env.DB.prepare("UPDATE gomogie_marketplace_listings SET current_price=MAX(current_price,?),updated_at=? WHERE id=? AND status='active'").bind(amount,now,listingId)
+      ]);
+      if(!results[0]?.meta?.changes)return json({error:"bid_too_low",message:"Your bid must be at least RM"+(Number(listing.current_price)+1).toLocaleString("en-MY")+". Refresh and try again."},409);
       return json({accepted:true,bid:{id:bidId,amount,createdAt:now},currentPrice:amount},201);
     }
   }

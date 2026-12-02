@@ -787,3 +787,29 @@ test("Messenger realtime WebSocket route does not reference an undeclared stage 
   assert.match(realtimeRoute, /MESSAGE_ROOMS\.get\(roomId\)\.fetch/);
   assert.doesNotMatch(realtimeRoute, /\\bstage\\s*=/);
 });
+
+
+test("direct voice and video calls share TURN transport and Safari-safe single-stream playback", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const callStart = frontend.indexOf("const getCallIceServers=async()=>");
+  const peerStart = frontend.indexOf("const makeVoicePeer=async call=>", callStart);
+  const peerEnd = frontend.indexOf("const addPendingCallCandidates", peerStart);
+  assert.notEqual(callStart, -1, "personal calls must request authenticated TURN credentials");
+  assert.notEqual(peerStart, -1, "personal WebRTC peer must be created asynchronously with ICE credentials");
+  const peerSource = frontend.slice(peerStart, peerEnd);
+  assert.match(peerSource, /const iceServers=await getCallIceServers\(\)/);
+  assert.match(peerSource, /new RTCPeerConnection\(\{iceServers,iceCandidatePoolSize:4\}\)/);
+  assert.equal((frontend.match(/const peer=await makeVoicePeer\(call\)/g) || []).length, 2,
+    "caller and callee must both await the shared ICE configuration");
+  assert.match(frontend, /call\.remoteStream=call\.remoteStream\|\|new MediaStream\(\)/);
+  assert.match(peerSource, /remoteAudio\.srcObject=new MediaStream\(audioTracks\)/);
+  assert.match(peerSource, /remoteVideo\.muted=true/);
+  assert.match(peerSource, /remoteVideo\.srcObject=new MediaStream\(stream\.getVideoTracks\(\)\)/);
+  assert.doesNotMatch(peerSource, /remoteVideoBackdrop|chat-video-backdrop/,
+    "remote video must not create a second hidden video player");
+  assert.match(frontend, /id="chatRemoteVideo" autoplay muted playsinline hidden/);
+  assert.match(frontend, /id="chatLocalPreviewFrame"[^>]*hidden/);
+  assert.match(frontend, /#chatRemoteVideo\[hidden\],#chatLocalPreviewFrame\[hidden\],#chatLocalVideo\[hidden\]\{display:none!important\}/);
+  assert.doesNotMatch(frontend, /new RTCPeerConnection\(\{iceServers:\[\{urls:"stun:stun\.l\.google\.com:19302"\}\]\}\)/);
+});

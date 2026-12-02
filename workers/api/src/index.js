@@ -3822,7 +3822,7 @@ async function processMarketplaceAuctionClosures(env){
   processed++;
   const preview=String(listing.title||"Marketplace item").slice(0,100),live=listing.listing_type==="live";
   const sellerType=live?"marketplace_live_auction_ended":"marketplace_auction_ended",winnerType=live?"marketplace_live_auction_won":"marketplace_auction_won";
-  try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,null,sellerType,listing.id,now).run()}catch(error){console.warn("Marketplace auction-ended inbox notification deferred",listing.id,error)}
+  try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,listing.seller_id,sellerType,listing.id,now).run()}catch(error){console.warn("Marketplace auction-ended inbox notification deferred",listing.id,error)}
   try{await notifyPushDevices(env,listing.seller_id,{type:sellerType,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification="+sellerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-ended"})}catch(error){console.error("Marketplace auction-ended push failed",listing.id,error)}
   if(listing.winner_id){
    try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.winner_id,listing.seller_id,winnerType,listing.id,now).run()}catch(error){console.warn("Marketplace winner inbox notification deferred",listing.id,error)}

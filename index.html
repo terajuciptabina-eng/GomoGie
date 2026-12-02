@@ -3437,7 +3437,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
@@ -3533,6 +3533,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   };
   const groupSignal=(type,group,targetUserId,details={})=>group.conferenceOnly?sendConferenceEvent(group,type,targetUserId,details):sendRealtimeEvent(type,{callId:group.callId,targetUserId,peerUserId:targetUserId,...details});
   const showConferenceInviteDialog=async(excludedIds=[])=>{
+   ensureGomoDialogStyles();
    const result=await apiRequest("/v1/friends"),friends=(result.items||[]).filter(person=>!excludedIds.includes(person.id));
    if(!friends.length){showGomoToast("No available friends to invite.","info");return []}
    return new Promise(resolve=>{
@@ -3701,7 +3702,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const restorePendingGroupCall=async()=>{
    if(conversationType!=="group"||activeGroupCall||threadDisposed)return;
    try{
-    const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call");
+    const data=await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call");
     if(!data.session)return;
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     if(!mine||!["invited","joined"].includes(mine.status))return;
@@ -3812,7 +3813,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     group.participants=data.participants||group.participants;
     if(mine?.status==="invited"&&!group.accepted){
      group.status="ringing";
-     showGroupCallPanel("Incoming group "+group.mediaType+" call",false,true);
+     showGroupCallPanel("Incoming Conference "+group.mediaType+" call",false,true);
      startCallRingtone();
      if(!groupCallRingTimer){
       const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
@@ -3837,6 +3838,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     }
     group.accepted=true;
     group.status="connected";
+    if(group.conferenceOnly)await connectConferenceRealtime(group);
     showGroupCallPanel("Conference reconnected",true,false);
     for(const member of group.participants){
      const peerId=member.userId||member.id;
@@ -3848,7 +3850,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     console.warn("Active group call recovery failed",error);
     if(activeGroupCall===group){
      group.status="reconnecting";
-     if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting group call…";
+     if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting Conference…";
     }
    }
   };

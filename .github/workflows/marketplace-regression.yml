@@ -3,6 +3,7 @@ name: Marketplace regression tests
 on:
   push:
     branches:
+      - main
       - "fix/marketplace-premium-cards-live-highlights-20261203"
     paths:
       - "index.html"

@@ -4677,6 +4677,46 @@ function bindComposer(){
   const remove=linkPreview.querySelector("#removeComposerLinkPreview");
   if(remove)remove.onclick=()=>{composerText.value=composerText.value.split(clean).join("").replace(/\s{2,}/g," ").trim();linkPreviewValue="";updateComposerLinkPreview()};
  };
+ const composerRoot=document.getElementById("postComposer");
+ const openPostComposer=()=>{
+  if(!currentUser){openAuth();return}
+  if(!composerRoot)return;
+  composerRoot.classList.add("is-expanded");
+  document.body.classList.add("post-composer-open");
+  composerRoot.setAttribute("role","dialog");
+  composerRoot.setAttribute("aria-modal","true");
+  composerRoot.setAttribute("aria-label","New post");
+ };
+ const closePostComposer=()=>{
+  if(!composerRoot)return;
+  composerRoot.classList.remove("is-expanded");
+  document.body.classList.remove("post-composer-open");
+  composerRoot.removeAttribute("aria-modal");
+  composerRoot.removeAttribute("role");
+  composerText?.blur();
+  musicPicker&&(musicPicker.hidden=true);
+ };
+ composerText?.addEventListener("focus",openPostComposer);
+ composerText?.addEventListener("click",openPostComposer);
+ document.getElementById("cancelPostComposer")?.addEventListener("click",closePostComposer);
+ const openPostOptions=()=>{
+  const trigger=composerRoot?.querySelector(".privacy-picker-trigger");
+  if(trigger)trigger.click();
+ };
+ document.getElementById("postOptionsButton")?.addEventListener("click",openPostOptions);
+ document.getElementById("postComposerOptions")?.addEventListener("click",openPostOptions);
+ if(!document.documentElement.dataset.postComposerEscape){
+  document.documentElement.dataset.postComposerEscape="true";
+  document.addEventListener("keydown",event=>{
+   if(event.key==="Escape"){
+    const activeComposer=document.getElementById("postComposer");
+    if(activeComposer?.classList.contains("is-expanded")){
+     event.preventDefault();
+     activeComposer.querySelector("#cancelPostComposer")?.click();
+    }
+   }
+  });
+ }
  if(composerText){const resizeComposer=()=>{composerText.style.height="auto";composerText.style.height=Math.min(composerText.scrollHeight,280)+"px"};composerText.addEventListener("input",()=>{resizeComposer();if(linkPreviewTimer)clearTimeout(linkPreviewTimer);linkPreviewTimer=setTimeout(updateComposerLinkPreview,280)});composerText.addEventListener("paste",()=>setTimeout(()=>{resizeComposer();updateComposerLinkPreview()},0));if(composerText.value.trim()){resizeComposer();updateComposerLinkPreview()}}
  const chooseImage=document.getElementById("choosePostImage"),chooseVideo=document.getElementById("choosePostVideo"),submit=document.getElementById("createPost");
  const chooseMusic=document.getElementById("choosePostMusic"),musicPicker=document.getElementById("composerMusicPicker"),musicForm=document.getElementById("composerMusicSearch"),musicQuery=document.getElementById("composerMusicQuery"),musicBox=document.getElementById("composerMusicResults"),musicPreview=document.getElementById("composerMusicPreview");
@@ -4776,6 +4816,7 @@ const edited=new File([blob],"gomogie-edited.mp4",{type:"video/mp4",lastModified
    const data=await apiRequest("/v1/posts",{method:"POST",body:JSON.stringify(payload)});
    const item={id:data.post.id,serverVerified:true,authorId:currentUser.id,visibility:data.post.visibility||payload.visibility,type:data.post.mediaType,text:data.post.content,mediaUrl:data.post.mediaUrl||"",mediaItems:data.post.mediaItems||[],music:data.post.music||composerMusicTrack||null,thumbnailUrl:data.post.thumbnailUrl||data.post.thumbnail_url||"",hashtags:(content.match(/#[\p{L}\p{N}_]+/gu)||[]).map(x=>x.slice(1)),likes:0,comments:0,shares:0,createdAt:data.post.createdAt,isSynthetic:false};
    posts.unshift(item);
+   document.body.classList.remove("post-composer-open");
    const live=await fetchPublicApiFeed().catch(()=>null);
    if(live){const fresh=normalizeApiFeedItems(live);const byId=new Map(fresh.map(p=>[p.id,p]));posts=posts.map(p=>byId.get(p.id)||p)}
    const input=document.getElementById("composerText");if(input){input.value="";input.style.height="";}

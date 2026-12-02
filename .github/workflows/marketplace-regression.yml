@@ -1,0 +1,37 @@
+name: Marketplace regression tests
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "workers/api/test/marketplace-ui.test.js"
+      - ".github/workflows/marketplace-regression.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  marketplace-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Marketplace UI regression tests
+        working-directory: workers/api
+        run: node --test test/marketplace-ui.test.js
+      - name: Validate frontend inline JavaScript syntax
+        run: |
+          python - <<'PY'
+          import re
+          from pathlib import Path
+          html = Path('index.html').read_text()
+          scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
+          assert len(scripts) == 1, f'Expected one inline application script, found {len(scripts)}'
+          Path('/tmp/gomogie-inline.js').write_text(scripts[0])
+          PY
+          node --check /tmp/gomogie-inline.js

@@ -297,4 +297,7 @@ test("Marketplace order cards expose payment, delivery and collection stages for
  assert.ok(page.includes("trackingReference:o.tracking_reference||\"\""));
  assert.ok(page.includes("Mark payment received"));
  assert.ok(page.includes("Confirm received"));
+ assert.ok(page.includes("window.gomogiePendingMarketplaceOrderId=entity"));
+ assert.ok(page.includes("type===\"marketplace_order\""));
+ assert.ok(page.includes("marketplaceOrder=url.searchParams.get(\"order\")||\"\""));
 });

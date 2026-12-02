@@ -384,7 +384,9 @@ test("voice calls always render audio-only UI and never expose video preview con
     "Voice calls must use a compact panel instead of the full-screen video layout");
   assert.match(frontend, /\.chat-call-panel\[data-call-media="audio"\] \.chat-call-state\{color:#fff!important\}/,
     "Voice call status must remain legible on the dark call surface");
-  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,!!isConnected\)/);\n  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callCamera,!!isConnected&&video\)/);\n  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSwitchCamera,!!isConnected&&video\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,!!isConnected\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callCamera,!!isConnected&&video\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSwitchCamera,!!isConnected&&video\)/);
   assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
 });
 

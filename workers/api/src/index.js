@@ -3553,7 +3553,7 @@ function notificationDeepLink(notification){
  if(["message","message_request","message_request_accepted","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
  else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
- else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}
+ else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}
  return "./?"+params.toString();
 }
 async function notifyPushDevices(env,userId,notification){
@@ -3584,7 +3584,9 @@ async function notifyPushDevices(env,userId,notification){
   marketplace_outbid:{title:"You have been outbid",body:name+" placed a higher bid on "+(preview||"the item")+". Place another bid if you are still interested."},
   marketplace_live_outbid:{title:"Live Auction: you have been outbid",body:name+" placed a higher live bid on "+(preview||"the item")+". Place another bid if you are still interested."},
   marketplace_auction_won:{title:"You won the auction",body:"You are the highest bidder for "+(preview||"the item")+". Contact the seller to arrange the next steps."},
-  marketplace_auction_ended:{title:"Your auction has ended",body:"The auction for "+(preview||"your listing")+" has ended. Review the result in Marketplace."}
+  marketplace_live_auction_won:{title:"You won the Live Auction",body:"You are the highest bidder for "+(preview||"the item")+". Contact the seller to arrange the next steps."},
+  marketplace_auction_ended:{title:"Your auction has ended",body:"The auction for "+(preview||"your listing")+" has ended. Review the result in Marketplace."},
+  marketplace_live_auction_ended:{title:"Your Live Auction has ended",body:"The Live Auction for "+(preview||"your listing")+" has ended. Review the result in Marketplace."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
  for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",ttl:notification.ttl,urgency:notification.urgency,actions:notification.type==="call"?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
@@ -3815,11 +3817,11 @@ async function processMarketplaceAuctionClosures(env){
   if(!Number(closed.meta?.changes||0))continue;
   processed++;
   const preview=String(listing.title||"Marketplace item").slice(0,100),live=listing.listing_type==="live";
-  const sellerType="marketplace_auction_ended";
+  const sellerType=live?"marketplace_live_auction_ended":"marketplace_auction_ended",winnerType=live?"marketplace_live_auction_won":"marketplace_auction_won";
   try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,null,sellerType,listing.id,now).run()}catch(error){console.warn("Marketplace auction-ended inbox notification deferred",listing.id,error)}
   try{await notifyPushDevices(env,listing.seller_id,{type:sellerType,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification="+sellerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-ended"})}catch(error){console.error("Marketplace auction-ended push failed",listing.id,error)}
   if(listing.winner_id){
-   try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.winner_id,listing.seller_id,"marketplace_auction_won",listing.id,now).run()}catch(error){console.warn("Marketplace winner inbox notification deferred",listing.id,error)}
+   try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.winner_id,listing.seller_id,winnerType,listing.id,now).run()}catch(error){console.warn("Marketplace winner inbox notification deferred",listing.id,error)}
    try{await notifyPushDevices(env,listing.winner_id,{type:"marketplace_auction_won",actorId:listing.seller_id,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification=marketplace_auction_won&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-won"})}catch(error){console.error("Marketplace winner push failed",listing.id,error)}
   }
  }

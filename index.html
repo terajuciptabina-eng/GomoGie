@@ -7584,4 +7584,14 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-card-copy>strong{font-size:11px}
  .marketplace-page .discover-market-card-row.marketplace-page-grid .discover-market-price{font-size:14px}
 }
+
+/* Keep Facebook Marketplace-style catalogue grid; restore the previously approved product image proportions */
+.marketplace-page .discover-market-card-row.marketplace-page-grid>.discover-market-card .discover-market-product{
+ aspect-ratio:1.55/1!important;
+}
+@media(max-width:700px){
+ .marketplace-page .discover-market-card-row.marketplace-page-grid>.discover-market-card .discover-market-product{
+  aspect-ratio:1.25/1!important;
+ }
+}
 </style></body></html>

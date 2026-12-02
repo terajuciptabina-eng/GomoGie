@@ -619,3 +619,27 @@ test("group rename API is authenticated, creator-only, and validates the persist
   assert.match(frontend, /rowTitle\.textContent=title/);
   assert.match(frontend, /row\.dataset\.searchText=\[title,previousSearch\]/);
 });
+
+
+test("all application dialogs use GomoGie UI instead of native browser alert, confirm or prompt", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /function showGomoNotice\(/);
+  assert.match(frontend, /function showGomoConfirm\(/);
+  assert.match(frontend, /function showGomoPrompt\(/);
+  assert.doesNotMatch(frontend, /(?<![.\\w])confirm\s*\(/);
+  assert.doesNotMatch(frontend, /(?<![.\\w])prompt\s*\(/);
+  assert.doesNotMatch(frontend, /(?<![.\\w])alert\s*\(/);
+});
+
+test("group member management uses a themed accepted-friends picker and explicit remove confirmation", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /async function showGroupMembersDialog\(/);
+  assert.match(frontend, /apiRequest\("\/v1\/friends"\)/);
+  assert.match(frontend, /data-add-friend/);
+  assert.match(frontend, /data-remove-member/);
+  assert.match(frontend, /6-members|6 members/);
+  assert.match(frontend, /title:"Remove group member",confirmLabel:"Remove member",danger:true/);
+  assert.doesNotMatch(frontend, /Enter a username to add, or type REMOVE/);
+});

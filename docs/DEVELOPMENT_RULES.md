@@ -97,3 +97,13 @@ Do not claim a feature, test, deployment or security property is complete withou
 - Do not imply identifiable people, brands or creators endorse GomoGie.
 - Before public production, replace placeholder avatars and prototype stock media with user-consented uploads or appropriately licensed media.
 
+
+
+## GomoGie visual identity and interaction rules
+- Every user-facing screen, control, button, menu, form, modal, confirmation, input prompt, toast and empty/error state must use the established GomoGie visual system. Do not ship native browser or iOS `alert()`, `confirm()` or `prompt()` dialogs for application interactions.
+- Use the existing GomoGie design tokens and palette: deep navy for primary actions, teal for brand emphasis and active states, pale mint for soft surfaces, white cards, subtle neutral borders, and the existing typography, spacing and rounded-corner language. Do not introduce unrelated colours, emoji/pawn substitutes, platform-default popup styling or one-off visual systems.
+- All modal and dialog actions must be visibly branded, touch-friendly on iPhone, responsive to mobile safe areas, keyboard accessible, dismissible with Escape where appropriate, and provide clear loading, disabled, validation and error states.
+- Use a shared GomoGie dialog/prompt/confirmation component for application messages and decisions. Informational feedback should use the GomoGie toast system; destructive actions require a clearly labelled in-app confirmation.
+- Group member management must use the accepted-friends picker and visible member list. Never require users to remember or manually type usernames to add or remove group members. Respect the server-enforced six-member group limit and creator-only management permissions.
+- Before every UI change, audit the complete affected interaction flow and nearby components for inconsistent buttons, icons, borders, surfaces, typography, states and native dialogs. Fix the underlying shared component or token where possible instead of patching individual screens.
+- Add regression tests that prevent native application dialogs and unbranded controls from returning. Verify the actual iPhone Safari experience after deployment; passing CI alone is not proof of visual completion.

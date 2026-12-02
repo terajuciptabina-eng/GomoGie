@@ -817,3 +817,14 @@ test("direct voice and video calls share TURN transport and Safari-safe single-s
   assert.match(frontend, /#chatRemoteVideo\[hidden\],#chatLocalPreviewFrame\[hidden\],#chatLocalVideo\[hidden\]\{display:none!important\}/);
   assert.doesNotMatch(frontend, /new RTCPeerConnection\(\{iceServers:\[\{urls:"stun:stun\.l\.google\.com:19302"\}\]\}\)/);
 });
+
+test("mobile voice calls render as a compact dialog while video calls keep immersive layout", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /:has\(\.chat-call-panel\[data-call-media="audio"\]:not\(\[hidden\]\)\)/,
+    "audio call mode must be targeted independently from video call mode");
+  assert.match(frontend, /grid-template-rows:auto 236px!important/);
+  assert.match(frontend, /width:min\(100%,420px\)!important;height:236px!important/);
+  assert.match(frontend, /\.chat-call-media\{\s*display:none!important;\s*\}/);
+  assert.match(frontend, /grid-template-columns:minmax\(0,1fr\)!important/);
+  assert.match(frontend, /\.chat-call-actions \.call-action-icon\{\s*width:62px!important;height:62px!important;background:#d9364c!important/);
+});

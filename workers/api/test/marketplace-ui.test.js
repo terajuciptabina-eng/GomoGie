@@ -114,7 +114,10 @@ test("Marketplace order cards expose role-specific accept, decline, cancel and r
   assert.ok(page.includes('data-order-action="cancelled"'));
   assert.ok(page.includes('data-order-action="completed"'));
   assert.ok(page.includes('/v1/marketplace/orders/"+encodeURIComponent(order.id)'));
-  assert.ok(page.includes("Arrange payment and delivery"));
+  assert.ok(page.includes("Contact the buyer in Messenger to arrange payment"));
+  assert.ok(page.includes("Mark payment received"));
+  assert.ok(page.includes("Mark as dispatched"));
+  assert.ok(page.includes("Ready for collection"));
 });
 
 test("Marketplace order API enforces seller and buyer lifecycle transitions", async () => {

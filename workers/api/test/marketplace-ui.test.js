@@ -202,3 +202,38 @@ test("Final mobile CSS cascade overrides legacy one-column My Orders rule", asyn
  assert.ok(frontend.lastIndexOf("grid-template-columns:repeat(2,minmax(0,1fr))!important") > frontend.lastIndexOf("grid-template-columns:minmax(0,1fr)!important"));
  assert.ok(finalBlock.includes("aspect-ratio:1.25/1!important"));
 });
+
+test("Marketplace retains all 23 original and synthetic demo items beside live listings", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const originalStart = frontend.indexOf("const GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS=[");
+ const demoStart = frontend.indexOf("const GOMOGIE_DEMO_MARKETPLACE_LISTINGS=[");
+ const rendererStart = frontend.indexOf("function renderDiscoverDemoMarketplaceCard");
+ assert.ok(originalStart >= 0 && demoStart > originalStart && rendererStart > demoStart);
+ const originals = frontend.slice(originalStart, demoStart);
+ const demos = frontend.slice(demoStart, rendererStart);
+ assert.equal((originals.match(/\["(?:fixed|auction|live)"/g) || []).length, 3);
+ assert.equal((demos.match(/\["(?:fixed|auction|live)"/g) || []).length, 20);
+ assert.ok(frontend.includes("const synthetic=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS]"));
+ assert.ok(frontend.includes("synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
+ assert.ok(frontend.includes('mode==="all"?syntheticTuples.map((tuple,index)=>'));
+ assert.ok(frontend.includes("isSynthetic:true,demoTuple:tuple"));
+});
+test("Synthetic Marketplace items remain demo-only and never call real order or bid APIs", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const rendererStart = frontend.indexOf("function renderDiscoverDemoMarketplaceCard");
+ const rendererEnd = frontend.indexOf("async function bindDiscoverMarketplaceHighlights", rendererStart);
+ const renderer = frontend.slice(rendererStart, rendererEnd);
+ assert.ok(renderer.includes("data-synthetic-market-card"));
+ assert.ok(renderer.includes("data-demo-view"));
+ assert.ok(!renderer.includes("data-market-buy"));
+ assert.ok(frontend.includes("openDiscoverDemoProduct(syntheticCard)"));
+ assert.ok(frontend.includes("if(card.hasAttribute(\"data-synthetic-market-card\"))"));
+ assert.ok(frontend.includes("openDiscoverDemoProduct(card);return;"));
+});
+test("Live Marketplace listings are ordered before the preserved synthetic demo catalogue", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes('apiRequest("/v1/marketplace?type=all&limit=12",{cacheTtlMs:0})'));
+ assert.ok(frontend.includes(".sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0))"));
+ assert.ok(frontend.includes("[...items.map(renderItem),...synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
+ assert.ok(frontend.includes("listings=[...liveItems.sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)),...syntheticItems]"));
+});

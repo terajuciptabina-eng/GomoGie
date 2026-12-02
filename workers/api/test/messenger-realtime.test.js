@@ -624,7 +624,7 @@ test("group rename API is authenticated, creator-only, and validates the persist
 test("all application dialogs use GomoGie UI instead of native browser alert, confirm or prompt", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /window\.alert = message => showGomoToast/);
+  assert.match(frontend, /function showGomoNotice\(/);
   assert.match(frontend, /function showGomoConfirm\(/);
   assert.match(frontend, /function showGomoPrompt\(/);
   assert.doesNotMatch(frontend, /(?<![.\\w])confirm\s*\(/);

@@ -164,3 +164,30 @@ test("Real Marketplace detail dialog matches synthetic mobile panel dimensions a
  assert.ok(frontend.includes("overflow-y:auto!important;overscroll-behavior:contain!important"));
  assert.ok(frontend.includes('imageHost.style.backgroundImage="url("+JSON.stringify(photo.currentSrc||photo.src)+")"'));
 });
+
+test("Marketplace My Orders cards keep the same compact two-column proportions as All listings", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes(".marketplace-page .marketplace-page-grid.is-orders{"));
+ assert.ok(frontend.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
+ assert.ok(frontend.includes("aspect-ratio:1.25/1!important"));
+ assert.ok(frontend.includes("font-size:10px!important;line-height:1.35!important"));
+});
+test("Discover Marketplace Highlights load real active listings sorted newest-first", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes("async function bindDiscoverMarketplaceHighlights()"));
+ assert.ok(frontend.includes('apiRequest("/v1/marketplace?type=all&limit=12",{cacheTtlMs:0})'));
+ assert.ok(frontend.includes(".sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0))"));
+ assert.ok(!frontend.includes("row.insertAdjacentHTML(\"beforeend\",GOMOGIE_DEMO_MARKETPLACE_LISTINGS.map(renderDiscoverDemoMarketplaceCard).join(\"\"))"));
+});
+test("Discover Marketplace highlight actions use real order, bid and favourite API endpoints", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes('"/v1/marketplace/"+encodeURIComponent(item.id)+"/orders"'));
+ assert.ok(frontend.includes('"/v1/marketplace/"+encodeURIComponent(item.id)+"/bid"'));
+ assert.ok(frontend.includes('"/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite"'));
+});
+test("Marketplace synthetic and real detail dialogs share the same mobile dimensions", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.ok(frontend.includes(".discover-demo-product-panel,.discover-demo-product-panel.marketplace-product-dialog{"));
+ assert.ok(frontend.includes("max-height:min(78dvh,540px)!important"));
+ assert.ok(frontend.includes("height:clamp(190px,52vw,230px)!important"));
+});

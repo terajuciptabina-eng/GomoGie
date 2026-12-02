@@ -831,7 +831,7 @@ test("mobile call UI uses one premium responsive source of truth", async () => {
     "voice calls must use a compact centered card");
   assert.match(frontend, /radial-gradient\(ellipse at 50% 48%,#16454a 0%,#0b2932 52%,#061820 100%\)/,
     "voice-call backdrop must retain the GomoGie navy/teal palette");
-  assert.match(frontend, /#chatVoiceCall,\\s*body\\.connect-chat-open[\\s\\S]*?#chatVideoCall/,
+  assert.match(frontend, /\\.chat-head-actions #chatVoiceCall,[\\s\\S]*?\\.chat-head-actions #chatVideoCall\\{display:none!important\\}/,
     "call-only header controls must not duplicate active-call controls");
   assert.match(frontend, /\.chat-call-actions button\[hidden\]\{\s*display:none!important;\s*\}/,
     "hidden actions must remain hidden");

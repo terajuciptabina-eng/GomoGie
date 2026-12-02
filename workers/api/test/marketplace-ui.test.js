@@ -103,3 +103,26 @@ test("Marketplace My Listings uses the server-side owner filter", async () => {
   assert.ok(frontend.includes('mode==="mine"?"&mine=1":"'));
   assert.ok(frontend.includes("Listings published by your account"));
 });
+
+test("Marketplace order cards expose role-specific accept, decline, cancel and receipt actions", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("function marketplacePage(){");
+  const end = frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()", start);
+  const page = frontend.slice(start, end);
+  assert.ok(page.includes('data-order-action="accepted"'));
+  assert.ok(page.includes('data-order-action="declined"'));
+  assert.ok(page.includes('data-order-action="cancelled"'));
+  assert.ok(page.includes('data-order-action="completed"'));
+  assert.ok(page.includes('/v1/marketplace/orders/"+encodeURIComponent(order.id)'));
+  assert.ok(page.includes("Arrange payment and delivery"));
+});
+
+test("Marketplace order API enforces seller and buyer lifecycle transitions", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.ok(worker.includes('const marketplaceOrderAction=path.match(/^\\/v1\\/marketplace\\/orders\\/([0-9a-f-]+)$/i)'));
+  assert.ok(worker.includes('if(order.seller_id===auth.sub)'));
+  assert.ok(worker.includes('["accepted","declined"].includes(nextStatus)'));
+  assert.ok(worker.includes('nextStatus==="cancelled"&&order.status==="requested"'));
+  assert.ok(worker.includes('nextStatus==="completed"&&order.status==="accepted"'));
+  assert.ok(worker.includes('return json({order:{id:orderId,status:nextStatus,updatedAt:now},paymentStatus:"not_started"})'));
+});

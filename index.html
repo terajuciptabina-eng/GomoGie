@@ -4419,7 +4419,7 @@ function marketplacePage(){
   }catch(error){cards.innerHTML='<div class="discover-community-empty">Marketplace could not load. Please try again.</div>';say(error?.message||"Marketplace is temporarily unavailable.");}
  };
  const closeDialog=()=>document.getElementById("marketplaceActionDialog")?.remove();
- const dialog=(title,body)=>{
+ const dialog=(title,body,imageUrl="")=>{
   closeDialog();const el=document.createElement("div");el.id="marketplaceActionDialog";el.className="discover-demo-product-backdrop";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",title+" dialog");
   const imageMarkup=imageUrl?'<img src="'+esc(imageUrl)+'" alt="'+esc(title)+'" loading="eager" decoding="async">':'<div class="marketplace-dialog-image-placeholder" aria-label="No product image available">▧</div>';
   el.innerHTML='<section class="discover-demo-product-panel marketplace-product-dialog"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-image marketplace-dialog-image">'+imageMarkup+'</div><div class="discover-demo-product-content marketplace-dialog-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(title)+'</h2>'+body+'</div></section>';

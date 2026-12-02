@@ -47,6 +47,35 @@ function socketMock() {
   };
 }
 
+test("Conference-only realtime rooms route authorized media signaling by conference identity", async () => {
+  const conferenceId = "conference-call-12345678";
+  const roomKey = "conference-" + conferenceId;
+  const host = socketMock(), invited = socketMock(), unrelated = socketMock();
+  host.serializeAttachment({ userId: "host-1", conversationId: roomKey, conferenceId });
+  invited.serializeAttachment({ userId: "member-2", conversationId: roomKey, conferenceId });
+  unrelated.serializeAttachment({ userId: "member-3", conversationId: roomKey, conferenceId });
+  const room = createRoom([host, invited, unrelated], groupCallDbMock({
+    initiatorId: "host-1",
+    participants: { "host-1": "joined", "member-2": "joined", "member-3": "invited" }
+  }));
+
+  await room.webSocketMessage(host, JSON.stringify({
+    type: "group.call.offer",
+    callId: conferenceId,
+    targetUserId: "member-2",
+    peerUserId: "member-2",
+    mediaType: "audio",
+    sdp: "v=0"
+  }));
+
+  assert.equal(invited.sent.length, 1);
+  assert.equal(unrelated.sent.length, 0);
+  const event = JSON.parse(invited.sent[0]);
+  assert.equal(event.conferenceId, conferenceId);
+  assert.equal(event.conversationId, roomKey);
+  assert.equal(event.type, "group.call.offer");
+});
+
 test("broadcast sends only the message-created event fields to connected sockets", async () => {
   const first = socketMock();
   const second = socketMock();
@@ -436,7 +465,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes('document.removeEventListener("visibilitychange",realtimeResumeHandler)'), "resume listeners must be cleaned up when the thread closes");
   assert.ok(frontend.includes("Connection restored — tap Rejoin"));
   assert.ok(frontend.includes('textContent=rejoining?"Rejoin":"Accept"'));
-  assert.ok(frontend.includes('textContent=rejoining?(host?"End call":"Leave"):"Decline"'));
+  assert.ok(frontend.includes('textContent=rejoining?(host?"End Conference":"Leave Conference"):"Decline"'));
   assert.ok(frontend.includes('activeGroupCall.status="reconnecting"'));
   assert.ok(frontend.includes("createOffer({iceRestart:true})"));
   assert.ok(frontend.includes("peer.restartIce()"));
@@ -444,7 +473,7 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes('mine?.status==="invited"&&!group.accepted'));
   assert.ok(frontend.includes('groupSignal("group.call.invite",group,peerId,{mediaType:group.mediaType})'));
   assert.ok(frontend.includes('const rejoining=group.status==="joined"'));
-  assert.ok(frontend.includes('if(!rejoining)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call"'));
+  assert.ok(frontend.includes('if(!rejoining)await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call"'));
   assert.ok(frontend.includes('if(rejoining){'));
   assert.ok(frontend.includes('if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop())'));
   assert.ok(frontend.includes('group.pendingOffers.clear();group.pendingCandidates.clear()'));
@@ -676,9 +705,9 @@ test("unexpected API errors return English copy with a correlatable request refe
 test("group-call errors are translated to actionable English messages", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /A group call needs at least 3 members/);
-  assert.match(frontend, /Group calls support up to 6 members/);
-  assert.match(frontend, /A group call is already in progress/);
+  assert.match(frontend, /A Conference from a group conversation needs at least 3 participants/);
+  assert.match(frontend, /Conferences support up to 6 participants/);
+  assert.match(frontend, /A Conference is already in progress/);
   assert.match(frontend, /Unable to connect to the call relay/);
   assert.match(frontend, /service has reached its daily database write limit/);
 });
@@ -693,7 +722,7 @@ test("group-call API preserves client call IDs and isolates notification failure
   assert.ok(worker.includes('GomoGie group call operation failed'));
   assert.ok(worker.includes('error: "group_call_internal_error", requestId'));
   assert.ok(worker.includes('Group call in-app notification deferred'));
-  assert.ok(frontend.includes('Unable to start or update the group call.'));
+  assert.ok(frontend.includes('Unable to start or update the Conference.'));
 });
 
 

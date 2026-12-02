@@ -2975,7 +2975,7 @@ async function loadConversations(){
   }).join(""):'<div class="empty">No conversations yet. Start one using a username or create a group.</div>';
   list.querySelectorAll("[data-open-conversation]").forEach(button=>{
    const conversation=items.find(item=>item.id===button.dataset.openConversation);
-   button.onclick=()=>openConversation(conversation.id,conversation.type==="group"?(conversation.title||"Group conversation"):(conversation.participant?.displayName||conversation.participant?.username||"Conversation"),conversation.type||"direct",conversation.participants||[]);
+   button.onclick=()=>openConversation(conversation.id,conversation.type==="group"?(conversation.title||"Group conversation"):(conversation.participant?.displayName||conversation.participant?.username||"Conversation"),conversation.type||"direct",conversation.type==="group"?(conversation.participants||[]):(conversation.participant?[conversation.participant]:[]));
   });
  }catch(error){list.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
 }
@@ -3001,6 +3001,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
   if(conversationType==="group"){
    try{const groupData=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/members");conversationParticipants=groupData.items||[];groupCreatorId=groupData.creatorId||"";}
    catch(error){console.warn("Unable to load group participants",error)}
+  }else{
+   try{const peerData=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/members");conversationParticipants=peerData.items||conversationParticipants;}
+   catch(error){console.warn("Unable to load direct-call participants",error)}
   }
   let threadDisposed=false;
   const chatAudioObjectUrls=new Set();
@@ -3058,7 +3061,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
   };
   const messageMarkup=m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>';
-  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3 data-chat-title>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions">'+(conversationType==="group"?(groupCreatorId===currentUser.id?'<button type="button" class="chat-call-button" id="chatRenameGroup" aria-label="Rename group" title="Rename group"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatGroupMembers" aria-label="Manage group members" title="Group members"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview"><video id="chatLocalVideo" autoplay muted playsinline></video></div><div id="chatGroupCallGrid" class="chat-group-call-grid" hidden></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
+  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3 data-chat-title>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions">'+(conversationType==="group"?(groupCreatorId===currentUser.id?'<button type="button" class="chat-call-button" id="chatRenameGroup" aria-label="Rename group" title="Rename group"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatGroupMembers" aria-label="Manage group members" title="Group members"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay playsinline></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview"><video id="chatLocalVideo" autoplay muted playsinline></video></div><div id="chatGroupCallGrid" class="chat-group-call-grid" hidden></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallAddPeople" hidden aria-label="Add people to Conference" title="Add people"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M16 11h6"/></svg></span><span class="call-action-label">Add people</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
   const history=document.getElementById("messageHistory");if(history)history.scrollTop=history.scrollHeight;
   hydrateChatAudio(panel);hydrateChatVideo(panel);
   let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null,threadHistoryRefreshQueued=false;
@@ -3173,7 +3176,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     socket.onopen=()=>{
      if(realtimeConnectTimer){clearTimeout(realtimeConnectTimer);realtimeConnectTimer=null}
      if(realtimeStopped||generation!==realtimeGeneration){try{socket.close(1000,"stale_connection")}catch{};return}
-     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();if(activeGroupCall)void resumeActiveGroupCall();else void restorePendingGroupCall();
+     realtimeRetry=0;lastRealtimePong=Date.now();stopRealtimeFallbackSync();renderPresence();refreshThreadHistory();void restorePendingCallInvitation();void restorePendingConference();if(activeGroupCall)void resumeActiveGroupCall();else void restorePendingGroupCall();
      if(realtimePing)clearInterval(realtimePing);
      realtimePing=setInterval(()=>{
       if(socket.readyState!==WebSocket.OPEN)return;
@@ -3186,6 +3189,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
       const message=JSON.parse(event.data);
       if(message.type==="pong"){lastRealtimePong=Date.now();return}
       if(message.type==="call.history"){void refreshThreadHistory();return}
+      if(message.type==="conference.started"&&activeCall?.callId===message.sourceCallId){void joinConferenceFromExistingCall(message);return}
       if(message.type?.startsWith("group.call.")){void handleGroupCallSignal(message);return}
       if(message.type?.startsWith("call.")){void handleVoiceCallSignal(message);return}
       if(message.conversationId===id&&message.userId!==currentUser.id){
@@ -3203,7 +3207,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
-     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall){activeGroupCall.status="reconnecting";if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting group call…"}peerOnline=false;peerTyping=false;renderPresence();
+     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall){activeGroupCall.status="reconnecting";if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting Conference…"}peerOnline=false;peerTyping=false;renderPresence();
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;
@@ -3274,7 +3278,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      showGomoToast("Group members updated.");await loadConversations();
     }catch(error){showGomoToast(friendlyGomoError(error),"error")}
    };
-  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
+  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callAddPeople=document.getElementById("chatCallAddPeople"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   const localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
   const groupCallGrid=document.getElementById("chatGroupCallGrid");
   if(groupCallGrid)groupCallGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;width:100%;padding:10px;box-sizing:border-box;max-height:55vh;overflow:auto";
@@ -3369,7 +3373,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    callReject.querySelector(".call-action-label").textContent="Decline";callReject.setAttribute("aria-label","Decline call");
    callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!connected;
    const video=activeCall?.mediaType==="video";callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!video||!activeCall?.localStream;
-   callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;
+   callMute.hidden=!connected;callCamera.hidden=!connected||!video;callSwitchCamera.hidden=!connected||!video;callAddPeople.hidden=!connected;
   };
   const stopVoiceCall=(notify=false)=>{
    if(!activeCall)return;
@@ -3436,7 +3440,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
@@ -3495,7 +3499,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const handleCallButton=(mediaType)=>{
    if(activeGroupCall){
     if(!activeGroupCall.accepted){void acceptGroupCall();return}
-    showGomoToast("A group call is already active. Use the call controls to manage it.","info");return;
+    showGomoToast("A Conference is already active. Use the call controls to manage it.","info");return;
    }
    if(activeCall){showGomoToast("A call is already in progress. Use the call controls to manage it.","info");return}
    if(conversationType==="group")void startGroupCall(mediaType);else void startVoiceCall(mediaType);
@@ -3512,7 +3516,94 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);
   };
   callSwitchCamera.onclick=()=>activeGroupCall?void switchGroupCallCamera():void switchCallCamera();
-  const groupSignal=(type,group,targetUserId,details={})=>sendRealtimeEvent(type,{callId:group.callId,targetUserId,peerUserId:targetUserId,...details});
+  callAddPeople.onclick=()=>activeGroupCall?void inviteMoreConferencePeople():void startConferenceFromPersonalCall();
+  const sendConferenceEvent=(group,type,targetUserId,details={})=>{const socket=group?.conferenceSocket;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type,callId:group.callId,targetUserId,peerUserId:targetUserId,...details}))};
+  const connectConferenceRealtime=async group=>{
+   if(!group?.conferenceOnly)return false;
+   if(group.conferenceSocket?.readyState===WebSocket.OPEN)return true;
+   const ticket=await apiRequest("/v1/conferences/"+encodeURIComponent(group.conferenceId)+"/realtime-ticket",{method:"POST",body:JSON.stringify({})});
+   const socketUrl=new URL("/v1/realtime/conferences/"+encodeURIComponent(group.conferenceId),API_BASE);socketUrl.protocol=socketUrl.protocol==="https:"?"wss:":"ws:";socketUrl.searchParams.set("ticket",ticket.ticket);
+   const socket=new WebSocket(socketUrl.toString());group.conferenceSocket=socket;
+   await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{try{socket.close()}catch{}reject(new Error("Conference realtime connection timed out"))},12000);
+    socket.onopen=()=>{clearTimeout(timer);resolve()};
+    socket.onerror=()=>{clearTimeout(timer);reject(new Error("Unable to connect to Conference"))};
+   });
+   socket.onmessage=event=>{try{const message=JSON.parse(event.data);if(message.type==="pong")return;if(message.type?.startsWith("group.call."))void handleGroupCallSignal({...message,conferenceId:group.conferenceId})}catch(error){console.warn("Invalid Conference realtime event",error)}};
+   socket.onclose=()=>{if(activeGroupCall===group&&group.accepted){group.status="reconnecting";if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting Conference…"}};
+   group.conferencePing=setInterval(()=>{if(socket.readyState===WebSocket.OPEN)try{socket.send(JSON.stringify({type:"ping"}))}catch{}},25000);
+   return true;
+  };
+  const groupSignal=(type,group,targetUserId,details={})=>group.conferenceOnly?sendConferenceEvent(group,type,targetUserId,details):sendRealtimeEvent(type,{callId:group.callId,targetUserId,peerUserId:targetUserId,...details});
+  const showConferenceInviteDialog=async(excludedIds=[])=>{
+   ensureGomoDialogStyles();
+   const result=await apiRequest("/v1/friends"),friends=(result.items||[]).filter(person=>!excludedIds.includes(person.id));
+   if(!friends.length){showGomoToast("No available friends to invite.","info");return []}
+   return new Promise(resolve=>{
+    const overlay=document.createElement("div");overlay.className="gomogie-dialog-backdrop";
+    overlay.innerHTML='<section class="gomogie-dialog" role="dialog" aria-modal="true"><h2>Add people to Conference</h2><p class="gomogie-dialog-copy">Choose up to '+Math.max(0,6-excludedIds.length)+' friends to invite.</p><input type="search" class="gomogie-conference-search" placeholder="Search friends" aria-label="Search friends"><div class="gomogie-conference-friends"></div><p class="gomogie-dialog-error" aria-live="polite"></p><div class="gomogie-dialog-actions"><button type="button" class="gomogie-dialog-cancel">Cancel</button><button type="button" class="gomogie-dialog-primary" disabled>Invite selected</button></div></section>';
+    const list=overlay.querySelector(".gomogie-conference-friends"),search=overlay.querySelector("input"),error=overlay.querySelector(".gomogie-dialog-error"),submit=overlay.querySelector(".gomogie-dialog-primary"),selected=new Set(),limit=Math.max(0,6-excludedIds.length);
+    const render=()=>{const q=search.value.trim().toLowerCase(),items=friends.filter(p=>(p.displayName||p.username).toLowerCase().includes(q)||p.username.toLowerCase().includes(q));list.innerHTML=items.map(p=>'<label class="gomogie-friend-option"><input type="checkbox" value="'+esc(p.id)+'" '+(selected.has(p.id)?"checked":"")+'><span class="gomogie-member-meta"><strong>'+esc(p.displayName||p.username)+'</strong><small>@'+esc(p.username)+'</small></span></label>').join("")||'<div class="gomogie-dialog-empty">No matching friends.</div>';submit.disabled=!selected.size};
+    list.addEventListener("change",event=>{const input=event.target.closest('input[type="checkbox"]');if(!input)return;if(input.checked){if(selected.size>=limit){input.checked=false;error.textContent="Conference supports up to six participants.";return}selected.add(input.value)}else selected.delete(input.value);submit.disabled=!selected.size;error.textContent=""});
+    search.addEventListener("input",render);
+    const close=value=>{overlay.remove();resolve(value)};
+    overlay.querySelector(".gomogie-dialog-cancel").onclick=()=>close([]);
+    submit.onclick=()=>close([...selected]);
+    overlay.addEventListener("click",event=>{if(event.target===overlay)close([])});
+    document.body.appendChild(overlay);render();search.focus();
+   });
+  };
+  const activateConferenceFromCall=async({conferenceId,role,participants,mediaType,sourceCallId})=>{
+   const call=activeCall;if(!call||call.callId!==sourceCallId)return;
+   const localStream=call.localStream;
+   if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+   clearCallInvitation(call.callId);stopCallRingtone();
+   if(remoteAudio){remoteAudio.pause();remoteAudio.srcObject=null}
+   if(remoteVideo){remoteVideo.pause();remoteVideo.srcObject=null}
+   if(remoteVideoBackdrop){remoteVideoBackdrop.pause();remoteVideoBackdrop.srcObject=null;remoteVideoBackdrop.remove();remoteVideoBackdrop=null}
+   const data=participants?{participants}:await apiRequest("/v1/conferences/"+encodeURIComponent(conferenceId));
+   const group={callId:conferenceId,conferenceId,conferenceOnly:true,sourceCallId,role,status:"connected",mediaType:mediaType||call.mediaType,participants:data.participants||[],peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,iceServers:await getGroupCallIceServers(),cameraFacingMode:call.cameraFacingMode||"user",cameraSwitching:false,accepted:true};
+   activeGroupCall=group;
+   try{await connectConferenceRealtime(group)}catch(error){activeGroupCall=null;throw error}
+   try{call.peer?.close()}catch{}activeCall=null;
+   if(group.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
+   showGroupCallPanel("Conference connected",true,false);callEnd.hidden=false;
+   if(role==="host"){
+    for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")await makeGroupPeer(group,peerId,true);else if(peerId&&member.status==="invited")groupSignal("group.call.invite",group,peerId,{mediaType:group.mediaType})}
+   }
+  };
+  const startConferenceFromPersonalCall=async()=>{
+   const call=activeCall;if(!call||call.status!=="connected"||!call.callId)return;
+   callAddPeople.disabled=true;
+   try{
+    const existingPeerId=call.remoteUserId||conversationParticipants.find(person=>person.id!==currentUser.id)?.id;
+    const excluded=[currentUser.id,existingPeerId].filter(Boolean);
+    const selected=await showConferenceInviteDialog(excluded);if(!selected.length)return;
+    const created=await apiRequest("/v1/conferences",{method:"POST",body:JSON.stringify({sourceCallId:call.callId})});
+    if(selected.length)await apiRequest("/v1/conferences/"+encodeURIComponent(created.conferenceId)+"/participants",{method:"POST",body:JSON.stringify({userIds:selected})});
+    const state=await apiRequest("/v1/conferences/"+encodeURIComponent(created.conferenceId));
+    await activateConferenceFromCall({conferenceId:created.conferenceId,sourceCallId:call.callId,role:"host",participants:state.participants,mediaType:created.mediaType});
+   }catch(error){showGomoToast(friendlyGomoError(error),"error")}
+   finally{callAddPeople.disabled=false}
+  };
+  const joinConferenceFromExistingCall=async message=>{
+   const call=activeCall;if(!call||call.callId!==message.sourceCallId||message.initiatorId===currentUser.id)return;
+   try{await activateConferenceFromCall({conferenceId:message.conferenceId,sourceCallId:message.sourceCallId,role:"callee",mediaType:message.mediaType})}
+   catch(error){console.warn("Unable to switch personal call into Conference",error);showGomoToast("Unable to join Conference. Your personal call is still active.","error")}
+  };
+  const inviteMoreConferencePeople=async()=>{
+   const group=activeGroupCall;if(!group?.conferenceOnly||group.role!=="host")return;
+   callAddPeople.disabled=true;
+   try{
+    const excluded=group.participants.map(person=>person.userId||person.id);
+    const selected=await showConferenceInviteDialog(excluded);if(!selected.length)return;
+    const result=await apiRequest("/v1/conferences/"+encodeURIComponent(group.conferenceId)+"/participants",{method:"POST",body:JSON.stringify({userIds:selected})});
+    group.participants.push(...(result.added||[]));
+    for(const person of result.added||[])groupSignal("group.call.invite",group,person.userId,{mediaType:group.mediaType});
+    showGomoToast("Conference invitations sent.");
+   }catch(error){showGomoToast(friendlyGomoError(error),"error")}
+   finally{callAddPeople.disabled=false}
+  };
   const groupMemberName=userId=>activeGroupCall?.participants?.find(member=>member.userId===userId||member.id===userId)?.displayName||activeGroupCall?.participants?.find(member=>member.userId===userId||member.id===userId)?.username||"Participant";
   const renderGroupCallTile=(group,userId,stream)=>{
    if(!groupCallGrid)return;
@@ -3541,7 +3632,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(peer.connectionState==="connected"){
      if(peer.__gomogieReconnectTimer){clearTimeout(peer.__gomogieReconnectTimer);peer.__gomogieReconnectTimer=null}
      peer.__gomogieIceRestarting=false;
-     group.status="connected";if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}stopCallRingtone();showGroupCallPanel(group.mediaType==="video"?"Group video call connected":"Group voice call connected",true)
+     group.status="connected";if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}stopCallRingtone();showGroupCallPanel(group.mediaType==="video"?"Conference video connected":"Conference voice connected",true)
     }else if(["failed","disconnected"].includes(peer.connectionState)){
      if(currentUser.id.localeCompare(peerUserId)<0&&!peer.__gomogieReconnectTimer&&!peer.__gomogieIceRestarting){
       const delay=peer.connectionState==="failed"?0:3500;
@@ -3573,31 +3664,34 @@ async function openConversation(id,title,conversationType="direct",conversationP
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;
    const rejoining=!!activeGroupCall&&activeGroupCall.status==="joined"&&!activeGroupCall.accepted;
    const host=activeGroupCall?.role==="host";
-   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin group call":"Accept call");
-   callReject.querySelector(".call-action-label").textContent=rejoining?(host?"End call":"Leave"):"Decline";callReject.setAttribute("aria-label",rejoining?(host?"End group call":"Leave group call"):"Decline call");
+   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin Conference":"Accept Conference");
+   callReject.querySelector(".call-action-label").textContent=rejoining?(host?"End Conference":"Leave Conference"):"Decline";callReject.setAttribute("aria-label",rejoining?(host?"End Conference":"Leave Conference"):"Decline Conference");
    callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!activeGroupCall?.accepted;
    callPanel.dataset.callMedia=activeGroupCall?.mediaType||"audio";
    callMedia.hidden=activeGroupCall?.mediaType!=="video";
    if(groupCallGrid){groupCallGrid.hidden=activeGroupCall?.mediaType!=="video";if(activeGroupCall?.mediaType==="video")groupCallGrid.style.display="grid"}
    if(localPreviewFrame)localPreviewFrame.hidden=true;
    if(remoteVideo)remoteVideo.hidden=true;
-   callMute.hidden=!activeGroupCall?.localStream;callCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";callSwitchCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";
+   callMute.hidden=!activeGroupCall?.localStream;callCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";callSwitchCamera.hidden=!activeGroupCall?.localStream||activeGroupCall?.mediaType!=="video";callAddPeople.hidden=!activeGroupCall?.conferenceOnly||!activeGroupCall?.accepted||activeGroupCall?.role!=="host";
   };
   const stopGroupCall=async({notify=false,decline=false}={})=>{
    const group=activeGroupCall;if(!group)return;
    activeGroupCall=null;stopCallRingtone();
    if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}
    try{
-    if(decline)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:group.role==="host"?"end":group.status==="joined"?"leave":"decline",callId:group.callId})});
-    else if(notify)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:group.role==="host"?"end":"leave",callId:group.callId})});
+    const endpoint=group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call";
+    if(decline)await apiRequest(endpoint,{method:"PATCH",body:JSON.stringify({action:group.role==="host"?"end":group.status==="joined"?"leave":"decline",callId:group.callId})});
+    else if(notify)await apiRequest(endpoint,{method:"PATCH",body:JSON.stringify({action:group.role==="host"?"end":"leave",callId:group.callId})});
    }catch(error){console.warn("Group call state update failed",error)}
    if(notify||decline){
     for(const member of group.participants||[]){
      const peerId=member.userId||member.id;if(!peerId||peerId===currentUser.id)continue;
      if(group.role==="host")groupSignal("group.call.end",group,peerId);
-     else if(member.status==="joined"||group.peers.has(peerId))groupSignal("group.call.leave",group,peerId);
+     else if(group.accepted&&(member.status==="joined"||group.peers.has(peerId)))groupSignal("group.call.leave",group,peerId);
     }
    }
+   if(group.conferencePing){clearInterval(group.conferencePing);group.conferencePing=null}
+   if(group.conferenceSocket){try{group.conferenceSocket.close(1000,"conference_ended")}catch{}group.conferenceSocket=null}
    for(const peer of group.peers.values()){try{peer.close()}catch{}}
    group.peers.clear();group.localStream?.getTracks().forEach(track=>track.stop());
    if(groupCallGrid)groupCallGrid.replaceChildren();
@@ -3611,20 +3705,20 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const restorePendingGroupCall=async()=>{
    if(conversationType!=="group"||activeGroupCall||threadDisposed)return;
    try{
-    const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call");
+    const data=await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call");
     if(!data.session)return;
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     if(!mine||!["invited","joined"].includes(mine.status))return;
     activeGroupCall={callId:data.session.callId,role:data.session.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:data.session.mediaType,participants:data.participants||[],peers:new Map(),localStream:null,pendingCandidates:new Map(),pendingOffers:new Map(),cameraFacingMode:"user",cameraSwitching:false,accepted:false};
     if(mine.status==="invited"){
-     showGroupCallPanel("Incoming group "+data.session.mediaType+" call",false,true);
+     showGroupCallPanel("Incoming Conference "+data.session.mediaType+" call",false,true);
      startCallRingtone();
      const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
-     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===data.session.callId&&!activeGroupCall.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
-     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true});showGomoToast("Group call declined.","info")}
+     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===data.session.callId&&!activeGroupCall.accepted){void stopGroupCall({decline:true});showGomoToast("Missed Conference call.","info")}},remaining);
+     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true});showGomoToast("Conference declined.","info")}
      else if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";void acceptGroupCall()}
     }else{
-     showGroupCallPanel("Group call in progress — tap Rejoin",false,true);
+     showGroupCallPanel("Conference in progress — tap Rejoin",false,true);
     }
    }catch(error){console.warn("Group call restore failed",error)}
   };
@@ -3655,8 +3749,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
     activeGroupCall=group;
     if(mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id)groupSignal("group.call.invite",group,peerId,{mediaType})}
-    showGroupCallPanel("Calling group…",false,false);callEnd.hidden=false;
-    groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&group.peers.size===0){void stopGroupCall({notify:true});showGomoToast("No one joined the group call.","info")}},45000);
+    showGroupCallPanel("Starting Conference…",false,false);callEnd.hidden=false;
+    groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&group.peers.size===0){void stopGroupCall({notify:true});showGomoToast("No one joined the Conference.","info")}},45000);
    }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;showGomoToast(friendlyGomoError(error),"error")}
    finally{groupCallStartPending=false;if(!activeGroupCall){callButton.disabled=false;videoCallButton.disabled=false}}
   };
@@ -3666,7 +3760,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const rejoining=group.status==="joined";
    if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}
    try{
-    if(!rejoining)await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:"accept",callId:group.callId})});
+    if(!rejoining)await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:"accept",callId:group.callId})});
+    if(group.conferenceOnly)await connectConferenceRealtime(group);
     const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getGroupCallIceServers()]);
     if(activeGroupCall!==group){localStream.getTracks().forEach(track=>track.stop());return}
     if(rejoining){
@@ -3679,7 +3774,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(group.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",group,peerId)}
     if(!rejoining)for(const [peerId,sdp] of group.pendingOffers){const peer=await makeGroupPeer(group,peerId,false);await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp}));const answer=await peer.createAnswer();await peer.setLocalDescription(answer);groupSignal("group.call.answer",group,peerId,{sdp:peer.localDescription.sdp});for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));group.pendingCandidates.delete(peerId)}
-    group.pendingOffers.clear();showGroupCallPanel(rejoining?"Rejoining group call…":"Joining group call…",false,false);
+    group.pendingOffers.clear();showGroupCallPanel(rejoining?"Rejoining Conference…":"Joining Conference…",false,false);
    }catch(error){
     showGomoToast(error.name==="NotAllowedError"?"Microphone and camera permission are required to join.":friendlyGomoError(error),"error");
     if(rejoining&&activeGroupCall===group){group.localStream?.getTracks().forEach(track=>track.stop());group.localStream=null;group.accepted=false;group.status="joined";showGroupCallPanel("Unable to rejoin — tap Rejoin to try again",false,true)}
@@ -3710,28 +3805,28 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const group=activeGroupCall;
    if(!group||threadDisposed||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN)return;
    try{
-    const data=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call");
+    const data=await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call");
     if(activeGroupCall!==group)return;
     if(!data.session||data.session.callId!==group.callId){
      await stopGroupCall({notify:false});
-     showGomoToast("The group call has ended.","info");
+     showGomoToast("The Conference has ended.","info");
      return;
     }
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
     group.participants=data.participants||group.participants;
     if(mine?.status==="invited"&&!group.accepted){
      group.status="ringing";
-     showGroupCallPanel("Incoming group "+group.mediaType+" call",false,true);
+     showGroupCallPanel("Incoming Conference "+group.mediaType+" call",false,true);
      startCallRingtone();
      if(!groupCallRingTimer){
       const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
-      groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&!group.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
+      groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&!group.accepted){void stopGroupCall({decline:true});showGomoToast("Missed Conference call.","info")}},remaining);
      }
      return;
     }
     if(!mine||mine.status!=="joined"){
      await stopGroupCall({notify:false});
-     showGomoToast("You are no longer in this group call.","info");
+     showGomoToast("You are no longer in this Conference.","info");
      return;
     }
     const tracks=group.localStream?.getTracks?.()||[];
@@ -3746,7 +3841,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
     }
     group.accepted=true;
     group.status="connected";
-    showGroupCallPanel("Group call reconnected",true,false);
+    if(group.conferenceOnly)await connectConferenceRealtime(group);
+    showGroupCallPanel("Conference reconnected",true,false);
     for(const member of group.participants){
      const peerId=member.userId||member.id;
      if(!peerId||peerId===currentUser.id)continue;
@@ -3757,14 +3853,15 @@ async function openConversation(id,title,conversationType="direct",conversationP
     console.warn("Active group call recovery failed",error);
     if(activeGroupCall===group){
      group.status="reconnecting";
-     if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting group call…";
+     if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting Conference…";
     }
    }
   };
   const handleGroupCallSignal=async message=>{
-   if(message.userId===currentUser.id||!message.callId||conversationType!=="group"||message.conversationId!==id)return;
-   if(message.type==="group.call.invite"){await restorePendingGroupCall();return}
-   let group=activeGroupCall;
+   const group=activeGroupCall;
+   const conferenceEvent=!!group?.conferenceOnly&&message.conferenceId===group.conferenceId;
+   if(message.userId===currentUser.id||!message.callId||(!conferenceEvent&&(conversationType!=="group"||message.conversationId!==id)))return;
+   if(message.type==="group.call.invite"){if(!conferenceEvent)await restorePendingGroupCall();return}
    if(!group||group.callId!==message.callId)return;
    const peerId=message.userId;
    if(message.type==="group.call.join"&&group.accepted){
@@ -3772,7 +3869,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     await makeGroupPeer(group,peerId,true);return;
    }
    if(message.type==="group.call.offer"){
-    if(!group.accepted){group.pendingOffers.set(peerId,message.sdp);showGroupCallPanel("Incoming group call from "+groupMemberName(peerId),false,true);return}
+    if(!group.accepted){group.pendingOffers.set(peerId,message.sdp);showGroupCallPanel("Incoming Conference call from "+groupMemberName(peerId),false,true);return}
     const peer=await makeGroupPeer(group,peerId,false);
     if(peer.signalingState==="have-local-offer")await peer.setLocalDescription({type:"rollback"});
     if(peer.signalingState==="stable")await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:message.sdp}));
@@ -3792,14 +3889,14 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(message.type==="group.call.leave"){
     const peer=group.peers.get(peerId);peer?.close();group.peers.delete(peerId);groupCallGrid?.querySelector('[data-group-peer="'+CSS.escape(peerId)+'"]')?.remove();return;
    }
-   if(message.type==="group.call.end"){await stopGroupCall({notify:false});showGomoToast("Group call ended.","info")}
+   if(message.type==="group.call.end"){await stopGroupCall({notify:false});showGomoToast("Conference ended.","info")}
   };
   const handleVoiceCallSignal=async message=>{
    if(message.userId===currentUser.id||!message.callId)return;
    if(message.type==="call.offer"){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
-    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null,cameraFacingMode:"user",cameraSwitching:false};
+    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteUserId:message.userId,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null,cameraFacingMode:"user",cameraSwitching:false};
     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall.status="ended";activeCall=null;stopCallRingtone();showGomoToast("Call declined.","info");return}
     callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId&&activeCall.status==="ringing"){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";showCallPanel("Answering incoming "+(message.mediaType==="video"?"video":"voice")+" call…",{incoming:true});void acceptVoiceCall();}
@@ -3817,6 +3914,24 @@ async function openConversation(id,title,conversationType="direct",conversationP
    }else if(message.type==="call.reject"){stopVoiceCall(false);showGomoToast("The other person declined the call.","info")}
    else if(message.type==="call.busy"){stopVoiceCall(false);showGomoToast("The other person is already on another call.","info")}
    else if(message.type==="call.end"){stopVoiceCall(false);showGomoToast("Call ended.","info")}
+  };
+  const restorePendingConference=async()=>{
+   if(activeGroupCall||activeCall||threadDisposed||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN)return;
+   try{
+    const pending=await apiRequest("/v1/conferences/active"),invitation=pending?.invitation;
+    if(!invitation||threadDisposed||activeCall||activeGroupCall)return;
+    const data=await apiRequest("/v1/conferences/"+encodeURIComponent(invitation.conferenceId));
+    const mine=data.participants?.find(person=>person.userId===currentUser.id);
+    if(!mine||!["invited","joined"].includes(mine.status))return;
+    const isIncoming=mine.status==="invited";
+    activeGroupCall={callId:invitation.conferenceId,conferenceId:invitation.conferenceId,conferenceOnly:true,sourceCallId:invitation.sourceCallId||"",role:invitation.initiatorId===currentUser.id?"host":"callee",status:mine.status,mediaType:invitation.mediaType,participants:data.participants||[],peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream:null,iceServers:null,cameraFacingMode:"user",cameraSwitching:false,accepted:false};
+    showGroupCallPanel(isIncoming?"Incoming Conference "+(invitation.mediaType==="video"?"video":"voice")+" call":"Conference in progress — tap Rejoin",false,true);
+    if(isIncoming)startCallRingtone();
+    const selectedConference=window.gomogiePendingConferenceId===invitation.conferenceId,callAction=window.gomogiePendingCallAction||"";
+    if(selectedConference)window.gomogiePendingConferenceId="";
+    if(selectedConference&&callAction==="answer"){window.gomogiePendingCallAction="";void acceptGroupCall()}
+    else if(selectedConference&&callAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true})}
+   }catch(error){console.warn("Unable to restore Conference invitation",error)}
   };
   const restorePendingCallInvitation=async()=>{
    if(activeCall||threadDisposed||!realtimeSocket||realtimeSocket.readyState!==WebSocket.OPEN)return;
@@ -4865,7 +4980,7 @@ function syncFullscreenReelActions(postId){
 }
 function showGomoNotice(message){showGomoToast(String(message||"Something went wrong"),"info")}
 function showGomoToast(message,type="success"){let stack=document.querySelector(".gomogie-toast-stack");if(!stack){stack=document.createElement("div");stack.className="gomogie-toast-stack";stack.setAttribute("aria-live","polite");document.body.appendChild(stack)}const item=document.createElement("div");item.className="gomogie-toast"+(type==="error"?" error":"");item.textContent=String(message||"Something went wrong");stack.appendChild(item);setTimeout(()=>{item.style.opacity="0";item.style.transition="opacity .2s";setTimeout(()=>{item.remove();if(!stack.children.length)stack.remove()},220)},2600)}
-function friendlyGomoError(error){const code=String(error?.code||error?.message||"").toLowerCase();if(code.includes("cannot_follow_self"))return"You cannot follow your own account.";if(code.includes("already_follow"))return"You are already following this creator.";if(code.includes("group_call_internal_error"))return"Unable to start or update the group call. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("group_call_requires_three_members"))return"A group call needs at least 3 members.";if(code.includes("group_call_limit"))return"Group calls support up to 6 members.";if(code.includes("group_call_already_active"))return"A group call is already in progress.";if(code.includes("group_call_invitation_expired"))return"This group call invitation has expired.";if(code.includes("group_call_forbidden"))return"You are not invited to this group call.";if(code.includes("turn_not_configured"))return"Group calling is not configured on the server yet.";if(code.includes("turn_credentials_unavailable")||code.includes("turn_response_invalid"))return"Unable to connect to the call relay. Please try again.";if(code.includes("d1_daily_write_limit"))return"The service has reached its daily database write limit. Please try again after the limit resets.";if(code.includes("d1_daily_read_limit"))return"The service has reached its daily database read limit. Please try again after the limit resets.";if(code.includes("internal_error"))return"Server error. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("not_found"))return"This content is no longer available.";return String(error?.message||"Something went wrong. Please try again.")}
+function friendlyGomoError(error){const code=String(error?.code||error?.message||"").toLowerCase();if(code.includes("cannot_follow_self"))return"You cannot follow your own account.";if(code.includes("already_follow"))return"You are already following this creator.";if(code.includes("group_call_internal_error"))return"Unable to start or update the Conference. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("group_call_requires_three_members"))return"A Conference from a group conversation needs at least 3 participants.";if(code.includes("group_call_limit"))return"Conferences support up to 6 participants.";if(code.includes("group_call_already_active"))return"A Conference is already in progress.";if(code.includes("group_call_invitation_expired"))return"This Conference invitation has expired.";if(code.includes("group_call_forbidden"))return"You are not invited to this Conference.";if(code.includes("turn_not_configured"))return"Conference calling is not configured on the server yet.";if(code.includes("turn_credentials_unavailable")||code.includes("turn_response_invalid"))return"Unable to connect to the call relay. Please try again.";if(code.includes("d1_daily_write_limit"))return"The service has reached its daily database write limit. Please try again after the limit resets.";if(code.includes("d1_daily_read_limit"))return"The service has reached its daily database read limit. Please try again after the limit resets.";if(code.includes("internal_error"))return"Server error. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("not_found"))return"This content is no longer available.";return String(error?.message||"Something went wrong. Please try again.")}
 function openGomoCommentDialog(){return new Promise(resolve=>{const backdrop=document.createElement("div");backdrop.className="gomogie-dialog-backdrop";const dialog=document.createElement("section");dialog.className="gomogie-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","gomogieCommentTitle");const kicker=document.createElement("p");kicker.className="gomogie-dialog-kicker";kicker.textContent="GomoGie · Reels";const title=document.createElement("h2");title.className="gomogie-dialog-title";title.id="gomogieCommentTitle";title.textContent="Write a comment";const field=document.createElement("textarea");field.maxLength=2000;field.placeholder="Share your thoughts…";field.setAttribute("aria-label","Comment");const actions=document.createElement("div");actions.className="gomogie-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";const submit=document.createElement("button");submit.type="button";submit.className="primary";submit.textContent="Post comment";actions.append(cancel,submit);dialog.append(kicker,title,field,actions);backdrop.appendChild(dialog);document.body.appendChild(backdrop);let settled=false;const finish=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);backdrop.remove();resolve(value)};const onKey=event=>{if(event.key==="Escape"){event.preventDefault();finish(null)}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();finish(field.value.trim()||null)}};cancel.onclick=()=>finish(null);submit.onclick=()=>finish(field.value.trim()||null);backdrop.addEventListener("click",event=>{if(event.target===backdrop)finish(null)});document.addEventListener("keydown",onKey);requestAnimationFrame(()=>field.focus())})}
 function videoSoundIcon(muted){return muted?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m17 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'};
 function syncDeveloperSettingsEntry(){const entry=document.getElementById("settingsDeveloperConsole");if(entry)entry.hidden=!(currentUser&&developerAccess&&developerAccessUserId===currentUser.id)}
@@ -6147,12 +6262,13 @@ function handleNotificationDeepLink(){
  if(!sessionRestoreComplete)return false;
  const url=new URL(window.location.href),type=url.searchParams.get("gomogieNotification");
  if(!type)return false;
- const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"";
+ const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"";
+ if(conferenceId)window.gomogiePendingConferenceId=conferenceId;
  if(callAction==="decline"||callAction==="answer")window.gomogiePendingCallAction=callAction;
- ["gomogieNotification","entity","post","actor","gomogieCallAction"].forEach(key=>url.searchParams.delete(key));
+ ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}
- if(type==="message"||type==="message_request_accepted"||["call_answered","call_declined","call_missed","call_ended"].includes(type)){active="connect";nav();connect("messages",entity,"");bind();return true}
+ if(type==="message"||type==="call"||type==="message_request_accepted"||["call_answered","call_declined","call_missed","call_ended"].includes(type)){active="connect";nav();connect("messages",entity,"");bind();return true}
  if(type==="message_request"){active="connect";nav();connect("requests","","","connect-message-requests");bind();return true}
  if(type==="friend_request"){active="connect";nav();connect("requests","","","connect-friend-requests");bind();return true}
  if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return true}

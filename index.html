@@ -4525,9 +4525,10 @@ function marketplacePage(){
   else if(rawStatus==="declined")actions='<p class="marketplace-order-next-step">This request was declined. No payment was made.</p>';
   else if(rawStatus==="cancelled")actions='<p class="marketplace-order-next-step">This request was cancelled. No payment was made.</p>';
   else if(rawStatus==="completed")actions='<p class="marketplace-order-next-step">The buyer confirmed receipt. This order is complete.</p>';
+  const messageAction=["requested","accepted"].includes(rawStatus)?'<div class="marketplace-order-actions"><button type="button" class="marketplace-order-message" data-order-messenger>Open Messenger</button></div>':"";
   const tracking=order.trackingReference?'<small class="marketplace-order-tracking-value">Tracking: '+esc(order.trackingReference)+'</small>':'';
   const method=order.fulfillmentMethod?'<small class="marketplace-order-tracking-value">Fulfilment: '+(order.fulfillmentMethod==="delivery"?"Delivery":"Collection")+'</small>':'';
-  return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><small class="marketplace-order-tracking-value">Payment: '+(payment==="confirmed"?"Confirmed by seller":"Not confirmed")+'</small>'+method+tracking+'<p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+'</div></article>';
+  return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><small class="marketplace-order-tracking-value">Payment: '+(payment==="confirmed"?"Confirmed by seller":"Not confirmed")+'</small>'+method+tracking+'<p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+messageAction+'</div></article>';
  };
  const renderCard=item=>{
   if(item.isSynthetic)return renderDiscoverDemoMarketplaceCard(item.demoTuple,item.id);
@@ -4662,6 +4663,7 @@ function marketplacePage(){
  document.querySelector("[data-market-close]")?.addEventListener("click",()=>{if(panel)panel.hidden=true});
  cards?.addEventListener("click",async event=>{
   const button=event.target.closest("button"),orderCard=event.target.closest("[data-order-id]");
+  if(mode==="orders"&&button?.hasAttribute("data-order-messenger")){active="connect";nav();connect("messages","","");bind();return;}
   if(mode==="orders"&&orderCard&&button?.dataset.orderAction){
    const order=listings.find(x=>String(x.id)===orderCard.dataset.orderId);if(!order)return;
    const action=button.dataset.orderAction,labels={accepted:"Accepting…",declined:"Declining…",cancelled:"Cancelling…",completed:"Confirming…",payment_received:"Saving payment…",dispatched:"Updating delivery…",ready_for_collection:"Saving collection…"};

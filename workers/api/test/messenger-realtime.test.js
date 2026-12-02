@@ -820,33 +820,27 @@ test("direct voice and video calls share TURN transport and Safari-safe single-s
   assert.doesNotMatch(frontend, /new RTCPeerConnection\(\{iceServers:\[\{urls:"stun:stun\.l\.google\.com:19302"\}\]\}\)/);
 });
 
-test("mobile voice calls render as a compact dialog while video calls keep immersive layout", async () => {
+test("mobile call UI uses one premium responsive source of truth", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /:has\(\.chat-call-panel\[data-call-media="audio"\]:not\(\[hidden\]\)\)/,
-    "audio call mode must be targeted independently from video call mode");
-  assert.match(frontend, /grid-template-rows:auto 236px!important/);
-  assert.match(frontend, /width:min\(100%,420px\)!important;height:236px!important/);
-  assert.match(frontend, /\.chat-call-media\{\s*display:none!important;\s*\}/);
-  assert.match(frontend, /grid-template-columns:minmax\(0,1fr\)!important/);
-  assert.match(frontend, /\.chat-call-actions \.call-action-icon\{\s*width:62px!important;height:62px!important;background:#d9364c!important/);
-});
-
-test("mobile voice call keeps GomoGie teal background and horizontal call controls", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /background:radial-gradient\(ellipse at 50% 42%,#123b42 0%,#0a2931 48%,#061820 100%\)!important/);
-  assert.match(frontend, /display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important/);
-  assert.match(frontend, /#chatCallCamera,\s*body\.connect-chat-open[\s\S]*?#chatCallSwitchCamera/);
-  assert.match(frontend, /#chatCallEnd \.call-action-icon\{\s*background:linear-gradient\(145deg,#e34b61,#c92d49\)!important/);
-  assert.match(frontend, /#chatCallAddPeople \.call-action-icon\{\s*background:linear-gradient\(145deg,#0c8d83,#08736d\)!important/);
-});
-
-test("mobile call controls must preserve hidden state for unavailable actions", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.equal((frontend.match(/id="gomogie-call-ui-authoritative"/g)||[]).length, 1,
+    "call layout must have exactly one authoritative stylesheet");
+  assert.doesNotMatch(frontend, /gomogie-voice-call-compact-overlay|gomogie-call-theme-and-controls-fix|gomogie-call-hidden-controls-fix/,
+    "obsolete append-only call CSS patches must be removed");
+  assert.match(frontend, /grid-template-rows:calc\(78px \+ env\(safe-area-inset-top\)\) 276px!important/,
+    "voice calls must use a compact centered card");
+  assert.match(frontend, /radial-gradient\(ellipse at 50% 48%,#16454a 0%,#0b2932 52%,#061820 100%\)/,
+    "voice-call backdrop must retain the GomoGie navy/teal palette");
+  assert.match(frontend, /#chatCallCamera,\s*body\.connect-chat-open[\s\S]*?#chatCallVideo/,
+    "call-only header controls must not duplicate active-call controls");
   assert.match(frontend, /\.chat-call-actions button\[hidden\]\{\s*display:none!important;\s*\}/,
-    "hidden Accept/Decline and camera controls must stay hidden despite the flex layout");
+    "hidden actions must remain hidden");
+  assert.match(frontend, /\.chat-call-media:not\(:has\(#chatRemoteVideo:not\(\[hidden\]\)\)\) #chatLocalPreviewFrame\{[\s\S]*?width:100%!important;height:100%!important/,
+    "outgoing video must use the local preview as the main stage until the remote participant joins");
+  assert.match(frontend, /\.chat-call-media:has\(#chatRemoteVideo:not\(\[hidden\]\)\) #chatLocalPreviewFrame\{[\s\S]*?width:clamp\(104px,27vw,132px\)!important/,
+    "connected video must move the local preview into a floating picture-in-picture");
+  assert.match(frontend, /object-fit:cover!important;object-position:center!important/,
+    "video previews must fill their frame without letterboxing");
 });
 
 test("direct and Conference calls enforce role-specific action visibility at runtime", async () => {

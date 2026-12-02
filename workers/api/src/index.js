@@ -4,7 +4,8 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers }
 });
 
-const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;\nexport const normalizeGroupTitle = value => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 60 ? value.trim() : null;
+const text = (value, max) => typeof value === "string" && value.trim().length > 0 && value.trim().length <= max;
+export const normalizeGroupTitle = value => typeof value === "string" && value.trim().length > 0 && value.trim().length <= 60 ? value.trim() : null;
 const b64url = (bytes) => {
   let binary = "";
   for (const byte of bytes) binary += String.fromCharCode(byte);

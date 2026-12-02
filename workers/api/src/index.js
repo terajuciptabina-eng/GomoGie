@@ -1883,7 +1883,7 @@ stage = "create_call_and_participants";
       .bind(id,auth.sub,title,description,category,type,price,condition,imageUrl,location,endsAt,now,now).run();
     return json({listing:{id,title,description,category,type,priceSen:price,condition,imageUrl,location,status:"active",endsAt,createdAt:now}},201);
   }
-  const marketplaceAuctionOffer=path.match(/^\\/v1\\/marketplace\\/auction-offers\\/([0-9a-f-]+)$/i);
+  const marketplaceAuctionOffer=path.match(/^\/v1\/marketplace\/auction-offers\/([0-9a-f-]+)$/i);
   if(marketplaceAuctionOffer&&method==="PATCH"){
     const offerId=marketplaceAuctionOffer[1],input=await readJson(request,2048),action=String(input?.action||"");
     const offer=await env.DB.prepare("SELECT * FROM gomogie_marketplace_auction_offers WHERE id=?").bind(offerId).first();
@@ -3868,7 +3868,7 @@ async function processMarketplaceAuctionClosures(env){
   const orderId=uuid();
   const batch=await env.DB.batch([
    env.DB.prepare("UPDATE gomogie_marketplace_listings SET status='ended',updated_at=?,auction_result_notified_at=? WHERE id=? AND status='active' AND auction_result_notified_at IS NULL AND ends_at<=?").bind(now,now,listing.id,now),
-   env.DB.prepare("INSERT INTO gomogie_marketplace_orders(id,listing_id,buyer_id,seller_id,quantity,unit_price_sen,status,created_at,updated_at,payment_status,order_source,payment_deadline_at) SELECT ?,?,?,?,1,?,'accepted',?,?,'not_started','auction_winner',? WHERE ? IS NOT NULL AND EXISTS(SELECT 1 FROM gomogie_marketplace_listings WHERE id=? AND status='ended' AND auction_result_notified_at=?) AND NOT EXISTS(SELECT 1 FROM gomogie_marketplace_orders WHERE listing_id=? AND order_source='auction_winner')").bind(orderId,listing.id,listing.winner_id||"",listing.seller_id,Number(listing.winner_amount||0),now,now,deadline,listing.winner_id,listing.id,now,listing.id)
+   env.DB.prepare("INSERT INTO gomogie_marketplace_orders(id,listing_id,buyer_id,seller_id,quantity,unit_price_sen,status,created_at,updated_at,payment_status,order_source,payment_deadline_at) SELECT ?,?,?,?,1,?,'accepted',?,?,'not_started','auction_winner',? WHERE ?<>'' AND EXISTS(SELECT 1 FROM gomogie_marketplace_listings WHERE id=? AND status='ended' AND auction_result_notified_at=?) AND NOT EXISTS(SELECT 1 FROM gomogie_marketplace_orders WHERE listing_id=? AND order_source='auction_winner')").bind(orderId,listing.id,listing.winner_id||"",listing.seller_id,Number(listing.winner_amount||0),now,now,deadline,listing.winner_id,listing.id,now,listing.id)
   ]);
   if(!Number(batch?.[0]?.meta?.changes||0))continue;
   processed++;

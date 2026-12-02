@@ -3649,7 +3649,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     showGroupCallPanel("Calling group…",false,false);callEnd.hidden=false;
     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&group.peers.size===0){void stopGroupCall({notify:true});showGomoToast("No one joined the group call.","info")}},45000);
    }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;showGomoToast(friendlyGomoError(error),"error")}
-   finally{groupCallStartPending=false;callButton.disabled=false;videoCallButton.disabled=false}
+   finally{groupCallStartPending=false;if(!activeGroupCall){callButton.disabled=false;videoCallButton.disabled=false}}
   };
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;

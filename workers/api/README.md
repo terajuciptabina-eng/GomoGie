@@ -168,3 +168,17 @@ The provider app must be configured for the appropriate web OAuth product and pr
 `OAUTH_FRONTEND_URL` is a non-secret Worker variable set in `wrangler.toml`. Keep it pointed at the canonical GitHub Pages app URL. New OAuth-created accounts obey `ALLOW_REGISTRATION`; existing linked identities can still sign in when registration is closed. A verified Google email may be linked to an existing account. Facebook identities are not auto-linked to an existing email; the user must use the original sign-in method until a separate authenticated account-link flow is implemented.
 
 Do not deploy the Worker with OAuth enabled until migration 0028 is applied and all four provider secrets are configured. Missing credentials return a safe configuration error; they do not affect password login.
+
+
+## Marketplace and bidding
+
+Additive D1 migration: `sql/0049_marketplace_bidding.sql`. The deployment workflow applies this schema before publishing the Worker.
+
+Authenticated endpoints:
+- `GET /v1/marketplace` lists active listings.
+- `POST /v1/marketplace` creates a fixed-price or auction listing.
+- `GET /v1/marketplace/mine` lists the signed-in seller's listings.
+- `GET /v1/marketplace/:id` returns listing details and recent bids.
+- `POST /v1/marketplace/:id/bids` accepts an auction bid only when the server-side current price, seller identity, auction status and end time permit it.
+
+Bids are stored in D1 and the bid insert/current-price update run in one D1 batch. Prices are whole-number MYR amounts. Payment checkout, escrow, shipping, refunds, seller verification, image upload and auction winner settlement are not part of this initial bidding release and must not be represented as implemented.

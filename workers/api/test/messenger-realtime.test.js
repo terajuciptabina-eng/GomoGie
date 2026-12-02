@@ -706,3 +706,20 @@ test("starting a group call waits for Messenger recovery instead of failing imme
   assert.match(frontend, /activeCall\|\|groupCallStartPending\)return/);
   assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
 });
+
+ 
+test("direct voice and video call startup recovers Messenger realtime before requesting media", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf('let voiceCallStartPending=false;');
+  const end = frontend.indexOf('const acceptVoiceCall=async()=>', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const callSource = frontend.slice(start, end);
+  assert.match(callSource, /if\(!await waitForRealtimeReady\(\)\)/);
+  assert.match(callSource, /recoverRealtimeConnection\(\)/);
+  assert.match(callSource, /voiceCallStartPending=true/);
+  assert.match(callSource, /finally\{voiceCallStartPending=false/);
+  assert.doesNotMatch(callSource, /!realtimeSocket\|\|realtimeSocket\.readyState!==WebSocket\.OPEN/);
+  assert.match(frontend, /groupCallStartPending\|\|voiceCallStartPending/);
+});

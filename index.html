@@ -6793,10 +6793,8 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  border:0!important;border-radius:0!important;box-sizing:border-box!important;
  object-fit:cover!important;object-position:center!important;background:transparent!important;
 }
-#chatCallPanel[hidden],#chatCallMedia[hidden],#chatLocalPreviewFrame[hidden],
-#chatLocalVideo[hidden],#chatRemoteVideo[hidden],.chat-call-actions button[hidden]{
- display:none!important;
-}
+#chatCallPanel[hidden],#chatCallMedia[hidden],.chat-call-actions button[hidden]{display:none!important}
+#chatRemoteVideo[hidden],#chatLocalPreviewFrame[hidden],#chatLocalVideo[hidden]{display:none!important}
 @media(max-width:700px){
  body.connect-chat-open.connect-call-active{
   position:fixed!important;inset:0!important;overflow:hidden!important;

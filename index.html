@@ -4119,6 +4119,13 @@ async function openConversation(id,title,conversationType="direct",conversationP
   window.addEventListener("online",realtimeResumeHandler);
   connectRealtime();
   const form=document.getElementById("messageSendForm"),input=form.elements.content,preview=document.getElementById("messageAttachmentPreview"),status=document.getElementById("chatUploadStatus");
+  const marketplaceDraft=window.gomogiePendingMarketplaceMessageDraft;
+  if(marketplaceDraft&&marketplaceDraft.conversationId===id){
+   input.value=marketplaceDraft.text;
+   window.gomogiePendingMarketplaceMessageDraft=null;
+   input.style.height="auto";input.style.height=Math.min(input.scrollHeight,120)+"px";
+   requestAnimationFrame(()=>{if(input.isConnected){input.focus();input.setSelectionRange(input.value.length,input.value.length)}});
+  }
   let selected=[];
   const filePreviewIcon=(type)=>type==="video"?'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg>';
   const releaseSelectedPreview=(item)=>{if(item.previewUrl){URL.revokeObjectURL(item.previewUrl);item.previewUrl=""}};
@@ -4458,12 +4465,14 @@ function openDiscoverMarketplaceListing(item){
  const amount=Number(isFixed?item.priceSen:item.currentBidSen||item.priceSen||0);
  const price="RM"+(amount/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
  const action=own?'<p class="marketplace-order-status">Your listing</p>':isFixed?'<button type="button" class="discover-market-buy" data-highlight-buy>Request to buy</button>':'<form data-highlight-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button type="submit" class="discover-market-buy">Submit bid</button></form>';
+ const messageSeller=!own&&item.seller?.username?'<button type="button" class="marketplace-order-message" data-highlight-message>Message seller</button>':"";
  const backdrop=document.createElement("div");backdrop.className="discover-demo-product-backdrop";
  backdrop.setAttribute("role","dialog");backdrop.setAttribute("aria-modal","true");backdrop.setAttribute("aria-label",item.title+" details");
  const image=item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="'+esc(item.title)+'" loading="eager" decoding="async">':'<div class="marketplace-dialog-image-placeholder">▧</div>';
- backdrop.innerHTML='<section class="discover-demo-product-panel marketplace-product-dialog"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-image marketplace-dialog-image">'+image+'</div><div class="discover-demo-product-content marketplace-dialog-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(item.title)+'</h2><p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+price+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+action+'</div></div></section>';
+ backdrop.innerHTML='<section class="discover-demo-product-panel marketplace-product-dialog"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-image marketplace-dialog-image">'+image+'</div><div class="discover-demo-product-content marketplace-dialog-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(item.title)+'</h2><p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+price+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+action+messageSeller+'</div></div></section>';
  const close=()=>backdrop.remove();backdrop.querySelector(".discover-demo-product-close").addEventListener("click",close);backdrop.addEventListener("click",event=>{if(event.target===backdrop)close()});
  const photo=backdrop.querySelector(".marketplace-dialog-image img"),host=backdrop.querySelector(".marketplace-dialog-image");if(photo&&host)host.style.backgroundImage="url("+JSON.stringify(photo.currentSrc||photo.src)+")";
+ backdrop.querySelector("[data-highlight-message]")?.addEventListener("click",()=>{backdrop.remove();void openMarketplaceMessenger(item.seller?.username,{itemTitle:item.title,role:"buyer",reason:item.type==="fixed"?"listing":"bid",listingId:item.id})});
  backdrop.querySelector("[data-highlight-buy]")?.addEventListener("click",async event=>{
   const button=event.currentTarget;button.disabled=true;button.textContent="Sending request…";
   try{const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/orders",{method:"POST",body:{quantity:1}});if(!result?.order?.id)throw new Error("The server did not confirm your request.");button.textContent="Request sent";const status=document.createElement("p");status.className="marketplace-order-status";status.textContent="Request sent to seller. Payment has not started.";button.after(status);}
@@ -4494,11 +4503,31 @@ function openDiscoverDemoProduct(card){
  dialog.addEventListener("click",event=>{if(event.target===dialog)close()});document.body.append(dialog);
 }
 
+async function openMarketplaceMessenger(username,{itemTitle="Marketplace item",orderId="",role="buyer",reason="listing",listingId=""}={}){
+ const peer=String(username||"").trim().replace(/^@/,"");
+ if(!peer){showGomoToast("The other Marketplace account could not be identified. Please refresh and try again.","error");return}
+ const title=String(itemTitle||"Marketplace item").trim().slice(0,100);
+ let draft="";
+ if(reason==="order"&&role==="buyer")draft="Hi @"+peer+", I'm contacting you about my order for “"+title+"”"+(orderId?" (Order #"+String(orderId).slice(0,8)+")":"")+". Could we confirm the payment and delivery or collection arrangements here?";
+ else if(reason==="order"&&role==="seller")draft="Hi @"+peer+", I'm contacting you about your request for “"+title+"”"+(orderId?" (Order #"+String(orderId).slice(0,8)+")":"")+". Let's coordinate the payment and delivery or collection details here.";
+ else if(reason==="bid"&&role==="buyer")draft="Hi @"+peer+", I've placed a bid on “"+title+"”"+(listingId?" (Listing #"+String(listingId).slice(0,8)+")":"")+". Could you confirm the item's condition and the auction details?";
+ else if(reason==="bid"&&role==="seller")draft="Hi @"+peer+", thanks for bidding on “"+title+"”. I'd be happy to answer your questions about the item's condition and the next steps.";
+ else draft="Hi @"+peer+", I'm interested in your Marketplace listing “"+title+"”. Is it still available? Could you share more details about its condition and delivery or collection options?";
+ try{
+  const result=await apiRequest("/v1/conversations",{method:"POST",body:{username:peer}});
+  const conversationId=result?.conversation?.id;
+  if(!conversationId)throw new Error("Messenger did not return the intended conversation.");
+  window.gomogiePendingMarketplaceMessageDraft={conversationId,text:draft};
+  active="connect";nav();connect("messages",conversationId,peer);bind();
+  if(result.status==="pending")showGomoToast("Message request opened. You can send an introductory message; the recipient must accept before further messages.","info");
+ }catch(error){showGomoToast(error?.message||"Unable to open the Marketplace conversation.","error")}
+}
+
 function marketplacePage(){
  const categories=[["all","All items"],["fixed","Buy Now"],["auction","Bidding"],["live","Live Auction"]];
  view.innerHTML='<section class="marketplace-page"><header class="marketplace-page-header"><button type="button" class="marketplace-back" id="marketplaceBack">← <span>Back to Discover</span></button><span class="discover-eyebrow">GOMOGIE COMMERCE</span><h1>Marketplace</h1><p>Buy, sell and bid with the GomoGie community.</p></header><section class="marketplace-page-hero"><div><span>BUY · SELL · BID</span><h2>Find something worth sharing.</h2><p>Community listings, all in one place.</p></div><div class="marketplace-page-gavel" aria-hidden="true">⚖️</div></section><div class="marketplace-page-toolbar"><label class="marketplace-search"><span aria-hidden="true">⌕</span><input id="marketplaceSearch" type="search" placeholder="Search marketplace items" autocomplete="off"></label><button type="button" class="marketplace-sell-cta" id="marketplaceSellOpen">＋ Sell Item</button></div><nav class="marketplace-category-tabs" aria-label="Marketplace categories">'+categories.map(([key,label])=>'<button type="button" data-market-category="'+key+'" class="'+(marketplaceFilter===key?"active":"")+'">'+label+'</button>').join("")+'<button type="button" data-market-orders aria-pressed="false">My orders</button><button type="button" data-market-mine aria-pressed="false">My listings</button></nav><section class="discover-market-sell marketplace-sell-panel" id="marketplaceSellPanel" hidden><form id="marketplaceSellForm"><div class="discover-market-sell-heading"><strong>Create a listing</strong><button type="button" data-market-close aria-label="Close">×</button></div><label>Item name<input name="title" required maxlength="100" placeholder="e.g. Camera, furniture, collectibles"></label><label>Description<textarea name="description" maxlength="3000" rows="3" placeholder="Describe condition, features and details"></textarea></label><div class="discover-market-sell-fields"><label>Listing type<select name="type"><option value="fixed">Buy Now</option><option value="auction">Bidding</option><option value="live">Live Auction</option></select></label><label>Price (RM)<input name="price" type="number" min="1" step="0.01" required placeholder="100.00"></label></div><div class="discover-market-sell-fields"><label>Condition<select name="condition"><option value="used">Used</option><option value="new">New</option><option value="refurbished">Refurbished</option></select></label><label>Category<input name="category" maxlength="40" placeholder="Electronics"></label></div><label class="marketplace-image-field">Product image<input name="image" type="file" accept="image/jpeg,image/png,image/webp,image/gif"><span class="marketplace-image-preview" id="marketplaceImagePreview" hidden><img id="marketplaceImagePreviewImg" alt="Product image preview"><span class="marketplace-image-preview-copy"><strong id="marketplaceImagePreviewName"></strong><small>Image preview · Ready to publish</small></span><button type="button" id="marketplaceImageRemove" aria-label="Remove selected image">×</button></span><small class="marketplace-image-hint">Choose a photo to see its thumbnail here. Maximum 8 MB.</small></label><label>Location<input name="location" maxlength="120" placeholder="e.g. Petaling Jaya"></label><label class="marketplace-auction-end" hidden>Auction end<input name="endsAt" type="datetime-local"></label><p class="marketplace-form-status" id="marketplaceFormStatus" role="status" aria-live="polite" hidden></p><button class="discover-market-publish" type="submit">Publish listing</button><small>Image maximum 8 MB. Payment is not collected here.</small></form></section><div class="marketplace-results-heading"><div><h2 id="marketplaceResultsTitle">All listings</h2><p id="marketplaceResultsCaption">Latest items from the community</p></div><span id="marketplaceResultCount">Loading…</span></div><div class="discover-market-card-row marketplace-page-grid" id="marketplacePageCards" aria-live="polite"><div class="discover-community-empty">Loading Marketplace…</div></div><p class="discover-market-demo-note" id="marketplacePageNote" role="status" aria-live="polite"></p></section>';
  const cards=document.getElementById("marketplacePageCards"),panel=document.getElementById("marketplaceSellPanel"),note=document.getElementById("marketplacePageNote");
- let listings=[],activeType=marketplaceFilter==="sell"?"all":marketplaceFilter,query="",mode=window.gomogiePendingMarketplaceOrderId?"orders":"all";window.gomogiePendingMarketplaceOrderId="";
+ if(window.gomogiePendingMarketplaceType)marketplaceFilter=window.gomogiePendingMarketplaceType;let listings=[],pendingListingId=window.gomogiePendingMarketplaceListingId||"",activeType=marketplaceFilter==="sell"?"all":marketplaceFilter,query="",mode=window.gomogiePendingMarketplaceOrderId?"orders":"all";window.gomogiePendingMarketplaceOrderId="";window.gomogiePendingMarketplaceListingId="";window.gomogiePendingMarketplaceType="";
  const say=message=>{if(note)note.textContent=message};
  const formStatus=document.getElementById("marketplaceFormStatus");
  const showFormStatus=(message,state="info")=>{
@@ -4525,7 +4554,8 @@ function marketplacePage(){
   else if(rawStatus==="declined")actions='<p class="marketplace-order-next-step">This request was declined. No payment was made.</p>';
   else if(rawStatus==="cancelled")actions='<p class="marketplace-order-next-step">This request was cancelled. No payment was made.</p>';
   else if(rawStatus==="completed")actions='<p class="marketplace-order-next-step">The buyer confirmed receipt. This order is complete.</p>';
-  const messageAction=["requested","accepted"].includes(rawStatus)?'<div class="marketplace-order-actions"><button type="button" class="marketplace-order-message" data-order-messenger>Open Messenger</button></div>':"";
+  const peerUsername=order.role==="Buyer"?order.sellerUsername:order.buyerUsername;
+  const messageAction=["requested","accepted"].includes(rawStatus)?'<div class="marketplace-order-actions"><button type="button" class="marketplace-order-message" data-order-messenger data-peer="'+esc(peerUsername||"")+'">'+(order.role==="Buyer"?"Message seller":"Message buyer")+'</button></div>':"";
   const tracking=order.trackingReference?'<small class="marketplace-order-tracking-value">Tracking: '+esc(order.trackingReference)+'</small>':'';
   const method=order.fulfillmentMethod?'<small class="marketplace-order-tracking-value">Fulfilment: '+(order.fulfillmentMethod==="delivery"?"Delivery":"Collection")+'</small>':'';
   return '<article class="discover-market-card marketplace-order-card" data-order-id="'+esc(order.id)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label fixed">ORDER</span></div><div class="discover-market-card-copy"><strong>'+esc(order.title)+'</strong><small>Order total · '+Number(order.quantity||1)+' item(s)</small><div class="discover-market-price">'+money(order.priceSen)+'</div><div class="marketplace-order-status" data-state="'+esc(rawStatus)+'">Status: '+esc(statusLabel)+'</div><small class="marketplace-order-tracking-value">Payment: '+(payment==="confirmed"?"Confirmed by seller":"Not confirmed")+'</small>'+method+tracking+'<p class="marketplace-order-party">'+esc(otherParty)+'</p><small>Order ID: '+esc(String(order.id||"").slice(0,8))+(date?" · "+esc(date):"")+'</small>'+actions+messageAction+'</div></article>';
@@ -4559,10 +4589,20 @@ function marketplacePage(){
     listings=[...liveItems.sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0)),...syntheticItems];
    }
    paint();
+   if(pendingListingId&&mode==="all"){
+    const target=listings.find(item=>String(item.id)===String(pendingListingId));
+    if(target){pendingListingId="";requestAnimationFrame(()=>{if(document.getElementById("marketplacePageCards")?.isConnected)openDetails(target)})}
+    else{
+     const requestedId=pendingListingId;pendingListingId="";
+     try{const detail=await apiRequest("/v1/marketplace/"+encodeURIComponent(requestedId),{cacheTtlMs:0});if(detail?.listing){const endedItem=detail.listing;requestAnimationFrame(()=>openDetails(endedItem))}else say("This Marketplace listing could not be found.");}
+     catch(error){say(error?.message||"This Marketplace listing is no longer available.");}
+    }
+   }
    if(!listings.length)say(mode==="orders"?"You have no order requests yet.":mode==="mine"?"You have not published any listings yet.":"No active listings yet. Be the first to sell an item.");
   }catch(error){cards.innerHTML='<div class="discover-community-empty">Marketplace could not load. Please try again.</div>';say(error?.message||"Marketplace is temporarily unavailable.");}
  };
- const closeDialog=()=>document.getElementById("marketplaceActionDialog")?.remove();
+ let marketplaceAuctionRefreshTimer=null;
+ const closeDialog=()=>{if(marketplaceAuctionRefreshTimer){clearInterval(marketplaceAuctionRefreshTimer);marketplaceAuctionRefreshTimer=null}document.getElementById("marketplaceActionDialog")?.remove()};
  const dialog=(title,body,imageUrl="")=>{
   closeDialog();const el=document.createElement("div");el.id="marketplaceActionDialog";el.className="discover-demo-product-backdrop";el.setAttribute("role","dialog");el.setAttribute("aria-modal","true");el.setAttribute("aria-label",title+" dialog");
   const imageMarkup=imageUrl?'<img src="'+esc(imageUrl)+'" alt="'+esc(title)+'" loading="eager" decoding="async">':'<div class="marketplace-dialog-image-placeholder" aria-label="No product image available">▧</div>';
@@ -4572,10 +4612,19 @@ function marketplacePage(){
  };
  const openDetails=item=>{
   const isOwnListing=String(item.sellerId||"")===String(currentUser?.id||"");
-  const buyAction=item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
+  const buyAction=item.status!=="active"?'<p class="marketplace-order-status" role="status">'+(item.status==="ended"?"Auction ended":"This listing is no longer available")+'</p>':item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
   const orderHint=isOwnListing?'<p class="marketplace-order-status" role="status">You cannot request to buy your own listing.</p>':(item.type==="fixed"?'<p class="marketplace-order-status" role="status" hidden></p>':'');
-  const el=dialog(item.title,'<p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+buyAction+orderHint+'</div>',item.imageUrl||"");
+  const messageSeller=!isOwnListing&&item.seller?.username?'<button type="button" class="marketplace-order-message" data-dialog-message>Message seller</button>':"";
+  const messageBidder=isOwnListing&&item.type!=="fixed"&&Number(item.bidCount||0)>0?'<button type="button" class="marketplace-order-message" data-dialog-message-bidder>Message highest bidder</button>':"";
+  const liveMeta=item.type!=="fixed"?'<p class="marketplace-dialog-meta" data-auction-bid-count>'+Number(item.bidCount||0)+' bids · '+(item.type==="live"?"Live updates":"Auction updates")+'</p>':"";
+  const el=dialog(item.title,'<p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price" data-auction-current-bid>'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong>'+liveMeta+'<p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+buyAction+orderHint+messageSeller+messageBidder+'</div>',item.imageUrl||"");
   el.querySelector("[data-dialog-buy]:not(:disabled)")?.addEventListener("click",()=>placeOrder(item,el));
+  el.querySelector("[data-dialog-message]")?.addEventListener("click",()=>{closeDialog();void openMarketplaceMessenger(item.seller?.username,{itemTitle:item.title,role:"buyer",reason:item.type==="fixed"?"listing":"bid",listingId:item.id})});
+  el.querySelector("[data-dialog-message-bidder]")?.addEventListener("click",async()=>{try{const detail=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id));const bidder=detail.bids?.[0]?.username;if(!bidder)throw new Error("There is no bidder to message yet.");closeDialog();await openMarketplaceMessenger(bidder,{itemTitle:item.title,role:"seller",reason:"bid",listingId:item.id})}catch(error){showGomoToast(error?.message||"Unable to open the bidder conversation.","error")}});
+  if(item.type!=="fixed"){
+   const refreshAuction=async()=>{try{const detail=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id),{cacheTtlMs:0});const latest=detail.listing;if(!latest)return;const priceNode=el.querySelector("[data-auction-current-bid]"),countNode=el.querySelector("[data-auction-bid-count]");if(priceNode)priceNode.textContent=money(latest.currentBidSen||latest.priceSen);if(countNode)countNode.textContent=Number(latest.bidCount||0)+" bids · "+(item.type==="live"?"Live updates":"Auction updates");if(latest.status!=="active"){const submit=el.querySelector("[data-dialog-bid] button");if(submit){submit.disabled=true;submit.textContent="Auction ended"}if(marketplaceAuctionRefreshTimer){clearInterval(marketplaceAuctionRefreshTimer);marketplaceAuctionRefreshTimer=null}}}catch(error){console.warn("Marketplace auction refresh deferred",error)}};
+   marketplaceAuctionRefreshTimer=setInterval(refreshAuction,item.type==="live"?3000:8000);
+  }
   el.querySelector("[data-dialog-bid]")?.addEventListener("submit",e=>{e.preventDefault();const amount=Math.round(Number(new FormData(e.currentTarget).get("amount"))*100);submitBid(item,amount)});
  };
  const placeOrder=async(item,dialogEl=null)=>{
@@ -4663,7 +4712,11 @@ function marketplacePage(){
  document.querySelector("[data-market-close]")?.addEventListener("click",()=>{if(panel)panel.hidden=true});
  cards?.addEventListener("click",async event=>{
   const button=event.target.closest("button"),orderCard=event.target.closest("[data-order-id]");
-  if(mode==="orders"&&button?.hasAttribute("data-order-messenger")){active="connect";nav();connect("messages","","");bind();return;}
+  if(mode==="orders"&&button?.hasAttribute("data-order-messenger")){
+   const order=listings.find(x=>String(x.id)===orderCard?.dataset.orderId);if(!order)return;
+   const peer=order.role==="Buyer"?order.sellerUsername:order.buyerUsername;
+   await openMarketplaceMessenger(peer,{itemTitle:order.title,orderId:order.id,role:order.role==="Buyer"?"buyer":"seller",reason:"order"});return;
+  }
   if(mode==="orders"&&orderCard&&button?.dataset.orderAction){
    const order=listings.find(x=>String(x.id)===orderCard.dataset.orderId);if(!order)return;
    const action=button.dataset.orderAction,labels={accepted:"Accepting…",declined:"Declining…",cancelled:"Cancelling…",completed:"Confirming…",payment_received:"Saving payment…",dispatched:"Updating delivery…",ready_for_collection:"Saving collection…"};
@@ -6822,6 +6875,14 @@ function notificationAction(type,context={}){
  if(type==="call_ended")return {verb:"ended the call",icon:"☎"};
  if(type==="marketplace_order_request")return {verb:"sent you a Marketplace order request",icon:"▣"};
  if(type==="marketplace_order")return {verb:"updated a Marketplace order",icon:"▣"};
+ if(type==="marketplace_bid_received")return {verb:"placed a bid on your listing",icon:"⚖"};
+ if(type==="marketplace_live_bid_received")return {verb:"placed a Live Auction bid on your listing",icon:"◉"};
+ if(type==="marketplace_outbid")return {verb:"placed a higher bid — you have been outbid",icon:"⚖"};
+ if(type==="marketplace_live_outbid")return {verb:"outbid you in a Live Auction",icon:"◉"};
+ if(type==="marketplace_auction_won")return {verb:"you won the Marketplace auction",icon:"🏆"};
+ if(type==="marketplace_auction_ended")return {verb:"your Marketplace auction has ended",icon:"⚖"};
+ if(type==="marketplace_live_auction_won")return {verb:"you won the Live Auction",icon:"🏆"};
+ if(type==="marketplace_live_auction_ended")return {verb:"your Live Auction has ended",icon:"◉"};
  return {verb:"has an update for you",icon:"•"};
 }
 async function openPushSettings(){
@@ -6867,7 +6928,7 @@ async function openNotificationCenter(){
   catch(error){showGomoNotice(error.message||"Unable to clear notification.");clearButton.disabled=false}
   return;
  }
- const row=e.target.closest("[data-notification-id]");if(!row)return;const id=row.dataset.notificationId,type=row.dataset.notificationType,entity=row.dataset.notificationEntity,postId=row.dataset.notificationPost,actor=row.dataset.notificationActor,n=items.find(x=>x.id===id),actorName=n?.actor?.displayName||n?.actor?.username||"Messages";if(n&&!n.isRead){try{await apiRequest("/v1/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH"});n.isRead=true;unreadCount=Math.max(0,unreadCount-1);notificationUnreadCount=unreadCount;paintNotificationBadge();renderList();}catch(error){showGomoNotice(error.message);return}}close();const openConnectDestination=(tab,conversationId="",title="",scrollTarget="")=>{active="connect";nav();connect(tab,conversationId,title,scrollTarget);bind()};if(type==="marketplace_order"||type==="marketplace_order_request"){window.gomogiePendingMarketplaceOrderId=entity;active="marketplace";render();return}if(type==="message"||type==="message_request_accepted"||["call","call_answered","call_declined","call_missed","call_ended"].includes(type)){openConnectDestination("messages",entity,actorName);return}if(type==="message_request"){openConnectDestination("requests","","","connect-message-requests");return}if(type==="friend_request"){openConnectDestination("requests","","","connect-friend-requests");return}if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return}if(postId||entity){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+(postId||entity));if(target)target.scrollIntoView({behavior:"smooth",block:"center"})})}};
+ const row=e.target.closest("[data-notification-id]");if(!row)return;const id=row.dataset.notificationId,type=row.dataset.notificationType,entity=row.dataset.notificationEntity,postId=row.dataset.notificationPost,actor=row.dataset.notificationActor,n=items.find(x=>x.id===id),actorName=n?.actor?.displayName||n?.actor?.username||"Messages";if(n&&!n.isRead){try{await apiRequest("/v1/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH"});n.isRead=true;unreadCount=Math.max(0,unreadCount-1);notificationUnreadCount=unreadCount;paintNotificationBadge();renderList();}catch(error){showGomoNotice(error.message);return}}close();const openConnectDestination=(tab,conversationId="",title="",scrollTarget="")=>{active="connect";nav();connect(tab,conversationId,title,scrollTarget);bind()};if(type==="marketplace_order"||type==="marketplace_order_request"){window.gomogiePendingMarketplaceOrderId=entity;active="marketplace";render();return}if(["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(type)){window.gomogiePendingMarketplaceListingId=entity;window.gomogiePendingMarketplaceType=type.includes("_live_")?"live":"auction";active="marketplace";render();return}if(type==="message"||type==="message_request_accepted"||["call","call_answered","call_declined","call_missed","call_ended"].includes(type)){openConnectDestination("messages",entity,actorName);return}if(type==="message_request"){openConnectDestination("requests","","","connect-message-requests");return}if(type==="friend_request"){openConnectDestination("requests","","","connect-friend-requests");return}if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return}if(postId||entity){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+(postId||entity));if(target)target.scrollIntoView({behavior:"smooth",block:"center"})})}};
  try{await load()}catch(error){list.innerHTML='<div class="notification-empty"><strong>Couldn’t load notifications</strong><span>'+esc(error.message)+'</span></div>'}
  notificationPollTimer=window.setInterval(()=>{if(document.visibilityState==="visible")load().catch(error=>console.warn("Notification center refresh deferred:",error))},12000);
 }
@@ -6879,13 +6940,13 @@ function handleNotificationDeepLink(){
  if(!sessionRestoreComplete)return false;
  const url=new URL(window.location.href),type=url.searchParams.get("gomogieNotification");
  if(!type)return false;
- const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"",marketplaceOrder=url.searchParams.get("order")||"";
+ const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"",marketplaceOrder=url.searchParams.get("order")||"",marketplaceListing=url.searchParams.get("listing")||"",marketplaceType=url.searchParams.get("marketplace")||"";
  if(conferenceId)window.gomogiePendingConferenceId=conferenceId;
  if(callAction==="decline"||callAction==="answer")window.gomogiePendingCallAction=callAction;
- ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference","marketplace","order"].forEach(key=>url.searchParams.delete(key));
+ ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference","marketplace","order","listing"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}
- if(type==="marketplace_order"||type==="marketplace_order_request"){window.gomogiePendingMarketplaceOrderId=marketplaceOrder;active="marketplace";render();return true}
+ if(type==="marketplace_order"||type==="marketplace_order_request"){window.gomogiePendingMarketplaceOrderId=marketplaceOrder;active="marketplace";render();return true}if(["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid"].includes(type)){window.gomogiePendingMarketplaceListingId=marketplaceListing;window.gomogiePendingMarketplaceType=marketplaceType==="live"||type.includes("_live_")?"live":"auction";active="marketplace";render();return true}
  if(type==="message"||type==="call"||type==="message_request_accepted"||["call_answered","call_declined","call_missed","call_ended"].includes(type)){active="connect";nav();connect("messages",entity,"");bind();return true}
  if(type==="message_request"){active="connect";nav();connect("requests","","","connect-message-requests");bind();return true}
  if(type==="friend_request"){active="connect";nav();connect("requests","","","connect-friend-requests");bind();return true}

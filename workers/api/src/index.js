@@ -1920,18 +1920,32 @@ stage = "create_call_and_participants";
     const listing=await env.DB.prepare("SELECT * FROM gomogie_marketplace_listings WHERE id=?").bind(id).first();
     if(!listing)return json({error:"listing_not_found"},404);
     if(!action&&method==="GET"){
-      const bids=await env.DB.prepare("SELECT b.amount_sen,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 20").bind(id).all();
-      return json({listing:{id:listing.id,sellerId:listing.seller_id,title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:bids.results||[]});
+      const [bids,summary,seller]=await Promise.all([
+       env.DB.prepare("SELECT b.amount_sen,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 20").bind(id).all(),
+       env.DB.prepare("SELECT COUNT(*) bid_count,MAX(amount_sen) highest_bid FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first(),
+       env.DB.prepare("SELECT u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(listing.seller_id).first()
+      ]);
+      return json({listing:{id:listing.id,sellerId:listing.seller_id,seller:{username:seller?.username||"member",displayName:seller?.display_name||seller?.username||"member",avatarUrl:seller?.avatar_url||""},title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,currentBidSen:Number(summary?.highest_bid||listing.price_sen),bidCount:Number(summary?.bid_count||0),condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:bids.results||[]});
     }
     if(action==="bid"&&method==="POST"){
       if(listing.seller_id===auth.sub)return json({error:"seller_cannot_bid"},403);
       const input=await readJson(request,2048),amount=Number(input?.amountSen);
       if(listing.status!=="active"||!["auction","live"].includes(listing.listing_type)||(listing.ends_at&&Date.parse(listing.ends_at)<=Date.now()))return json({error:"auction_closed"},409);
       if(!Number.isSafeInteger(amount)||amount<=0)return json({error:"invalid_bid"},400);
+      const previousHighest=await env.DB.prepare("SELECT bidder_id,amount_sen FROM gomogie_marketplace_bids WHERE listing_id=? ORDER BY amount_sen DESC,created_at DESC LIMIT 1").bind(id).first();
+      const bidId=uuid(),bidAt=new Date().toISOString();
       const result=await env.DB.prepare("INSERT INTO gomogie_marketplace_bids(id,listing_id,bidder_id,amount_sen,created_at) SELECT ?,?,?,?,? WHERE ? > MAX(?,COALESCE((SELECT MAX(amount_sen) FROM gomogie_marketplace_bids WHERE listing_id=?),0)) AND EXISTS(SELECT 1 FROM gomogie_marketplace_listings WHERE id=? AND status='active' AND (ends_at IS NULL OR ends_at>?))")
-        .bind(uuid(),id,auth.sub,amount,new Date().toISOString(),amount,Number(listing.price_sen),id,id,new Date().toISOString()).run();
+        .bind(bidId,id,auth.sub,amount,bidAt,amount,Number(listing.price_sen),id,id,bidAt).run();
       if(!Number(result.meta?.changes||0))return json({error:"bid_too_low",message:"Your bid must be higher than the current bid."},409);
       const current=await env.DB.prepare("SELECT MAX(amount_sen) amount,COUNT(*) count FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first();
+      const live=listing.listing_type==="live",sellerType=live?"marketplace_live_bid_received":"marketplace_bid_received",outbidType=live?"marketplace_live_outbid":"marketplace_outbid";
+      const preview=String(listing.title||"Marketplace item").slice(0,100);
+      try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,auth.sub,sellerType,id,bidAt).run()}catch(error){console.warn("Marketplace seller bid notification deferred",id,error)}
+      try{await notifyPushDevices(env,listing.seller_id,{type:sellerType,actorId:auth.sub,entityId:id,preview,url:"./?gomogieNotification="+sellerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(id),id:"marketplace-"+id+"-"+bidId+"-seller-bid"})}catch(error){console.error("Marketplace seller bid push failed",id,error)}
+      if(previousHighest?.bidder_id&&previousHighest.bidder_id!==auth.sub){
+       try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),previousHighest.bidder_id,auth.sub,outbidType,id,bidAt).run()}catch(error){console.warn("Marketplace outbid inbox notification deferred",id,error)}
+       try{await notifyPushDevices(env,previousHighest.bidder_id,{type:outbidType,actorId:auth.sub,entityId:id,preview,url:"./?gomogieNotification="+outbidType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(id),id:"marketplace-"+id+"-"+bidId+"-outbid"})}catch(error){console.error("Marketplace outbid push failed",id,error)}
+      }
       return json({bidAccepted:true,currentBidSen:Number(current?.amount||amount),bidCount:Number(current?.count||1)},201);
     }
     if(action==="favourite"&&(method==="POST"||method==="DELETE")){
@@ -3543,6 +3557,7 @@ function notificationDeepLink(notification){
  if(["message","message_request","message_request_accepted","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
  else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
+ else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}
  return "./?"+params.toString();
 }
 async function notifyPushDevices(env,userId,notification){
@@ -3567,7 +3582,15 @@ async function notifyPushDevices(env,userId,notification){
   call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},
   call_ended:{title:"Call ended",body:name+" ended the call."},
   marketplace_order:{title:"Marketplace order update",body:"Your GomoGie Marketplace order has a new update. Open My orders to review it."},
-  marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request. Open My orders to review it."}
+  marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request. Open My orders to review it."},
+  marketplace_bid_received:{title:"New Marketplace bid",body:name+" placed a bid on "+(preview||"your listing")+". Open Marketplace to review it."},
+  marketplace_live_bid_received:{title:"New Live Auction bid",body:name+" placed a live bid on "+(preview||"your listing")+". Open Live Auction to review it."},
+  marketplace_outbid:{title:"You have been outbid",body:name+" placed a higher bid on "+(preview||"the item")+". Place another bid if you are still interested."},
+  marketplace_live_outbid:{title:"Live Auction: you have been outbid",body:name+" placed a higher live bid on "+(preview||"the item")+". Place another bid if you are still interested."},
+  marketplace_auction_won:{title:"You won the auction",body:"You are the highest bidder for "+(preview||"the item")+". Contact the seller to arrange the next steps."},
+  marketplace_live_auction_won:{title:"You won the Live Auction",body:"You are the highest bidder for "+(preview||"the item")+". Contact the seller to arrange the next steps."},
+  marketplace_auction_ended:{title:"Your auction has ended",body:"The auction for "+(preview||"your listing")+" has ended. Review the result in Marketplace."},
+  marketplace_live_auction_ended:{title:"Your Live Auction has ended",body:"The Live Auction for "+(preview||"your listing")+" has ended. Review the result in Marketplace."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
  for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",ttl:notification.ttl,urgency:notification.urgency,actions:notification.type==="call"?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
@@ -3789,8 +3812,28 @@ export class GomoGieMessageRoom {
   webSocketError(socket) { try { socket.close(1011, "socket_error"); } catch {} }
 }
 
+async function processMarketplaceAuctionClosures(env){
+ const now=new Date().toISOString();
+ const expired=await env.DB.prepare("SELECT l.id,l.seller_id,l.title,l.listing_type,(SELECT b.bidder_id FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 1) winner_id FROM gomogie_marketplace_listings l WHERE l.status='active' AND l.listing_type IN ('auction','live') AND l.ends_at IS NOT NULL AND l.ends_at<=?").bind(now).all();
+ let processed=0;
+ for(const listing of expired.results||[]){
+  const closed=await env.DB.prepare("UPDATE gomogie_marketplace_listings SET status='ended',updated_at=?,auction_result_notified_at=? WHERE id=? AND status='active' AND auction_result_notified_at IS NULL AND ends_at<=?").bind(now,now,listing.id,now).run();
+  if(!Number(closed.meta?.changes||0))continue;
+  processed++;
+  const preview=String(listing.title||"Marketplace item").slice(0,100),live=listing.listing_type==="live";
+  const sellerType=live?"marketplace_live_auction_ended":"marketplace_auction_ended",winnerType=live?"marketplace_live_auction_won":"marketplace_auction_won";
+  try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.seller_id,null,sellerType,listing.id,now).run()}catch(error){console.warn("Marketplace auction-ended inbox notification deferred",listing.id,error)}
+  try{await notifyPushDevices(env,listing.seller_id,{type:sellerType,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification="+sellerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-ended"})}catch(error){console.error("Marketplace auction-ended push failed",listing.id,error)}
+  if(listing.winner_id){
+   try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),listing.winner_id,listing.seller_id,winnerType,listing.id,now).run()}catch(error){console.warn("Marketplace winner inbox notification deferred",listing.id,error)}
+   try{await notifyPushDevices(env,listing.winner_id,{type:winnerType,actorId:listing.seller_id,entityId:listing.id,preview,marketplaceType:live?"live":"auction",url:"./?gomogieNotification="+winnerType+"&marketplace="+(live?"live":"auction")+"&listing="+encodeURIComponent(listing.id),id:"marketplace-"+listing.id+"-auction-won"})}catch(error){console.error("Marketplace winner push failed",listing.id,error)}
+  }
+ }
+ return {processed,checked:(expired.results||[]).length};
+}
+
 export default {
-  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}if(controller.cron==="0 * * * *"){try{const posts=await publishAdminDiscoveryPosts(env);console.log("GomoGie admin hourly discovery posts",JSON.stringify(posts))}catch(error){console.error("GomoGie admin hourly discovery post failed",error)}}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!Number(row.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
+  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const auctions=await processMarketplaceAuctionClosures(env);console.log("GomoGie marketplace auction closures",auctions)}catch(error){console.error("GomoGie marketplace auction closure failed",error)}try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}if(controller.cron==="0 * * * *"){try{const posts=await publishAdminDiscoveryPosts(env);console.log("GomoGie admin hourly discovery posts",JSON.stringify(posts))}catch(error){console.error("GomoGie admin hourly discovery post failed",error)}}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!Number(row.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
     if (request.method === "OPTIONS") {

@@ -45,7 +45,15 @@ jobs:
           columns = {row[1] for row in db.execute("PRAGMA table_info(gomogie_marketplace_orders)")}
           required = {"payment_status","fulfillment_method","delivery_status","tracking_reference","payment_confirmed_at","dispatched_at","received_at"}
           assert required <= columns, f"Missing lifecycle columns: {required-columns}"
-          print("Marketplace order lifecycle D1 migration syntax and columns validated.")
+          db.executescript("""
+          CREATE TABLE gomogie_marketplace_listings (
+            id TEXT PRIMARY KEY, status TEXT NOT NULL, listing_type TEXT NOT NULL, ends_at TEXT
+          );
+          """)
+          db.executescript(Path("workers/api/sql/0051_marketplace_auction_results.sql").read_text())
+          auction_columns = {row[1] for row in db.execute("PRAGMA table_info(gomogie_marketplace_listings)")}
+          assert "auction_result_notified_at" in auction_columns
+          print("Marketplace order lifecycle and auction-result D1 migrations validated.")
           PY
       - name: Validate frontend inline JavaScript syntax
         run: |

@@ -329,3 +329,69 @@ test("Seller receives a distinct new-order notification with a direct My Orders 
  assert.ok(frontend.includes('type==="marketplace_order"||type==="marketplace_order_request"'));
  assert.ok(frontend.includes('window.gomogiePendingMarketplaceOrderId=entity'));
 });
+
+
+test("Marketplace bids notify the seller and the previous highest bidder only after a bid is accepted", async () => {
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ const bidStart = worker.indexOf('if(action==="bid"&&method==="POST")');
+ const bidEnd = worker.indexOf('if(action==="favourite"', bidStart);
+ assert.ok(bidStart >= 0 && bidEnd > bidStart);
+ const bidRoute = worker.slice(bidStart, bidEnd);
+ assert.ok(bidRoute.includes("previousHighest"));
+ assert.ok(bidRoute.includes("marketplace_bid_received"));
+ assert.ok(bidRoute.includes("marketplace_live_bid_received"));
+ assert.ok(bidRoute.includes("marketplace_outbid"));
+ assert.ok(bidRoute.includes("marketplace_live_outbid"));
+ assert.ok(bidRoute.indexOf("if(!Number(result.meta?.changes||0))") < bidRoute.indexOf("INSERT INTO notifications"));
+ assert.ok(bidRoute.includes("notifyPushDevices(env,listing.seller_id"));
+ assert.ok(bidRoute.includes("notifyPushDevices(env,previousHighest.bidder_id"));
+});
+
+test("Expired Marketplace auctions close once and notify the winner and seller", async () => {
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ const migration = await readFile(new URL("../sql/0051_marketplace_auction_results.sql", import.meta.url), "utf8");
+ assert.match(migration, /auction_result_notified_at/);
+ assert.match(worker, /async function processMarketplaceAuctionClosures\(env\)/);
+ assert.match(worker, /status='ended'.*auction_result_notified_at IS NULL/);
+ assert.match(worker, /marketplace_auction_ended/);
+ assert.match(worker, /marketplace_auction_won/);
+ assert.match(worker, /marketplace_live_auction_ended/);
+ assert.match(worker, /marketplace_live_auction_won/);
+ assert.match(worker, /processMarketplaceAuctionClosures\(env\)/);
+});
+
+test("Marketplace notification types have dedicated copy and deep links to the listing", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ for (const type of ["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"]) {
+  assert.ok(frontend.includes(type), "frontend must handle "+type);
+  assert.ok(worker.includes(type), "worker must emit "+type);
+ }
+ assert.match(worker, /params\.set\("listing",notification\.entityId/);
+});
+
+test("Marketplace Messenger opens the intended seller or buyer conversation with an item-specific editable draft", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ assert.match(frontend, /async function openMarketplaceMessenger\(username/);
+ assert.match(frontend, /apiRequest\("\/v1\/conversations",\{method:"POST",body:\{username:peer\}\}\)/);
+ assert.match(frontend, /connect\("messages",conversationId,peer\)/);
+ assert.match(frontend, /gomogiePendingMarketplaceMessageDraft/);
+ assert.match(frontend, /input\.value=marketplaceDraft\.text/);
+ assert.match(frontend, /data-order-messenger data-peer=/);
+ assert.match(frontend, /data-dialog-message/);
+ assert.match(frontend, /data-dialog-message-bidder/);
+ assert.match(frontend, /Message seller/);
+ assert.match(frontend, /Message buyer/);
+ assert.doesNotMatch(frontend, /data-order-messenger\)\{active="connect";nav\(\);connect\("messages","",""\)/);
+});
+
+test("Marketplace auction detail refreshes live bid totals and supports seller-to-highest-bidder messaging", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+ assert.match(frontend, /setInterval\(refreshAuction,item\.type==="live"\?3000:8000\)/);
+ assert.match(frontend, /data-auction-current-bid/);
+ assert.match(frontend, /data-auction-bid-count/);
+ assert.match(frontend, /data-dialog-message-bidder/);
+ assert.match(worker, /currentBidSen:Number\(summary\?\.highest_bid\|\|listing\.price_sen\)/);
+ assert.match(worker, /bidCount:Number\(summary\?\.bid_count\|\|0\)/);
+});

@@ -4426,13 +4426,34 @@ function marketplacePage(){
   el.querySelector(".discover-demo-product-close").addEventListener("click",closeDialog);el.addEventListener("click",e=>{if(e.target===el)closeDialog()});document.body.append(el);return el;
  };
  const openDetails=item=>{
-  const el=dialog(item.title,'<p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+(item.type==="fixed"?'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>':'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>')+'</div>',item.imageUrl||"");
-  el.querySelector("[data-dialog-buy]")?.addEventListener("click",()=>placeOrder(item));
+  const isOwnListing=String(item.sellerId||"")===String(currentUser?.id||"");
+  const buyAction=item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
+  const orderHint=isOwnListing?'<p class="marketplace-order-status" role="status">You cannot request to buy your own listing.</p>':(item.type==="fixed"?'<p class="marketplace-order-status" role="status" hidden></p>':'');
+  const el=dialog(item.title,'<p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+buyAction+orderHint+'</div>',item.imageUrl||"");
+  el.querySelector("[data-dialog-buy]:not(:disabled)")?.addEventListener("click",()=>placeOrder(item,el));
   el.querySelector("[data-dialog-bid]")?.addEventListener("submit",e=>{e.preventDefault();const amount=Math.round(Number(new FormData(e.currentTarget).get("amount"))*100);submitBid(item,amount)});
  };
- const placeOrder=async item=>{
-  try{const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/orders",{method:"POST",body:{quantity:1}});closeDialog();say("Order request "+(result.order?.id||"created")+" saved. Payment has not started.");}
-  catch(error){say(error?.message||"Could not create order request.");}
+ const placeOrder=async(item,dialogEl=null)=>{
+  const button=dialogEl?.querySelector("[data-dialog-buy]");
+  const status=dialogEl?.querySelector(".marketplace-order-status");
+  if(String(item.sellerId||"")===String(currentUser?.id||"")){
+   if(status){status.hidden=false;status.textContent="You cannot request to buy your own listing.";}
+   if(button){button.disabled=true;button.textContent="Your listing";}
+   return;
+  }
+  if(button){button.disabled=true;button.textContent="Sending request…";}
+  if(status){status.hidden=false;status.textContent="Sending your request to the seller…";status.dataset.state="pending";}
+  try{
+   const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/orders",{method:"POST",body:{quantity:1}});
+   if(!result?.order?.id)throw new Error("The server did not confirm the order request. Please check My orders before trying again.");
+   if(button){button.textContent="Request sent";button.disabled=true;}
+   if(status){status.hidden=false;status.textContent="Request sent to the seller. Payment has not started.";status.dataset.state="success";}
+   say("Order request sent. Payment has not started.");
+  }catch(error){
+   if(button){button.disabled=false;button.textContent="Request to buy";}
+   if(status){status.hidden=false;status.textContent=error?.message||"Could not send your request. Please try again.";status.dataset.state="error";}
+   say(error?.message||"Could not create order request.");
+  }
  };
  const submitBid=async(item,amountSen)=>{
   try{const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/bid",{method:"POST",body:{amountSen}});closeDialog();say("Bid accepted. Current bid: "+money(result.currentBidSen));await load();}
@@ -4491,7 +4512,7 @@ function marketplacePage(){
   if(button?.hasAttribute("data-market-favourite")){
    try{const saved=!item.isFavourite;await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite",{method:saved?"POST":"DELETE"});item.isFavourite=saved;paint();say(saved?"Item saved to favourites.":"Item removed from favourites.");}catch(error){say(error?.message||"Could not update favourite.");}return;
   }
-  if(button?.hasAttribute("data-market-buy")){if(item.type==="fixed")await placeOrder(item);else openDetails(item);return;}
+  if(button?.hasAttribute("data-market-buy")){if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))await placeOrder(item);else openDetails(item);return;}
   if(button?.hasAttribute("data-market-bid")){openDetails(item);return;}
   openDetails(item);
  });
@@ -7528,6 +7549,17 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .marketplace-dialog-actions form{display:grid;gap:12px;width:100%}
 .marketplace-dialog-actions form .discover-market-buy{min-height:46px;font-size:14px}
 @media(max-width:700px){.marketplace-product-dialog{grid-template-columns:1fr;max-width:440px;max-height:min(88dvh,760px)}.marketplace-dialog-image,.marketplace-dialog-image img,.marketplace-dialog-image-placeholder{min-height:0;height:auto;max-height:260px;aspect-ratio:1.25/1}.marketplace-dialog-content{gap:12px;padding:20px 20px 22px}.marketplace-dialog-content h2{font-size:21px}.marketplace-dialog-actions{padding-top:8px}}
+@media screen and (max-width:700px){
+ .discover-demo-product-backdrop{padding:12px!important;align-items:center}
+ .marketplace-product-dialog{display:flex!important;flex-direction:column!important;grid-template-columns:minmax(0,1fr)!important;width:100%!important;max-width:440px!important;max-height:calc(100dvh - 36px)!important;overflow-y:auto!important;overflow-x:hidden!important}
+ .marketplace-product-dialog>.marketplace-dialog-image{display:block!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;overflow:hidden!important}
+ .marketplace-product-dialog>.marketplace-dialog-image img{display:block!important;width:100%!important;height:auto!important;min-height:0!important;max-height:min(72vw,340px)!important;object-fit:contain!important;object-position:center!important}
+ .marketplace-product-dialog>.marketplace-dialog-content{display:flex!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;padding:20px!important;gap:11px!important}
+ .marketplace-order-status{width:100%;margin:4px 0 0;padding:10px 12px;border-radius:12px;background:#f0f5f4;color:#43545b;font-size:13px;line-height:1.45}
+ .marketplace-order-status[data-state="success"]{background:#e5f7f1;color:#087b68}
+ .marketplace-order-status[data-state="error"]{background:#fff0ef;color:#a62b2b}
+ .marketplace-dialog-actions>.discover-market-buy:disabled{opacity:.72;cursor:not-allowed}
+}
 @media(max-width:700px){.discover-market-card-row>.discover-market-card{flex-basis:min(78vw,285px)}.discover-community-card-row>.discover-community-card{flex-basis:min(72vw,260px)}.discover-demo-product-panel{grid-template-columns:1fr;max-width:440px;border-radius:23px}.discover-demo-product-image,.discover-demo-product-image img{min-height:210px;max-height:260px}.discover-demo-product-content{gap:9px;padding:22px}.discover-demo-product-content h2{font-size:22px}}
 @media(min-width:701px){.discover-market-card-row,.discover-community-card-row{gap:14px}}
 

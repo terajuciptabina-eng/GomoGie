@@ -67,3 +67,23 @@ test("Marketplace upload uses the existing validated image pipeline and server-s
   assert.match(worker, /detectImageType\(bytes\)/);
   assert.match(worker, /gomogie_marketplace_listings/);
 });
+
+test("Marketplace order requests explain own listings and expose async feedback", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("function marketplacePage(){");
+  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const page = frontend.slice(start, end);
+  assert.ok(page.includes('const isOwnListing=String(item.sellerId||"")===String(currentUser?.id||"")'));
+  assert.ok(page.includes("You cannot request to buy your own listing."));
+  assert.ok(page.includes("Sending request…"));
+  assert.ok(page.includes("Request sent to the seller. Payment has not started."));
+  assert.ok(page.includes("marketplace-order-status"));
+  assert.ok(page.includes('if(button?.hasAttribute("data-market-buy")){if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))'));
+});
+
+test("Marketplace mobile detail image fills the dialog width without cropping the full photo", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.ok(frontend.includes(".marketplace-product-dialog>.marketplace-dialog-image img{display:block!important;width:100%!important;height:auto!important"));
+  assert.ok(frontend.includes("object-fit:contain!important"));
+  assert.ok(frontend.includes(".marketplace-product-dialog{display:flex!important;flex-direction:column!important"));
+});

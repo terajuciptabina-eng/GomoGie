@@ -199,7 +199,9 @@ test("Final mobile CSS cascade overrides legacy one-column My Orders rule", asyn
  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
  const finalBlock = frontend.slice(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:"));
  assert.ok(finalBlock.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important"));
- assert.ok(frontend.lastIndexOf("grid-template-columns:repeat(2,minmax(0,1fr))!important") > frontend.lastIndexOf("grid-template-columns:minmax(0,1fr)!important"));
+ const legacyFullWidth=frontend.lastIndexOf(".marketplace-page .marketplace-page-grid.is-orders{grid-template-columns:minmax(0,1fr)!important");
+ assert.ok(legacyFullWidth>=0,"legacy full-width My Orders override must be present");
+ assert.ok(frontend.lastIndexOf("/* GomoGie Marketplace final mobile layout:")>legacyFullWidth,"final two-column rule must follow the legacy full-width override");
  assert.ok(finalBlock.includes("aspect-ratio:1.25/1!important"));
 });
 

@@ -703,7 +703,7 @@ test("starting a group call waits for Messenger recovery instead of failing imme
   assert.match(frontend, /socket\?\.readyState===WebSocket\.OPEN&&Date\.now\(\)-lastRealtimePong<=55000/);
   assert.match(frontend, /Messenger is still reconnecting\. Please wait and try again\./);
   assert.match(frontend, /let groupCallStartPending=false/);
-  assert.match(frontend, /activeCall\|\|groupCallStartPending\)return/);
+  assert.match(frontend, /activeCall\|\|groupCallStartPending\|\|voiceCallStartPending\)return/);
   assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
 });
 
@@ -717,7 +717,7 @@ test("direct voice and video call startup recovers Messenger realtime before req
   assert.notEqual(end, -1);
   const callSource = frontend.slice(start, end);
   assert.match(callSource, /if\(!await waitForRealtimeReady\(\)\)/);
-  assert.match(callSource, /recoverRealtimeConnection\(\)/);
+  assert.match(callSource, /waitForRealtimeReady\(\)/);\n  const readinessStart = frontend.indexOf("const waitForRealtimeReady=async(timeoutMs=15000)=>");\n  const readinessEnd = frontend.indexOf("const startGroupCall=async(mediaType)=>", readinessStart);\n  assert.notEqual(readinessStart, -1);\n  assert.match(frontend.slice(readinessStart, readinessEnd), /recoverRealtimeConnection\(\)/);
   assert.match(callSource, /voiceCallStartPending=true/);
   assert.match(callSource, /finally\{voiceCallStartPending=false/);
   assert.doesNotMatch(callSource, /!realtimeSocket\|\|realtimeSocket\.readyState!==WebSocket\.OPEN/);

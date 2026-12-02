@@ -121,10 +121,14 @@ test("Marketplace order API enforces seller and buyer lifecycle transitions", as
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.ok(worker.includes('const marketplaceOrderAction=path.match(/^\\/v1\\/marketplace\\/orders\\/([0-9a-f-]+)$/i)'));
   assert.ok(worker.includes('if(order.seller_id===auth.sub)'));
-  assert.ok(worker.includes('["accepted","declined"].includes(nextStatus)'));
-  assert.ok(worker.includes('nextStatus==="cancelled"&&order.status==="requested"'));
-  assert.ok(worker.includes('nextStatus==="completed"&&order.status==="accepted"'));
-  assert.ok(worker.includes('return json({order:{id:orderId,status:nextStatus,updatedAt:now},paymentStatus:"not_started"})'));
+  assert.ok(worker.includes('["accepted","declined"].includes(action)'));
+  assert.ok(worker.includes('action==="cancelled"&&order.status==="requested"'));
+  assert.ok(worker.includes('action==="completed"&&order.status==="accepted"&&["dispatched","ready_for_collection"].includes(order.delivery_status)'));
+  assert.ok(worker.includes('action==="payment_received"'));
+  assert.ok(worker.includes('action==="dispatched"||action==="ready_for_collection"'));
+  assert.ok(worker.includes('payment_status=\'confirmed\''));
+  assert.ok(worker.includes('notifyPushDevices(env,recipientId'));
+  assert.ok(worker.includes('return json({order:{id:orderId,...updates,updatedAt:now}})'));
 });
 
 
@@ -269,3 +273,28 @@ test("Marketplace listing images degrade to an intentional placeholder when an i
 });
 
 // CI trigger: validate the compact Discover Marketplace Highlights layout.
+
+
+test("Marketplace order lifecycle migration adds payment and fulfilment tracking without collecting funds", async () => {
+ const migration = await readFile(new URL("../sql/0050_marketplace_order_lifecycle.sql", import.meta.url), "utf8");
+ assert.match(migration, /payment_status TEXT NOT NULL DEFAULT 'not_started'/);
+ assert.match(migration, /fulfillment_method/);
+ assert.match(migration, /delivery_status TEXT NOT NULL DEFAULT 'not_started'/);
+ assert.match(migration, /tracking_reference/);
+ assert.match(migration, /payment_confirmed_at/);
+ assert.match(migration, /received_at/);
+ assert.match(migration, /does not collect or hold funds/i);
+});
+test("Marketplace order cards expose payment, delivery and collection stages for both parties", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const page = frontend.slice(frontend.indexOf("function marketplacePage(){"), frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()"));
+ assert.ok(page.includes('data-order-action="payment_received"'));
+ assert.ok(page.includes('data-order-action="dispatched"'));
+ assert.ok(page.includes('data-order-action="ready_for_collection"'));
+ assert.ok(page.includes('data-order-action="completed"'));
+ assert.ok(page.includes("paymentStatus:o.payment_status||\"not_started\""));
+ assert.ok(page.includes("deliveryStatus:o.delivery_status||\"not_started\""));
+ assert.ok(page.includes("trackingReference:o.tracking_reference||\"\""));
+ assert.ok(page.includes("Mark payment received"));
+ assert.ok(page.includes("Confirm received"));
+});

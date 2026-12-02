@@ -4352,17 +4352,75 @@ function renderDiscoverDemoMarketplaceCard(item){
  const [type,title,price,image,alt,label,meta,countdown]=item;
  return '<article class="discover-market-card" data-market-card data-market-type="'+type+'" data-market-title="'+esc(title.toLowerCase())+'"><div class="discover-market-product"><img src="'+image+'" alt="'+esc(alt)+'" loading="lazy" decoding="async"><span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+esc(label)+'</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>'+esc(title)+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price" data-market-price>'+esc(price)+'</div><div class="discover-market-card-meta"><span data-market-bids>'+esc(meta)+'</span>'+(countdown?'<button type="button" class="discover-market-countdown" data-market-bid>◷ '+esc(countdown)+'</button>':"")+'</div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-buy>🛒 Buy Now</button>':"")+'</div></article>';
 }
-function bindDiscoverMarketplaceMockup(){
+async function bindDiscoverMarketplaceHighlights(){
  document.querySelectorAll("[data-market-see-all]").forEach(button=>button.addEventListener("click",()=>{marketplaceFilter="all";active="marketplace";render()}));
- const row=document.getElementById("discoverMarketCards");
- if(row&&!row.dataset.demoListingsAdded){
-  row.insertAdjacentHTML("beforeend",GOMOGIE_DEMO_MARKETPLACE_LISTINGS.map(renderDiscoverDemoMarketplaceCard).join(""));
-  row.dataset.demoListingsAdded="1";
+ const row=document.getElementById("discoverMarketCards"),note=document.getElementById("discoverMarketDemoNote");
+ if(!row)return;
+ const renderItem=item=>{
+  const type=item.type||"fixed",label=type==="live"?"◉ LIVE BIDDING":type==="auction"?"♟ BIDDING":"BUY NOW";
+  const price=type==="fixed"?Number(item.priceSen||0):Number(item.currentBidSen||item.priceSen||0);
+  const moneyText="RM"+(price/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const image=item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="'+esc(item.title||"Marketplace item")+'" loading="lazy" decoding="async">':'<div class="discover-market-image-placeholder">▧</div>';
+  return '<article class="discover-market-card" role="button" tabindex="0" data-live-market-card data-market-id="'+esc(item.id)+'" data-market-type="'+esc(type)+'"><div class="discover-market-product">'+image+'<span class="discover-market-label '+(type==="live"?"live":type==="auction"?"auction":"fixed")+'">'+label+'</span><button type="button" class="discover-market-favourite '+(item.isFavourite?"saved":"")+'" aria-label="Save item" aria-pressed="'+String(!!item.isFavourite)+'" data-market-favourite="'+esc(item.id)+'">'+(item.isFavourite?"♥":"♡")+'</button></div><div class="discover-market-card-copy"><strong>'+esc(item.title||"Marketplace item")+'</strong><small>'+(type==="fixed"?"Price":"Current Bid")+'</small><div class="discover-market-price">'+moneyText+'</div><div class="discover-market-card-meta"><span>'+(type==="fixed"?"Available now":Number(item.bidCount||0)+" bids")+'</span></div>'+(type==="fixed"?'<button type="button" class="discover-market-buy" data-market-open-item="'+esc(item.id)+'">🛒 View item</button>':'<button type="button" class="discover-market-buy" data-market-open-item="'+esc(item.id)+'">View listing</button>')+'</div></article>';
+ };
+ try{
+  if(!currentUser){row.innerHTML='<div class="discover-community-empty">Sign in to view the latest Marketplace listings.</div>';return;}
+  const data=await apiRequest("/v1/marketplace?type=all&limit=12",{cacheTtlMs:0});
+  const items=(Array.isArray(data.items)?data.items:[]).filter(item=>item&&item.id&&item.status==="active").sort((a,b)=>Date.parse(b.createdAt||0)-Date.parse(a.createdAt||0));
+  if(!row.isConnected)return;
+  row.innerHTML=items.length?items.map(renderItem).join(""):'<div class="discover-community-empty">No active listings yet. New community listings will appear here.</div>';
+  if(note)note.textContent=items.length?"Showing the "+Math.min(items.length,12)+" newest active listings · Latest upload appears first.":"No active listings yet.";
+  const openItem=async id=>{
+   const item=items.find(entry=>String(entry.id)===String(id));if(!item)return;
+   openDiscoverMarketplaceListing(item);
+  };
+  row.onclick=async event=>{
+   const favourite=event.target.closest("[data-market-favourite]");
+   if(favourite){
+    event.preventDefault();event.stopPropagation();
+    const item=items.find(entry=>String(entry.id)===String(favourite.dataset.marketFavourite));if(!item)return;
+    favourite.disabled=true;
+    try{
+     const next=!item.isFavourite;
+     const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite",{method:next?"POST":"DELETE"});
+     item.isFavourite=!!result.isFavourite;favourite.classList.toggle("saved",item.isFavourite);favourite.textContent=item.isFavourite?"♥":"♡";favourite.setAttribute("aria-pressed",String(item.isFavourite));
+    }catch(error){if(note)note.textContent=error?.message||"Could not update saved listing.";}
+    finally{favourite.disabled=false;}
+    return;
+   }
+   const action=event.target.closest("[data-market-open-item]");
+   const card=event.target.closest("[data-live-market-card]");
+   const id=action?.dataset.marketOpenItem||card?.dataset.marketId;if(id)await openItem(id);
+  };
+  row.onkeydown=event=>{if(event.key!=="Enter"&&event.key!==" ")return;const card=event.target.closest("[data-live-market-card]");if(!card||event.target.closest("button"))return;event.preventDefault();void openItem(card.dataset.marketId);};
+ }catch(error){
+  if(row.isConnected)row.innerHTML='<div class="discover-community-empty">Marketplace listings are temporarily unavailable. Pull to refresh or try again.</div>';
+  if(note)note.textContent=error?.message||"Unable to load Marketplace highlights.";
  }
- row?.addEventListener("click",event=>{if(event.target.closest("button"))return;const card=event.target.closest("[data-market-card]");if(card)openDiscoverDemoProduct(card)});
- row?.querySelectorAll("[data-market-favourite]").forEach(button=>button.addEventListener("click",()=>{const saved=button.classList.toggle("saved");button.textContent=saved?"♥":"♡";button.setAttribute("aria-pressed",String(saved))}));
- row?.querySelectorAll("[data-market-bid]").forEach(button=>button.addEventListener("click",()=>{const item=button.closest("[data-market-card]"),price=item?.querySelector("[data-market-price]"),bids=item?.querySelector("[data-market-bids]");if(!price)return;const amount=Number(price.textContent.replace(/[^0-9.]/g,""))||0;price.textContent="RM"+(amount+10).toLocaleString("en-MY");if(bids){const n=Number.parseInt(bids.textContent,10)||0;bids.textContent=(n+1)+" bids"}const note=document.getElementById("discoverMarketDemoNote");if(note)note.textContent="Demo bid updated locally. No real bid was submitted."}));
- row?.querySelectorAll("[data-market-buy]").forEach(button=>button.addEventListener("click",()=>{const note=document.getElementById("discoverMarketDemoNote");if(note)note.textContent="Buy Now preview selected. No payment or purchase was made."}));
+}
+function openDiscoverMarketplaceListing(item){
+ const own=String(item.sellerId||"")===String(currentUser?.id||"");
+ const isFixed=item.type==="fixed";
+ const amount=Number(isFixed?item.priceSen:item.currentBidSen||item.priceSen||0);
+ const price="RM"+(amount/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const action=own?'<p class="marketplace-order-status">Your listing</p>':isFixed?'<button type="button" class="discover-market-buy" data-highlight-buy>Request to buy</button>':'<form data-highlight-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button type="submit" class="discover-market-buy">Submit bid</button></form>';
+ const backdrop=document.createElement("div");backdrop.className="discover-demo-product-backdrop";
+ backdrop.setAttribute("role","dialog");backdrop.setAttribute("aria-modal","true");backdrop.setAttribute("aria-label",item.title+" details");
+ const image=item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="'+esc(item.title)+'" loading="eager" decoding="async">':'<div class="marketplace-dialog-image-placeholder">▧</div>';
+ backdrop.innerHTML='<section class="discover-demo-product-panel marketplace-product-dialog"><button type="button" class="discover-demo-product-close" aria-label="Close">×</button><div class="discover-demo-product-image marketplace-dialog-image">'+image+'</div><div class="discover-demo-product-content marketplace-dialog-content"><span class="discover-eyebrow">GOMOGIE MARKETPLACE</span><h2>'+esc(item.title)+'</h2><p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price">'+price+'</strong><p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+action+'</div></div></section>';
+ const close=()=>backdrop.remove();backdrop.querySelector(".discover-demo-product-close").addEventListener("click",close);backdrop.addEventListener("click",event=>{if(event.target===backdrop)close()});
+ const photo=backdrop.querySelector(".marketplace-dialog-image img"),host=backdrop.querySelector(".marketplace-dialog-image");if(photo&&host)host.style.backgroundImage="url("+JSON.stringify(photo.currentSrc||photo.src)+")";
+ backdrop.querySelector("[data-highlight-buy]")?.addEventListener("click",async event=>{
+  const button=event.currentTarget;button.disabled=true;button.textContent="Sending request…";
+  try{const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/orders",{method:"POST",body:{quantity:1}});if(!result?.order?.id)throw new Error("The server did not confirm your request.");button.textContent="Request sent";const status=document.createElement("p");status.className="marketplace-order-status";status.textContent="Request sent to seller. Payment has not started.";button.after(status);}
+  catch(error){button.disabled=false;button.textContent="Request to buy";const status=backdrop.querySelector(".marketplace-dialog-meta");if(status)status.textContent=error?.message||"Could not send request.";}
+ });
+ backdrop.querySelector("[data-highlight-bid]")?.addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget,button=form.querySelector("button"),amountSen=Math.round(Number(new FormData(form).get("amount"))*100);button.disabled=true;button.textContent="Submitting…";
+  try{const result=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/bid",{method:"POST",body:{amountSen}});button.textContent="Bid accepted · "+("RM"+(Number(result.currentBidSen)/100).toFixed(2));}
+  catch(error){button.disabled=false;button.textContent=error?.message||"Bid could not be submitted.";}
+ });
+ document.body.append(backdrop);
 }
 
 
@@ -4611,7 +4669,7 @@ async function loadDiscoverCommunityHighlights(){
 function discoverPage(){
  const tabs=[["people","People"],["friends","Friends"],["followers","Followers"],["following","Following"]];
  const connectionTab=discoverSection!=="people";
- view.innerHTML='<section class="discover-page"><header class="discover-header"><div class="discovery-heading-copy"><h1 class="discovery-title">Discover</h1><p class="discovery-description">Explore products, communities and people across GomoGie.</p></div></header><section class="discover-market-highlights" aria-label="Marketplace highlights"><div class="discover-market-section-head"><strong>Marketplace Highlights</strong><button type="button" data-market-see-all>See all <span aria-hidden="true">›</span></button></div><div class="discover-market-card-row" id="discoverMarketCards"><article class="discover-market-card" data-market-card data-market-type="live"><div class="discover-market-product"><img src="https://images.unsplash.com/photo-1495811853829-7f743aca3770?auto=format&fit=crop&w=640&q=82" alt="Professional camera drone" loading="lazy" decoding="async"><span class="discover-market-label live">◉ LIVE BIDDING</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>DJI Air 3 Drone</strong><small>Current Bid</small><div class="discover-market-price" data-market-price>RM3,450</div><div class="discover-market-card-meta"><span data-market-bids>12 bids</span><button type="button" class="discover-market-countdown" data-market-bid>◷ 00:12:36</button></div></div></article><article class="discover-market-card" data-market-card data-market-type="auction"><div class="discover-market-product"><img src="https://images.unsplash.com/photo-1742198526562-fd0c0bd4f164?auto=format&fit=crop&w=640&q=82" alt="Detailed architectural scale model" loading="lazy" decoding="async"><span class="discover-market-label auction">♟ BIDDING</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>3D Archicad Template</strong><small>Current Bid</small><div class="discover-market-price" data-market-price>RM180</div><div class="discover-market-card-meta"><span data-market-bids>7 bids</span><button type="button" class="discover-market-countdown" data-market-bid>◷ 02:48:21</button></div></div></article><article class="discover-market-card" data-market-card data-market-type="fixed"><div class="discover-market-product"><img src="https://images.unsplash.com/photo-1468421201266-ec88b2809284?auto=format&fit=crop&w=640&q=82" alt="Black luxury chronograph watch" loading="lazy" decoding="async"><span class="discover-market-label fixed">BUY NOW</span><button type="button" class="discover-market-favourite" aria-label="Save item" data-market-favourite>♡</button></div><div class="discover-market-card-copy"><strong>Seiko Prospex Diver</strong><small>Price</small><div class="discover-market-price">RM2,390</div><div class="discover-market-card-meta"><span>Available now</span></div><button type="button" class="discover-market-buy" data-market-buy>🛒 Buy Now</button></div></article></div><p class="discover-market-demo-note" id="discoverMarketDemoNote" role="status" aria-live="polite">Demo marketplace · No real bids or purchases will be made.</p></section><section class="discover-community-highlights" aria-label="Explore communities highlights"><div class="discover-market-section-head"><strong>Explore Communities</strong><button type="button" id="discoverCommunitiesSeeAll">See all <span aria-hidden="true">›</span></button></div><div class="discover-community-card-row" id="discoverCommunityCards"><div class="discover-community-loading">Loading communities…</div></div></section><nav class="discover-tabs" aria-label="Discover connections">'+tabs.map(([key,label])=>'<button type="button" class="discover-tab '+(discoverSection===key?'active':'')+'" data-discover-tab="'+key+'" aria-pressed="'+(discoverSection===key?'true':'false')+'">'+label+'</button>').join("")+'</nav>'+(connectionTab?'<div class="discover-connection-tools"><input id="discoverConnectionSearch" type="search" placeholder="Search '+discoverSection+' by name or username" value="'+esc(discoverConnectionQuery)+'" autocomplete="off"><button type="button" id="discoverConnectionRefresh" aria-label="Refresh '+discoverSection+'">↻</button></div><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+({friends:"Your friends",followers:"Your followers",following:"People you follow"}[discoverSection])+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span></div><div id="discoverResults"></div></section>':'<form class="discover-connection-tools" id="discoverSearchForm"><input id="discoverSearchInput" name="q" type="search" maxlength="60" value="'+esc(discoverQuery)+'" placeholder="Search by name or username" autocomplete="off"><button type="submit" class="discover-search-submit" aria-label="Search members"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m15.5 15.5 4.2 4.2"></path></svg></button></form><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+(discoverQuery?'Search results':'Suggested members')+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span><button type="button" id="discoverRefresh" class="discover-refresh">Refresh suggestions</button></div><div id="discoverResults"></div><button type="button" class="discover-more" id="discoverMore" hidden>Load more people</button></section>')+'</section>';
+ view.innerHTML='<section class="discover-page"><header class="discover-header"><div class="discovery-heading-copy"><h1 class="discovery-title">Discover</h1><p class="discovery-description">Explore products, communities and people across GomoGie.</p></div></header><section class="discover-market-highlights" aria-label="Marketplace highlights"><div class="discover-market-section-head"><strong>Marketplace Highlights</strong><button type="button" data-market-see-all>See all <span aria-hidden="true">›</span></button></div><div class="discover-market-card-row" id="discoverMarketCards"><div class="discover-community-loading">Loading latest marketplace listings…</div></div><p class="discover-market-demo-note" id="discoverMarketDemoNote" role="status" aria-live="polite">Latest community listings · Updated automatically when Discover opens.</p></section><section class="discover-community-highlights" aria-label="Explore communities highlights"><div class="discover-market-section-head"><strong>Explore Communities</strong><button type="button" id="discoverCommunitiesSeeAll">See all <span aria-hidden="true">›</span></button></div><div class="discover-community-card-row" id="discoverCommunityCards"><div class="discover-community-loading">Loading communities…</div></div></section><nav class="discover-tabs" aria-label="Discover connections">'+tabs.map(([key,label])=>'<button type="button" class="discover-tab '+(discoverSection===key?'active':'')+'" data-discover-tab="'+key+'" aria-pressed="'+(discoverSection===key?'true':'false')+'">'+label+'</button>').join("")+'</nav>'+(connectionTab?'<div class="discover-connection-tools"><input id="discoverConnectionSearch" type="search" placeholder="Search '+discoverSection+' by name or username" value="'+esc(discoverConnectionQuery)+'" autocomplete="off"><button type="button" id="discoverConnectionRefresh" aria-label="Refresh '+discoverSection+'">↻</button></div><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+({friends:"Your friends",followers:"Your followers",following:"People you follow"}[discoverSection])+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span></div><div id="discoverResults"></div></section>':'<form class="discover-connection-tools" id="discoverSearchForm"><input id="discoverSearchInput" name="q" type="search" maxlength="60" value="'+esc(discoverQuery)+'" placeholder="Search by name or username" autocomplete="off"><button type="submit" class="discover-search-submit" aria-label="Search members"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m15.5 15.5 4.2 4.2"></path></svg></button></form><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+(discoverQuery?'Search results':'Suggested members')+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span><button type="button" id="discoverRefresh" class="discover-refresh">Refresh suggestions</button></div><div id="discoverResults"></div><button type="button" class="discover-more" id="discoverMore" hidden>Load more people</button></section>')+'</section>';
  document.querySelectorAll("[data-discover-tab]").forEach(button=>button.addEventListener("click",()=>{
   discoverSection=button.dataset.discoverTab;discoverConnectionQuery="";discoverPage();
  }));
@@ -4622,7 +4680,7 @@ function discoverPage(){
  });
  document.getElementById("discoverCommunityCards")?.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const card=event.target.closest("[data-community-card-slug]");if(!card)return;event.preventDefault();active="communities";render();openCommunity(card.dataset.communityCardSlug)});
  loadDiscoverCommunityHighlights();
- bindDiscoverMarketplaceMockup();
+ bindDiscoverMarketplaceHighlights();
  if(connectionTab){
   const search=document.getElementById("discoverConnectionSearch");
   search?.addEventListener("input",()=>{discoverConnectionQuery=search.value;renderDiscoverConnections(discoverSection)});
@@ -7801,6 +7859,57 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  .marketplace-page .discover-market-card-row.marketplace-page-grid>.discover-market-card .discover-market-product{
   aspect-ratio:1.25/1!important;
  }
+}
+
+
+/* Marketplace order cards use the same compact two-column proportions as All listings */
+.marketplace-page .marketplace-page-grid.is-orders{
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-auto-flow:row!important;grid-auto-columns:auto!important;overflow:visible!important;
+ max-width:none!important;gap:12px!important;padding:0!important;
+}
+.marketplace-page .marketplace-page-grid.is-orders>.marketplace-order-card{width:auto!important;min-width:0!important;max-width:none!important}
+.marketplace-page .marketplace-page-grid.is-orders .discover-market-product{aspect-ratio:1.25/1!important;min-height:0!important}
+.marketplace-page .marketplace-page-grid.is-orders .discover-market-product img{width:100%;height:100%;object-fit:cover}
+.marketplace-page .marketplace-page-grid.is-orders .discover-market-card-copy{display:flex!important;flex-direction:column!important;gap:7px!important;padding:11px!important}
+.marketplace-page .marketplace-page-grid.is-orders .discover-market-card-copy>strong{font-size:14px!important;line-height:1.25!important;min-height:35px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.marketplace-page .marketplace-page-grid.is-orders .discover-market-card-copy>small{font-size:10px!important;line-height:1.3}
+.marketplace-page .marketplace-page-grid.is-orders .discover-market-price{font-size:18px!important;line-height:1.2}
+.marketplace-page .marketplace-page-grid.is-orders .marketplace-order-status{display:block!important;width:100%!important;box-sizing:border-box!important;white-space:normal!important;overflow-wrap:anywhere!important;font-size:10px!important;line-height:1.35!important;padding:7px 8px!important;margin:2px 0!important}
+.marketplace-page .marketplace-page-grid.is-orders .marketplace-order-party{font-size:11px!important;line-height:1.3;overflow-wrap:anywhere}
+.marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;width:100%!important;gap:6px!important;margin-top:5px}
+.marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions button{width:100%!important;min-width:0!important;min-height:40px!important;padding:7px 5px!important;font-size:10px!important;line-height:1.2!important;white-space:normal!important;overflow-wrap:anywhere!important}
+.marketplace-page .marketplace-page-grid.is-orders .marketplace-order-next-step{font-size:11px;line-height:1.35;margin:4px 0}
+@media(max-width:370px){
+ .marketplace-page .marketplace-page-grid.is-orders .marketplace-order-actions{grid-template-columns:minmax(0,1fr)!important}
+}
+@media(max-width:700px){
+ .discover-demo-product-backdrop{padding:12px!important;align-items:center!important}
+ .discover-demo-product-panel,.discover-demo-product-panel.marketplace-product-dialog{
+  display:flex!important;flex-direction:column!important;grid-template-columns:minmax(0,1fr)!important;
+  width:min(440px,100%)!important;max-width:440px!important;height:auto!important;
+  max-height:min(78dvh,540px)!important;overflow:hidden!important;border-radius:23px!important;
+ }
+ .discover-demo-product-panel>.discover-demo-product-image,.marketplace-product-dialog>.marketplace-dialog-image{
+  position:relative!important;isolation:isolate!important;display:grid!important;place-items:center!important;
+  flex:0 0 auto!important;width:100%!important;height:clamp(190px,52vw,230px)!important;
+  min-height:0!important;max-height:230px!important;aspect-ratio:16/10!important;overflow:hidden!important;
+  background-color:#dce8e6!important;background-size:cover!important;background-position:center!important;
+ }
+ .discover-demo-product-panel>.discover-demo-product-image::before,.marketplace-product-dialog>.marketplace-dialog-image::before{
+  content:"";position:absolute;z-index:0;inset:-18px;background:inherit;background-size:cover;background-position:center;
+  filter:blur(18px) brightness(.68);transform:scale(1.08);
+ }
+ .discover-demo-product-panel>.discover-demo-product-image img,.marketplace-product-dialog>.marketplace-dialog-image img{
+  position:relative!important;z-index:1!important;display:block!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:none!important;object-fit:contain!important;object-position:center!important;
+ }
+ .discover-demo-product-panel>.discover-demo-product-content,.marketplace-product-dialog>.marketplace-dialog-content{
+  display:flex!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;box-sizing:border-box!important;
+  overflow-y:auto!important;overscroll-behavior:contain!important;padding:20px 22px 22px!important;gap:10px!important;
+ }
+ .discover-demo-product-panel .discover-demo-product-content h2,.marketplace-product-dialog .marketplace-dialog-content h2{font-size:22px!important;line-height:1.2!important}
+ .discover-demo-product-panel .discover-demo-product-price,.marketplace-product-dialog .discover-demo-product-price{font-size:25px!important;line-height:1.15!important}
 }
 
 /* Marketplace mobile: full-width order cards, wrapped actions, explicit active tabs */

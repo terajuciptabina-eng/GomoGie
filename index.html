@@ -7082,4 +7082,46 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 @media(min-width:701px){.discover-market-banner{min-height:132px;height:132px;padding-left:20px}.discover-market-actions{right:76px;bottom:7px}.discover-market-actions button{min-height:55px}.discover-market-product{aspect-ratio:1.9/1}.discover-market-card-copy>strong{font-size:13px;min-height:32px}.discover-market-price{font-size:18px}.discover-market-card-copy>small{font-size:11px}.discover-market-card-meta{font-size:10px}}
 @media(max-width:700px){.discover-market-banner{height:110px;min-height:110px;padding:11px 110px 54px 14px;border-radius:19px;background-size:auto,48% 100%}.discover-market-banner-main{gap:8px;align-items:flex-start}.discover-market-cart{width:34px;height:34px;flex-basis:34px;margin-top:1px}.discover-market-brand h2{font-size:clamp(16px,4.25vw,20px);white-space:nowrap;letter-spacing:-.6px}.discover-market-brand p{font-size:10px;line-height:1.35;margin-top:5px;max-width:300px}.discover-market-gavel{right:2px;top:2px;bottom:46px;width:100px}.discover-market-actions{left:0;right:54px;bottom:4px;gap:2px}.discover-market-actions button{min-height:48px;border-radius:15px;font-size:9px;gap:2px}.discover-market-actions svg{width:21px;height:21px;flex-basis:21px}.discover-market-next{right:10px;bottom:13px;width:29px;height:29px;font-size:26px}.discover-market-card-row{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.discover-market-product{aspect-ratio:1.58/1}.discover-market-card-copy{padding:7px 6px 8px;gap:4px}.discover-market-card-copy>strong{font-size:10px;min-height:27px}.discover-market-card-copy>small{font-size:8px}.discover-market-price{font-size:14px}.discover-market-card-meta{font-size:7px;gap:2px}.discover-market-countdown{font-size:8px;padding:4px 5px}.discover-market-label{font-size:7px;top:6px;left:5px;padding:4px 6px}.discover-market-favourite{width:25px;height:25px;top:5px;right:5px;font-size:19px;line-height:21px}.discover-market-buy{font-size:9px;min-height:28px}.discover-market-sell-fields{grid-template-columns:1fr 1fr}}
 @media(max-width:370px){.discover-market-brand h2{font-size:15px}.discover-market-brand p{font-size:9px}.discover-market-banner{padding-right:94px}.discover-market-gavel{width:82px}.discover-market-card-row{gap:6px}.discover-market-card-copy{padding-left:5px;padding-right:5px}.discover-market-card-copy>strong{font-size:9px}.discover-market-price{font-size:12px}.discover-market-countdown{font-size:7px;padding:3px 4px}}
+
+/* Discover mobile rhythm and card alignment — single source override */
+@media(max-width:700px){
+ .discover-page{gap:12px!important}
+ .discover-page>.discover-header{display:grid;gap:7px!important;margin:0!important;padding:0!important}
+ .discover-page>.discover-header .discovery-heading-copy{gap:5px!important}
+ .discover-page>.discover-header .discovery-title{margin:0!important;line-height:1.12}
+ .discover-page>.discover-header .discovery-description{margin:0!important;line-height:1.4}
+ .discover-page>.discover-market-banner{margin:0!important}
+ .discover-page>.discover-market-highlights{margin:0!important;gap:9px!important}
+ .discover-market-section-head{min-height:26px;align-items:center}
+ .discover-market-section-head strong{line-height:1.15}
+ .discover-market-card-row{align-items:stretch;gap:8px}
+ .discover-market-card{display:flex;flex-direction:column;height:100%;min-height:0}
+ .discover-market-product{flex:0 0 auto;aspect-ratio:1.58/1}
+ .discover-market-card-copy{display:grid;grid-template-rows:24px 9px 17px 18px 22px;align-content:start;gap:3px;flex:1 0 auto;min-height:105px;padding:6px 6px 7px;box-sizing:border-box}
+ .discover-market-card-copy>strong{display:-webkit-box;min-height:0;height:24px;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:10px;line-height:12px}
+ .discover-market-card-copy>small{font-size:8px;line-height:9px}
+ .discover-market-price{font-size:14px;line-height:17px;align-self:center;width:100%}
+ .discover-market-card-meta{min-height:18px;height:18px;align-self:center;width:100%;font-size:7px;line-height:18px}
+ .discover-market-countdown{padding:3px 5px;font-size:8px;line-height:12px}
+ .discover-market-buy{grid-row:5;align-self:stretch;min-height:22px;height:22px;padding:2px 4px;font-size:9px;line-height:16px}
+ .discover-market-card:not([data-market-type="fixed"]) .discover-market-card-copy:after{content:"";display:block;grid-row:5;height:22px}
+ .discover-page>.discover-communities-link{display:flex;align-items:center;justify-content:center;justify-self:stretch;width:100%;min-height:48px;margin:0!important;padding:10px 14px;font-size:14px;line-height:1.2}
+ .discover-page>.discover-tabs{margin:0!important;padding:0 0 7px!important;min-height:44px;align-items:center}
+ .discover-page>.discover-tabs .discover-tab{min-height:42px;line-height:1.1}
+ .discover-page>.discover-connection-tools{margin:0!important;gap:8px;align-items:stretch}
+ .discover-page>.discover-connection-tools input{min-height:44px}
+ .discover-page>.discover-connection-tools button{min-width:42px;min-height:44px}
+ .discover-page>.discover-list-panel{margin:0!important}
+ .discover-page>.discover-list-panel .discover-results-heading{gap:6px;padding:13px 14px 8px}
+ .discover-page>.discover-list-panel #discoverResults{padding:0 14px}
+ .discover-market-brand p{font-size:9.5px;line-height:1.25;max-width:100%}
+}
+@media(max-width:370px){
+ .discover-market-card-copy{grid-template-rows:23px 9px 16px 18px 21px;min-height:102px;padding-left:5px;padding-right:5px}
+ .discover-market-card-copy>strong{height:23px;font-size:9px;line-height:11.5px}
+ .discover-market-price{font-size:12px;line-height:16px}
+ .discover-market-card:not([data-market-type="fixed"]) .discover-market-card-copy:after{height:21px}
+ .discover-market-buy{height:21px;min-height:21px}
+ .discover-market-brand p{font-size:9px}
+}
 </style></body></html>

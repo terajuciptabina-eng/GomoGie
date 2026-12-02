@@ -3204,7 +3204,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      if(generation!==realtimeGeneration||realtimeStopped)return;
      if(realtimePing){clearInterval(realtimePing);realtimePing=null}
      if(realtimeTypingTimer){clearTimeout(realtimeTypingTimer);realtimeTypingTimer=null}
-     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall){activeGroupCall.status="reconnecting";if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting group call…"}peerOnline=false;peerTyping=false;renderPresence();
+     realtimeTypingActive=false;if(activeCall)stopVoiceCall(false);if(activeGroupCall){activeGroupCall.status="reconnecting";if(callPanel&&!callPanel.hidden)callState.textContent="Reconnecting Conference…"}peerOnline=false;peerTyping=false;renderPresence();
      if(presenceStatus)presenceStatus.textContent="Reconnecting…";
      console.warn("Messenger WebSocket closed",{code:event.code,reason:event.reason,wasClean:event.wasClean});
      if(realtimeSocket===socket)realtimeSocket=null;
@@ -3496,7 +3496,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const handleCallButton=(mediaType)=>{
    if(activeGroupCall){
     if(!activeGroupCall.accepted){void acceptGroupCall();return}
-    showGomoToast("A group call is already active. Use the call controls to manage it.","info");return;
+    showGomoToast("A Conference is already active. Use the call controls to manage it.","info");return;
    }
    if(activeCall){showGomoToast("A call is already in progress. Use the call controls to manage it.","info");return}
    if(conversationType==="group")void startGroupCall(mediaType);else void startVoiceCall(mediaType);
@@ -3661,8 +3661,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    document.body.classList.add("connect-call-active");callPanel.hidden=false;callState.textContent=message;
    const rejoining=!!activeGroupCall&&activeGroupCall.status==="joined"&&!activeGroupCall.accepted;
    const host=activeGroupCall?.role==="host";
-   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin group call":"Accept call");
-   callReject.querySelector(".call-action-label").textContent=rejoining?(host?"End call":"Leave"):"Decline";callReject.setAttribute("aria-label",rejoining?(host?"End group call":"Leave group call"):"Decline call");
+   callAccept.querySelector(".call-action-label").textContent=rejoining?"Rejoin":"Accept";callAccept.setAttribute("aria-label",rejoining?"Rejoin Conference":"Accept call");
+   callReject.querySelector(".call-action-label").textContent=rejoining?(host?"End call":"Leave"):"Decline";callReject.setAttribute("aria-label",rejoining?(host?"End Conference":"Leave Conference"):"Decline call");
    callAccept.hidden=!incoming;callReject.hidden=!incoming;callEnd.hidden=incoming||!activeGroupCall?.accepted;
    callPanel.dataset.callMedia=activeGroupCall?.mediaType||"audio";
    callMedia.hidden=activeGroupCall?.mediaType!=="video";
@@ -3711,8 +3711,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
      showGroupCallPanel("Incoming Conference "+data.session.mediaType+" call",false,true);
      startCallRingtone();
      const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
-     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===data.session.callId&&!activeGroupCall.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
-     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true});showGomoToast("Group call declined.","info")}
+     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall?.callId===data.session.callId&&!activeGroupCall.accepted){void stopGroupCall({decline:true});showGomoToast("Missed Conference call.","info")}},remaining);
+     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";void stopGroupCall({decline:true});showGomoToast("Conference declined.","info")}
      else if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";void acceptGroupCall()}
     }else{
      showGroupCallPanel("Conference in progress — tap Rejoin",false,true);
@@ -3806,7 +3806,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(activeGroupCall!==group)return;
     if(!data.session||data.session.callId!==group.callId){
      await stopGroupCall({notify:false});
-     showGomoToast("The group call has ended.","info");
+     showGomoToast("The Conference has ended.","info");
      return;
     }
     const mine=data.participants?.find(member=>member.userId===currentUser.id);
@@ -3817,13 +3817,13 @@ async function openConversation(id,title,conversationType="direct",conversationP
      startCallRingtone();
      if(!groupCallRingTimer){
       const remaining=Math.max(0,new Date(data.session.expiresAt).getTime()-Date.now());
-      groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&!group.accepted){void stopGroupCall({decline:true});showGomoToast("Missed group call.","info")}},remaining);
+      groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&!group.accepted){void stopGroupCall({decline:true});showGomoToast("Missed Conference call.","info")}},remaining);
      }
      return;
     }
     if(!mine||mine.status!=="joined"){
      await stopGroupCall({notify:false});
-     showGomoToast("You are no longer in this group call.","info");
+     showGomoToast("You are no longer in this Conference.","info");
      return;
     }
     const tracks=group.localStream?.getTracks?.()||[];
@@ -4975,7 +4975,7 @@ function syncFullscreenReelActions(postId){
 }
 function showGomoNotice(message){showGomoToast(String(message||"Something went wrong"),"info")}
 function showGomoToast(message,type="success"){let stack=document.querySelector(".gomogie-toast-stack");if(!stack){stack=document.createElement("div");stack.className="gomogie-toast-stack";stack.setAttribute("aria-live","polite");document.body.appendChild(stack)}const item=document.createElement("div");item.className="gomogie-toast"+(type==="error"?" error":"");item.textContent=String(message||"Something went wrong");stack.appendChild(item);setTimeout(()=>{item.style.opacity="0";item.style.transition="opacity .2s";setTimeout(()=>{item.remove();if(!stack.children.length)stack.remove()},220)},2600)}
-function friendlyGomoError(error){const code=String(error?.code||error?.message||"").toLowerCase();if(code.includes("cannot_follow_self"))return"You cannot follow your own account.";if(code.includes("already_follow"))return"You are already following this creator.";if(code.includes("group_call_internal_error"))return"Unable to start or update the group call. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("group_call_requires_three_members"))return"A group call needs at least 3 members.";if(code.includes("group_call_limit"))return"Group calls support up to 6 members.";if(code.includes("group_call_already_active"))return"A group call is already in progress.";if(code.includes("group_call_invitation_expired"))return"This group call invitation has expired.";if(code.includes("group_call_forbidden"))return"You are not invited to this group call.";if(code.includes("turn_not_configured"))return"Group calling is not configured on the server yet.";if(code.includes("turn_credentials_unavailable")||code.includes("turn_response_invalid"))return"Unable to connect to the call relay. Please try again.";if(code.includes("d1_daily_write_limit"))return"The service has reached its daily database write limit. Please try again after the limit resets.";if(code.includes("d1_daily_read_limit"))return"The service has reached its daily database read limit. Please try again after the limit resets.";if(code.includes("internal_error"))return"Server error. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("not_found"))return"This content is no longer available.";return String(error?.message||"Something went wrong. Please try again.")}
+function friendlyGomoError(error){const code=String(error?.code||error?.message||"").toLowerCase();if(code.includes("cannot_follow_self"))return"You cannot follow your own account.";if(code.includes("already_follow"))return"You are already following this creator.";if(code.includes("group_call_internal_error"))return"Unable to start or update the Conference. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("group_call_requires_three_members"))return"A Conference from a group conversation needs at least 3 participants.";if(code.includes("group_call_limit"))return"Conferences support up to 6 participants.";if(code.includes("group_call_already_active"))return"A Conference is already in progress.";if(code.includes("group_call_invitation_expired"))return"This Conference invitation has expired.";if(code.includes("group_call_forbidden"))return"You are not invited to this Conference.";if(code.includes("turn_not_configured"))return"Conference calling is not configured on the server yet.";if(code.includes("turn_credentials_unavailable")||code.includes("turn_response_invalid"))return"Unable to connect to the call relay. Please try again.";if(code.includes("d1_daily_write_limit"))return"The service has reached its daily database write limit. Please try again after the limit resets.";if(code.includes("d1_daily_read_limit"))return"The service has reached its daily database read limit. Please try again after the limit resets.";if(code.includes("internal_error"))return"Server error. Please try again."+(error?.requestId?" Reference: "+error.requestId:"");if(code.includes("not_found"))return"This content is no longer available.";return String(error?.message||"Something went wrong. Please try again.")}
 function openGomoCommentDialog(){return new Promise(resolve=>{const backdrop=document.createElement("div");backdrop.className="gomogie-dialog-backdrop";const dialog=document.createElement("section");dialog.className="gomogie-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","gomogieCommentTitle");const kicker=document.createElement("p");kicker.className="gomogie-dialog-kicker";kicker.textContent="GomoGie · Reels";const title=document.createElement("h2");title.className="gomogie-dialog-title";title.id="gomogieCommentTitle";title.textContent="Write a comment";const field=document.createElement("textarea");field.maxLength=2000;field.placeholder="Share your thoughts…";field.setAttribute("aria-label","Comment");const actions=document.createElement("div");actions.className="gomogie-dialog-actions";const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancel";const submit=document.createElement("button");submit.type="button";submit.className="primary";submit.textContent="Post comment";actions.append(cancel,submit);dialog.append(kicker,title,field,actions);backdrop.appendChild(dialog);document.body.appendChild(backdrop);let settled=false;const finish=value=>{if(settled)return;settled=true;document.removeEventListener("keydown",onKey);backdrop.remove();resolve(value)};const onKey=event=>{if(event.key==="Escape"){event.preventDefault();finish(null)}if(event.key==="Enter"&&(event.metaKey||event.ctrlKey)){event.preventDefault();finish(field.value.trim()||null)}};cancel.onclick=()=>finish(null);submit.onclick=()=>finish(field.value.trim()||null);backdrop.addEventListener("click",event=>{if(event.target===backdrop)finish(null)});document.addEventListener("keydown",onKey);requestAnimationFrame(()=>field.focus())})}
 function videoSoundIcon(muted){return muted?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="m17 9 5 6m0-6-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>'};
 function syncDeveloperSettingsEntry(){const entry=document.getElementById("settingsDeveloperConsole");if(entry)entry.hidden=!(currentUser&&developerAccess&&developerAccessUserId===currentUser.id)}

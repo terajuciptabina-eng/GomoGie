@@ -10,7 +10,9 @@ ALTER TABLE gomogie_marketplace_orders ADD COLUMN cancellation_reason TEXT NOT N
 CREATE INDEX IF NOT EXISTS idx_marketplace_auction_payment_deadline
   ON gomogie_marketplace_orders(order_source,status,payment_status,payment_deadline_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_one_auction_winner_order
-  ON gomogie_marketplace_orders(listing_id) WHERE order_source IN ('auction_winner','auction_second_chance');
+  ON gomogie_marketplace_orders(listing_id) WHERE order_source='auction_winner';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_marketplace_one_auction_second_chance_order
+  ON gomogie_marketplace_orders(listing_id) WHERE order_source='auction_second_chance';
 
 CREATE TABLE IF NOT EXISTS gomogie_marketplace_auction_offers (
   id TEXT PRIMARY KEY,

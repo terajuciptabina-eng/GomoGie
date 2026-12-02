@@ -3592,6 +3592,7 @@ export class GomoGieMessageRoom {
       const validGroupState = ["group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type) && callId && groupTarget;
       if (!(validOffer || validAnswer || validCandidate || validEnd || validGroupOffer || validGroupAnswer || validGroupCandidate || validGroupInvite || validGroupState)) { socket.close(1008, "invalid_call_signal"); return; }
       const event = { type: payload.type, conversationId: attachment.conversationId, userId: attachment.userId, callId: payload.callId };
+      if(attachment.conferenceId)event.conferenceId=attachment.conferenceId;
       if (validOffer) { event.mediaType = payload.mediaType; event.sdp = payload.sdp; }
       if (validAnswer) event.sdp = payload.sdp;
       if (groupType) { event.targetUserId = payload.targetUserId; event.peerUserId = payload.peerUserId; }

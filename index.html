@@ -1061,6 +1061,17 @@ body{background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased;te
  body.connect-chat-open.connect-call-active .chat-composer-tools{display:none!important}
  body.connect-chat-open.connect-call-active .chat-composer{padding-top:6px!important}
 }
+/* Voice calls use a compact call card; only video calls occupy the full call viewport. */
+body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="audio"]:not([hidden]){
+ flex:0 0 clamp(230px,34dvh,310px)!important;
+ height:clamp(230px,34dvh,310px)!important;
+ min-height:230px!important;max-height:310px!important;
+ background:#07141b!important;border-bottom:0!important;
+}
+body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-state{color:#fff!important}
+body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-actions{
+ bottom:clamp(12px,2vh,20px)!important;
+}
 .connect-thread[hidden]{display:none!important}
 
 /* Composer: compact single-line entry, responsive action grid and truly hidden inactive previews. */

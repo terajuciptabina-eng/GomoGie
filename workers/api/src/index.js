@@ -3510,6 +3510,14 @@ export class GomoGieMessageRoom {
       server.send(JSON.stringify({ type: "realtime.ready", channel: "public-music-playlists", at: new Date().toISOString() }));
       return new Response(null, { status: 101, webSocket: client });
     }
+    if(url.pathname==="/conference"&&request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
+      const userId=request.headers.get("x-gomogie-user-id")||"",conversationId=request.headers.get("x-gomogie-conversation-id")||"",conferenceId=request.headers.get("x-gomogie-conference-id")||"";
+      if(!text(userId,64)||!text(conversationId,64)||!text(conferenceId,64)||conversationId!=="conference-"+conferenceId)return new Response("Invalid Conference identity",{status:401});
+      const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.state.acceptWebSocket(server);
+      server.serializeAttachment({userId,conversationId,conferenceId});
+      server.send(JSON.stringify({type:"realtime.ready",channel:"conference",conferenceId,at:new Date().toISOString()}));
+      return new Response(null,{status:101,webSocket:client});
+    }
     if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       const userId = request.headers.get("x-gomogie-user-id") || "";
       const conversationId = request.headers.get("x-gomogie-conversation-id") || "";
@@ -3540,9 +3548,10 @@ export class GomoGieMessageRoom {
       const validDelivered=event?.type==="message.delivered"&&text(event.recipientId,64)&&text(event.deliveredAt,40);
       const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
       const validCallHistory=event?.type==="call.history"&&text(event.callId,64)&&["answered","declined","missed","ended"].includes(event.status);
+      const validConferenceStarted=event?.type==="conference.started"&&text(event.conferenceId,64)&&text(event.sourceCallId,64)&&["audio","video"].includes(event.mediaType)&&text(event.initiatorId,64);
       const validMusicPlaylistChange=event?.type==="music.playlists.changed"&&text(event.ownerId,64)&&["tracks","visibility"].includes(event.reason);
-      if(!(validMusicPlaylistChange||(validBase&&(validCreated||validDelivered||validRead||validCallHistory))))return Response.json({error:"invalid_event"},{status:400});
-      const payload=validMusicPlaylistChange?{type:event.type,ownerId:event.ownerId,reason:event.reason,at:new Date().toISOString()}:{type:event.type,conversationId:event.conversationId};
+      if(!(validMusicPlaylistChange||validConferenceStarted||(validBase&&(validCreated||validDelivered||validRead||validCallHistory))))return Response.json({error:"invalid_event"},{status:400});
+      const payload=validMusicPlaylistChange?{type:event.type,ownerId:event.ownerId,reason:event.reason,at:new Date().toISOString()}:validConferenceStarted?{type:event.type,conversationId:event.conversationId,conferenceId:event.conferenceId,sourceCallId:event.sourceCallId,mediaType:event.mediaType,initiatorId:event.initiatorId}:{type:event.type,conversationId:event.conversationId};
       for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status"]){
         if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }

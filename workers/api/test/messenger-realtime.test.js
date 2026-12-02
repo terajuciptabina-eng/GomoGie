@@ -819,6 +819,7 @@ test("direct voice and video calls share TURN transport and Safari-safe single-s
 });
 
 test("mobile voice calls render as a compact dialog while video calls keep immersive layout", async () => {
+  const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   assert.match(frontend, /:has\(\.chat-call-panel\[data-call-media="audio"\]:not\(\[hidden\]\)\)/,
     "audio call mode must be targeted independently from video call mode");

@@ -492,6 +492,15 @@ jobs:
             echo "Marketplace order lifecycle schema is partially applied ($column_count/7 columns); refusing an unsafe automatic retry."
             exit 1
           fi
+          auction_column_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_marketplace_listings') WHERE name='auction_result_notified_at';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$auction_column_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0051_marketplace_auction_results.sql
+          elif [ "$auction_column_count" = "1" ]; then
+            echo "Marketplace auction result schema is already applied."
+          else
+            echo "Marketplace auction result schema is in an unexpected state ($auction_column_count columns); refusing an unsafe retry."
+            exit 1
+          fi
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

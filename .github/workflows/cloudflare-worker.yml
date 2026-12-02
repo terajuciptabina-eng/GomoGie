@@ -158,7 +158,7 @@ jobs:
           assert "staleVideoSource" in worker, "Video mode must inspect every active video source"
           assert "feedItemCount" in worker and "acceptedCount" in worker and "upsertChanges" in worker
           assert "gomogie_news_source_runs" in worker and "gomogie_news_source_runs" in diagnostics
-          assert 'crons = ["*/15 * * * *", "0 * * * *"]' in config
+          assert 'crons = ["* * * * *", "*/15 * * * *", "0 * * * *"]' in config
           assert 'bind("GomoGie")' in worker, "Registration and publisher must target the designated admin account."
           assert 'INSERT INTO follows (follower_id,following_id,status,created_at)' in worker, "New registrations must follow the admin."
           assert 'publishAdminDiscoveryPosts(env)' in worker and 'controller.cron==="0 * * * *"' in worker, "Admin discovery publishing must run hourly only."

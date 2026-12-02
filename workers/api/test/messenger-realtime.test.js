@@ -833,7 +833,7 @@ test("mobile call UI uses one premium responsive source of truth", async () => {
     "voice-call backdrop must retain the GomoGie navy/teal palette");
   assert.ok(frontend.includes(".chat-head-actions #chatVoiceCall,") && frontend.includes(".chat-head-actions #chatVideoCall{display:none!important}"),
     "call-only header controls must not duplicate active-call controls");
-  assert.match(frontend, /\.chat-call-actions button\[hidden\]\{\s*display:none!important;\s*\}/,
+  assert.ok(frontend.includes(".chat-call-actions button[hidden]{display:none!important}"),
     "hidden actions must remain hidden");
   assert.match(frontend, /\.chat-call-media:not\(:has\(#chatRemoteVideo:not\(\[hidden\]\)\)\) #chatLocalPreviewFrame\{[\s\S]*?width:100%!important;height:100%!important/,
     "outgoing video must use the local preview as the main stage until the remote participant joins");

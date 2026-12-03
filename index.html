@@ -3549,7 +3549,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    try{
     // iOS Safari versions without setSinkId/selectAudioOutput can still switch
     // between handset and loudspeaker through the Audio Session API.
-    const audioSessionFallback=isIOSCallAudio&&!!navigator.audioSession&&!callAudioOutputElements().length;
+    const audioSessionFallback=isIOSCallAudio&&!!navigator.audioSession;
     if(callSpeakerEnabled){
      if(audioSessionFallback){
       if(!await applyIOSCallAudioRoute("play-and-record"))throw new Error("This Safari version cannot restore the handset audio route.");
@@ -3564,6 +3564,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
      if(!await applyIOSCallAudioRoute("playback"))throw new Error("This Safari version cannot switch call audio to the loudspeaker.");
      callSpeakerEnabled=true;
     }else{
+     if(isIOSCallAudio&&!navigator.audioSession&&!callAudioOutputElements().length){
+      throw new Error("This iPhone browser does not expose audio-session or output-selection controls. Use Control Center to select Speaker.");
+     }
      let selectedDevice=null;
      if(callSpeakerSinkId){
       await applyCallAudioSink(callSpeakerSinkId);

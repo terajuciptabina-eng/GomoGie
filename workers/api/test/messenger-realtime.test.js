@@ -900,8 +900,8 @@ test("iOS Safari falls back to Audio Session API when explicit output sinks are 
   assert.match(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession&&!callAudioOutputElements\(\)\.length/);
   assert.match(frontend, /if\(audioSessionFallback\)\{[\s\S]*?applyIOSCallAudioRoute\("play-and-record"\)/);
   assert.match(frontend, /else if\(audioSessionFallback\)\{[\s\S]*?applyIOSCallAudioRoute\("playback"\)/);
-  assert.match(frontend, /if\(!setCallAudioSession\("playback"\)\)throw new Error\("This Safari version cannot switch call audio to the loudspeaker\."/);
-  assert.match(frontend, /if\(!setCallAudioSession\("play-and-record"\)\)throw new Error\("This Safari version cannot restore the handset audio route\."/);
+  assert.match(frontend, /if\(!await applyIOSCallAudioRoute\("playback"\)\)throw new Error\("This Safari version cannot switch call audio to the loudspeaker\."/);
+  assert.match(frontend, /if\(!await applyIOSCallAudioRoute\("play-and-record"\)\)throw new Error\("This Safari version cannot restore the handset audio route\."/);
 });
 
 

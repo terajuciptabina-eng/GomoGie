@@ -158,6 +158,19 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: npx wrangler d1 execute gomogie-db --remote --file=sql/0055_community_english_content.sql
 
+      - name: Apply Communities rich feed schema
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          community_pin_column_count="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('community_posts') WHERE name='is_pinned';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$community_pin_column_count" = "0" ]; then
+            npx wrangler d1 execute gomogie-db --remote --file=workers/api/sql/0056_community_rich_feed.sql
+          elif [ "$community_pin_column_count" = "1" ]; then
+            echo "Communities rich feed schema is already applied."
+          else
+            echo "Communities rich feed schema is in an unexpected state ($community_pin_column_count columns); refusing an unsafe retry."
+            exit 1
+          fi
+
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3

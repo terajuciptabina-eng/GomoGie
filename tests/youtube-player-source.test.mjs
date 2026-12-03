@@ -58,3 +58,11 @@ test("YouTube Play control preserves explicit user intent and playback actions",
   assert.match(controls, /musicYouTubePlayer\.playVideo\(\)/);
   assert.match(controls, /musicYouTubePlayer\.pauseVideo\(\)/);
 });
+
+test("Resume Playback uses the user gesture to unmute and restart YouTube", () => {
+  const resume = section('musicDock.querySelector("#musicDockResume").onclick=', 'musicDock.querySelector("#musicDockClose").onclick=');
+  assert.match(resume, /musicYouTubePlayer\.unMute\(\)/);
+  assert.match(resume, /musicYouTubePlayer\.setVolume\(100\)/);
+  assert.match(resume, /musicYouTubePlayer\.playVideo\(\)/);
+  assert.match(resume, /musicResumeNeeded=true/);
+});

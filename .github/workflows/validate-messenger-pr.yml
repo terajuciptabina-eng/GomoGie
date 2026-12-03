@@ -33,6 +33,8 @@ jobs:
           Path("/tmp/gomogie-inline.js").write_text(scripts[0])
           PY
           node --check /tmp/gomogie-inline.js
+      - name: Test YouTube player source wiring and regression guards
+        run: node --test tests/youtube-player-source.test.mjs
       - name: Check Cloudflare Worker syntax
         run: node --check workers/api/src/index.js
       - name: Run Messenger realtime unit tests

@@ -23,7 +23,7 @@ jobs:
             -H 'content-type: application/json' \
             -X POST \
             --data '{"login":"gomogie-schema-smoke-user-not-real","password":"invalid-smoke-password"}' \
-            https://gomogie-api.terajuciptabina.workers.dev/v1/auth/login)"
+            https://share.hellogomogie.com/v1/auth/login)"
           body="$(cat /tmp/login-smoke.json)"
           echo "Login endpoint HTTP status: $status"
           echo "$body"

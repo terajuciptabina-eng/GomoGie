@@ -105,8 +105,8 @@ jobs:
           assert 'ALLOWED_ORIGINS = "https://hellogomogie.com"' in config, "Worker CORS must use the canonical HTTPS frontend origin."
           assert "const PRIMARY_FRONTEND_ORIGIN = \"https://hellogomogie.com\"" in worker, "Worker must accept the canonical frontend origin even when dashboard vars are retained."
           assert "https://terajuciptabina-eng.github.io" in worker and "LEGACY_FRONTEND_ORIGINS" in worker, "Legacy frontend origins must be explicitly excluded from the CORS allowlist."
-          assert "https://gomogie-api.terajuciptabina.workers.dev/v1/auth/oauth/google/callback" in operations
-          assert "https://gomogie-api.terajuciptabina.workers.dev/v1/auth/oauth/facebook/callback" in operations
+          assert "https://share.hellogomogie.com/v1/auth/oauth/google/callback" in operations
+          assert "https://share.hellogomogie.com/v1/auth/oauth/facebook/callback" in operations
           for marker in ["verifyGoogleIdToken", "code_challenge_method", "oauth_state_invalid", "gomogie_oauth_identities", "/v1/auth/oauth/exchange", "env.ALLOW_REGISTRATION !== \"true\""]:
               assert marker in worker, f"OAuth security or route marker missing: {marker}"
           for table in ["gomogie_oauth_identities", "gomogie_oauth_states", "gomogie_oauth_handoffs"]:

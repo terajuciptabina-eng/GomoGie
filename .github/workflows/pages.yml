@@ -36,7 +36,7 @@ jobs:
           scripts = re.findall(r'<script>(.*?)</script>', html, re.S)
           assert len(scripts) == 1, f'Expected one inline application script, found {len(scripts)}'
           Path('/tmp/gomogie-inline.js').write_text(scripts[0])
-          assert 'https://gomogie-api.terajuciptabina.workers.dev' in html
+          assert 'https://share.hellogomogie.com' in html
           share_image = 'https://hellogomogie.com/assets/brand/gomogie-facebook-share-v2.jpg?v=20261129-3'
           assert f'<meta property="og:image" content="{share_image}">' in html, 'Facebook Open Graph image must use the 1200x630 landscape JPEG'
           assert f'<meta name="twitter:image" content="{share_image}">' in html, 'Twitter card image must match the Facebook share image'
@@ -165,7 +165,7 @@ jobs:
           assert any(i['src'] == 'assets/brand/icon-192.png' for i in manifest['icons'])
           assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
-          assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
+          assert 'https://share.hellogomogie.com' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
           assert re.search(r'const CACHE_NAME=CACHE_PREFIX\+"v68";', worker), 'Service worker must use a versioned app-shell cache'
           assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Production canonical URL must use hellogomogie.com'
           assert '<meta property="og:url" content="https://hellogomogie.com/">' in html, 'Open Graph URL must use the production domain'

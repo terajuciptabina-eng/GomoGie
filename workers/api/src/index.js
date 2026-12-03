@@ -2020,29 +2020,33 @@ stage = "create_call_and_participants";
   // Communities: all membership and content access is enforced server-side.
   if (path === "/v1/communities" && method === "GET") {
     const q = (url.searchParams.get("q") || "").trim().slice(0,80);
+    const category = (url.searchParams.get("category") || "").trim().slice(0,32);
+    const sort = url.searchParams.get("sort") === "newest" ? "newest" : "popular";
+    const orderBy = sort === "newest" ? "c.created_at DESC" : "member_count DESC,c.created_at DESC";
     const rows = await env.DB.prepare(
-      "SELECT c.id,c.owner_id,c.name,c.slug,c.description,c.visibility,c.created_at," +
+      "SELECT c.id,c.owner_id,c.name,c.slug,c.description,c.category,c.visibility,c.created_at," +
       "(SELECT COUNT(*) FROM community_members cm WHERE cm.community_id=c.id AND cm.status='active') member_count," +
       "(SELECT status FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) my_status," +
       "(SELECT membership_role FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) my_role," +
       "u.username owner_username,p.display_name owner_name,p.avatar_url owner_avatar " +
       "FROM communities c JOIN users u ON u.id=c.owner_id LEFT JOIN profiles p ON p.user_id=u.id " +
       "WHERE (c.visibility='public' OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
-      "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') ORDER BY member_count DESC,c.created_at DESC LIMIT 100"
-    ).bind(auth.sub,auth.sub,auth.sub,auth.sub,q,q,q).all();
-    return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
+      "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') AND (?='' OR c.category=?) ORDER BY " + orderBy + " LIMIT 100"
+    ).bind(auth.sub,auth.sub,auth.sub,auth.sub,q,q,q,category,category).all();
+    return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,category:c.category||"General",visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
   }
   if (path === "/v1/communities" && method === "POST") {
     const input=await readJson(request);
-    const name=String(input?.name||"").trim(),description=String(input?.description||"").trim(),visibility=input?.visibility||"public";
-    if(!text(name,60)||description.length>500||!["public","private","approval"].includes(visibility))return json({error:"validation_error",message:"Nama komuniti diperlukan (maksimum 60 aksara); penerangan maksimum 500 aksara."},400);
+    const name=String(input?.name||"").trim(),description=String(input?.description||"").trim(),visibility=input?.visibility||"public",category=String(input?.category||"General").trim();
+    const validCategories=["Architecture","Business","Education","Entertainment","Lifestyle","Music","Photography","Sports","Technology","Travel","Other","General"];
+    if(!text(name,60)||description.length>500||!["public","private","approval"].includes(visibility)||!validCategories.includes(category))return json({error:"validation_error",message:"Please provide a valid community name, category and privacy setting."},400);
     const slugBase=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"community";
     const slug=slugBase+"-"+uuid().slice(0,8),id=uuid(),now=new Date().toISOString();
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO communities (id,owner_id,name,slug,description,visibility,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,auth.sub,name,slug,description,visibility,now,now),
+      env.DB.prepare("INSERT INTO communities (id,owner_id,name,slug,description,category,visibility,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,name,slug,description,category,visibility,now,now),
       env.DB.prepare("INSERT INTO community_members (community_id,user_id,membership_role,status,joined_at) VALUES (?,?, 'owner','active',?)").bind(id,auth.sub,now)
     ]);
-    return json({community:{id,name,slug,description,visibility,createdAt:now,memberCount:1,membershipStatus:"active",membershipRole:"owner"}},201);
+    return json({community:{id,name,slug,description,category,visibility,createdAt:now,memberCount:1,membershipStatus:"active",membershipRole:"owner"}},201);
   }
   const communityPath=path.match(/^\/v1\/communities\/([a-z0-9-]+)(?:\/(join|leave|members|posts|rules|events|reports)(?:\/([0-9a-f-]+))?)?$/i);
   if(communityPath){
@@ -2159,7 +2163,7 @@ stage = "create_call_and_participants";
     if(!action&&method==="GET"){
       const count=await env.DB.prepare("SELECT COUNT(*) n FROM community_members WHERE community_id=? AND status='active'").bind(community.id).first();
       const owner=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(community.owner_id).first();
-      return json({community:{id:community.id,name:community.name,slug:community.slug,description:community.description,visibility:community.visibility,createdAt:community.created_at,memberCount:Number(count?.n||0),membershipStatus:mine?.status||null,membershipRole:mine?.membership_role||null,owner:{id:owner.id,username:owner.username,displayName:owner.display_name||owner.username,avatarUrl:owner.avatar_url||""}}});
+      return json({community:{id:community.id,name:community.name,slug:community.slug,description:community.description,category:community.category||"General",visibility:community.visibility,createdAt:community.created_at,memberCount:Number(count?.n||0),membershipStatus:mine?.status||null,membershipRole:mine?.membership_role||null,owner:{id:owner.id,username:owner.username,displayName:owner.display_name||owner.username,avatarUrl:owner.avatar_url||""}}});
     }
   }
 

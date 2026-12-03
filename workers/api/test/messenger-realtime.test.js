@@ -855,21 +855,19 @@ test("direct and Conference calls enforce role-specific action visibility at run
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!activeGroupCall\?\.conferenceOnly&&groupAccepted&&activeGroupCall\?\.role==="host"\)/);
 });
 
-test("calls default to the handset route and expose explicit loudspeaker switching", async () => {
+test("iOS calls explicitly route remote audio to receiver by default and speaker only on toggle", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.ok(frontend.includes('id="chatCallSpeaker" hidden aria-label="Turn loudspeaker on"'));
-  assert.ok(frontend.includes("navigator.audioSession.type=type"));
-  assert.ok(frontend.includes('setCallAudioSession("play-and-record")'));
-  assert.ok(frontend.includes("navigator.mediaDevices?.selectAudioOutput"));
-  assert.ok(frontend.includes("const discoverCallSpeakerDevice=async()=>"));
-  assert.ok(frontend.includes("epoch===callAudioRoutingEpoch"));
-  assert.ok(frontend.includes("callAudioRoutingEpoch++"));
-  assert.ok(frontend.includes("device.kind===\"audiooutput\""));
-  assert.ok(frontend.includes("element.setSinkId(sinkId)"));
-  assert.ok(frontend.includes('await applyCallAudioSink("")'));
-  assert.ok(frontend.includes("setCallActionVisible(callSpeaker,!!isConnected)"));
-  assert.ok(frontend.includes("setCallActionVisible(callSpeaker,hasLocalMedia)"));
-  assert.ok(frontend.includes("callSpeaker.onclick=()=>void toggleCallSpeaker()"));
-  assert.ok(frontend.includes("resetCallAudioRouting()"));
+  assert.ok(frontend.includes('let callReceiverSinkId="",callSpeakerSinkId="",callSpeakerEnabled=false'));
+  assert.ok(frontend.includes("const discoverCallAudioDevices=async()=>"));
+  assert.ok(frontend.includes("/receiver|earpiece|handset/i"));
+  assert.ok(frontend.includes("/speaker|loudspeaker/i"));
+  assert.ok(frontend.includes("const applyCallAudioSinkToElement=async element=>"));
+  assert.ok(frontend.includes("const sinkId=callSpeakerEnabled?callSpeakerSinkId:callReceiverSinkId"));
+  assert.ok(frontend.includes("await applyCallAudioSink(callReceiverSinkId)"));
+  assert.ok(frontend.includes("await applyCallAudioSink(callSpeakerSinkId)"));
+  assert.ok(frontend.includes("applyCallAudioSinkToElement(remoteAudio)"));
+  assert.ok(frontend.includes("await discoverCallAudioDevices()"));
+  assert.ok(!frontend.includes('await applyCallAudioSink("")'));
+  assert.ok(!frontend.includes("discoverCallSpeakerDevice"));
 });

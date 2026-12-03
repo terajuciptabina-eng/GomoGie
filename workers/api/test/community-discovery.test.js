@@ -19,3 +19,39 @@ test("community directory exposes category and sort controls", () => {
   assert.ok(frontend.includes("communitySort"));
   assert.ok(frontend.includes("community-category-chip"));
 });
+
+test("community management APIs enforce membership and owner/moderator boundaries", () => {
+  assert.match(worker, /mine\?\.status==="banned"[\s\S]*?community_membership_blocked/);
+  assert.match(worker, /c\.visibility IN \('public','approval'\)/);
+  assert.match(worker, /action===""&&method==="GET"/);
+  assert.match(worker, /target\.membership_role==="moderator"&&community\.owner_id!==auth\.sub/);
+  assert.match(worker, /method==="DELETE"[\s\S]*?DELETE FROM community_members/);
+  assert.match(worker, /action==="rules"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);
+  assert.match(worker, /action==="events"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);
+  assert.match(worker, /action==="posts"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);
+});
+
+test("private community posts are not published to the public feed", () => {
+  assert.match(worker, /postVisibility=community\.visibility==="public"\?"public":"private"/);
+  assert.match(worker, /community\.visibility==="public"&&visibility!=="public"[\s\S]*?UPDATE posts SET visibility='private'/);
+});
+
+test("community frontend exposes complete owner, member and content management", () => {
+  for (const marker of [
+    "communitySettingsForm","communityEditToggle","data-rule-edit","data-rule-delete",
+    "data-event-edit","data-event-delete","data-post-edit","data-post-delete",
+    "data-post-report","data-member-ban","data-member-restore"
+  ]) assert.ok(frontend.includes(marker), `Missing Communities control: ${marker}`);
+  assert.ok(frontend.includes("Your request has been sent for approval."));
+  assert.ok(frontend.includes("Membership restricted"));
+});
+
+test("starter community copy is migrated to English without replacing existing records", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const english = await readFile(new URL("../sql/0055_community_english_content.sql", import.meta.url), "utf8");
+  assert.ok(english.includes("Home Renovation Malaysia"));
+  assert.ok(english.includes("Kelantan Community"));
+  assert.ok(english.includes("Be respectful"));
+  assert.ok(english.includes("Share responsibly"));
+  assert.ok(english.includes("WHERE slug='rumah-renovasi-malaysia'"));
+});

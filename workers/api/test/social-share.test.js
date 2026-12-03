@@ -61,6 +61,12 @@ test("share preview pages never redirect crawlers and use the share URL as canon
   assert.ok(worker.includes('og:url" content="${safeShareUrl}"'));
 });
 
+test("share landing page uses the official transparent GomoGie wordmark asset", () => {
+  assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
+  assert.ok(worker.includes('alt="GomoGie"'));
+  assert.ok(worker.includes(".brand-logo{display:block"));
+  assert.ok(!worker.includes('<span class="mark">G</span>'));
+});
 test("share landing page uses premium responsive visual hierarchy", () => {
   assert.ok(worker.includes("Connect · Share · Discover"));
   assert.ok(worker.includes("radial-gradient(ellipse at 50% 0%"));

@@ -40,6 +40,13 @@ test("legacy GomoGie community, post and profile deep links resolve dynamic link
   assert.ok(worker.includes('description:decodeMeta(meta("og:description"))'));
 });
 
+test("share subdomain link previews resolve directly from public D1-backed share metadata", () => {
+  assert.ok(worker.includes('const isShareHost=target.hostname.toLowerCase()==="share.hellogomogie.com"'));
+  assert.ok(worker.includes('let sharePath=isShareHost?target.pathname:""'));
+  assert.ok(worker.includes('handleSocialShareRoute(previewUrl,env,"GET",sharePath)'));
+  assert.ok(worker.includes('gomogie-link-preview-cache-v3.invalid'));
+  assert.ok(worker.includes('{"cache-control":"no-store"}'));
+});
 test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);

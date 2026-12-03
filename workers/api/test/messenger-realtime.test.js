@@ -903,3 +903,21 @@ test("iOS Safari falls back to Audio Session API when explicit output sinks are 
   assert.match(frontend, /if\(!setCallAudioSession\("playback"\)\)throw new Error\("This Safari version cannot switch call audio to the loudspeaker\."/);
   assert.match(frontend, /if\(!setCallAudioSession\("play-and-record"\)\)throw new Error\("This Safari version cannot restore the handset audio route\."/);
 });
+
+
+test("iOS remote call audio remains attached when autoplay needs a user gesture and retries on tap", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /if\(error\?\.name==="NotAllowedError"\)\{[\s\S]*?element\.dataset\.callAudioPlaybackPending="true"/);
+  assert.match(frontend, /const resumeActiveCallAudioFromGesture=\(\)=>\{[\s\S]*?remoteAudio\.play\(\)[\s\S]*?delete remoteAudio\.dataset\.callAudioPlaybackPending/);
+  assert.match(frontend, /document\.addEventListener\("pointerdown",resumeActiveCallAudioFromGesture,\{capture:true\}\)/);
+});
+
+test("call mute toggles every live local audio sender track and reports the actual state", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const tracks=\[\.\.\.\(call\?\.localStream\?\.getAudioTracks\?\.\(\)\|\|\[\]\),\.\.\.peers\.flatMap/);
+  assert.match(frontend, /const liveTracks=\[\.\.\.new Set\(tracks\)\]\.filter\(track=>track\.readyState==="live"\)/);
+  assert.match(frontend, /liveTracks\.forEach\(track=>\{track\.enabled=!mute\}\)/);
+  assert.match(frontend, /callMute\.setAttribute\("aria-pressed",String\(mute\)\)/);
+});

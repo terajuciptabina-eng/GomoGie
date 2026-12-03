@@ -49,7 +49,7 @@ Apply `sql/0019_relationships_and_message_requests.sql` to the existing `gomogie
 
 ## Communities
 
-Additive D1 migration: `sql/0013_communities.sql`. Apply it before using the Communities API. Authenticated routes: `GET/POST /v1/communities`, `GET/PATCH/DELETE /v1/communities/:slug`, `POST /join`, `POST /leave`, `GET /members`, and `GET/POST /posts`. Visibility and membership checks are enforced by the Worker. Public communities are discoverable; private/approval communities are only disclosed to members/owners. The current API supports owner/member roles; moderator assignment and pending-request moderation UI are not yet exposed.
+Additive D1 migrations: `sql/0013_communities.sql` and `sql/0053_community_discovery_categories.sql`. The Worker exposes authenticated directory/search, create, detail/update/delete, join/leave, member directory and role/status moderation, posts, rules, events and report routes. Public communities are discoverable; private communities are disclosed only to members/owners; approval-required communities are discoverable but require an owner/moderator to approve membership. Owners can assign or remove moderators; owners and moderators can approve/reject requests and process community reports. Discovery supports the categories Architecture, Business, Education, Entertainment, Lifestyle, Music, Photography, Sports, Technology, Travel, Other and General, with Popular (member-count) and Newest sorting. Existing communities default to General. The directory category migration is applied idempotently by the Cloudflare Worker deployment workflow. Post publishing currently supports text content; richer media, polls, post reactions and pinned-post controls remain future work.
 
 ## Media uploads
 

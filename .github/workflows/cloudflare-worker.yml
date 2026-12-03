@@ -242,6 +242,23 @@ jobs:
           print("Validated actor-aware push, contextual in-app alerts, deep links, visibility-aware notifications and account-synced music playlists.")
           PY
 
+      - name: Validate community discovery category implementation
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          worker = Path("workers/api/src/index.js").read_text()
+          frontend = Path("index.html").read_text()
+          migration = Path("workers/api/sql/0053_community_discovery_categories.sql").read_text()
+          assert 'url.searchParams.get("category")' in worker
+          assert 'url.searchParams.get("sort") === "newest"' in worker
+          assert "validCategories" in worker
+          assert "category:community.category" in worker
+          assert "communityCategoryFilter" in frontend and "communitySort" in frontend
+          assert "community-category-chip" in frontend
+          assert "ADD COLUMN category TEXT NOT NULL DEFAULT 'General'" in migration
+          print("Validated community topic filtering, popular/newest ordering and additive category schema.")
+          PY
+
   deploy:
     needs: validate
     if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
@@ -509,6 +526,36 @@ jobs:
             echo "Marketplace auction checkout schema is already applied."
           else
             echo "Marketplace auction checkout schema is partially applied ($checkout_column_count/6 columns, $offer_table_count/1 offer table); refusing an unsafe retry."
+            exit 1
+          fi
+      - name: Apply community discovery category schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          category_column_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('communities') WHERE name='category';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$category_column_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0053_community_discovery_categories.sql
+          elif [ "$category_column_count" = "1" ]; then
+            echo "Community discovery category schema is already applied."
+          else
+            echo "Community category schema is in an unexpected state ($category_column_count columns); refusing an unsafe retry."
+            exit 1
+          fi
+      - name: Apply curated Communities starter gallery
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cover_column_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('communities') WHERE name='cover_image_url';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$cover_column_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0054_community_starter_gallery.sql
+          elif [ "$cover_column_count" = "1" ]; then
+            echo "Community starter gallery schema is already applied."
+          else
+            echo "Community cover schema is in an unexpected state ($cover_column_count columns); refusing an unsafe retry."
             exit 1
           fi
       - name: Deploy Worker before checking existing Push keys

@@ -29,15 +29,15 @@ test("community previews only expose public community details and saved cover im
   assert.match(worker,/SELECT c\.name,c\.slug,c\.description,c\.visibility,c\.cover_image_url/);
   assert.match(worker,/if\(!row\|\|row\.visibility!==\"public\"\)return fallback\(\)/);
   assert.ok(worker.includes('row.cover_image_url||""'));
-  assert.ok(frontend.includes('new URL(API_BASE+"/share/community/"+encodeURIComponent(slug))'));
+  assert.ok(frontend.includes('new URL(SHARE_BASE+"/share/community/"+encodeURIComponent(slug))'));
 });
 test("profile previews respect public profile visibility", () => {
   assert.match(worker,/if\(!row\|\|Number\(row\.is_private\|\|0\)\)return fallback\(\)/);
-  assert.ok(frontend.includes('API_BASE+"/share/profile/"+encodeURIComponent(profileAccount.handle||profileAccount.username||"")'));
+  assert.ok(frontend.includes('SHARE_BASE+"/share/profile/"+encodeURIComponent(profileAccount.handle||profileAccount.username||"")'));
 });
 test("feed and Reel share actions use crawler-readable post URLs", () => {
-  assert.ok(frontend.includes('API_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)'));
-  assert.ok(frontend.includes('API_BASE+"/share/post/"+encodeURIComponent(postId)'));
+  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)'));
+  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(postId)'));
 });
 test("legacy GomoGie community, post and profile deep links resolve dynamic link-card metadata", () => {
   assert.ok(worker.includes('target.searchParams.get("community")'));

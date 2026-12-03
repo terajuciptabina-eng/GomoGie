@@ -2024,7 +2024,7 @@ stage = "create_call_and_participants";
     const sort = url.searchParams.get("sort") === "newest" ? "newest" : "popular";
     const orderBy = sort === "newest" ? "c.created_at DESC" : "member_count DESC,c.created_at DESC";
     const rows = await env.DB.prepare(
-      "SELECT c.id,c.owner_id,c.name,c.slug,c.description,c.category,c.visibility,c.created_at," +
+      "SELECT c.id,c.owner_id,c.name,c.slug,c.description,c.category,c.cover_image_url,c.visibility,c.created_at," +
       "(SELECT COUNT(*) FROM community_members cm WHERE cm.community_id=c.id AND cm.status='active') member_count," +
       "(SELECT status FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) my_status," +
       "(SELECT membership_role FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) my_role," +
@@ -2033,7 +2033,7 @@ stage = "create_call_and_participants";
       "WHERE (c.visibility='public' OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
       "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') AND (?='' OR c.category=?) ORDER BY " + orderBy + " LIMIT 100"
     ).bind(auth.sub,auth.sub,auth.sub,auth.sub,q,q,q,category,category).all();
-    return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,category:c.category||"General",visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
+    return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,category:c.category||"General",coverImageUrl:c.cover_image_url||"",visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
   }
   if (path === "/v1/communities" && method === "POST") {
     const input=await readJson(request);
@@ -2163,7 +2163,7 @@ stage = "create_call_and_participants";
     if(!action&&method==="GET"){
       const count=await env.DB.prepare("SELECT COUNT(*) n FROM community_members WHERE community_id=? AND status='active'").bind(community.id).first();
       const owner=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(community.owner_id).first();
-      return json({community:{id:community.id,name:community.name,slug:community.slug,description:community.description,category:community.category||"General",visibility:community.visibility,createdAt:community.created_at,memberCount:Number(count?.n||0),membershipStatus:mine?.status||null,membershipRole:mine?.membership_role||null,owner:{id:owner.id,username:owner.username,displayName:owner.display_name||owner.username,avatarUrl:owner.avatar_url||""}}});
+      return json({community:{id:community.id,name:community.name,slug:community.slug,description:community.description,category:community.category||"General",coverImageUrl:community.cover_image_url||"",visibility:community.visibility,createdAt:community.created_at,memberCount:Number(count?.n||0),membershipStatus:mine?.status||null,membershipRole:mine?.membership_role||null,owner:{id:owner.id,username:owner.username,displayName:owner.display_name||owner.username,avatarUrl:owner.avatar_url||""}}});
     }
   }
 

@@ -3405,17 +3405,30 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const groupCallGrid=document.getElementById("chatGroupCallGrid");
   if(groupCallGrid)groupCallGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;width:100%;padding:10px;box-sizing:border-box;max-height:55vh;overflow:auto";
   let activeGroupCall=null,groupCallRingTimer=null;
-  let callSpeakerSinkId="",callSpeakerEnabled=false,callAudioRoutingEpoch=0;
+  let callReceiverSinkId="",callSpeakerSinkId="",callSpeakerEnabled=false,callAudioRoutingEpoch=0;
   const setCallAudioSession=type=>{
    try{if(navigator.audioSession)navigator.audioSession.type=type}catch(error){console.warn("Unable to update call audio session",error)}
   };
-  const discoverCallSpeakerDevice=async()=>{
+  const discoverCallAudioDevices=async()=>{
    const epoch=callAudioRoutingEpoch;
    try{
     const devices=await navigator.mediaDevices?.enumerateDevices?.()||[];
-    const speaker=devices.find(device=>device.kind==="audiooutput"&&/speaker|loudspeaker|built.?in|iphone/i.test(device.label||"")&&!/earpiece|receiver|handset/i.test(device.label||""));
-    if(speaker?.deviceId&&epoch===callAudioRoutingEpoch)callSpeakerSinkId=speaker.deviceId;
-   }catch(error){console.warn("Unable to discover call speaker output",error)}
+    const outputs=devices.filter(device=>device.kind==="audiooutput"&&device.deviceId);
+    const receiver=outputs.find(device=>/receiver|earpiece|handset/i.test(device.label||""));
+    const speaker=outputs.find(device=>/speaker|loudspeaker/i.test(device.label||"")&&!/receiver|earpiece|handset/i.test(device.label||""));
+    if(epoch===callAudioRoutingEpoch){
+     if(receiver?.deviceId)callReceiverSinkId=receiver.deviceId;
+     if(speaker?.deviceId)callSpeakerSinkId=speaker.deviceId;
+    }
+    return {receiver:!!receiver?.deviceId,speaker:!!speaker?.deviceId};
+   }catch(error){console.warn("Unable to discover call audio outputs",error);return {receiver:false,speaker:false}}
+  };
+  const applyCallAudioSinkToElement=async element=>{
+   if(!element||typeof element.setSinkId!=="function")return false;
+   const sinkId=callSpeakerEnabled?callSpeakerSinkId:callReceiverSinkId;
+   if(!sinkId)return false;
+   await element.setSinkId(sinkId);
+   return true;
   };
   const callAudioOutputElements=()=>{
    const elements=[remoteAudio,...(groupCallGrid?[...groupCallGrid.querySelectorAll("audio,video")]:[])];
@@ -3434,7 +3447,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    callSpeaker.classList.toggle("is-speaker-on",callSpeakerEnabled);
   };
   const resetCallAudioRouting=()=>{
-   callSpeakerEnabled=false;callSpeakerSinkId="";callAudioRoutingEpoch++;
+   callSpeakerEnabled=false;callReceiverSinkId="";callSpeakerSinkId="";callAudioRoutingEpoch++;
    updateCallSpeakerControl();
    void applyCallAudioSink("").catch(error=>console.warn("Unable to reset call audio output",error));
    setCallAudioSession("auto");
@@ -3444,7 +3457,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    callSpeaker.disabled=true;
    try{
     if(callSpeakerEnabled){
-     await applyCallAudioSink("");
+     if(!callReceiverSinkId)await discoverCallAudioDevices();
+     if(!callReceiverSinkId)throw new Error("This browser has not exposed the iPhone receiver output. Earpiece switching is not available in this Safari version.");
+     await applyCallAudioSink(callReceiverSinkId);
      callSpeakerEnabled=false;
      setCallAudioSession("play-and-record");
     }else{
@@ -3460,7 +3475,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
       callSpeakerEnabled=true;
      }else{
       const devices=await navigator.mediaDevices?.enumerateDevices?.()||[];
-      selectedDevice=devices.find(device=>device.kind==="audiooutput"&&/speaker|loudspeaker/i.test(device.label||""));
+      selectedDevice=devices.find(device=>device.kind==="audiooutput"&&/speaker|loudspeaker/i.test(device.label||"")&&!/receiver|earpiece|handset/i.test(device.label||""));
       if(!selectedDevice?.deviceId)throw new Error("Speaker selection is not supported by this browser.");
       callSpeakerSinkId=selectedDevice.deviceId;
       await applyCallAudioSink(callSpeakerSinkId);
@@ -3621,7 +3636,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!call.remoteStream.getTracks().some(track=>track.id===event.track.id))call.remoteStream.addTrack(event.track);
     const stream=event.streams?.[0]||call.remoteStream;
     const audioTracks=stream.getAudioTracks();
-    if(audioTracks.length&&remoteAudio){remoteAudio.autoplay=true;remoteAudio.srcObject=new MediaStream(audioTracks);if(callSpeakerEnabled&&callSpeakerSinkId&&typeof remoteAudio.setSinkId==="function")void remoteAudio.setSinkId(callSpeakerSinkId).catch(error=>console.warn("Unable to apply selected call speaker",error));remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
+    if(audioTracks.length&&remoteAudio){remoteAudio.autoplay=true;remoteAudio.srcObject=new MediaStream(audioTracks);void applyCallAudioSinkToElement(remoteAudio).catch(error=>console.warn("Unable to apply call audio output",error));remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
     if(call.mediaType==="video"&&stream.getVideoTracks().length&&remoteVideo){
      remoteVideo.autoplay=true;remoteVideo.muted=true;remoteVideo.defaultMuted=true;remoteVideo.playsInline=true;
      remoteVideo.setAttribute("autoplay","");remoteVideo.setAttribute("muted","");remoteVideo.setAttribute("playsinline","");
@@ -3660,7 +3675,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
-    void discoverCallSpeakerDevice();
+    await discoverCallAudioDevices();
     const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
@@ -3682,7 +3697,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(activeCall!==call){localStream.getTracks().forEach(track=>track.stop());return}
-    void discoverCallSpeakerDevice();
+    await discoverCallAudioDevices();
     call.localStream=localStream;
     if(call.mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
@@ -3836,9 +3851,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!tile){tile=document.createElement("div");tile.dataset.groupPeer=userId;tile.style.cssText="position:relative;min-height:120px;background:#151922;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white";groupCallGrid.appendChild(tile)}
    tile.replaceChildren();
    if(group.mediaType==="video"){
-    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=userId===currentUser.id;video.srcObject=stream;if(userId!==currentUser.id&&callSpeakerEnabled&&callSpeakerSinkId&&typeof video.setSinkId==="function")void video.setSinkId(callSpeakerSinkId).catch(error=>console.warn("Unable to apply selected Conference speaker",error));video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
+    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=userId===currentUser.id;video.srcObject=stream;if(userId!==currentUser.id)void applyCallAudioSinkToElement(video).catch(error=>console.warn("Unable to apply Conference audio output",error));video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
    }else{
-    if(userId!==currentUser.id){const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;if(callSpeakerEnabled&&callSpeakerSinkId&&typeof audio.setSinkId==="function")void audio.setSinkId(callSpeakerSinkId).catch(error=>console.warn("Unable to apply selected Conference speaker",error));tile.appendChild(audio);audio.play().catch(()=>{});}
+    if(userId!==currentUser.id){const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;void applyCallAudioSinkToElement(audio).catch(error=>console.warn("Unable to apply Conference audio output",error));tile.appendChild(audio);audio.play().catch(()=>{});}
     const avatar=document.createElement("div");avatar.textContent=groupMemberName(userId);avatar.style.cssText="padding:24px;text-align:center;font-weight:700";tile.appendChild(avatar);
    }
    const label=document.createElement("span");label.textContent=groupMemberName(userId);label.style.cssText="position:absolute;left:8px;bottom:8px;padding:4px 8px;border-radius:8px;background:#0009;color:white;font-size:12px";tile.appendChild(label);
@@ -3979,7 +3994,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const [capturedStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     localStream=capturedStream;
-    void discoverCallSpeakerDevice();
+    await discoverCallAudioDevices();
     const callId=crypto.randomUUID();
     const created=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"POST",body:JSON.stringify({callId,mediaType})});
     const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,iceServers,cameraFacingMode:"user",cameraSwitching:false,accepted:true};
@@ -4002,7 +4017,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(activeGroupCall!==group){localStream.getTracks().forEach(track=>track.stop());return}
-    void discoverCallSpeakerDevice();
+    await discoverCallAudioDevices();
     if(rejoining){
      for(const peer of group.peers.values()){if(peer.__gomogieReconnectTimer)clearTimeout(peer.__gomogieReconnectTimer);try{peer.close()}catch{}}
      group.peers.clear();group.pendingOffers.clear();group.pendingCandidates.clear();

@@ -3586,7 +3586,7 @@ async function sendWebPush(subscription,payload,env){
 }
 function notificationDeepLink(notification){
  const params=new URLSearchParams();params.set("gomogieNotification",notification.type||"");
- if(["message","message_request","message_request_accepted","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
+ if(["message","message_request_accepted","call","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
  else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
  else if(String(notification.type||"").startsWith("marketplace_order")){params.set("marketplace","orders");params.set("order",notification.orderId||notification.entityId||"");}

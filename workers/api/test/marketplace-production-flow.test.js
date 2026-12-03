@@ -39,10 +39,11 @@ test("Marketplace order lifecycle enforces buyer and seller permissions through 
   assert.match(route, /invalid_order_action/);
 });
 
-test("Marketplace notifications open the specific order and auction listing", () => {
-  assert.ok(frontend.includes('String(type||"").startsWith("marketplace_order")'));
-  assert.ok(frontend.includes('window.gomogiePendingMarketplaceOrderId=marketplaceOrder'));
-  assert.ok(frontend.includes('marketplace_live_auction_won","marketplace_live_auction_ended'));
+test("Marketplace notifications use the shared resolver for exact order and auction destinations", () => {
+  assert.ok(frontend.includes("function resolveNotificationDestination(notification={})"));
+  assert.ok(frontend.includes('if(type.startsWith("marketplace_order"))return {kind:"marketplace-order",orderId:String(notification.orderId||entityId||"")}'));
+  assert.ok(frontend.includes("window.gomogiePendingMarketplaceOrderId=destination.orderId"));
+  assert.ok(frontend.includes('"marketplace_live_auction_won","marketplace_live_auction_ended"'));
   assert.ok(frontend.includes("function openMarketplaceMessenger(username"));
   assert.ok(frontend.includes("connect(\"messages\",conversationId,peer)"));
 });

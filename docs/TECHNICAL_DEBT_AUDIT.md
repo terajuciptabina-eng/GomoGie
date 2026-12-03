@@ -2,14 +2,14 @@
 
 **Audit date:** 3 December 2026  
 **Repository:** `terajuciptabina-eng/GomoGie`  
-**Source branch:** `main` at `73949690b0cc005da92633bbb28e6517d51cc3a6` before the current cleanup pull request  
+**Source branch:** `main` at `26c74b8897a012e70cdd661218aff561840b63c3` before PR #164  
 **Scope:** Frontend CSS cascade, Marketplace notification routing, Worker function declarations and development documentation.
 
 ## Executive summary
 
 The application has accumulated appended CSS overrides, but not every repeated selector is an unsafe patch. Some rules implement distinct runtime states or responsive behaviour. Cleanup must therefore be evidence-led: remove confirmed dead rules, preserve state-specific rules, and record uncertain overlaps until browser tests exist.
 
-The first Marketplace cleanup has merged and deployed. A second, narrowly scoped Mobile Navigation cleanup is in the current pull request. Music Player consolidation and notification-route consolidation remain under audit. No Worker business logic has been changed in this audit.
+The Marketplace and Mobile Navigation cleanups have merged and deployed. Notification destination routing has been consolidated on the PR #164 branch and its Marketplace, Messenger and Worker CI checks pass. Music Player consolidation and the broader Worker route/authorization audit remain pending. No Worker business logic has been changed in this audit.
 
 ## Status
 
@@ -18,7 +18,7 @@ The first Marketplace cleanup has merged and deployed. A second, narrowly scoped
 | Marketplace All Listings | An obsolete horizontal-carousel rule conflicted with the approved catalogue grid. | **Cleaned, merged and deployed** |
 | Mobile Navigation | Old six-column and flex-navigation rules were superseded by the final five-destination floating navigation. | **Cleaned, merged and deployed successfully** |
 | Music Player | Multiple rules target the dock and its subcomponents, including video, YouTube compact, mobile and minimized states. | **Audited; consolidation deferred pending device verification** |
-| Notification routing | Worker push-link helper, notification-center click handling and startup deep-link handling each resolve destinations. | **Potential duplicated routing; preserve and test before consolidation** |
+| Notification routing | Notification-centre clicks and startup push deep links previously duplicated destination decisions; Worker serializes push URL parameters. | **Frontend resolver consolidated in PR #164; CI passed; pending review, merge and device verification** |
 | Worker declarations | Static scan found 53 named function declarations and no repeated function names in the current Worker source. | **No duplicate named declarations detected** |
 | Documentation | CSS cascade cleanup rules added to Development Rules. | **Updated on cleanup branch** |
 
@@ -74,17 +74,17 @@ The Worker contains a `notificationDeepLink()` helper that maps:
 - post interactions to the relevant post;
 - follow/friend events to the actor profile.
 
-The frontend separately handles notification-row clicks in the notification center and startup URL handling in `handleNotificationDeepLink()`. These are distinct entry points but contain overlapping destination decisions. This is a candidate for a shared destination resolver, not proof of a runtime defect.
+The frontend now has one `resolveNotificationDestination()` function and one `openNotificationDestination()` function. Both notification-row clicks and startup URL handling call this same pair; the duplicated destination branches have been removed.
 
-Before changing it, add/retain regression coverage for:
-1. notification-center clicks;
-2. push notification URL opens;
-3. direct URL opens after refresh and session restoration;
-4. standard order updates opening My Orders with the correct order selected;
-5. bids and Live Auction alerts opening the correct listing and auction mode;
-6. Marketplace Messenger actions opening the correct buyer/seller conversation.
+The Worker still owns serialization of notification data into push URL parameters, while the frontend owns the single destination resolver. The Worker deep-link helper now preserves conversation identity for calls and accepted message requests. Marketplace order resolution prefers an explicit `orderId` and falls back to `entityId`, fixing the case where a push link carried the order ID in the `order` parameter but a click handler only read `entityId`.
 
-Existing Marketplace tests include seller order notifications, deep links, and restoration of standard and Live Auction results after page reload. Keep these tests green during any refactor.
+Regression coverage now exercises:
+1. notification-centre clicks and startup deep links sharing the resolver/opener;
+2. Marketplace order IDs and standard/Live Auction listing IDs;
+3. message, call and accepted message-request conversation IDs;
+4. message/friend request tabs and post interaction destinations.
+
+PR #164 passed the Marketplace regression workflow, Messenger validation workflow and Cloudflare Worker checks, including `npm test`, Worker typecheck and Wrangler dry-run. These checks establish source/test correctness, not real-device notification delivery or visual verification. iPhone/iPad Safari verification remains pending after an approved merge and deployment.
 
 ## 5. Worker source scan
 
@@ -94,12 +94,12 @@ This is a lexical scan, not a full AST or runtime proof. It does not establish t
 
 ## 6. Remaining work and verification
 
-1. Complete CI and merge the Mobile Navigation cleanup.
-2. Map Music Player selectors to actual runtime states; add targeted assertions before consolidation.
-3. Consolidate notification destination resolution only after all notification entry points have regression coverage.
+1. Review and approve PR #164 before merge; do not deploy this branch before approval.
+2. Verify notification delivery and destination handling on iPhone Safari, iPad Safari and desktop after approved deployment.
+3. Map Music Player selectors to actual runtime states; add targeted assertions before consolidation.
 4. Audit Worker route duplication and authorization separately from notification copy/link generation.
-5. Re-run all relevant tests and inspect the final diff.
-6. Verify the deployed result on iPhone Safari, iPad Safari and desktop. CI and deployment success do not replace device-level visual and interaction checks.
+5. Re-run all relevant tests and inspect each cleanup diff.
+6. Verify deployed changes on iPhone Safari, iPad Safari and desktop. CI and deployment success do not replace device-level visual and interaction checks.
 
 ## Guardrails
 

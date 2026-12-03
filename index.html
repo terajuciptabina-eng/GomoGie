@@ -6947,6 +6947,29 @@ function notificationAction(type,context={}){
  if(type==="marketplace_live_auction_ended")return {verb:"your Live Auction has ended",icon:"◉"};
  return {verb:"has an update for you",icon:"•"};
 }
+function resolveNotificationDestination(notification={}){
+ const type=String(notification.type||""),entityId=String(notification.entityId||"");
+ const actorName=String(notification.actorName||notification.actor?.displayName||notification.actor?.username||"Messages");
+ if(type.startsWith("marketplace_order"))return {kind:"marketplace-order",orderId:String(notification.orderId||entityId||"")};
+ const auctionTypes=["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"];
+ if(auctionTypes.includes(type))return {kind:"marketplace-listing",listingId:String(notification.listingId||entityId||""),marketplaceType:notification.marketplaceType==="live"||type.includes("_live_")?"live":"auction"};
+ if(type==="message"||type==="message_request_accepted"||type==="call"||["call_answered","call_declined","call_missed","call_ended"].includes(type))return {kind:"conversation",conversationId:String(notification.conversationId||entityId||notification.id||""),title:actorName};
+ if(type==="message_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-message-requests"};
+ if(type==="friend_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-friend-requests"};
+ if((type==="follow"||type==="friend_accepted")&&(notification.actorId||notification.actor?.id))return {kind:"profile",actorId:String(notification.actorId||notification.actor.id)};
+ if(["new_post","reaction","comment","mention"].includes(type))return {kind:"post",postId:String(notification.postId||entityId||"")};
+ return {kind:"notifications"};
+}
+function openNotificationDestination(destination){
+ if(!destination)return false;
+ if(destination.kind==="marketplace-order"){window.gomogiePendingMarketplaceOrderId=destination.orderId;active="marketplace";render();return true}
+ if(destination.kind==="marketplace-listing"){window.gomogiePendingMarketplaceListingId=destination.listingId;window.gomogiePendingMarketplaceType=destination.marketplaceType;active="marketplace";render();return true}
+ if(destination.kind==="conversation"){active="connect";nav();connect("messages",destination.conversationId,destination.title||"");bind();return true}
+ if(destination.kind==="requests"){active="connect";nav();connect(destination.tab||"requests","","",destination.scrollTarget||"");bind();return true}
+ if(destination.kind==="profile"){active="profile";selectedProfileId=destination.actorId;profileTab="posts";render();return true}
+ if(destination.kind==="post"){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+destination.postId);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})});return true}
+ openNotificationCenter();return true;
+}
 async function openPushSettings(){
  if(!currentUser){openAuth();return}
  const layer=document.createElement("div");layer.className="push-settings-layer";
@@ -6990,31 +7013,34 @@ async function openNotificationCenter(){
   catch(error){showGomoNotice(error.message||"Unable to clear notification.");clearButton.disabled=false}
   return;
  }
- const row=e.target.closest("[data-notification-id]");if(!row)return;const id=row.dataset.notificationId,type=row.dataset.notificationType,entity=row.dataset.notificationEntity,postId=row.dataset.notificationPost,actor=row.dataset.notificationActor,n=items.find(x=>x.id===id),actorName=n?.actor?.displayName||n?.actor?.username||"Messages";if(n&&!n.isRead){try{await apiRequest("/v1/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH"});n.isRead=true;unreadCount=Math.max(0,unreadCount-1);notificationUnreadCount=unreadCount;paintNotificationBadge();renderList();}catch(error){showGomoNotice(error.message);return}}close();const openConnectDestination=(tab,conversationId="",title="",scrollTarget="")=>{active="connect";nav();connect(tab,conversationId,title,scrollTarget);bind()};if(String(type||"").startsWith("marketplace_order")){window.gomogiePendingMarketplaceOrderId=entity;active="marketplace";render();return}if(["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(type)){window.gomogiePendingMarketplaceListingId=entity;window.gomogiePendingMarketplaceType=type.includes("_live_")?"live":"auction";active="marketplace";render();return}if(type==="message"||type==="message_request_accepted"||["call","call_answered","call_declined","call_missed","call_ended"].includes(type)){openConnectDestination("messages",entity,actorName);return}if(type==="message_request"){openConnectDestination("requests","","","connect-message-requests");return}if(type==="friend_request"){openConnectDestination("requests","","","connect-friend-requests");return}if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return}if(postId||entity){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+(postId||entity));if(target)target.scrollIntoView({behavior:"smooth",block:"center"})})}};
+ const row=e.target.closest("[data-notification-id]");if(!row)return;const id=row.dataset.notificationId,type=row.dataset.notificationType,entity=row.dataset.notificationEntity,postId=row.dataset.notificationPost,actor=row.dataset.notificationActor,n=items.find(x=>x.id===id),actorName=n?.actor?.displayName||n?.actor?.username||"Messages";if(n&&!n.isRead){try{await apiRequest("/v1/notifications/"+encodeURIComponent(id)+"/read",{method:"PATCH"});n.isRead=true;unreadCount=Math.max(0,unreadCount-1);notificationUnreadCount=unreadCount;paintNotificationBadge();renderList();}catch(error){showGomoNotice(error.message);return}}close();openNotificationDestination(resolveNotificationDestination({...n,actorName}));};
  try{await load()}catch(error){list.innerHTML='<div class="notification-empty"><strong>Couldn’t load notifications</strong><span>'+esc(error.message)+'</span></div>'}
  notificationPollTimer=window.setInterval(()=>{if(document.visibilityState==="visible")load().catch(error=>console.warn("Notification center refresh deferred:",error))},12000);
 }
 document.getElementById("search").addEventListener("keydown",e=>{if(e.key==="Enter"){searchQuery=e.target.value.trim();active="search";void runGlobalSearch(searchQuery)}});document.getElementById("search").addEventListener("input",e=>{if(!e.target.value.trim()){searchQuery="";globalSearchState={query:"",people:[],posts:[],pulse:[],watch:[],loading:false,error:""};if(active==="search"){active="home";render()}}});
 document.getElementById("notify").onclick=()=>openNotificationCenter();
 function handleNotificationDeepLink(){
- // Notification routes must wait until the saved device session has been restored.
- // Otherwise a valid login can be mistaken for a guest during the initial startup race.
  if(!sessionRestoreComplete)return false;
  const url=new URL(window.location.href),type=url.searchParams.get("gomogieNotification");
  if(!type)return false;
- const entity=url.searchParams.get("entity")||"",post=url.searchParams.get("post")||"",actor=url.searchParams.get("actor")||"",callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"",marketplaceOrder=url.searchParams.get("order")||"",marketplaceListing=url.searchParams.get("listing")||"",marketplaceType=url.searchParams.get("marketplace")||"";
+ const notification={
+  type,
+  entityId:url.searchParams.get("entity")||"",
+  postId:url.searchParams.get("post")||"",
+  actorId:url.searchParams.get("actor")||"",
+  orderId:url.searchParams.get("order")||"",
+  listingId:url.searchParams.get("listing")||"",
+  marketplaceType:url.searchParams.get("marketplace")||"",
+  conversationId:url.searchParams.get("entity")||""
+ };
+ const callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"";
  if(conferenceId)window.gomogiePendingConferenceId=conferenceId;
  if(callAction==="decline"||callAction==="answer")window.gomogiePendingCallAction=callAction;
  ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference","marketplace","order","listing"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}
- if(String(type||"").startsWith("marketplace_order")){window.gomogiePendingMarketplaceOrderId=marketplaceOrder||entity;active="marketplace";render();return true}if(["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(type)){window.gomogiePendingMarketplaceListingId=marketplaceListing;window.gomogiePendingMarketplaceType=marketplaceType==="live"||type.includes("_live_")?"live":"auction";active="marketplace";render();return true}
- if(type==="message"||type==="call"||type==="message_request_accepted"||["call_answered","call_declined","call_missed","call_ended"].includes(type)){active="connect";nav();connect("messages",entity,"");bind();return true}
- if(type==="message_request"){active="connect";nav();connect("requests","","","connect-message-requests");bind();return true}
- if(type==="friend_request"){active="connect";nav();connect("requests","","","connect-friend-requests");bind();return true}
- if((type==="follow"||type==="friend_accepted")&&actor){active="profile";selectedProfileId=actor;profileTab="posts";render();return true}
- if(["new_post","reaction","comment","mention"].includes(type)){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+post);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})});return true}
- openNotificationCenter();return true;
+ openNotificationDestination(resolveNotificationDestination(notification));
+ return true;
 }
 window.addEventListener("focus",()=>{refreshNotificationBadge();refreshLiveNotifications()});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){refreshNotificationBadge();refreshLiveNotifications()}});

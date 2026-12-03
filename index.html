@@ -3409,6 +3409,13 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const setCallAudioSession=type=>{
    try{if(navigator.audioSession)navigator.audioSession.type=type}catch(error){console.warn("Unable to update call audio session",error)}
   };
+  const discoverCallSpeakerDevice=async()=>{
+   try{
+    const devices=await navigator.mediaDevices?.enumerateDevices?.()||[];
+    const speaker=devices.find(device=>device.kind==="audiooutput"&&/speaker|loudspeaker|built.?in|iphone/i.test(device.label||"")&&!/earpiece|receiver|handset/i.test(device.label||""));
+    if(speaker?.deviceId)callSpeakerSinkId=speaker.deviceId;
+   }catch(error){console.warn("Unable to discover call speaker output",error)}
+  };
   const callAudioOutputElements=()=>{
    const elements=[remoteAudio,...(groupCallGrid?[...groupCallGrid.querySelectorAll("audio,video")]:[])];
    return [...new Set(elements)].filter(element=>element&&!element.muted&&typeof element.setSinkId==="function");
@@ -3652,6 +3659,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
+    void discoverCallSpeakerDevice();
     const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
@@ -3673,6 +3681,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(activeCall!==call){localStream.getTracks().forEach(track=>track.stop());return}
+    void discoverCallSpeakerDevice();
     call.localStream=localStream;
     if(call.mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
@@ -3969,6 +3978,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const [capturedStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     localStream=capturedStream;
+    void discoverCallSpeakerDevice();
     const callId=crypto.randomUUID();
     const created=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"POST",body:JSON.stringify({callId,mediaType})});
     const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,iceServers,cameraFacingMode:"user",cameraSwitching:false,accepted:true};
@@ -3991,6 +4001,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(activeGroupCall!==group){localStream.getTracks().forEach(track=>track.stop());return}
+    void discoverCallSpeakerDevice();
     if(rejoining){
      for(const peer of group.peers.values()){if(peer.__gomogieReconnectTimer)clearTimeout(peer.__gomogieReconnectTimer);try{peer.close()}catch{}}
      group.peers.clear();group.pendingOffers.clear();group.pendingCandidates.clear();

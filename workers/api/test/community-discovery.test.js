@@ -18,12 +18,14 @@ test("community directory exposes category and sort controls", () => {
   assert.ok(frontend.includes("communityCategoryFilter"));
   assert.ok(frontend.includes("communitySort"));
   assert.ok(frontend.includes("community-category-chip"));
+  assert.ok(frontend.includes("communityMembershipFilter"));
+  assert.ok(frontend.includes("name=\"coverImageUrl\""));
 });
 
 test("community management APIs enforce membership and owner/moderator boundaries", () => {
   assert.match(worker, /mine\?\.status==="banned"[\s\S]*?community_membership_blocked/);
   assert.match(worker, /c\.visibility IN \('public','approval'\)/);
-  assert.match(worker, /action===""&&method==="GET"/);
+  assert.match(worker, /if\(!action&&method==="GET"\)/);
   assert.match(worker, /target\.membership_role==="moderator"&&community\.owner_id!==auth\.sub/);
   assert.match(worker, /method==="DELETE"[\s\S]*?DELETE FROM community_members/);
   assert.match(worker, /action==="rules"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);

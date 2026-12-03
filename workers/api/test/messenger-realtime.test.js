@@ -880,3 +880,15 @@ test("iOS calls explicitly route remote audio to receiver by default and speaker
   assert.ok(!frontend.includes('await applyCallAudioSink("")'));
   assert.ok(!frontend.includes("discoverCallSpeakerDevice"));
 });
+
+
+test("one-to-one call buffers local ICE candidates until the offer or answer is signaled", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /if\(!call\.signalingReady\)\{call\.pendingLocalCandidates=call\.pendingLocalCandidates\|\|\[\];call\.pendingLocalCandidates\.push\(candidate\);return\}/);
+  assert.match(frontend, /const flushLocalCallCandidates=call=>\{[\s\S]*?call\.signalingReady=true[\s\S]*?sendRealtimeEvent\("call\.ice"/);
+  const offerIndex = frontend.indexOf('sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call)');
+  const answerIndex = frontend.indexOf('sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call)');
+  assert.ok(offerIndex >= 0, "caller must signal the offer before flushing buffered ICE");
+  assert.ok(answerIndex >= 0, "callee must signal the answer before flushing buffered ICE");
+});

@@ -868,6 +868,9 @@ test("iOS calls explicitly route remote audio to receiver by default and speaker
   assert.ok(frontend.includes("await applyCallAudioSink(callSpeakerSinkId)"));
   assert.ok(frontend.includes("applyCallAudioSinkToElement(remoteAudio)"));
   assert.ok(frontend.includes("await discoverCallAudioDevices()"));
+  const outgoingStart=frontend.slice(frontend.indexOf("const startVoiceCall=async(mediaType=\"audio\")=>"),frontend.indexOf("const acceptVoiceCall=async()=>"));
+  assert.match(outgoingStart,/getUserMedia\([\s\S]*?setCallAudioSession\("play-and-record"\);[\s\S]*?discoverCallAudioDevices\(\);[\s\S]*?setCallAudioSession\("play-and-record"\);/);
+  assert.match(frontend,/if\(audioTracks\.length&&remoteAudio\)\{setCallAudioSession\("play-and-record"\);[\s\S]*?remoteAudio\.playsInline=true;[\s\S]*?applyCallAudioSinkToElement\(remoteAudio\)/);
   assert.ok(!frontend.includes('await applyCallAudioSink("")'));
   assert.ok(!frontend.includes("discoverCallSpeakerDevice"));
 });

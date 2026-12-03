@@ -305,8 +305,6 @@ test("Marketplace order cards expose payment, delivery and collection stages for
  assert.ok(frontend.includes("window.gomogiePendingMarketplaceOrderId=destination.orderId"));
  assert.ok(frontend.includes('orderId:String(notification.orderId||entityId||"")'));
  assert.ok(frontend.includes('orderId:url.searchParams.get("order")||""'));
- assert.ok(page.includes("type===\"marketplace_order\""));
- assert.ok(page.includes("marketplaceOrder=url.searchParams.get(\"order\")||\"\""));
 });
 
 

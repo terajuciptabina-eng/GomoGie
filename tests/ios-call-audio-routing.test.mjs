@@ -54,8 +54,8 @@ test("personal and Conference remote media apply the selected output", () => {
   const personal = section("const makeVoicePeer=async", "const addPendingCallCandidates=async");
   const conference = section("const renderGroupCallTile=", "const makeGroupPeer=async");
   assert.match(personal, /applyCallAudioSinkToElement\(remoteAudio\)/);
-  assert.match(conference, /applyCallAudioSinkToElement\(video\)/);
-  assert.match(conference, /applyCallAudioSinkToElement\(audio\)/);
+  assert.match(conference, /attachCallAudioToElement\(audio,stream\)/);
+  assert.match(conference, /video\.muted=true/);
 });
 
 test("the loudspeaker control remains an explicit user toggle", () => {
@@ -64,4 +64,30 @@ test("the loudspeaker control remains an explicit user toggle", () => {
   assert.match(routing, /applyCallAudioSink\(callReceiverSinkId\)/);
   assert.match(routing, /applyCallAudioSink\(callSpeakerSinkId\)/);
   assert.match(source, /callSpeaker\.onclick=\(\)=>void toggleCallSpeaker\(\)/);
+});
+
+test("received personal-call audio uses controlled loudness processing", () => {
+  const routing = section("let callAudioContext=null;", "const callAudioOutputElements=()");
+  assert.match(routing, /createDynamicsCompressor\(\)/);
+  assert.match(routing, /createGain\(\)/);
+  assert.match(routing, /gain\.gain\.value=1\.35/);
+  assert.match(routing, /element\.volume=1/);
+  assert.match(source, /attachCallAudioToElement\(remoteAudio,new MediaStream\(audioTracks\)\)/);
+});
+
+test("call audio processing is primed from outgoing and incoming call actions", () => {
+  const blocks = [
+    section("const startVoiceCall=async", "const acceptVoiceCall=async"),
+    section("const acceptVoiceCall=async", "const switchCallCamera=async"),
+    section("const startGroupCall=async", "const acceptGroupCall=async"),
+    section("const acceptGroupCall=async", "const switchGroupCallCamera=async")
+  ];
+  for (const block of blocks) assert.match(block, /primeCallAudioPlayback\(\)/);
+});
+
+test("Conference video separates remote audio from muted video playback", () => {
+  const conference = section("const renderGroupCallTile=", "const makeGroupPeer=");
+  assert.match(conference, /video\.muted=true/);
+  assert.match(conference, /new MediaStream\(stream\.getVideoTracks\(\)\)/);
+  assert.match(conference, /attachCallAudioToElement\(audio,stream\)/);
 });

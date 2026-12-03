@@ -3515,12 +3515,22 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!activeCall&&!activeGroupCall)return;
    callSpeaker.disabled=true;
    try{
+    // iOS Safari versions without setSinkId/selectAudioOutput can still switch
+    // between handset and loudspeaker through the Audio Session API.
+    const audioSessionFallback=isIOSCallAudio&&!!navigator.audioSession&&!callAudioOutputElements().length;
     if(callSpeakerEnabled){
-     if(!callReceiverSinkId)await discoverCallAudioDevices();
-     if(!callReceiverSinkId)throw new Error("This browser has not exposed the iPhone receiver output. Earpiece switching is not available in this Safari version.");
-     await applyCallAudioSink(callReceiverSinkId);
+     if(audioSessionFallback){
+      if(!setCallAudioSession("play-and-record"))throw new Error("This Safari version cannot restore the handset audio route.");
+     }else{
+      if(!callReceiverSinkId)await discoverCallAudioDevices();
+      if(!callReceiverSinkId)throw new Error("This browser has not exposed the iPhone receiver output. Earpiece switching is not available in this Safari version.");
+      await applyCallAudioSink(callReceiverSinkId);
+      setCallAudioSession("play-and-record");
+     }
      callSpeakerEnabled=false;
-     setCallAudioSession("play-and-record");
+    }else if(audioSessionFallback){
+     if(!setCallAudioSession("playback"))throw new Error("This Safari version cannot switch call audio to the loudspeaker.");
+     callSpeakerEnabled=true;
     }else{
      let selectedDevice=null;
      if(callSpeakerSinkId){
@@ -3700,7 +3710,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const iceServers=await getCallIceServers();
    if(activeCall!==call)throw new Error("Call ended before media transport was ready");
    const peer=new RTCPeerConnection({iceServers,iceCandidatePoolSize:4});call.peer=peer;
-   peer.onicecandidate=event=>{if(event.candidate&&activeCall===call)sendRealtimeEvent("call.ice",{callId:call.callId,candidate:event.candidate.toJSON()})};
+   peer.onicecandidate=event=>{if(!event.candidate||activeCall!==call)return;const candidate=event.candidate.toJSON();if(!call.signalingReady){call.pendingLocalCandidates=call.pendingLocalCandidates||[];call.pendingLocalCandidates.push(candidate);return}sendRealtimeEvent("call.ice",{callId:call.callId,candidate})};
    peer.ontrack=event=>{
     if(activeCall!==call)return;
     call.remoteStream=call.remoteStream||new MediaStream();
@@ -3732,6 +3742,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    };
    return peer;
   };
+  const flushLocalCallCandidates=call=>{if(!call||activeCall!==call)return;call.signalingReady=true;const queued=call.pendingLocalCandidates||[];call.pendingLocalCandidates=[];for(const candidate of queued)sendRealtimeEvent("call.ice",{callId:call.callId,candidate})};
   const addPendingCallCandidates=async call=>{
    if(!call.peer?.remoteDescription)return;
    const queued=call.remoteCandidates.splice(0);
@@ -3750,14 +3761,14 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
     activateCallAudioSessionAfterCapture();
     await discoverCallAudioDevices();
-    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
+    const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],pendingLocalCandidates:[],signalingReady:false,cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     const offer=await peer.createOffer();await peer.setLocalDescription(offer);
     try{await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation",{method:"POST",body:JSON.stringify({callId:call.callId,mediaType,sdp:peer.localDescription.sdp})})}catch(error){console.warn("Call push invitation could not be stored",error)}
     call.status="ringing";
     callRingTimer=setTimeout(()=>{if(activeCall===call&&call.status==="ringing"){sendRealtimeEvent("call.end",{callId:call.callId});void recordCallEvent(call,"missed");stopVoiceCall(false);showGomoToast("No answer. Call ended.","info")}},35000);
-    sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});
+    sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);
     showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;void startCallWaitingTone();
    }catch(error){stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(mediaType==="video"?"Camera and microphone permission are required.":"Microphone permission is required to make a call."):"Unable to start call. Please try again.","error")}
    finally{voiceCallStartPending=false;if(!activeCall&&!activeGroupCall){setCallAudioSession("auto");callButton.disabled=false;videoCallButton.disabled=false}}
@@ -3779,7 +3790,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
-    sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});
+    sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);
     void recordCallEvent(call,"answered");
     clearCallInvitation(call.callId);stopCallRingtone();
     showCallPanel("Connecting…");callEnd.hidden=false;
@@ -4231,7 +4242,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(message.type==="call.offer"){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;
-    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteUserId:message.userId,remoteSdp:message.sdp,remoteCandidates:[],peer:null,localStream:null,cameraFacingMode:"user",cameraSwitching:false};
+    activeCall={callId:message.callId,role:"callee",status:"ringing",mediaType:message.mediaType,remoteUserId:message.userId,remoteSdp:message.sdp,remoteCandidates:[],pendingLocalCandidates:[],signalingReady:false,peer:null,localStream:null,cameraFacingMode:"user",cameraSwitching:false};
     if(window.gomogiePendingCallAction==="decline"){window.gomogiePendingCallAction="";sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"declined");clearCallInvitation(message.callId);activeCall.status="ended";activeCall=null;stopCallRingtone();showGomoToast("Call declined.","info");return}
     callRingTimer=setTimeout(()=>{if(activeCall?.callId===message.callId&&activeCall.status==="ringing"){sendRealtimeEvent("call.reject",{callId:message.callId});void recordCallEvent(activeCall,"missed");stopVoiceCall(false)}},35000);
     if(window.gomogiePendingCallAction==="answer"){window.gomogiePendingCallAction="";showCallPanel("Answering incoming "+(message.mediaType==="video"?"video":"voice")+" call…",{incoming:true});void acceptVoiceCall();}

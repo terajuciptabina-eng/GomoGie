@@ -47,6 +47,13 @@ test("share subdomain link previews resolve directly from public D1-backed share
   assert.ok(worker.includes('gomogie-link-preview-cache-v3.invalid'));
   assert.ok(worker.includes('{"cache-control":"no-store"}'));
 });
+test("social crawler requests do not follow redirects away from dynamic share metadata", () => {
+  assert.ok(worker.includes("crawler=false"));
+  assert.ok(worker.includes("const browserRedirect=crawler?\"\":"));
+  assert.ok(worker.includes("const browserRedirectScript=crawler?\"\":"));
+  assert.ok(worker.includes("facebookexternalhit|facebot|whatsapp"));
+  assert.ok(worker.includes("request.headers.get(\"user-agent\")||\"\""));
+});
 test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);

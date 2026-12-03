@@ -3405,15 +3405,16 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const groupCallGrid=document.getElementById("chatGroupCallGrid");
   if(groupCallGrid)groupCallGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;width:100%;padding:10px;box-sizing:border-box;max-height:55vh;overflow:auto";
   let activeGroupCall=null,groupCallRingTimer=null;
-  let callSpeakerSinkId="",callSpeakerEnabled=false;
+  let callSpeakerSinkId="",callSpeakerEnabled=false,callAudioRoutingEpoch=0;
   const setCallAudioSession=type=>{
    try{if(navigator.audioSession)navigator.audioSession.type=type}catch(error){console.warn("Unable to update call audio session",error)}
   };
   const discoverCallSpeakerDevice=async()=>{
+   const epoch=callAudioRoutingEpoch;
    try{
     const devices=await navigator.mediaDevices?.enumerateDevices?.()||[];
     const speaker=devices.find(device=>device.kind==="audiooutput"&&/speaker|loudspeaker|built.?in|iphone/i.test(device.label||"")&&!/earpiece|receiver|handset/i.test(device.label||""));
-    if(speaker?.deviceId)callSpeakerSinkId=speaker.deviceId;
+    if(speaker?.deviceId&&epoch===callAudioRoutingEpoch)callSpeakerSinkId=speaker.deviceId;
    }catch(error){console.warn("Unable to discover call speaker output",error)}
   };
   const callAudioOutputElements=()=>{
@@ -3433,7 +3434,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    callSpeaker.classList.toggle("is-speaker-on",callSpeakerEnabled);
   };
   const resetCallAudioRouting=()=>{
-   callSpeakerEnabled=false;callSpeakerSinkId="";
+   callSpeakerEnabled=false;callSpeakerSinkId="";callAudioRoutingEpoch++;
    updateCallSpeakerControl();
    void applyCallAudioSink("").catch(error=>console.warn("Unable to reset call audio output",error));
    setCallAudioSession("auto");
@@ -3987,7 +3988,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id)groupSignal("group.call.invite",group,peerId,{mediaType})}
     showGroupCallPanel("Starting Conference…",false,false);callEnd.hidden=false;
     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&group.peers.size===0){void stopGroupCall({notify:true});showGomoToast("No one joined the Conference.","info")}},45000);
-   }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;showGomoToast(friendlyGomoError(error),"error")}
+   }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;resetCallAudioRouting();showGomoToast(friendlyGomoError(error),"error")}
    finally{groupCallStartPending=false;if(!activeGroupCall){setCallAudioSession("auto");callButton.disabled=false;videoCallButton.disabled=false}}
   };
   const acceptGroupCall=async()=>{

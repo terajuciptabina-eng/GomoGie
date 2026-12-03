@@ -93,10 +93,16 @@ self.addEventListener("push",event=>{
 self.addEventListener("notificationclick",event=>{
  event.notification.close();
  const targetUrl=new URL(event.notification.data?.url||"./",self.registration.scope);
+ const notificationData=event.notification.data||{};
+ const isCall=notificationData.type==="call"||String(event.notification.tag||"").startsWith("call-");
+ if(isCall&&notificationData.callId)targetUrl.searchParams.set("gomogieCallId",notificationData.callId);
  if(event.action==="decline"||event.action==="answer")targetUrl.searchParams.set("gomogieCallAction",event.action);
  const target=targetUrl.href;
- event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(clients=>{
-  for(const client of clients){if(client.url.startsWith(self.location.origin)&&"focus"in client)return client.focus().then(()=>client.navigate?client.navigate(target):client)}
+ event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(async clients=>{
+  const existing=clients.find(client=>client.url.startsWith(self.location.origin)&&typeof client.navigate==="function");
+  if(existing){
+   try{await existing.navigate(target);return await existing.focus()}catch(error){console.warn("Notification navigation failed; opening a fresh GomoGie window",error)}
+  }
   return self.clients.openWindow(target);
  }));
 });

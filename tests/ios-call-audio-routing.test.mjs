@@ -53,7 +53,7 @@ test("receiver and loudspeaker selection never silently claims an unavailable si
 test("personal and Conference remote media apply the selected output", () => {
   const personal = section("const makeVoicePeer=async", "const addPendingCallCandidates=async");
   const conference = section("const renderGroupCallTile=", "const makeGroupPeer=async");
-  assert.match(personal, /applyCallAudioSinkToElement\(remoteAudio\)/);
+  assert.match(personal, /attachCallAudioToElement\(remoteAudio,new MediaStream\(audioTracks\)\)/);
   assert.match(conference, /attachCallAudioToElement\(audio,stream\)/);
   assert.match(conference, /video\.muted=true/);
 });
@@ -90,4 +90,12 @@ test("Conference video separates remote audio from muted video playback", () => 
   assert.match(conference, /video\.muted=true/);
   assert.match(conference, /new MediaStream\(stream\.getVideoTracks\(\)\)/);
   assert.match(conference, /attachCallAudioToElement\(audio,stream\)/);
+});
+
+test("processed audio graphs are disconnected when calls end or Conference tiles refresh", () => {
+  const routing = section("const detachCallAudioFromElement=", "const callAudioOutputElements=()");
+  assert.match(routing, /graph\.source\.disconnect\(\)/);
+  assert.match(routing, /graph\.compressor\.disconnect\(\)/);
+  assert.match(source, /detachCallAudioFromElement\(remoteAudio\)/);
+  assert.match(source, /tile\.querySelectorAll\("audio"\)\.forEach\(detachCallAudioFromElement\)/);
 });

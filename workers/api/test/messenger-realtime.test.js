@@ -741,7 +741,7 @@ test("starting a group call waits for Messenger recovery instead of failing imme
   assert.match(frontend, /Messenger is still reconnecting\. Please wait and try again\./);
   assert.match(frontend, /let groupCallStartPending=false/);
   assert.match(frontend, /activeCall\|\|groupCallStartPending\|\|voiceCallStartPending\)return/);
-  assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
+  assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{setCallAudioSession\("auto"\);callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
 });
 
  

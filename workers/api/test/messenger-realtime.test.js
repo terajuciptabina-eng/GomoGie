@@ -813,8 +813,8 @@ test("direct voice and video calls share TURN transport and Safari-safe single-s
   assert.match(frontend, /const isIOSCallAudio=\/iPad\|iPhone\|iPod\/.test\(navigator\.userAgent\|\|""\)/, "iOS Safari must use its direct WebRTC media playback path");
   assert.match(frontend, /if\(isIOSCallAudio\)\{\s*element\.srcObject=new MediaStream\(tracks\);\s*setCallAudioSession\("play-and-record"\);/, "iPhone playback must bypass the Web Audio MediaStreamDestination chain that can produce silence");
   assert.match(frontend, /const inspectCallAudioTransport=async call=>/, "call diagnostics must inspect actual sender and receiver tracks");
-  assert.match(frontend, /outboundPackets:outbound\\.reduce/, "call diagnostics must report outbound audio packet counts");
-  assert.match(frontend, /inboundPackets:inbound\\.reduce/, "call diagnostics must report inbound audio packet counts");
+  assert.ok(frontend.includes("outboundPackets:outbound.reduce"), "call diagnostics must report outbound audio packet counts");
+  assert.ok(frontend.includes("inboundPackets:inbound.reduce"), "call diagnostics must report inbound audio packet counts");
   assert.match(frontend, /setTimeout\(\(\)=>\{if\(activeCall===call&&call\.status==="connected"\)void inspectCallAudioTransport\(call\)\},4000\)/, "audio transport must be inspected after connection startup");
   assert.match(peerSource, /remoteVideo\.muted=true/);
   assert.match(peerSource, /remoteVideo\.srcObject=new MediaStream\(stream\.getVideoTracks\(\)\)/);

@@ -3515,12 +3515,22 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!activeCall&&!activeGroupCall)return;
    callSpeaker.disabled=true;
    try{
+    // iOS Safari versions without setSinkId/selectAudioOutput can still switch
+    // between handset and loudspeaker through the Audio Session API.
+    const audioSessionFallback=isIOSCallAudio&&!!navigator.audioSession&&!callAudioOutputElements().length;
     if(callSpeakerEnabled){
-     if(!callReceiverSinkId)await discoverCallAudioDevices();
-     if(!callReceiverSinkId)throw new Error("This browser has not exposed the iPhone receiver output. Earpiece switching is not available in this Safari version.");
-     await applyCallAudioSink(callReceiverSinkId);
+     if(audioSessionFallback){
+      if(!setCallAudioSession("play-and-record"))throw new Error("This Safari version cannot restore the handset audio route.");
+     }else{
+      if(!callReceiverSinkId)await discoverCallAudioDevices();
+      if(!callReceiverSinkId)throw new Error("This browser has not exposed the iPhone receiver output. Earpiece switching is not available in this Safari version.");
+      await applyCallAudioSink(callReceiverSinkId);
+      setCallAudioSession("play-and-record");
+     }
      callSpeakerEnabled=false;
-     setCallAudioSession("play-and-record");
+    }else if(audioSessionFallback){
+     if(!setCallAudioSession("playback"))throw new Error("This Safari version cannot switch call audio to the loudspeaker.");
+     callSpeakerEnabled=true;
     }else{
      let selectedDevice=null;
      if(callSpeakerSinkId){

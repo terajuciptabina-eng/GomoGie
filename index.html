@@ -6142,7 +6142,11 @@ function onYouTubePlayerStateChange(event){
   playNextMusic(1,true);
  }else if(event.data===1){if(musicYouTubePauseCandidateTimer){clearTimeout(musicYouTubePauseCandidateTimer);musicYouTubePauseCandidateTimer=null}musicYouTubeTrackSwitching=false;if(musicYouTubeTrackSwitchTimer){clearTimeout(musicYouTubeTrackSwitchTimer);musicYouTubeTrackSwitchTimer=null}clearYouTubeResumeRetries();musicYoutubeIsPlaying=true;musicResumeNeeded=false;updateMusicDock();updateMusicMediaSessionPosition();musicPlayerMessage("Playing video: "+(musicCurrent?.title||""))}
  else if(event.data===2){
-  // Ignore the iframe PAUSED event emitted while a newly selected video is\n  // replacing the previous item. Treating this transition as a real pause\n  // flips the dock controls back to Play before the new video starts.\n  if(musicYouTubeTrackSwitching)return;\n  musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
+  // Ignore the iframe PAUSED event emitted while a newly selected video is
+  // replacing the previous item. Treating this transition as a real pause
+  // flips the dock controls back to Play before the new video starts.
+  if(musicYouTubeTrackSwitching)return;
+  musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();
   if(musicUserPaused){musicResumeNeeded=false}
   else{
    // Treat every non-user PAUSED event as a possible automatic YouTube ad pause,
@@ -6184,7 +6188,11 @@ async function playMusicVideo(track,preserveMinimized=false){
   if(musicYouTubePlayer&&musicYouTubePlayerReady&&typeof musicYouTubePlayer.loadVideoById==="function"){
    try{
     const playerFrame=musicYouTubePlayer.getIframe?.();if(playerFrame){playerFrame.hidden=false;playerFrame.style.display="block";playerFrame.style.width="min(100%,320px)";playerFrame.style.height="200px";playerFrame.style.minHeight="200px";playerFrame.style.maxHeight="200px";playerFrame.style.opacity="1";playerFrame.style.pointerEvents="auto";playerFrame.style.margin="0 auto"}
-    // Apply the user-initiated audio state before loading the video. On iOS,\n    // doing this after the iframe begins buffering can miss the gesture window.\n    try{musicYouTubePlayer.unMute();musicYouTubePlayer.setVolume(100)}catch(error){console.warn("YouTube audio setup failed",error)}\n    musicYouTubePlayer.loadVideoById({videoId:track.videoId,startSeconds:0});\n    // loadVideoById starts the new video itself. An immediate second playVideo()
+    // Apply the user-initiated audio state before loading the video. On iOS,
+    // doing this after the iframe begins buffering can miss the gesture window.
+    try{musicYouTubePlayer.unMute();musicYouTubePlayer.setVolume(100)}catch(error){console.warn("YouTube audio setup failed",error)}
+    musicYouTubePlayer.loadVideoById({videoId:track.videoId,startSeconds:0});
+    // loadVideoById starts the new video itself. An immediate second playVideo()
     // can interrupt YouTube ad/startup transitions on iOS Safari.
     musicPlayerMessage("Loading next YouTube video: "+track.title);
    }catch(error){musicResumeNeeded=true;musicPlayerMessage("Tap Resume Playback to start this YouTube video.")}

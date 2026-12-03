@@ -326,7 +326,7 @@ test("Seller receives a distinct new-order notification with a direct My Orders 
  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
  assert.ok(worker.includes('marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request.'));
  assert.ok(frontend.includes('if(type==="marketplace_order_request")return {verb:"sent you a Marketplace order request — review it in My Orders"'));
- assert.ok(frontend.includes('type.startsWith("marketplace_order")return {kind:"marketplace-order"'));
+ assert.ok(frontend.includes('if(type.startsWith("marketplace_order"))return {kind:"marketplace-order"'));
  assert.ok(frontend.includes("window.gomogiePendingMarketplaceOrderId=destination.orderId"));
 });
 

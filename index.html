@@ -7431,7 +7431,10 @@ document.addEventListener("error",event=>{
   }
   return;
  }
- if(!source.startsWith(API_BASE+"/v1/media/")&&!source.startsWith(API_BASE+"/v1/videos/"))return;
+ if(!source.startsWith(API_BASE+"/v1/media/")&&!source.startsWith(API_BASE+"/v1/videos/")){
+  if(isAvatar&&!element.dataset.gomogieFallbackApplied){element.dataset.gomogieFallbackApplied="1";element.classList.add("media-unavailable");element.src="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Crect width=%22120%22 height=%22120%22 rx=%2260%22 fill=%22%23e7f0ef%22/%3E%3Ccircle cx=%2260%22 cy=%2243%22 r=%2222%22 fill=%22%237d9695%22/%3E%3Cpath d=%22M18 120c3-28 20-43 42-43s39 15 42 43%22 fill=%22%237d9695%22/%3E%3C/svg%3E"}
+  return;
+ }
  const retries=Number(element.dataset.gomogieMediaRetries||0);
  if(retries<2){
   element.dataset.gomogieMediaRetries=String(retries+1);

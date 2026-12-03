@@ -20,7 +20,7 @@ test("post previews only expose public published posts and use the first attache
 });
 test("share landing page displays the same safe cover image used by Open Graph", () => {
   assert.ok(worker.includes('class="preview-image"'));
-  assert.ok(worker.includes('src="${safeImage}"'));
+  assert.ok(worker.includes('src="${safeImage}"'));\n  assert.ok(worker.includes('content="${socialImage}"'));\n  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
   assert.ok(worker.includes(".preview-image{display:block;width:100%"));
   assert.ok(worker.includes("object-fit:cover"));
 });
@@ -62,7 +62,7 @@ test("share preview pages never redirect crawlers and use the share URL as canon
 });
 
 test("share landing page uses the official transparent GomoGie wordmark asset", () => {
-  assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
+  assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));\n  assert.ok(worker.includes("Official GomoGie branded share preview"));
   assert.ok(worker.includes('alt="GomoGie"'));
   assert.ok(worker.includes(".brand-logo{display:block"));
   assert.ok(!worker.includes('<span class="mark">G</span>'));

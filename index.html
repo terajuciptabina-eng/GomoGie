@@ -3524,10 +3524,22 @@ async function openConversation(id,title,conversationType="direct",conversationP
    setCallAudioSession("auto");
   };
   const applyIOSCallAudioRoute=async type=>{
+   // The Audio Session API is the route control. Playback retries are separate:
+   // an interrupted play() promise must never be reported as a route-switch failure.
    if(!setCallAudioSession(type))return false;
    if(remoteAudio?.srcObject){
-    try{await remoteAudio.play();delete remoteAudio.dataset.callAudioPlaybackPending}
-    catch(error){if(error?.name!=="NotAllowedError")throw error}
+    try{
+     const playback=remoteAudio.play();
+     Promise.resolve(playback).then(()=>{
+      delete remoteAudio.dataset.callAudioPlaybackPending;
+     }).catch(error=>{
+      remoteAudio.dataset.callAudioPlaybackPending="true";
+      console.warn("Remote call playback remains attached after audio-route change; retry on next user gesture",error);
+     });
+    }catch(error){
+     remoteAudio.dataset.callAudioPlaybackPending="true";
+     console.warn("Remote call playback retry was deferred after audio-route change",error);
+    }
    }
    return true;
   };

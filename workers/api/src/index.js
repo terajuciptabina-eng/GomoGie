@@ -114,10 +114,10 @@ function detectImageType(bytes) {
   if (bytes.length >= 6 && ["GIF87a","GIF89a"].includes(String.fromCharCode(...bytes.slice(0,6)))) return "image/gif";
   return null;
 }
-function mediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/media/" + encodeURIComponent(id); }
-function storyMediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
-function storyVideoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
-function videoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/videos/" + encodeURIComponent(id); }
+function mediaUrl(id) { return "https://share.hellogomogie.com/v1/media/" + encodeURIComponent(id); }
+function storyMediaUrl(id) { return "https://share.hellogomogie.com/v1/stories/media/" + encodeURIComponent(id); }
+function storyVideoUrl(id) { return "https://share.hellogomogie.com/v1/stories/video/" + encodeURIComponent(id); }
+function videoUrl(id) { return "https://share.hellogomogie.com/v1/videos/" + encodeURIComponent(id); }
 function isMp4(bytes) { return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp"; }
 const VIDEO_LIMIT = 50 * 1024 * 1024;
 
@@ -624,7 +624,7 @@ async function handleSocialShareRoute(url,env,method,path) {
     const media=await env.DB.prepare("SELECT media_type,media_id FROM gomogie_post_attachments WHERE post_id=? ORDER BY position ASC LIMIT 1").bind(id).first();
     title=(row.display_name||row.username)+" on GomoGie";
     description=String(row.content||"").slice(0,320)||"View this post on GomoGie.";
-    if(media?.media_type==="image"&&media.media_id)image="https://gomogie-api.terajuciptabina.workers.dev/v1/media/"+encodeURIComponent(media.media_id);
+    if(media?.media_type==="image"&&media.media_id)image="https://share.hellogomogie.com/v1/media/"+encodeURIComponent(media.media_id);
     target="https://hellogomogie.com/#post-"+encodeURIComponent(id);
   }else if(kind==="profile"){
     const row=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS display_name,p.bio,p.avatar_url,p.cover_url,p.is_private FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.username=? COLLATE NOCASE AND u.status='active'").bind(id).first();
@@ -757,7 +757,7 @@ async function route(request, env) {
       else if(postMatch) sharePath="/share/post/"+encodeURIComponent(postMatch[1]);
       else if(profileMatch) sharePath="/share/profile/"+encodeURIComponent(profileMatch[1]);
       if(sharePath){
-        const previewUrl=new URL("https://gomogie-api.terajuciptabina.workers.dev"+sharePath);
+        const previewUrl=new URL("https://share.hellogomogie.com"+sharePath);
         const preview=await handleSocialShareRoute(previewUrl,env,"GET",sharePath);
         if(!preview||!preview.ok)return json({error:"preview_unavailable"},404);
         const markup=await preview.text();

@@ -20,7 +20,7 @@ If an object has no suitable image, the branded GomoGie 1200×630 fallback is us
 
 ## Current hosting constraint
 The production app domain `hellogomogie.com` remains on GitHub Pages. GitHub Pages cannot route dynamic paths to a Worker, and this change does not alter DNS or move the frontend. Therefore the first release shares crawler URLs on the existing Worker hostname:
-`https://gomogie-api.terajuciptabina.workers.dev/share/...`
+`https://share.hellogomogie.com/share/...`
 
 A branded `share.hellogomogie.com` hostname can replace this only after DNS/Cloudflare zone routing is configured and verified.
 

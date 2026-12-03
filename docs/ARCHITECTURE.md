@@ -73,7 +73,7 @@ Production frontend:
 - The canonical public origin is https://hellogomogie.com/; the GitHub Pages project URL is a legacy deployment origin, not the production entry point.
 
 Production backend:
-- Cloudflare Worker API: https://gomogie-api.terajuciptabina.workers.dev
+- Cloudflare Worker API: https://share.hellogomogie.com
 - Cloudflare D1 is authoritative for accounts, relationships, posts, comments and messaging.
 - Cloudflare R2 stores uploaded media; Durable Objects provide realtime message rooms.
 - Browser API requests originate from `https://hellogomogie.com`; Worker CORS must allow this exact HTTPS origin.

@@ -9,9 +9,9 @@ const source = scripts[0][1];
 
 function section(startMarker, endMarker) {
   const start = source.indexOf(startMarker);
-  assert.notEqual(start, -1, \`Missing source marker: \${startMarker}\`);
+  assert.notEqual(start, -1, `Missing source marker: ${startMarker}`);
   const end = source.indexOf(endMarker, start + startMarker.length);
-  assert.notEqual(end, -1, \`Missing end marker: \${endMarker}\`);
+  assert.notEqual(end, -1, `Missing end marker: ${endMarker}`);
   return source.slice(start, end);
 }
 
@@ -40,7 +40,7 @@ test("YouTube track-switch PAUSED guard remains executable JavaScript", () => {
 test("YouTube player errors expose actionable codes", () => {
   const player = section("function prepareYouTubePlayer(", "// Load and initialise the official player");
   for (const code of [2, 5, 100, 101, 150, 153]) {
-    assert.ok(player.includes(\`\${code}:\`), \`Missing YouTube error mapping \${code}\`);
+    assert.ok(player.includes(`${code}:`), `Missing YouTube error mapping ${code}`);
   }
   assert.match(player, /onAutoplayBlocked/);
 });

@@ -3441,7 +3441,6 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(element.sinkId!==undefined&&element.sinkId!==sinkId)throw new Error("The browser did not retain the selected call audio output.");
    return true;
   };
-  let callPlaybackAudioContext=null;
   const callAudioPlaybackGraphs=new WeakMap();
   const primeCallAudioPlayback=async()=>{
    const AudioContextCtor=window.AudioContext||window.webkitAudioContext;

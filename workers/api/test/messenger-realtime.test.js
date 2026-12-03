@@ -339,7 +339,7 @@ test("video-call self-view uses one authoritative full-frame CSS rule and refres
   assert.doesNotMatch(frontend, /\.chat-call-media\s+#chatLocalVideo\s*\{/);
   assert.equal((frontend.match(/#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{/g) || []).length, 1);
   assert.match(frontend, /#chatLocalPreviewFrame\s+#chatLocalVideo\s*\{[\s\S]*?width:100%;height:100%;[\s\S]*?object-fit:cover/);
-  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v\d+";$/m);
+  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v68";$/m);
 });
 
 
@@ -513,8 +513,9 @@ test("production D1 migrations and Worker deployment only run on pushes to main"
   const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
   assert.doesNotMatch(workflow, /github\.event_name\s*!=\s*'pull_request'/);
   assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
-  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 19);
+  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 20);
   assert.match(workflow, /Apply curated Communities starter gallery/);
+  assert.match(workflow, /Apply English Communities starter content/);
   assert.match(workflow, /Apply Communities discovery category schema/);
 });
 

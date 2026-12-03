@@ -154,6 +154,9 @@ jobs:
             echo "Community cover schema is in an unexpected state ($cover_column_count columns); refusing an unsafe retry."
             exit 1
           fi
+      - name: Apply English Communities starter content
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: npx wrangler d1 execute gomogie-db --remote --file=sql/0055_community_english_content.sql
 
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}

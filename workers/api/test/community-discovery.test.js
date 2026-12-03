@@ -18,4 +18,54 @@ test("community directory exposes category and sort controls", () => {
   assert.ok(frontend.includes("communityCategoryFilter"));
   assert.ok(frontend.includes("communitySort"));
   assert.ok(frontend.includes("community-category-chip"));
+  assert.ok(frontend.includes("communityMembershipFilter"));
+  assert.ok(frontend.includes("name=\"coverImageUrl\""));
+});
+
+test("community management APIs enforce membership and owner/moderator boundaries", () => {
+  assert.match(worker, /mine\?\.status==="banned"[\s\S]*?community_membership_blocked/);
+  assert.match(worker, /c\.visibility IN \('public','approval'\)/);
+  assert.match(worker, /if\(!action&&method==="GET"\)/);
+  assert.match(worker, /target\.membership_role==="moderator"&&community\.owner_id!==auth\.sub/);
+  assert.match(worker, /method==="DELETE"[\s\S]*?DELETE FROM community_members/);
+  assert.match(worker, /action==="rules"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);
+  assert.match(worker, /action==="events"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);
+  assert.match(worker, /action==="posts"&&actionId&&\(method==="PATCH"\|\|method==="DELETE"\)/);
+});
+
+test("private community posts are not published to the public feed", () => {
+  assert.match(worker, /postVisibility=community\.visibility==="public"\?"public":"private"/);
+  assert.match(worker, /community\.visibility==="public"&&visibility!=="public"[\s\S]*?UPDATE posts SET visibility='private'/);
+});
+
+test("community frontend exposes complete owner, member and content management", () => {
+  for (const marker of [
+    "communitySettingsForm","communityEditToggle","data-rule-edit","data-rule-delete",
+    "data-event-edit","data-event-delete","data-post-edit","data-post-delete",
+    "data-post-report","data-member-ban","data-member-restore"
+  ]) assert.ok(frontend.includes(marker), `Missing Communities control: ${marker}`);
+  assert.ok(frontend.includes("Your request has been sent for approval."));
+  assert.ok(frontend.includes("Membership restricted"));
+});
+
+test("starter community copy is migrated to English without replacing existing records", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const english = await readFile(new URL("../sql/0055_community_english_content.sql", import.meta.url), "utf8");
+  assert.ok(english.includes("Home Renovation Malaysia"));
+  assert.ok(english.includes("Kelantan Community"));
+  assert.ok(english.includes("Be respectful"));
+  assert.ok(english.includes("Share responsibly"));
+  assert.ok(english.includes("WHERE slug='rumah-renovasi-malaysia'"));
+});
+
+test("My Communities filters include pending private-community requests without exposing them in the public directory", () => {
+  assert.ok(worker.includes('url.searchParams.get("membership")'));
+  assert.match(worker, /\?='pending' AND EXISTS\(SELECT 1 FROM community_members mine WHERE mine\.community_id=c\.id AND mine\.user_id=\? AND mine\.status='pending'\)/);
+  assert.ok(worker.includes('membership,membership,auth.sub,membership,auth.sub,membership,auth.sub'));
+});
+
+test("community share links open the exact community after sign-in", () => {
+  assert.ok(frontend.includes('link.searchParams.set("community",slug)'));
+  assert.ok(frontend.includes('searchParams.get("community")'));
+  assert.ok(frontend.includes('void openCommunity(sharedCommunity)'));
 });

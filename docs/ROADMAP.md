@@ -129,12 +129,29 @@ Production implementation and automated deployment checks are complete. Final de
 ## Communities implementation — 26 November 2026
 
 - [x] Add additive Cloudflare D1 schema for communities, memberships, roles, community-post links, rules, events and reports (migration 0013).
-- [x] Add authenticated Worker routes for community discovery, creation, detail, owner edit/delete, join/leave, membership lookup, community posts, rules, events, reports and member status/role changes.
+- [x] Add authenticated Worker routes for discovery, creation, detail, owner settings, join/leave, membership, posts, rules, events and reports.
 - [x] Enforce public/private/approval visibility and active-membership checks in the Worker.
-- [x] Replace the Communities synthetic-interest directory with a live API-backed directory, create flow, detail view, join/leave, member list, post composer and event/report interactions.
-- [ ] Apply migration 0013 to the production `gomogie-db` D1 database.
-- [ ] Deploy the updated Worker and verify all Communities routes against real accounts.
-- [ ] Complete browser QA for desktop, iPad Safari and iPhone, including private-community requests, moderator actions, report review and event creation.
-- [ ] Add full community rule/event administration UI and report-review queue UI before declaring the Communities module release-complete.
+- [x] Replace the synthetic-interest directory with a live API-backed directory, create flow, detail view, membership controls and content interactions.
+- [x] Apply the original Communities schema and subsequent category/gallery migrations (0013, 0053 and 0054) to production.
+- [x] Deploy the Worker and GitHub Pages Communities implementation.
+- [x] Add community rule/event administration, member approval and moderation, and report-review controls.
+- [ ] Complete browser QA for desktop, iPad Safari and iPhone using separate owner, moderator, member and non-member accounts.
 
-Source implementation is committed, but production activation and the remaining moderation/admin UI checks are not yet verified.
+## Communities completion — 3 December 2026
+
+Implementation is in PR #176. The branch adds:
+- [x] Discover filters for Joined, Created by me and Pending requests.
+- [x] Community cover URL support at creation and in owner settings.
+- [x] Owner settings for name, description, topic, privacy and cover image.
+- [x] Shareable community links that open the exact community after sign-in.
+- [x] Discoverable approval-based communities and limited private-community previews for join requests.
+- [x] Ban protection, moderator hierarchy and member removal/restore controls.
+- [x] Rule create/edit/delete, event create/edit/delete and post create/edit/delete/report.
+- [x] Private-community post visibility protection when creating posts and when switching a public community to private.
+- [x] English starter community names, descriptions and baseline rules through additive migration 0055.
+- [x] Regression coverage for Communities access, moderation, content lifecycle, private visibility and deep links.
+- [x] Bump service-worker app-shell cache to v68 and update its version assertions in both deployment workflows and regression tests.
+- [ ] Merge PR #176, apply migration 0055 to production, and verify both Worker and Pages deployments.
+- [ ] Complete real-device browser QA for desktop, iPad Safari and iPhone.
+
+Automated Worker, Messenger and Marketplace checks passed on the latest PR revision. Deployment and device verification remain open until the merge and post-merge workflows finish.

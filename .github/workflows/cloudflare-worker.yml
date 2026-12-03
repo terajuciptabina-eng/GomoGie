@@ -226,7 +226,7 @@ jobs:
           assert 'visibility:"public",shareToken:row.share_token' in worker, "Public discovery must expose only privacy-table-approved playlists."
           assert "WHERE pp.visibility='public' AND pp.share_token=?" in worker
           import re
-          assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v\d+";', sw), "Service-worker cache validation must accept any explicit version."
+          assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v68";', sw), "Service-worker cache validation must accept any explicit version."
           assert 'LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id' in worker
           assert 'path==="/v1/stories/video"&&method==="POST"' in worker
           assert "appRegistration.update()" in page
@@ -558,6 +558,12 @@ jobs:
             echo "Community cover schema is in an unexpected state ($cover_column_count columns); refusing an unsafe retry."
             exit 1
           fi
+      - name: Apply English Communities starter content
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0055_community_english_content.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

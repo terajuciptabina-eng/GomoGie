@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+assert.equal(scripts.length, 1, "GomoGie must have one inline application script");
+const source = scripts[0][1];
+
+function section(startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  assert.notEqual(start, -1, \`Missing source marker: \${startMarker}\`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.notEqual(end, -1, \`Missing end marker: \${endMarker}\`);
+  return source.slice(start, end);
+}
+
+test("YouTube track startup keeps audio setup and loadVideoById executable", () => {
+  const play = section("async function playMusicVideo(", "async function searchPublicMusic(");
+  assert.match(play, /^\s*try\{musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\)\}/m);
+  assert.match(play, /^\s*musicYouTubePlayer\.loadVideoById\(\{videoId:track\.videoId,startSeconds:0\}\);$/m);
+  assert.doesNotMatch(
+    play,
+    /^\s*\/\/[^\n]*\\n\s*(?:try\{musicYouTubePlayer\.unMute|musicYouTubePlayer\.loadVideoById)/m,
+    "A literal escaped newline must not comment out YouTube startup commands"
+  );
+});
+
+test("YouTube track-switch PAUSED guard remains executable JavaScript", () => {
+  const state = section("function onYouTubePlayerStateChange(", "async function playMusicVideo(");
+  assert.match(state, /^\s*if\(musicYouTubeTrackSwitching\)return;$/m);
+  assert.match(state, /^\s*musicYoutubeIsPlaying=false;updateMusicDock\(\);updateMusicMediaSessionPosition\(\);$/m);
+  assert.doesNotMatch(
+    state,
+    /^\s*\/\/[^\n]*\\n\s*(?:if\(musicYouTubeTrackSwitching\)|musicYoutubeIsPlaying=false)/m,
+    "The track-switch guard and pause-state update must not be swallowed by a comment"
+  );
+});
+
+test("YouTube player errors expose actionable codes", () => {
+  const player = section("function prepareYouTubePlayer(", "// Load and initialise the official player");
+  for (const code of [2, 5, 100, 101, 150, 153]) {
+    assert.ok(player.includes(\`\${code}:\`), \`Missing YouTube error mapping \${code}\`);
+  }
+  assert.match(player, /onAutoplayBlocked/);
+});
+
+test("YouTube player setup retains iframe identity policy", () => {
+  const player = section("function prepareYouTubePlayer(", "// Load and initialise the official player");
+  assert.match(player, /referrerPolicy="strict-origin-when-cross-origin"/);
+  assert.match(player, /setAttribute\("referrerpolicy","strict-origin-when-cross-origin"\)/);
+});
+
+test("YouTube Play control preserves explicit user intent and playback actions", () => {
+  const controls = section('musicDock.querySelector("#musicDockPlay").onclick=', 'musicDock.querySelector("#musicDockPrev").onclick=');
+  assert.match(controls, /musicCurrent\?\.source==="YouTube"/);
+  assert.match(controls, /musicPlaybackIntent=true/);
+  assert.match(controls, /musicYouTubePlayer\.playVideo\(\)/);
+  assert.match(controls, /musicYouTubePlayer\.pauseVideo\(\)/);
+});

@@ -892,3 +892,14 @@ test("one-to-one call buffers local ICE candidates until the offer or answer is 
   assert.ok(offerIndex >= 0, "caller must signal the offer before flushing buffered ICE");
   assert.ok(answerIndex >= 0, "callee must signal the answer before flushing buffered ICE");
 });
+
+
+test("iOS Safari falls back to Audio Session API when explicit output sinks are unavailable", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession&&!callAudioOutputElements\(\)\.length/);
+  assert.match(frontend, /if\(audioSessionFallback\)\{[\s\S]*?setCallAudioSession\("play-and-record"\)/);
+  assert.match(frontend, /else if\(audioSessionFallback\)\{[\s\S]*?setCallAudioSession\("playback"\)/);
+  assert.match(frontend, /if\(!setCallAudioSession\("playback"\)\)throw new Error\("This Safari version cannot switch call audio to the loudspeaker\."/);
+  assert.match(frontend, /if\(!setCallAudioSession\("play-and-record"\)\)throw new Error\("This Safari version cannot restore the handset audio route\."/);
+});

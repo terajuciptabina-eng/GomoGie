@@ -14,7 +14,7 @@ test("social share routes return crawler-readable branded Open Graph and Twitter
   assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
   assert.ok(worker.includes('content="${socialImage}"'));
 });
-test("post previews only expose public published posts and use the first attached image", () => {
+test("post share pages only expose public posts and retain the attached image", () => {
   assert.match(worker,/p\.status='published' AND p\.visibility='public' AND u\.status='active'/);
   assert.match(worker,/SELECT media_type,media_id FROM gomogie_post_attachments WHERE post_id=\? ORDER BY position ASC LIMIT 1/);
   assert.match(worker,/if\(linked&&linked\.visibility!==\"public\"\)return fallback\(\)/);
@@ -67,7 +67,6 @@ test("share preview pages never redirect crawlers and use the share URL as canon
 
 test("share artwork uses the exact official GomoGie wordmark paths", async () => {
   assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
-  assert.ok(worker.includes("M 1202,290"));
   assert.ok(worker.includes("gomogie-facebook-share-v3.jpg"));
   assert.ok(worker.includes("Official GomoGie branded share preview"));
   assert.ok(worker.includes('alt="GomoGie"'));

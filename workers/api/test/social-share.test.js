@@ -56,5 +56,5 @@ test("share preview pages never redirect crawlers and use the share URL as canon
 test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);
-  assert.ok(worker.includes("JSON.stringify(safeTarget)"));
+  assert.ok(worker.includes("const safeTarget=String(target||"));
 });

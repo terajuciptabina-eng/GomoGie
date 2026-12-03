@@ -1843,8 +1843,8 @@ async function restoreSession(){
   try{const renewed=await apiRequest("/v1/auth/remember",{method:"POST"});if(validAccessToken(renewed?.accessToken))await saveToken(renewed.accessToken)}catch(renewError){console.warn("Remembered session renewal deferred:",renewError)}
   try{const following=await apiRequest("/v1/users/me/following");followed=new Set((following.items||[]).map(item=>item.id))}catch(followError){console.warn("Following list restore deferred:",followError)}
   let profile=accounts.find(a=>a.id===id);
-  if(!profile){profile={id,handle:data.user.username,displayName:data.profile.displayName||data.user.username,avatarUrl:data.profile.avatarUrl||"",coverUrl:data.profile.coverUrl||"",bio:data.profile.bio||"",location:data.profile.location||"",website:data.profile.website||"",joined:"GomoGie",followers:0,following:0};accounts.unshift(profile)}
-  else Object.assign(profile,{handle:data.user.username,displayName:data.profile.displayName||data.user.username,bio:data.profile.bio||"",location:data.profile.location||"",website:data.profile.website||"",avatarUrl:data.profile.avatarUrl||profile.avatarUrl,coverUrl:data.profile.coverUrl||profile.coverUrl});
+  if(!profile){profile={id,handle:data.user.username,displayName:data.profile.displayName||data.user.username,avatarUrl:data.profile.avatarUrl||currentUser.avatarUrl||"",coverUrl:data.profile.coverUrl||currentUser.coverUrl||"",bio:data.profile.bio||"",location:data.profile.location||"",website:data.profile.website||"",joined:"GomoGie",followers:0,following:0};accounts.unshift(profile)}
+  else Object.assign(profile,{handle:data.user.username,displayName:data.profile.displayName||data.user.username,bio:data.profile.bio||"",location:data.profile.location||"",website:data.profile.website||"",avatarUrl:data.profile.avatarUrl||profile.avatarUrl||currentUser.avatarUrl||"",coverUrl:data.profile.coverUrl||profile.coverUrl||currentUser.coverUrl||""});
   syncAuthButton()
  }catch(error){
   console.warn("Session verification failed; diagnostic retained:",error);
@@ -5194,7 +5194,7 @@ function loadProfileData(profileAccount){
   const payload=await response.json().catch(()=>({}));
   if(!response.ok||!payload.profile||!Array.isArray(payload.items))throw new Error(payload.message||"Unable to load this profile.");
   const profile=payload.profile,index=accounts.findIndex(item=>String(item.id)===id);
-  const next={...profileAccount,handle:profile.username,username:profile.username,displayName:profile.displayName||profile.username,bio:profile.bio||"",avatarUrl:String(profile.avatarUrl||profileAccount.avatarUrl||accounts[index]?.avatarUrl||""),coverUrl:String(profile.coverUrl||profileAccount.coverUrl||accounts[index]?.coverUrl||""),website:profile.website||"",location:profile.location||"",isPrivate:!!profile.isPrivate,joined:profile.createdAt||profileAccount.joined||"GomoGie"};
+  const next={...profileAccount,handle:profile.username,username:profile.username,displayName:profile.displayName||profile.username,bio:profile.bio||"",avatarUrl:String(profile.avatarUrl||profileAccount.avatarUrl||accounts[index]?.avatarUrl||(currentUser&&String(currentUser.id)===id?currentUser.avatarUrl:"")||""),coverUrl:String(profile.coverUrl||profileAccount.coverUrl||accounts[index]?.coverUrl||(currentUser&&String(currentUser.id)===id?currentUser.coverUrl:"")||""),website:profile.website||"",location:profile.location||"",isPrivate:!!profile.isPrivate,joined:profile.createdAt||profileAccount.joined||"GomoGie"};
   if(index>=0)accounts[index]={...accounts[index],...next};else accounts.push(next);
   if(currentUser&&String(currentUser.id)===id){
    currentUser={...currentUser,avatarUrl:next.avatarUrl||currentUser.avatarUrl||"",coverUrl:next.coverUrl||currentUser.coverUrl||""};

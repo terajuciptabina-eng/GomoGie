@@ -2022,6 +2022,7 @@ stage = "create_call_and_participants";
     const q = (url.searchParams.get("q") || "").trim().slice(0,80);
     const category = (url.searchParams.get("category") || "").trim().slice(0,32);
     const sort = url.searchParams.get("sort") === "newest" ? "newest" : "popular";
+    const membership = ["joined","created","pending"].includes(url.searchParams.get("membership")) ? url.searchParams.get("membership") : "";
     const orderBy = sort === "newest" ? "c.created_at DESC" : "member_count DESC,c.created_at DESC";
     const rows = await env.DB.prepare(
       "SELECT c.id,c.owner_id,c.name,c.slug,c.description,c.category,c.cover_image_url,c.visibility,c.created_at," +
@@ -2031,22 +2032,25 @@ stage = "create_call_and_participants";
       "u.username owner_username,p.display_name owner_name,p.avatar_url owner_avatar " +
       "FROM communities c JOIN users u ON u.id=c.owner_id LEFT JOIN profiles p ON p.user_id=u.id " +
       "WHERE (c.visibility IN ('public','approval') OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
-      "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') AND (?='' OR c.category=?) ORDER BY " + orderBy + " LIMIT 100"
-    ).bind(auth.sub,auth.sub,auth.sub,auth.sub,q,q,q,category,category).all();
+      "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') AND (?='' OR c.category=?) " +
+      "AND (?='' OR (?='joined' AND EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
+      "OR (?='created' AND c.owner_id=?) OR (?='pending' AND EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='pending'))) ORDER BY " + orderBy + " LIMIT 100"
+    ).bind(auth.sub,auth.sub,auth.sub,auth.sub,q,q,q,category,category,membership,membership,auth.sub,membership,auth.sub,membership,auth.sub).all();
     return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,category:c.category||"General",coverImageUrl:c.cover_image_url||"",visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
   }
   if (path === "/v1/communities" && method === "POST") {
     const input=await readJson(request);
-    const name=String(input?.name||"").trim(),description=String(input?.description||"").trim(),visibility=input?.visibility||"public",category=String(input?.category||"General").trim();
+    const name=String(input?.name||"").trim(),description=String(input?.description||"").trim(),visibility=input?.visibility||"public",category=String(input?.category||"General").trim(),coverImageUrl=String(input?.coverImageUrl||"").trim();
     const validCategories=["Architecture","Business","Education","Entertainment","Lifestyle","Music","Photography","Sports","Technology","Travel","Other","General"];
-    if(!text(name,60)||description.length>500||!["public","private","approval"].includes(visibility)||!validCategories.includes(category))return json({error:"validation_error",message:"Please provide a valid community name, category and privacy setting."},400);
+    let validCover=false;try{const coverUrl=new URL(coverImageUrl);validCover=!coverImageUrl||coverUrl.protocol==="https:";}catch{validCover=!coverImageUrl;}
+    if(!text(name,60)||description.length>500||!["public","private","approval"].includes(visibility)||!validCategories.includes(category)||coverImageUrl.length>1000||!validCover)return json({error:"validation_error",message:"Please provide a valid name, description, topic, privacy setting and HTTPS cover image URL."},400);
     const slugBase=name.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,48)||"community";
     const slug=slugBase+"-"+uuid().slice(0,8),id=uuid(),now=new Date().toISOString();
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO communities (id,owner_id,name,slug,description,category,visibility,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,name,slug,description,category,visibility,now,now),
+      env.DB.prepare("INSERT INTO communities (id,owner_id,name,slug,description,category,visibility,created_at,updated_at,cover_image_url) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,name,slug,description,category,visibility,now,now,coverImageUrl),
       env.DB.prepare("INSERT INTO community_members (community_id,user_id,membership_role,status,joined_at) VALUES (?,?, 'owner','active',?)").bind(id,auth.sub,now)
     ]);
-    return json({community:{id,name,slug,description,category,visibility,createdAt:now,memberCount:1,membershipStatus:"active",membershipRole:"owner"}},201);
+    return json({community:{id,name,slug,description,category,coverImageUrl,visibility,createdAt:now,memberCount:1,membershipStatus:"active",membershipRole:"owner"}},201);
   }
   const communityPath=path.match(/^\/v1\/communities\/([a-z0-9-]+)(?:\/(join|leave|members|posts|rules|events|reports)(?:\/([0-9a-f-]+))?)?$/i);
   if(communityPath){
@@ -2065,7 +2069,7 @@ stage = "create_call_and_participants";
       return json({membershipStatus:status},201);
     }
     if(action==="leave"&&method==="POST"){
-      if(community.owner_id===auth.sub)return json({error:"owner_cannot_leave",message:"Pemilik perlu memindahkan pemilikan atau memadam komuniti."},409);
+      if(community.owner_id===auth.sub)return json({error:"owner_cannot_leave",message:"The community owner must transfer ownership or delete the community before leaving."},409);
       await env.DB.prepare("DELETE FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,auth.sub).run();
       return json({left:true});
     }

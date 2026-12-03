@@ -656,7 +656,7 @@ async function handleSocialShareRoute(url,env,method,path) {
     const media=await env.DB.prepare("SELECT media_type,media_id FROM gomogie_post_attachments WHERE post_id=? ORDER BY position ASC LIMIT 1").bind(id).first();
     title=(row.display_name||row.username)+" on GomoGie";
     description=String(row.content||"").slice(0,320)||"View this post on GomoGie.";
-    if(media?.media_type==="image"&&media.media_id)image="mediaUrl(media.media_id);
+    if(media?.media_type==="image"&&media.media_id)image=mediaUrl(media.media_id);
     target="https://hellogomogie.com/#post-"+encodeURIComponent(id);
   }else if(kind==="profile"){
     const row=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS display_name,p.bio,p.avatar_url,p.cover_url,p.is_private FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.username=? COLLATE NOCASE AND u.status='active'").bind(id).first();

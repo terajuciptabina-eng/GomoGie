@@ -29,6 +29,16 @@ test("Marketplace order push deep links preserve orderId and resolve the exact M
   });
   assert.equal(destination.kind, "marketplace-order");
   assert.equal(destination.orderId, "order-42");
+  const clickedOrder = resolveNotificationDestination({
+    type: "marketplace_order_request",
+    entityId: "legacy-entity-id",
+    orderId: "order-42"
+  });
+  assert.equal(clickedOrder.orderId, "order-42", "notification-centre clicks must prefer the explicit orderId");
+  assert.equal(resolveNotificationDestination({
+    type: "marketplace_order_request",
+    entityId: "legacy-order-id"
+  }).orderId, "legacy-order-id", "older notifications must retain entityId fallback");
 });
 
 test("Marketplace auction push deep links preserve listing identity and Live Auction type", () => {

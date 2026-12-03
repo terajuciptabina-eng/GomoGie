@@ -53,7 +53,7 @@ test("YouTube player setup retains iframe identity policy", () => {
 
 test("YouTube Play control preserves explicit user intent and playback actions", () => {
   const controls = section('musicDock.querySelector("#musicDockPlay").onclick=', 'musicDock.querySelector("#musicDockPrev").onclick=');
-  assert.match(controls, /musicCurrent\?\.source==="YouTube"/);
+  assert.match(controls, /musicCurrent\.source==="YouTube"/);
   assert.match(controls, /musicPlaybackIntent=true/);
   assert.match(controls, /musicYouTubePlayer\.playVideo\(\)/);
   assert.match(controls, /musicYouTubePlayer\.pauseVideo\(\)/);

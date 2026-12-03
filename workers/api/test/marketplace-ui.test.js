@@ -302,7 +302,9 @@ test("Marketplace order cards expose payment, delivery and collection stages for
  assert.ok(page.includes("Confirm received"));
  assert.ok(page.includes("data-order-messenger"));
  assert.ok(page.includes('button?.hasAttribute("data-order-messenger")'));
- assert.ok(page.includes("window.gomogiePendingMarketplaceOrderId=entity"));
+ assert.ok(frontend.includes("window.gomogiePendingMarketplaceOrderId=destination.orderId"));
+ assert.ok(frontend.includes('orderId:String(notification.orderId||entityId||"")'));
+ assert.ok(frontend.includes('orderId:url.searchParams.get("order")||""'));
  assert.ok(page.includes("type===\"marketplace_order\""));
  assert.ok(page.includes("marketplaceOrder=url.searchParams.get(\"order\")||\"\""));
 });
@@ -326,8 +328,8 @@ test("Seller receives a distinct new-order notification with a direct My Orders 
  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
  assert.ok(worker.includes('marketplace_order_request:{title:"New Marketplace order",body:name+" sent you an order request.'));
  assert.ok(frontend.includes('if(type==="marketplace_order_request")return {verb:"sent you a Marketplace order request — review it in My Orders"'));
- assert.ok(frontend.includes('String(type||"").startsWith("marketplace_order")'));
- assert.ok(frontend.includes('window.gomogiePendingMarketplaceOrderId=entity'));
+ assert.ok(frontend.includes('type.startsWith("marketplace_order")return {kind:"marketplace-order"'));
+ assert.ok(frontend.includes("window.gomogiePendingMarketplaceOrderId=destination.orderId"));
 });
 
 
@@ -412,9 +414,13 @@ test("Marketplace notification deep links restore every standard and Live Auctio
  const end = frontend.indexOf("\nwindow.addEventListener(\"focus\",()=>{refreshNotificationBadge()", start);
  assert.ok(start >= 0 && end > start, "notification deep-link handler must exist");
  const handler = frontend.slice(start, end);
+ const resolverStart = frontend.indexOf("function resolveNotificationDestination(");
+ const resolverEnd = frontend.indexOf("function openNotificationDestination(", resolverStart);
+ const resolver = frontend.slice(resolverStart, resolverEnd);
  for (const type of ["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"]) {
-  assert.ok(handler.includes(type), "reload deep link must restore " + type);
+  assert.ok(resolver.includes('"'+type+'"'), "shared resolver must map " + type);
  }
+ assert.ok(handler.includes("openNotificationDestination(resolveNotificationDestination(notification))"));
 });
 
 test("Auction checkout migration adds deadlines, reminder markers and second-chance offers", async () => {

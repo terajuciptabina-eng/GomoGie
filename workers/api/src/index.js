@@ -2050,14 +2050,16 @@ stage = "create_call_and_participants";
   }
   const communityPath=path.match(/^\/v1\/communities\/([a-z0-9-]+)(?:\/(join|leave|members|posts|rules|events|reports)(?:\/([0-9a-f-]+))?)?$/i);
   if(communityPath){
-    const slug=communityPath[1],action=communityPath[2]||"";
+    const slug=communityPath[1],action=communityPath[2]||"",actionId=communityPath[3]||"";
     const community=await env.DB.prepare("SELECT * FROM communities WHERE slug=?").bind(slug).first();
     if(!community)return json({error:"community_not_found"},404);
     const mine=await env.DB.prepare("SELECT membership_role,status FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,auth.sub).first();
     const isMember=mine?.status==="active",isManager=isMember&&["owner","moderator"].includes(mine.membership_role);
     if(action!=="join"&&community.visibility!=="public"&&community.owner_id!==auth.sub&&!isMember)return json({error:"community_not_found"},404);
     if(action==="join"&&method==="POST"){
+      if(mine?.status==="banned")return json({error:"community_membership_blocked",message:"You cannot rejoin this community. Contact a community owner if you believe this is a mistake."},403);
       if(isMember)return json({membershipStatus:"active",membershipRole:mine.membership_role});
+      if(mine?.status==="pending")return json({membershipStatus:"pending"});
       const status=community.visibility==="approval"||community.visibility==="private"?"pending":"active",now=new Date().toISOString();
       await env.DB.prepare("INSERT INTO community_members (community_id,user_id,membership_role,status,joined_at) VALUES (?,?,'member',?,?) ON CONFLICT(community_id,user_id) DO UPDATE SET status=excluded.status,joined_at=excluded.joined_at").bind(community.id,auth.sub,status,now).run();
       return json({membershipStatus:status},201);
@@ -2067,14 +2069,20 @@ stage = "create_call_and_participants";
       await env.DB.prepare("DELETE FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,auth.sub).run();
       return json({left:true});
     }
-    const memberAction=path.match(/^\/v1\/communities\/([a-z0-9-]+)\/members\/([0-9a-f-]+)$/i);
-    if(memberAction&&method==="PATCH"){
+    const memberAction=path.match(/^\\/v1\\/communities\\/([a-z0-9-]+)\\/members\\/([0-9a-f-]+)$/i);
+    if(memberAction&&(method==="PATCH"||method==="DELETE")){
       if(!isManager)return json({error:"forbidden"},403);
-      const targetId=memberAction[2],input=await readJson(request);
-      if(targetId===community.owner_id)return json({error:"owner_role_locked"},409);
+      const targetId=memberAction[2];
+      if(targetId===community.owner_id||targetId===auth.sub)return json({error:"member_action_not_allowed",message:"The owner and your own membership cannot be changed here."},409);
       const target=await env.DB.prepare("SELECT membership_role,status FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,targetId).first();
       if(!target)return json({error:"member_not_found"},404);
-      if(input?.status==="active"||input?.status==="banned"||input?.status==="pending"){
+      if(target.membership_role==="moderator"&&community.owner_id!==auth.sub)return json({error:"owner_required",message:"Only the community owner can manage moderators."},403);
+      if(method==="DELETE"){
+        await env.DB.prepare("DELETE FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,targetId).run();
+        return json({removed:true});
+      }
+      const input=await readJson(request);
+      if(["active","banned","pending"].includes(input?.status)){
         await env.DB.prepare("UPDATE community_members SET status=? WHERE community_id=? AND user_id=?").bind(input.status,community.id,targetId).run();
       }else if(["moderator","member"].includes(input?.role)&&community.owner_id===auth.sub){
         await env.DB.prepare("UPDATE community_members SET membership_role=? WHERE community_id=? AND user_id=?").bind(input.role,community.id,targetId).run();
@@ -2087,9 +2095,19 @@ stage = "create_call_and_participants";
     }
     if(action==="rules"&&method==="POST"){
       if(!isManager)return json({error:"forbidden"},403);
-      const input=await readJson(request);if(!text(input?.title,100)||!text(input?.body,1000))return json({error:"validation_error"},400);
+      const input=await readJson(request);if(!text(input?.title,100)||!text(input?.body,1000))return json({error:"validation_error",message:"Enter a rule title and description."},400);
       const id=uuid();await env.DB.prepare("INSERT INTO community_rules (id,community_id,title,body,position,created_at) VALUES (?,?,?,?,?,?)").bind(id,community.id,input.title.trim(),input.body.trim(),Number(input.position)||0,new Date().toISOString()).run();
       return json({rule:{id,title:input.title.trim(),body:input.body.trim()}},201);
+    }
+    if(action==="rules"&&actionId&&(method==="PATCH"||method==="DELETE")){
+      if(!isManager)return json({error:"forbidden"},403);
+      const existing=await env.DB.prepare("SELECT id FROM community_rules WHERE id=? AND community_id=?").bind(actionId,community.id).first();
+      if(!existing)return json({error:"rule_not_found"},404);
+      if(method==="DELETE"){await env.DB.prepare("DELETE FROM community_rules WHERE id=? AND community_id=?").bind(actionId,community.id).run();return json({deleted:true});}
+      const input=await readJson(request);
+      if(!text(input?.title,100)||!text(input?.body,1000))return json({error:"validation_error",message:"Enter a rule title and description."},400);
+      await env.DB.prepare("UPDATE community_rules SET title=?,body=?,position=? WHERE id=? AND community_id=?").bind(input.title.trim(),input.body.trim(),Number(input.position)||0,actionId,community.id).run();
+      return json({updated:true});
     }
     if(action==="events"&&method==="GET"){
       const rows=await env.DB.prepare("SELECT id,title,description,starts_at,location,creator_id FROM community_events WHERE community_id=? AND starts_at>=? ORDER BY starts_at LIMIT 50").bind(community.id,new Date().toISOString()).all();
@@ -2098,9 +2116,19 @@ stage = "create_call_and_participants";
     if(action==="events"&&method==="POST"){
       if(!isMember)return json({error:"membership_required"},403);
       const input=await readJson(request),start=Date.parse(input?.startsAt);
-      if(!text(input?.title,100)||!Number.isFinite(start)||start<Date.now()||String(input?.description||"").length>1000||String(input?.location||"").length>160)return json({error:"validation_error",message:"Tajuk, tarikh masa hadapan dan butiran acara yang sah diperlukan."},400);
+      if(!text(input?.title,100)||!Number.isFinite(start)||start<Date.now()||String(input?.description||"").length>1000||String(input?.location||"").length>160)return json({error:"validation_error",message:"Enter a valid title, a future date and time, and event details."},400);
       const id=uuid();await env.DB.prepare("INSERT INTO community_events (id,community_id,creator_id,title,description,starts_at,location,created_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,community.id,auth.sub,input.title.trim(),String(input.description||"").trim(),new Date(start).toISOString(),String(input.location||"").trim(),new Date().toISOString()).run();
       return json({event:{id,title:input.title.trim(),starts_at:new Date(start).toISOString()}},201);
+    }
+    if(action==="events"&&actionId&&(method==="PATCH"||method==="DELETE")){
+      const existing=await env.DB.prepare("SELECT id,creator_id FROM community_events WHERE id=? AND community_id=?").bind(actionId,community.id).first();
+      if(!existing)return json({error:"event_not_found"},404);
+      if(existing.creator_id!==auth.sub&&!isManager)return json({error:"forbidden"},403);
+      if(method==="DELETE"){await env.DB.prepare("DELETE FROM community_events WHERE id=? AND community_id=?").bind(actionId,community.id).run();return json({deleted:true});}
+      const input=await readJson(request),start=Date.parse(input?.startsAt);
+      if(!text(input?.title,100)||!Number.isFinite(start)||start<Date.now()||String(input?.description||"").length>1000||String(input?.location||"").length>160)return json({error:"validation_error",message:"Enter a valid title, a future date and time, and event details."},400);
+      await env.DB.prepare("UPDATE community_events SET title=?,description=?,starts_at=?,location=? WHERE id=? AND community_id=?").bind(input.title.trim(),String(input.description||"").trim(),new Date(start).toISOString(),String(input.location||"").trim(),actionId,community.id).run();
+      return json({updated:true});
     }
     if(action==="reports"&&method==="POST"){
       const input=await readJson(request);
@@ -2135,20 +2163,35 @@ stage = "create_call_and_participants";
       return json({items:(rows.results||[]).map(p=>({id:p.id,content:p.content,createdAt:p.created_at,author:{id:p.user_id,username:p.username,displayName:p.display_name||p.username,avatarUrl:p.avatar_url||""}}))});
     }
     if(action==="posts"&&method==="POST"){
-      if(!isMember)return json({error:"membership_required",message:"Sertai komuniti dahulu untuk membuat hantaran."},403);
-      const input=await readJson(request);if(!text(input?.content,5000))return json({error:"validation_error",message:"Hantaran diperlukan (maksimum 5,000 aksara)."},400);
-      const id=uuid(),now=new Date().toISOString();
+      if(!isMember)return json({error:"membership_required",message:"Join this community before publishing a post."},403);
+      const input=await readJson(request);if(!text(input?.content,5000))return json({error:"validation_error",message:"A post is required (maximum 5,000 characters)."},400);
+      const id=uuid(),now=new Date().toISOString(),postVisibility=community.visibility==="public"?"public":"private";
       await env.DB.batch([
-        env.DB.prepare("INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,'public','published',1,?,?)").bind(id,auth.sub,input.content.trim(),now,now),
+        env.DB.prepare("INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,?,'published',1,?,?)").bind(id,auth.sub,input.content.trim(),postVisibility,now,now),
         env.DB.prepare("INSERT INTO community_posts (community_id,post_id,created_at) VALUES (?,?,?)").bind(community.id,id,now)
       ]);
       return json({post:{id,content:input.content.trim(),createdAt:now}},201);
     }
+    if(action==="posts"&&actionId&&(method==="PATCH"||method==="DELETE")){
+      const existing=await env.DB.prepare("SELECT p.id,p.user_id FROM community_posts cp JOIN posts p ON p.id=cp.post_id WHERE cp.community_id=? AND p.id=?").bind(community.id,actionId).first();
+      if(!existing)return json({error:"post_not_found"},404);
+      if(existing.user_id!==auth.sub&&!isManager)return json({error:"forbidden"},403);
+      if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(actionId).run();return json({deleted:true});}
+      const input=await readJson(request);
+      if(!text(input?.content,5000))return json({error:"validation_error",message:"A post is required (maximum 5,000 characters)."},400);
+      await env.DB.prepare("UPDATE posts SET content=?,updated_at=? WHERE id=?").bind(input.content.trim(),new Date().toISOString(),actionId).run();
+      return json({updated:true});
+    }
     if(!action&&method==="PATCH"){
       if(community.owner_id!==auth.sub)return json({error:"forbidden"},403);
-      const input=await readJson(request),name=String(input?.name||"").trim(),description=String(input?.description||"").trim(),visibility=input?.visibility||community.visibility;
-      if(!text(name,60)||description.length>500||!["public","private","approval"].includes(visibility))return json({error:"validation_error"},400);
-      await env.DB.prepare("UPDATE communities SET name=?,description=?,visibility=?,updated_at=? WHERE id=?").bind(name,description,visibility,new Date().toISOString(),community.id).run();
+      const input=await readJson(request),name=String(input?.name||"").trim(),description=String(input?.description||"").trim(),visibility=input?.visibility||community.visibility,category=String(input?.category||community.category||"General").trim(),coverImageUrl=String(input?.coverImageUrl??community.cover_image_url??"").trim();
+      const validCategories=["Architecture","Business","Education","Entertainment","Lifestyle","Music","Photography","Sports","Technology","Travel","Other","General"];
+      let validCover=false;try{const coverUrl=new URL(coverImageUrl);validCover=!coverImageUrl||coverUrl.protocol==="https:";}catch{validCover=!coverImageUrl;}
+      if(!text(name,60)||description.length>500||!["public","private","approval"].includes(visibility)||!validCategories.includes(category)||coverImageUrl.length>1000||!validCover)return json({error:"validation_error",message:"Check the community name, description, topic, privacy and HTTPS cover image URL."},400);
+      const now=new Date().toISOString();
+      const statements=[env.DB.prepare("UPDATE communities SET name=?,description=?,category=?,visibility=?,cover_image_url=?,updated_at=? WHERE id=?").bind(name,description,category,visibility,coverImageUrl,now,community.id)];
+      if(community.visibility==="public"&&visibility!=="public")statements.push(env.DB.prepare("UPDATE posts SET visibility='private',updated_at=? WHERE id IN (SELECT post_id FROM community_posts WHERE community_id=?)").bind(now,community.id));
+      await env.DB.batch(statements);
       return json({updated:true});
     }
     if(!action&&method==="DELETE"){

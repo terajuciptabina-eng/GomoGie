@@ -18,7 +18,7 @@ const resolverSource = extract(frontend, "function resolveNotificationDestinatio
 const resolveNotificationDestination = vm.runInNewContext(`(${resolverSource})`);
 
 const workerLinkSource = extract(worker, "function notificationDeepLink(", "\nasync function notifyPushDevices(");
-const notificationDeepLink = vm.runInNewContext(`(${workerLinkSource}; notificationDeepLink)`, { URLSearchParams });
+const notificationDeepLink = vm.runInNewContext(`${workerLinkSource}; notificationDeepLink`, { URLSearchParams });
 
 test("Marketplace order push deep links preserve orderId and resolve the exact My Orders item", () => {
   const url = new URL(notificationDeepLink({ type: "marketplace_order_request", orderId: "order-42" }), "https://gomogie.test");

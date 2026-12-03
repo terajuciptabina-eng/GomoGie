@@ -2030,7 +2030,7 @@ stage = "create_call_and_participants";
       "(SELECT membership_role FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) my_role," +
       "u.username owner_username,p.display_name owner_name,p.avatar_url owner_avatar " +
       "FROM communities c JOIN users u ON u.id=c.owner_id LEFT JOIN profiles p ON p.user_id=u.id " +
-      "WHERE (c.visibility='public' OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
+      "WHERE (c.visibility IN ('public','approval') OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
       "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') AND (?='' OR c.category=?) ORDER BY " + orderBy + " LIMIT 100"
     ).bind(auth.sub,auth.sub,auth.sub,auth.sub,q,q,q,category,category).all();
     return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,category:c.category||"General",coverImageUrl:c.cover_image_url||"",visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
@@ -2055,7 +2055,7 @@ stage = "create_call_and_participants";
     if(!community)return json({error:"community_not_found"},404);
     const mine=await env.DB.prepare("SELECT membership_role,status FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,auth.sub).first();
     const isMember=mine?.status==="active",isManager=isMember&&["owner","moderator"].includes(mine.membership_role);
-    if(action!=="join"&&community.visibility!=="public"&&community.owner_id!==auth.sub&&!isMember)return json({error:"community_not_found"},404);
+    if(community.visibility!=="public"&&community.owner_id!==auth.sub&&!isMember&&action!=="join"&&!(action===""&&method==="GET"))return json({error:"community_not_found"},404);
     if(action==="join"&&method==="POST"){
       if(mine?.status==="banned")return json({error:"community_membership_blocked",message:"You cannot rejoin this community. Contact a community owner if you believe this is a mistake."},403);
       if(isMember)return json({membershipStatus:"active",membershipRole:mine.membership_role});

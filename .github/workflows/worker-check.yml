@@ -57,7 +57,9 @@ jobs:
           assert "Sembang Kelantan" in gallery and "Foodies Malaysia" in gallery
           assert "coverImageUrl:c.cover_image_url||\"\"" in worker
           assert "community-card-cover" in frontend and "community-detail-cover" in frontend
-          print("Communities discovery, starter gallery, cover image API and card rendering validated.")
+          assert "discover-community-cover-image" in frontend and "c.coverImageUrl" in frontend
+          assert "scrollToCommunityDetail();" in frontend and "#communityDetail{scroll-margin-top:" in frontend
+          print("Communities directory and Discover carousel covers, detail auto-scroll, API and gallery validated.")
           PY
 
       - name: Apply additive OAuth identity and handoff schema

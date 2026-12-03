@@ -19,11 +19,12 @@ test("post previews only expose public published posts and use the first attache
   assert.ok(worker.includes("/v1/media/"));
 });
 test("share landing page displays the same safe cover image used by Open Graph", () => {
-  assert.ok(worker.includes("class=\\\"preview-image\\\""));
-  assert.ok(worker.includes("src=\\\"\"+safeImage"));
+  assert.ok(worker.includes('class="preview-image"'));
+  assert.ok(worker.includes('src="${safeImage}"'));
   assert.ok(worker.includes(".preview-image{display:block;width:100%"));
   assert.ok(worker.includes("object-fit:cover"));
 });
+
 test("community previews only expose public community details and saved cover image", () => {
   assert.match(worker,/SELECT c\.name,c\.slug,c\.description,c\.visibility,c\.cover_image_url/);
   assert.match(worker,/if\(!row\|\|row\.visibility!==\"public\"\)return fallback\(\)/);
@@ -56,8 +57,17 @@ test("share subdomain link previews resolve directly from public D1-backed share
 test("share preview pages never redirect crawlers and use the share URL as canonical", () => {
   assert.ok(!worker.includes("http-equiv=\\\"refresh\\\""));
   assert.ok(!worker.includes("location.replace("));
-  assert.ok(worker.includes("canonical\\\" href=\\\"\"+safeShareUrl"));
-  assert.ok(worker.includes("og:url\\\" content=\\\"\"+safeShareUrl"));
+  assert.ok(worker.includes('canonical" href="${safeShareUrl}"'));
+  assert.ok(worker.includes('og:url" content="${safeShareUrl}"'));
+});
+
+test("share landing page uses premium responsive visual hierarchy", () => {
+  assert.ok(worker.includes("Connect · Share · Discover"));
+  assert.ok(worker.includes("radial-gradient(ellipse at 50% 0%"));
+  assert.ok(worker.includes("font-size:clamp(27px,4.5vw,43px)"));
+  assert.ok(worker.includes("@media(max-width:520px)"));
+  assert.ok(worker.includes("Discover the conversation on GomoGie"));
+  assert.ok(worker.includes("prefers-reduced-motion:reduce"));
 });
 test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);

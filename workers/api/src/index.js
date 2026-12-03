@@ -1144,7 +1144,7 @@ stage = "create_call_and_participants";
           preview: "",
           ttl: 35,
           urgency: "high",
-          url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId)
+          url: "./?gomogieNotification=call&entity=" + encodeURIComponent(conversationId) + "&gomogieCallId=" + encodeURIComponent(input.callId)
         });
       }));
       return json({ created: true, expiresAt });

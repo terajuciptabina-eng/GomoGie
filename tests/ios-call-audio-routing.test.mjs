@@ -67,7 +67,7 @@ test("the loudspeaker control remains an explicit user toggle", () => {
 });
 
 test("received personal-call audio uses controlled loudness processing", () => {
-  const routing = section("let callAudioContext=null;", "const callAudioOutputElements=()");
+  const routing = section("const callAudioPlaybackGraphs=new WeakMap();", "const callAudioOutputElements=()");
   assert.match(routing, /createDynamicsCompressor\(\)/);
   assert.match(routing, /createGain\(\)/);
   assert.match(routing, /gain\.gain\.value=1\.35/);

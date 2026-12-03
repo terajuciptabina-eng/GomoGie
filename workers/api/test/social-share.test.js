@@ -4,13 +4,15 @@ import { readFile } from "node:fs/promises";
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
-test("social share routes return crawler-readable Open Graph and Twitter metadata", () => {
+test("social share routes return crawler-readable branded Open Graph and Twitter metadata", () => {
   assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path)'));
   assert.ok(worker.includes("(post|community|profile)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
   assert.ok(worker.includes("max-image-preview:large"));
   assert.ok(worker.includes("safeShareUrl"));
+  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
+  assert.ok(worker.includes('content="${socialImage}"'));
 });
 test("post previews only expose public published posts and use the first attached image", () => {
   assert.match(worker,/p\.status='published' AND p\.visibility='public' AND u\.status='active'/);
@@ -63,7 +65,7 @@ test("share preview pages never redirect crawlers and use the share URL as canon
   assert.ok(worker.includes('og:url" content="${safeShareUrl}"'));
 });
 
-test("share landing page uses the official transparent GomoGie wordmark asset", () => {
+test("share artwork uses the exact official GomoGie wordmark paths", async () => {
   assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
   assert.ok(worker.includes("M 1202,290"));
   assert.ok(worker.includes("gomogie-facebook-share-v3.jpg"));\n  assert.ok(worker.includes("Official GomoGie branded share preview"));
@@ -83,4 +85,14 @@ test("share metadata escapes user-controlled text and accepts only HTTP(S) image
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);
   assert.ok(worker.includes("const safeTarget=String(target||"));
+});
+
+test("premium Facebook share artwork uses the official logo path geometry and 1200x630 layout", async () => {
+  const artwork = await readFile(new URL("../../../assets/brand/gomogie-facebook-share-v3.svg", import.meta.url), "utf8");
+  const official = await readFile(new URL("../../../assets/brand/GomoGie-wordmark-transparent.svg", import.meta.url), "utf8");
+  assert.ok(artwork.includes('width="1200" height="630"'));
+  assert.ok(artwork.includes("M 1202,290"));
+  assert.ok(artwork.includes("M 1632,297"));
+  assert.ok(official.includes("M 1202,290"));
+  assert.ok(artwork.includes("Your people. Your moments."));
 });

@@ -3441,15 +3441,15 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(element.sinkId!==undefined&&element.sinkId!==sinkId)throw new Error("The browser did not retain the selected call audio output.");
    return true;
   };
-  let callAudioContext=null;
+  let callPlaybackAudioContext=null;
   const callAudioPlaybackGraphs=new WeakMap();
   const primeCallAudioPlayback=async()=>{
    const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
    if(!AudioContextCtor)return false;
    try{
-    if(!callAudioContext||callAudioContext.state==="closed")callAudioContext=new AudioContextCtor();
-    if(callAudioContext.state==="suspended")await callAudioContext.resume();
-    return callAudioContext.state==="running";
+    if(!callPlaybackAudioContext||callPlaybackAudioContext.state==="closed")callPlaybackAudioContext=new AudioContextCtor();
+    if(callPlaybackAudioContext.state==="suspended")await callPlaybackAudioContext.resume();
+    return callPlaybackAudioContext.state==="running";
    }catch(error){console.warn("Unable to prepare call audio playback",error);return false}
   };
   const attachCallAudioToElement=async(element,stream)=>{
@@ -3462,11 +3462,11 @@ async function openConversation(id,title,conversationType="direct",conversationP
    element.setAttribute("autoplay","");element.setAttribute("playsinline","");
    if(await primeCallAudioPlayback()){
     try{
-     const source=callAudioContext.createMediaStreamSource(new MediaStream(tracks));
-     const compressor=callAudioContext.createDynamicsCompressor();
+     const source=callPlaybackAudioContext.createMediaStreamSource(new MediaStream(tracks));
+     const compressor=callPlaybackAudioContext.createDynamicsCompressor();
      compressor.threshold.value=-20;compressor.knee.value=12;compressor.ratio.value=3;compressor.attack.value=0.004;compressor.release.value=0.22;
-     const gain=callAudioContext.createGain();gain.gain.value=1.35;
-     const destination=callAudioContext.createMediaStreamDestination();
+     const gain=callPlaybackAudioContext.createGain();gain.gain.value=1.35;
+     const destination=callPlaybackAudioContext.createMediaStreamDestination();
      source.connect(compressor);compressor.connect(gain);gain.connect(destination);
      element.srcObject=destination.stream;
      callAudioPlaybackGraphs.set(element,{source,compressor,gain,destination});
@@ -3571,8 +3571,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
   remoteVideo?.addEventListener("loadedmetadata",syncPortraitCallFrame);
   remoteVideo?.addEventListener("resize",syncPortraitCallFrame);
   window.addEventListener("resize",syncPortraitCallFrame,{passive:true});
-  let activeCall=null,callRingTimer=null,callRingtoneTimer=null,callAudioContext=null,callSystemNotification=null;
-  const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!callAudioContext)callAudioContext=new AudioContextClass();return callAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
+  let activeCall=null,callRingTimer=null,callRingtoneTimer=null,callPlaybackAudioContext=null,callSystemNotification=null;
+  const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!callPlaybackAudioContext)callPlaybackAudioContext=new AudioContextClass();return callPlaybackAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
   const resumeCallAudio=async()=>{
    const context=primeCallAudio();if(!context)return false;
    try{if(context.state==="suspended")await context.resume();return context.state==="running"}catch(error){console.warn("Call audio resume was blocked",error);return false}
@@ -3584,21 +3584,21 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}stopCallVibration()};
   const callToneIsActive=kind=>!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
   const playCallTonePattern=(kind)=>{
-   if(!callAudioContext||callAudioContext.state!=="running")return;
-   const start=callAudioContext.currentTime;
+   if(!callPlaybackAudioContext||callPlaybackAudioContext.state!=="running")return;
+   const start=callPlaybackAudioContext.currentTime;
    // A fuller, longer two-burst ringtone; keep caller-side ringback distinct.
    const notes=kind==="waiting"?[[440,0],[480,.08],[440,.78],[480,.86]]:[[740,0],[988,.34],[740,.82],[988,1.16]];
    notes.forEach(([frequency,offset])=>{
     const at=start+offset,duration=kind==="waiting"?.62:.3;
-    const oscillator=callAudioContext.createOscillator(),gain=callAudioContext.createGain();
-    const harmonic=callAudioContext.createOscillator(),harmonicGain=callAudioContext.createGain();
+    const oscillator=callPlaybackAudioContext.createOscillator(),gain=callPlaybackAudioContext.createGain();
+    const harmonic=callPlaybackAudioContext.createOscillator(),harmonicGain=callPlaybackAudioContext.createGain();
     oscillator.type=kind==="waiting"?"sine":"triangle";
     oscillator.frequency.setValueAtTime(frequency,at);
     harmonic.type="sine";harmonic.frequency.setValueAtTime(frequency*2,at);
     gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(kind==="waiting"?.2:.58,at+.035);gain.gain.setValueAtTime(kind==="waiting"?.2:.58,at+duration*.62);gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
     harmonicGain.gain.setValueAtTime(.0001,at);harmonicGain.gain.exponentialRampToValueAtTime(kind==="waiting"?.035:.12,at+.035);harmonicGain.gain.exponentialRampToValueAtTime(.0001,at+duration);
-    oscillator.connect(gain);gain.connect(callAudioContext.destination);
-    harmonic.connect(harmonicGain);harmonicGain.connect(callAudioContext.destination);
+    oscillator.connect(gain);gain.connect(callPlaybackAudioContext.destination);
+    harmonic.connect(harmonicGain);harmonicGain.connect(callPlaybackAudioContext.destination);
     oscillator.start(at);harmonic.start(at);oscillator.stop(at+duration+.025);harmonic.stop(at+duration+.025);
    });
   };

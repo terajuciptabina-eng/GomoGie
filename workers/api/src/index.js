@@ -586,7 +586,7 @@ async function handleOAuthRoute(request, env, url, method, path) {
 }
 
 
-function socialShareHtml({title,description,image,target,shareUrl,kind}) {
+function socialShareHtml({title,description,image,target,shareUrl,kind,crawler=false}) {
   const clean = value => String(value || "").replace(/<[^>]*>/g," ").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim();
   const esc = value => clean(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   const safeTitle=esc(clean(title).slice(0,180)||"GomoGie — Connect. Share. Discover.");
@@ -598,10 +598,12 @@ function socialShareHtml({title,description,image,target,shareUrl,kind}) {
   const safeShareUrl=esc(shareUrl||safeTarget);
   const safeKind=esc(kind||"GomoGie");
   const bodyTitle=esc(clean(title).slice(0,180)||"Open this on GomoGie");
-  const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"index,follow,max-image-preview:large\"><meta name=\"description\" content=\""+safeDescription+"\"><link rel=\"canonical\" href=\""+safeTarget+"\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"GomoGie\"><meta property=\"og:title\" content=\""+safeTitle+"\"><meta property=\"og:description\" content=\""+safeDescription+"\"><meta property=\"og:url\" content=\""+safeShareUrl+"\"><meta property=\"og:image\" content=\""+safeImage+"\"><meta property=\"og:image:secure_url\" content=\""+safeImage+"\"><meta property=\"og:image:alt\" content=\""+safeTitle+"\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\""+safeTitle+"\"><meta name=\"twitter:description\" content=\""+safeDescription+"\"><meta name=\"twitter:image\" content=\""+safeImage+"\"><title>"+safeTitle+"</title><meta http-equiv=\"refresh\" content=\"1;url="+safeTarget+"\"><style>body{margin:0;padding:48px 20px;background:#f5f8f8;color:#172b35;font:16px/1.5 system-ui,-apple-system,sans-serif}.card{max-width:560px;margin:8vh auto;padding:28px;border:1px solid #dce8e7;border-radius:22px;background:#fff;box-shadow:0 12px 36px #10202d12}.brand{color:#009f8d;font-weight:800;letter-spacing:.04em}.card a{display:inline-block;margin-top:14px;padding:12px 20px;border-radius:999px;background:#10202d;color:white;text-decoration:none;font-weight:700}</style></head><body><main class=\"card\"><div class=\"brand\">GomoGie · "+safeKind+"</div><h1>"+bodyTitle+"</h1><p>"+safeDescription+"</p><a href=\""+safeTarget+"\">Open in GomoGie</a></main><script>location.replace("+JSON.stringify(safeTarget)+")</script></body></html>";
+  const browserRedirect=crawler?"":"<meta http-equiv=\"refresh\" content=\"1;url="+safeTarget+"\">";
+  const browserRedirectScript=crawler?"":"<script>location.replace("+JSON.stringify(safeTarget)+")</script>";
+  const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"index,follow,max-image-preview:large\"><meta name=\"description\" content=\""+safeDescription+"\"><link rel=\"canonical\" href=\""+safeTarget+"\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"GomoGie\"><meta property=\"og:title\" content=\""+safeTitle+"\"><meta property=\"og:description\" content=\""+safeDescription+"\"><meta property=\"og:url\" content=\""+safeShareUrl+"\"><meta property=\"og:image\" content=\""+safeImage+"\"><meta property=\"og:image:secure_url\" content=\""+safeImage+"\"><meta property=\"og:image:alt\" content=\""+safeTitle+"\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\""+safeTitle+"\"><meta name=\"twitter:description\" content=\""+safeDescription+"\"><meta name=\"twitter:image\" content=\""+safeImage+"\"><title>"+safeTitle+"</title>"+browserRedirect+"<style>body{margin:0;padding:48px 20px;background:#f5f8f8;color:#172b35;font:16px/1.5 system-ui,-apple-system,sans-serif}.card{max-width:560px;margin:8vh auto;padding:28px;border:1px solid #dce8e7;border-radius:22px;background:#fff;box-shadow:0 12px 36px #10202d12}.brand{color:#009f8d;font-weight:800;letter-spacing:.04em}.card a{display:inline-block;margin-top:14px;padding:12px 20px;border-radius:999px;background:#10202d;color:white;text-decoration:none;font-weight:700}</style></head><body><main class=\"card\"><div class=\"brand\">GomoGie · "+safeKind+"</div><h1>"+bodyTitle+"</h1><p>"+safeDescription+"</p><a href=\""+safeTarget+"\">Open in GomoGie</a></main>"+browserRedirectScript+"</body></html>";
   return new Response(html,{status:200,headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60, s-maxage=300","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","vary":"accept-encoding"}});
 }
-async function handleSocialShareRoute(url,env,method,path) {
+async function handleSocialShareRoute(url,env,method,path,userAgent="") {
   if(method!=="GET"&&method!=="HEAD")return null;
   const match=path.match(/^\/share\/(post|community|profile)\/([a-zA-Z0-9_-]{1,80})\/?$/);
   if(!match)return null;
@@ -634,7 +636,8 @@ async function handleSocialShareRoute(url,env,method,path) {
     image=row.cover_url||row.avatar_url||"";
     target="https://hellogomogie.com/#profile-"+encodeURIComponent(row.username);
   }
-  const response=socialShareHtml({title,description,image,target,shareUrl:url.origin+url.pathname,kind});
+  const crawler=/(facebookexternalhit|facebot|whatsapp|twitterbot|linkedinbot|slackbot|telegrambot|discordbot|pinterest)/i.test(userAgent);
+  const response=socialShareHtml({title,description,image,target,shareUrl:url.origin+url.pathname,kind,crawler});
   if(method==="HEAD")return new Response(null,{status:response.status,headers:response.headers});
   return response;
 }
@@ -643,7 +646,7 @@ async function route(request, env) {
   const url = new URL(request.url);
   const method = request.method;
   const path = url.pathname;
-  const socialShareResponse = await handleSocialShareRoute(url,env,method,path);
+  const socialShareResponse = await handleSocialShareRoute(url,env,method,path,request.headers.get("user-agent")||"");
   if (socialShareResponse) return socialShareResponse;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
   if (oauthResponse) return oauthResponse;

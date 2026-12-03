@@ -1050,7 +1050,7 @@ stage = "create_call_and_participants";
         } catch (error) {
           console.warn("Group call in-app notification deferred", { callId, recipientId: member.userId, error });
         }
-        try { await notifyPushDevices(env, member.userId, { id: "group-call-" + callId + "-" + member.userId, type: "call", actorId: auth.sub, mediaType, groupCallId: callId, preview: conversation.title || "Group call", ttl: 45, urgency: "high", url: "./?gomogieNotification=message&entity=" + encodeURIComponent(conversationId) }); }
+        try { await notifyPushDevices(env, member.userId, { id: "group-call-" + callId + "-" + member.userId, type: "call", actorId: auth.sub, mediaType, groupCallId: callId, preview: conversation.title || "Group call", ttl: 45, urgency: "high", url: "./?gomogieNotification=call&entity=" + encodeURIComponent(conversationId) + "&gomogieCallId=" + encodeURIComponent(input.callId) }); }
         catch (error) { console.warn("Group call push notification deferred", member.userId, error); }
       }));
       return json({ created: true, callId, conversationId, mediaType, expiresAt, participants }, 201);

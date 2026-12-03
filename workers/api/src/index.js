@@ -641,10 +641,10 @@ async function handleSocialShareRoute(url,env,method,path) {
 
 async function route(request, env) {
   const url = new URL(request.url);
-  const socialShareResponse = await handleSocialShareRoute(url,env,method,path);
-  if (socialShareResponse) return socialShareResponse;
   const method = request.method;
   const path = url.pathname;
+  const socialShareResponse = await handleSocialShareRoute(url,env,method,path);
+  if (socialShareResponse) return socialShareResponse;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
   if (oauthResponse) return oauthResponse;
   if (path === "/v1/music/playlists/realtime" && method === "GET") {

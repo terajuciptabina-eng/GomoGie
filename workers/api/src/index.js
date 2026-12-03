@@ -129,6 +129,8 @@ const NEWS_FEEDS=[
 {id:"bernama-en",name:"BERNAMA",url:"https://www.bernama.com/en/rssfeed.php/",language:"en",contentType:"article"},
 {id:"thesun-my",name:"The Sun Malaysia",url:"https://thesun.my/feed/",language:"en",contentType:"article"},
 {id:"astroawani-ms",name:"Astro AWANI",url:"https://www.astroawani.com/rss/latest/public",language:"ms",contentType:"article"},
+{id:"sinarharian-latest",name:"Sinar Harian",url:"https://premium.sinarharian.com.my/rssFeed/14",language:"ms",contentType:"article"},
+{id:"sinarharian-video",name:"Sinar Harian",url:"https://www.youtube.com/feeds/videos.xml?channel_id=UCY4WxCgJjIJghSQifLSs3yg",language:"ms",contentType:"video"},
 {id:"mlstudios-articles",name:"ML Studios",url:"https://mlstudios.my/feed/",language:"ms",contentType:"article"},
 {id:"mlstudios-video",name:"ML Studios",url:"https://www.youtube.com/feeds/videos.xml?channel_id=UCSkOqbajcG6-jguycOHzhDg",language:"ms",contentType:"video"},
 {id:"aphd-video",name:"APHD Channel",url:"https://www.youtube.com/feeds/videos.xml?channel_id=UChpjlRq-Ikx8JRUiRauIAJg",language:"ms",contentType:"documentary"},

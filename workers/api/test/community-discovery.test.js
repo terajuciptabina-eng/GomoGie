@@ -66,7 +66,7 @@ test("My Communities filters include pending private-community requests without 
 });
 
 test("community share links open the exact community after sign-in", () => {
-  assert.ok(frontend.includes('link.searchParams.set("community",slug)'));
+  assert.ok(frontend.includes('new URL(API_BASE+"/share/community/"+encodeURIComponent(slug))'));
   assert.ok(frontend.includes('searchParams.get("community")'));
   assert.ok(frontend.includes('void openCommunity(sharedCommunity)'));
 });

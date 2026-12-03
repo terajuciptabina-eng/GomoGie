@@ -585,8 +585,64 @@ async function handleOAuthRoute(request, env, url, method, path) {
   return null;
 }
 
+
+function socialShareHtml({title,description,image,target,shareUrl,kind}) {
+  const clean = value => String(value || "").replace(/<[^>]*>/g," ").replace(/[\u0000-\u001f\u007f]/g," ").replace(/\s+/g," ").trim();
+  const esc = value => clean(value).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  const safeTitle=esc(clean(title).slice(0,180)||"GomoGie — Connect. Share. Discover.");
+  const safeDescription=esc(clean(description).slice(0,320)||"Discover and connect on GomoGie.");
+  let safeImage="";
+  try { const parsed=new URL(String(image||"")); if(["https:","http:"].includes(parsed.protocol))safeImage=parsed.href; } catch {}
+  if(!safeImage)safeImage="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v2.jpg?v=20261203-1";
+  const safeTarget=String(target||"https://hellogomogie.com/");
+  const safeShareUrl=esc(shareUrl||safeTarget);
+  const safeKind=esc(kind||"GomoGie");
+  const bodyTitle=esc(clean(title).slice(0,180)||"Open this on GomoGie");
+  const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"robots\" content=\"index,follow,max-image-preview:large\"><meta name=\"description\" content=\""+safeDescription+"\"><link rel=\"canonical\" href=\""+safeTarget+"\"><meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"GomoGie\"><meta property=\"og:title\" content=\""+safeTitle+"\"><meta property=\"og:description\" content=\""+safeDescription+"\"><meta property=\"og:url\" content=\""+safeShareUrl+"\"><meta property=\"og:image\" content=\""+safeImage+"\"><meta property=\"og:image:secure_url\" content=\""+safeImage+"\"><meta property=\"og:image:alt\" content=\""+safeTitle+"\"><meta name=\"twitter:card\" content=\"summary_large_image\"><meta name=\"twitter:title\" content=\""+safeTitle+"\"><meta name=\"twitter:description\" content=\""+safeDescription+"\"><meta name=\"twitter:image\" content=\""+safeImage+"\"><title>"+safeTitle+"</title><meta http-equiv=\"refresh\" content=\"1;url="+safeTarget+"\"><style>body{margin:0;padding:48px 20px;background:#f5f8f8;color:#172b35;font:16px/1.5 system-ui,-apple-system,sans-serif}.card{max-width:560px;margin:8vh auto;padding:28px;border:1px solid #dce8e7;border-radius:22px;background:#fff;box-shadow:0 12px 36px #10202d12}.brand{color:#009f8d;font-weight:800;letter-spacing:.04em}.card a{display:inline-block;margin-top:14px;padding:12px 20px;border-radius:999px;background:#10202d;color:white;text-decoration:none;font-weight:700}</style></head><body><main class=\"card\"><div class=\"brand\">GomoGie · "+safeKind+"</div><h1>"+bodyTitle+"</h1><p>"+safeDescription+"</p><a href=\""+safeTarget+"\">Open in GomoGie</a></main><script>location.replace("+JSON.stringify(safeTarget)+")</script></body></html>";
+  return new Response(html,{status:200,headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60, s-maxage=300","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","vary":"accept-encoding"}});
+}
+async function handleSocialShareRoute(url,env,method,path) {
+  if(method!=="GET"&&method!=="HEAD")return null;
+  const match=path.match(/^\/share\/(post|community|profile)\/([a-zA-Z0-9_-]{1,80})\/?$/);
+  if(!match)return null;
+  const [,kind,rawId]=match,id=decodeURIComponent(rawId);
+  const fallback=()=>new Response("This GomoGie link is unavailable.",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
+  let title="",description="",image="",target="https://hellogomogie.com/";
+  if(kind==="community"){
+    const row=await env.DB.prepare("SELECT c.name,c.slug,c.description,c.visibility,c.cover_image_url,(SELECT COUNT(*) FROM community_members cm WHERE cm.community_id=c.id AND cm.status='active') AS member_count FROM communities c WHERE c.slug=?").bind(id).first();
+    if(!row||row.visibility!=="public")return fallback();
+    title=row.name+" · GomoGie Community";
+    description=(row.description||"Join this GomoGie community.")+" · "+Number(row.member_count||0).toLocaleString("en")+" members";
+    image=row.cover_image_url||"";
+    target="https://hellogomogie.com/?community="+encodeURIComponent(row.slug);
+  }else if(kind==="post"){
+    if(!/^[0-9a-f-]{36}$/i.test(id))return fallback();
+    const row=await env.DB.prepare("SELECT p.id,p.content,p.visibility,u.username,COALESCE(pr.display_name,u.username) AS display_name FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id WHERE p.id=? AND p.status='published' AND p.visibility='public' AND u.status='active'").bind(id).first();
+    if(!row)return fallback();
+    const linked=await env.DB.prepare("SELECT c.visibility FROM community_posts cp JOIN communities c ON c.id=cp.community_id WHERE cp.post_id=? LIMIT 1").bind(id).first();
+    if(linked&&linked.visibility!=="public")return fallback();
+    const media=await env.DB.prepare("SELECT media_type,media_id FROM gomogie_post_attachments WHERE post_id=? ORDER BY position ASC LIMIT 1").bind(id).first();
+    title=(row.display_name||row.username)+" on GomoGie";
+    description=String(row.content||"").slice(0,320)||"View this post on GomoGie.";
+    if(media?.media_type==="image"&&media.media_id)image="https://gomogie-api.terajuciptabina.workers.dev/v1/media/"+encodeURIComponent(media.media_id);
+    target="https://hellogomogie.com/#post-"+encodeURIComponent(id);
+  }else if(kind==="profile"){
+    const row=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS display_name,p.bio,p.avatar_url,p.cover_url,p.is_private FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.username=? COLLATE NOCASE AND u.status='active'").bind(id).first();
+    if(!row||Number(row.is_private||0))return fallback();
+    title=(row.display_name||row.username)+" on GomoGie";
+    description=row.bio||"View this public GomoGie profile.";
+    image=row.cover_url||row.avatar_url||"";
+    target="https://hellogomogie.com/#profile-"+encodeURIComponent(row.username);
+  }
+  const response=socialShareHtml({title,description,image,target,shareUrl:url.origin+url.pathname,kind});
+  if(method==="HEAD")return new Response(null,{status:response.status,headers:response.headers});
+  return response;
+}
+
 async function route(request, env) {
   const url = new URL(request.url);
+  const socialShareResponse = await handleSocialShareRoute(url,env,method,path);
+  if (socialShareResponse) return socialShareResponse;
   const method = request.method;
   const path = url.pathname;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);

@@ -3476,6 +3476,11 @@ async function openConversation(id,title,conversationType="direct",conversationP
    await element.play();
    return true;
   };
+  const detachCallAudioFromElement=element=>{
+   const graph=element&&callAudioPlaybackGraphs.get(element);
+   if(graph){try{graph.source.disconnect();graph.compressor.disconnect();graph.gain.disconnect()}catch{}callAudioPlaybackGraphs.delete(element)}
+   if(element){try{element.pause();element.srcObject=null}catch{}}
+  };
   const callAudioOutputElements=()=>{
    const elements=[remoteAudio,...(groupCallGrid?[...groupCallGrid.querySelectorAll("audio,video")]:[])];
    return [...new Set(elements)].filter(element=>element&&!element.muted&&typeof element.setSinkId==="function");
@@ -3493,6 +3498,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    callSpeaker.classList.toggle("is-speaker-on",callSpeakerEnabled);
   };
   const resetCallAudioRouting=()=>{
+   detachCallAudioFromElement(remoteAudio);
+   groupCallGrid?.querySelectorAll("audio").forEach(detachCallAudioFromElement);
    callSpeakerEnabled=false;callReceiverSinkId="";callSpeakerSinkId="";callAudioRoutingEpoch++;
    updateCallSpeakerControl();
    void applyCallAudioSink("").catch(error=>console.warn("Unable to reset call audio output",error));
@@ -3899,6 +3906,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!groupCallGrid)return;
    let tile=groupCallGrid.querySelector('[data-group-peer="'+CSS.escape(userId)+'"]');
    if(!tile){tile=document.createElement("div");tile.dataset.groupPeer=userId;tile.style.cssText="position:relative;min-height:120px;background:#151922;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white";groupCallGrid.appendChild(tile)}
+   tile.querySelectorAll("audio").forEach(detachCallAudioFromElement);
    tile.replaceChildren();
    if(group.mediaType==="video"){
     const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=true;video.defaultMuted=true;video.srcObject=new MediaStream(stream.getVideoTracks());video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});if(userId!==currentUser.id){const audio=document.createElement("audio");tile.appendChild(audio);void attachCallAudioToElement(audio,stream).catch(error=>console.warn("Unable to play Conference participant audio",error))}

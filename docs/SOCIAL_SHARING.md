@@ -1,0 +1,28 @@
+# GomoGie Dynamic Social Sharing
+
+## Purpose
+Links shared outside GomoGie must return server-rendered metadata to social crawlers. GitHub Pages serves the app shell and cannot generate per-record Open Graph tags at request time, so crawler-facing share URLs are handled by the existing Cloudflare Worker.
+
+## Supported routes
+- `/share/post/{post-id}` — public, published posts only; uses the first attached image when it is an image.
+- `/share/community/{slug}` — public communities only; uses the saved community cover image.
+- `/share/profile/{username}` — public profiles only; uses cover image, then avatar.
+
+Private, approval-only, unpublished, inactive or missing content returns a generic 404 and does not reveal its title, description, image or membership details.
+
+## Metadata and navigation
+The Worker returns server-rendered Open Graph and Twitter large-image metadata. The `og:url` is the unique crawler-facing share URL so each object has a distinct preview identity. The canonical URL and browser redirect lead to the existing GomoGie deep link:
+- Community: `https://hellogomogie.com/?community={slug}`
+- Post: `https://hellogomogie.com/#post-{id}`
+- Profile: `https://hellogomogie.com/#profile-{username}`
+
+If an object has no suitable image, the branded GomoGie 1200×630 fallback is used.
+
+## Current hosting constraint
+The production app domain `hellogomogie.com` remains on GitHub Pages. GitHub Pages cannot route dynamic paths to a Worker, and this change does not alter DNS or move the frontend. Therefore the first release shares crawler URLs on the existing Worker hostname:
+`https://gomogie-api.terajuciptabina.workers.dev/share/...`
+
+A branded `share.hellogomogie.com` hostname can replace this only after DNS/Cloudflare zone routing is configured and verified.
+
+## Cache and refresh
+The Worker response uses a short public cache lifetime. Social platforms may retain their own preview cache; after publishing or changing content, use the platform's link-preview debugger/rescrape action to request fresh metadata. The app's existing `/v1/link-preview` endpoint is separate from crawler-facing social sharing.

@@ -3636,7 +3636,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!call.remoteStream.getTracks().some(track=>track.id===event.track.id))call.remoteStream.addTrack(event.track);
     const stream=event.streams?.[0]||call.remoteStream;
     const audioTracks=stream.getAudioTracks();
-    if(audioTracks.length&&remoteAudio){remoteAudio.autoplay=true;remoteAudio.srcObject=new MediaStream(audioTracks);void applyCallAudioSinkToElement(remoteAudio).catch(error=>console.warn("Unable to apply call audio output",error));remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
+    if(audioTracks.length&&remoteAudio){setCallAudioSession("play-and-record");remoteAudio.autoplay=true;remoteAudio.playsInline=true;remoteAudio.setAttribute("playsinline","");remoteAudio.srcObject=new MediaStream(audioTracks);void applyCallAudioSinkToElement(remoteAudio).catch(error=>console.warn("Unable to apply call audio output",error));remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
     if(call.mediaType==="video"&&stream.getVideoTracks().length&&remoteVideo){
      remoteVideo.autoplay=true;remoteVideo.muted=true;remoteVideo.defaultMuted=true;remoteVideo.playsInline=true;
      remoteVideo.setAttribute("autoplay","");remoteVideo.setAttribute("muted","");remoteVideo.setAttribute("playsinline","");
@@ -3675,7 +3675,10 @@ async function openConversation(id,title,conversationType="direct",conversationP
     setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
+    // Reassert the receiver-oriented call session after iOS Safari creates the capture stream.
+    setCallAudioSession("play-and-record");
     await discoverCallAudioDevices();
+    setCallAudioSession("play-and-record");
     const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
     if(mediaType==="video"){attachLocalCallPreview(localStream)}
     const peer=await makeVoicePeer(call);localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));

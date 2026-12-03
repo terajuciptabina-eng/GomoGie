@@ -5,7 +5,7 @@ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
 test("social share routes return crawler-readable Open Graph and Twitter metadata", () => {
-  assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path,userAgent="")'));
+  assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path)'));
   assert.ok(worker.includes("(post|community|profile)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
@@ -47,12 +47,11 @@ test("share subdomain link previews resolve directly from public D1-backed share
   assert.ok(worker.includes('gomogie-link-preview-cache-v3.invalid'));
   assert.ok(worker.includes('{"cache-control":"no-store"}'));
 });
-test("social crawler requests do not follow redirects away from dynamic share metadata", () => {
-  assert.ok(worker.includes("crawler=false"));
-  assert.ok(worker.includes("const browserRedirect=crawler?\"\":"));
-  assert.ok(worker.includes("const browserRedirectScript=crawler?\"\":"));
-  assert.ok(worker.includes("facebookexternalhit|facebot|whatsapp"));
-  assert.ok(worker.includes("request.headers.get(\"user-agent\")||\"\""));
+test("share preview pages never redirect crawlers and use the share URL as canonical", () => {
+  assert.ok(!worker.includes("http-equiv=\\\"refresh\\\""));
+  assert.ok(!worker.includes("location.replace("));
+  assert.ok(worker.includes("canonical\\\" href=\\\"\"+safeShareUrl"));
+  assert.ok(worker.includes("og:url\\\" content=\\\"\"+safeShareUrl"));
 });
 test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);

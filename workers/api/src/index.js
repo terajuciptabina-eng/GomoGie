@@ -2137,6 +2137,9 @@ stage = "create_call_and_participants";
     if(action==="reports"&&method==="POST"){
       const input=await readJson(request);
       if(!["community","post","member"].includes(input?.targetType)||!text(input?.targetId,80)||!text(input?.reason,500))return json({error:"validation_error"},400);
+      if(input.targetType==="community"&&input.targetId!==community.id)return json({error:"report_target_not_found"},404);
+      if(input.targetType==="post"&&!await env.DB.prepare("SELECT 1 AS found FROM community_posts WHERE community_id=? AND post_id=?").bind(community.id,input.targetId).first())return json({error:"report_target_not_found"},404);
+      if(input.targetType==="member"&&!await env.DB.prepare("SELECT 1 AS found FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,input.targetId).first())return json({error:"report_target_not_found"},404);
       const duplicate=await env.DB.prepare("SELECT id FROM community_reports WHERE community_id=? AND reporter_id=? AND target_type=? AND target_id=? AND status='open'").bind(community.id,auth.sub,input.targetType,input.targetId).first();
       if(duplicate)return json({reported:true,duplicate:true});
       const id=uuid();await env.DB.prepare("INSERT INTO community_reports (id,community_id,reporter_id,target_type,target_id,reason,status,created_at) VALUES (?,?,?,?,?,?,'open',?)").bind(id,community.id,auth.sub,input.targetType,input.targetId,input.reason.trim(),new Date().toISOString()).run();

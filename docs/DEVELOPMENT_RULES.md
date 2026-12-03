@@ -114,3 +114,13 @@ Do not claim a feature, test, deployment or security property is complete withou
 - Do not display Malay text merely because the device, browser, network or server environment uses a Malay locale. Use another language only when the user explicitly selects that language in a supported language setting.
 - Keep server diagnostics and internal error codes out of user-facing copy. Return a safe English explanation and a non-sensitive request reference when an unexpected server error occurs; correlate it with structured server logs.
 - Translate known call and group-call API error codes into clear English guidance. Never show raw machine error codes or generic localized server text to users.
+
+## CSS cascade and component ownership
+- Keep each major component's default, responsive and state-specific styles in one clearly labelled source section wherever practical.
+- Do not append a new override merely to counteract an older rule. Trace the selector, specificity, media query and component state; edit or remove the obsolete source rule instead.
+- Distinguish intentional variants from dead overrides. Video mode, compact mode, fullscreen, call-active, reduced-motion and responsive rules are separate states when the runtime uses them; do not collapse or remove them without checking their selectors and behaviour.
+- When consolidating CSS, preserve the last approved visual behaviour at desktop, iPad and iPhone widths. Keep safe-area insets, keyboard/viewport handling, scroll/touch behaviour and accessibility states.
+- Remove only rules proven to be superseded or unreachable. Record uncertain overlaps in the technical-debt audit instead of guessing.
+- Add or update regression assertions for the final cascade and critical state variants. Syntax checks do not prove layout correctness; verify on real Safari devices before declaring visual cleanup complete.
+- Keep the technical-debt inventory in `docs/TECHNICAL_DEBT_AUDIT.md` current when a cleanup phase changes status.
+

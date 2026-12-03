@@ -3441,6 +3441,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(element.sinkId!==undefined&&element.sinkId!==sinkId)throw new Error("The browser did not retain the selected call audio output.");
    return true;
   };
+  const isIOSCallAudio=/iPad|iPhone|iPod/.test(navigator.userAgent||"")||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   const callAudioPlaybackGraphs=new WeakMap();
   const primeCallAudioPlayback=async()=>{
    const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
@@ -3459,7 +3460,13 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(previous){try{previous.source.disconnect();previous.compressor.disconnect();previous.gain.disconnect()}catch{}}
    element.autoplay=true;element.playsInline=true;element.muted=false;element.defaultMuted=false;element.volume=1;
    element.setAttribute("autoplay","");element.setAttribute("playsinline","");
-   if(await primeCallAudioPlayback()){
+   // iOS Safari is most reliable when WebRTC audio is attached directly to an HTMLMediaElement.
+   // Routing through AudioContext -> MediaStreamDestination -> HTMLMediaElement can resolve play()
+   // while producing silence on some iPhone Safari versions.
+   if(isIOSCallAudio){
+    element.srcObject=new MediaStream(tracks);
+    setCallAudioSession("play-and-record");
+   }else if(await primeCallAudioPlayback()){
     try{
      const source=callPlaybackAudioContext.createMediaStreamSource(new MediaStream(tracks));
      const compressor=callPlaybackAudioContext.createDynamicsCompressor();

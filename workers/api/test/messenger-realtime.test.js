@@ -809,7 +809,7 @@ test("direct voice and video calls share TURN transport and Safari-safe single-s
   assert.equal((frontend.match(/const peer=await makeVoicePeer\(call\)/g) || []).length, 2,
     "caller and callee must both await the shared ICE configuration");
   assert.match(frontend, /call\.remoteStream=call\.remoteStream\|\|new MediaStream\(\)/);
-  assert.match(peerSource, /remoteAudio\.srcObject=new MediaStream\(audioTracks\)/);
+  assert.match(peerSource, /attachCallAudioToElement\(remoteAudio,new MediaStream\(audioTracks\)\)/, "remote audio must use the shared gain/compressor playback graph rather than bypassing call audio processing");
   assert.match(peerSource, /remoteVideo\.muted=true/);
   assert.match(peerSource, /remoteVideo\.srcObject=new MediaStream\(stream\.getVideoTracks\(\)\)/);
   assert.doesNotMatch(peerSource, /remoteVideoBackdrop|chat-video-backdrop/,

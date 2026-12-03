@@ -190,7 +190,7 @@ jobs:
           assert 'signOut(showMessage=true){await clearAccessToken();resetMusicPlaylistAccount("")' in html, "Signing out must clear playlist state before another account can sign in."
           assert 'currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"")' in html, "Successful login must reset playlist state to the newly authenticated account."
           assert 'currentUser=null;resetMusicPlaylistAccount("");syncAuthButton();' in html, "Do not trust a remembered profile before the access token identity is verified."
-          assert 'currentUser={...data.user,...data.profile};resetMusicPlaylistAccount(currentUser.id||"");' in html, "Reset playlist state only after /auth/me verifies the actual account."
+          assert 'const data=await apiRequest("/v1/auth/me");' in html and 'avatarUrl:data.profile?.avatarUrl||cachedProfile?.avatarUrl||""' in html and 'resetMusicPlaylistAccount(currentUser.id||"");' in html, "Reset playlist state only after /auth/me verifies the actual account."
           assert 'data?.ownerId!==userId' in html, "Block playlist responses whose authenticated owner does not match the active account."
           assert 'musicPublicPlaylistsGeneration++' in html and 'generation!==musicPublicPlaylistsGeneration' in html, "Ignore public playlist requests started before an account reset."
 

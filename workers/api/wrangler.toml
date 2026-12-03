@@ -1,4 +1,5 @@
 name = "gomogie-api"
+workers_dev = true
 keep_vars = true
 main = "src/index.js"
 compatibility_date = "2026-11-25"

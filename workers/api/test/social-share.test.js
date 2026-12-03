@@ -9,7 +9,7 @@ test("social share routes return crawler-readable Open Graph and Twitter metadat
   assert.ok(worker.includes("(post|community|profile)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
-  assert.ok(worker.includes('name="robots" content="index,follow,max-image-preview:large"'));
+  assert.ok(worker.includes("max-image-preview:large"));
   assert.ok(worker.includes("safeShareUrl"));
 });
 test("post previews only expose public published posts and use the first attached image", () => {

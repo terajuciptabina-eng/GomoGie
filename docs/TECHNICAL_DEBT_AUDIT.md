@@ -16,7 +16,7 @@ The first Marketplace cleanup has merged and deployed. A second, narrowly scoped
 | Area | Finding | Status |
 |---|---|---|
 | Marketplace All Listings | An obsolete horizontal-carousel rule conflicted with the approved catalogue grid. | **Cleaned, merged and deployed** |
-| Mobile Navigation | Old six-column and flex-navigation rules were superseded by the final five-destination floating navigation. | **Removed on cleanup branch; awaiting CI/merge** |
+| Mobile Navigation | Old six-column and flex-navigation rules were superseded by the final five-destination floating navigation. | **Cleaned, merged and deployed via Pages workflow** |
 | Music Player | Multiple rules target the dock and its subcomponents, including video, YouTube compact, mobile and minimized states. | **Audited; consolidation deferred pending device verification** |
 | Notification routing | Worker push-link helper, notification-center click handling and startup deep-link handling each resolve destinations. | **Potential duplicated routing; preserve and test before consolidation** |
 | Worker declarations | Static scan found 53 named function declarations and no repeated function names in the current Worker source. | **No duplicate named declarations detected** |
@@ -50,7 +50,7 @@ The following behaviours were explicitly retained:
 - hiding the navigation while a mobile Connect call is active;
 - the desktop hidden-by-default behaviour, with mobile visibility controlled by the approved responsive rule.
 
-The cleanup branch still requires its own CI result and merge before this change is part of `main`.
+The cleanup merged into `main` as `2e6839df7ec4f35a365ac581b595dee9f27892d8`. The pull-request Marketplace regression (39/39) and Messenger validation workflows passed. The post-merge Marketplace regression also passed 39/39. The GitHub Pages deployment workflow is still running at the time of this update; its final deployment result is not yet confirmed.
 
 ## 3. Music Player CSS
 

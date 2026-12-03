@@ -2840,10 +2840,13 @@ stage = "create_call_and_participants";
       if(missing.length)return json({error:"mention_user_not_found",message:"One or more mentioned users could not be found."},400);
       const ids=[...byName.values()].map(x=>x.id);
       const friendMarks=ids.map(()=>"?").join(",");
-      const accepted=await env.DB.prepare("SELECT CASE WHEN requester_id=? THEN recipient_id ELSE requester_id END AS friend_id FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id IN ("+friendMarks+")) OR (recipient_id=? AND requester_id IN ("+friendMarks+")))").bind(auth.sub,auth.sub,...ids,auth.sub,...ids).all();
-      const friendIds=new Set((accepted.results||[]).map(x=>x.friend_id));
-      const blocked=[...byName.values()].filter(x=>x.id!==auth.sub&&!friendIds.has(x.id));
-      if(blocked.length)return json({error:"mention_requires_friend",message:"You can mention friends only."},403);
+      const related=await env.DB.prepare(
+        "SELECT CASE WHEN requester_id=? THEN recipient_id ELSE requester_id END AS related_id FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id IN ("+friendMarks+")) OR (recipient_id=? AND requester_id IN ("+friendMarks+"))) " +
+        "UNION SELECT follower_id AS related_id FROM follows WHERE following_id=? AND follower_id IN ("+friendMarks+") AND status='accepted'"
+      ).bind(auth.sub,auth.sub,...ids,auth.sub,...ids,auth.sub,...ids).all();
+      const relatedIds=new Set((related.results||[]).map(x=>x.related_id));
+      const blocked=[...byName.values()].filter(x=>x.id!==auth.sub&&!relatedIds.has(x.id));
+      if(blocked.length)return json({error:"mention_requires_relationship",message:"You can mention friends and your followers only."},403);
       mentionRecipients=[...byName.values()].filter(x=>x.id!==auth.sub);
     }
     const id=uuid(),now=new Date().toISOString();
@@ -3011,10 +3014,13 @@ stage = "create_call_and_participants";
       if(mentionNames.some(name=>!byName.has(name)))return json({error:"mention_user_not_found",message:"One or more mentioned users could not be found."},400);
       const ids=[...byName.values()].map(x=>x.id);
       const friendMarks=ids.map(()=>"?").join(",");
-      const accepted=await env.DB.prepare("SELECT CASE WHEN requester_id=? THEN recipient_id ELSE requester_id END AS friend_id FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id IN ("+friendMarks+")) OR (recipient_id=? AND requester_id IN ("+friendMarks+")))").bind(auth.sub,auth.sub,...ids,auth.sub,...ids).all();
-      const friendIds=new Set((accepted.results||[]).map(x=>x.friend_id));
-      const blocked=[...byName.values()].filter(x=>x.id!==auth.sub&&!friendIds.has(x.id));
-      if(blocked.length)return json({error:"mention_requires_friend",message:"You can mention friends only."},403);
+      const related=await env.DB.prepare(
+        "SELECT CASE WHEN requester_id=? THEN recipient_id ELSE requester_id END AS related_id FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id IN ("+friendMarks+")) OR (recipient_id=? AND requester_id IN ("+friendMarks+"))) " +
+        "UNION SELECT follower_id AS related_id FROM follows WHERE following_id=? AND follower_id IN ("+friendMarks+") AND status='accepted'"
+      ).bind(auth.sub,auth.sub,...ids,auth.sub,...ids,auth.sub,...ids).all();
+      const relatedIds=new Set((related.results||[]).map(x=>x.related_id));
+      const blocked=[...byName.values()].filter(x=>x.id!==auth.sub&&!relatedIds.has(x.id));
+      if(blocked.length)return json({error:"mention_requires_relationship",message:"You can mention friends and your followers only."},403);
       mentionRecipients=[...byName.values()].filter(x=>x.id!==auth.sub);
     }
     let parent = null;
@@ -3108,9 +3114,14 @@ stage = "create_call_and_participants";
   if (path === "/v1/users/search" && method === "GET") {
     const q=(url.searchParams.get("q")||"").trim().replace(/^@/,"").slice(0,24);
     if(q.length<2)return json({items:[]});
-    const friendsOnly=url.searchParams.get("scope")==="mentions";
-    const sql="SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND u.id<>? AND (u.username LIKE ? OR p.display_name LIKE ?)"+(friendsOnly?" AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=u.id) OR (fr.recipient_id=? AND fr.requester_id=u.id)))":"")+" ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 20";
-    const rows=friendsOnly?await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",auth.sub,auth.sub,q).all():await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",q).all();
+    const mentionsOnly=url.searchParams.get("scope")==="mentions";
+    const relationFilter=mentionsOnly
+      ? " AND (EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=u.id) OR (fr.recipient_id=? AND fr.requester_id=u.id))) OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=u.id AND f.following_id=? AND f.status='accepted'))"
+      : "";
+    const sql="SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND u.id<>? AND (u.username LIKE ? OR p.display_name LIKE ?)"+relationFilter+" ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 20";
+    const rows=mentionsOnly
+      ? await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",auth.sub,auth.sub,auth.sub,q).all()
+      : await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",q).all();
     return json({items:(rows.results||[]).map(x=>({id:x.id,username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""}))});
   }
   if (path === "/v1/friends" && method === "GET") {

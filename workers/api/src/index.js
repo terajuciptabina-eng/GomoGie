@@ -2827,7 +2827,7 @@ stage = "create_call_and_participants";
     return json({ updated: true, postId: postEditMatch[1], content, visibility });
   }
 
-  const communityPollVoteMatch=path.match(/^\\/v1\\/posts\\/([0-9a-f-]+)\\/poll-vote$/i);
+  const communityPollVoteMatch=path.match(/^\/v1\/posts\/([0-9a-f-]+)\/poll-vote$/i);
   if(communityPollVoteMatch&&method==="POST"){
     const postId=communityPollVoteMatch[1],access=await communityPostAccess(postId,auth.sub);
     if(access!==true)return json({error:"post_not_found"},404);

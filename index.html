@@ -3479,8 +3479,20 @@ async function openConversation(id,title,conversationType="direct",conversationP
     }catch(error){console.warn("Call audio enhancement unavailable; using direct media playback",error);element.srcObject=new MediaStream(tracks)}
    }else element.srcObject=new MediaStream(tracks);
    await applyCallAudioSinkToElement(element);
-   await element.play();
-   return true;
+   try{
+    await element.play();
+    delete element.dataset.callAudioPlaybackPending;
+    return true;
+   }catch(error){
+    // iOS may reject autoplay when the remote track arrives outside a user gesture.
+    // Keep the stream attached; the next tap on the call UI retries playback.
+    if(error?.name==="NotAllowedError"){
+     element.dataset.callAudioPlaybackPending="true";
+     console.info("Remote call audio playback deferred until the next user gesture");
+     return false;
+    }
+    throw error;
+   }
   };
   const detachCallAudioFromElement=element=>{
    const graph=element&&callAudioPlaybackGraphs.get(element);
@@ -3593,7 +3605,17 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const context=primeCallAudio();if(!context)return false;
    try{if(context.state==="suspended")await context.resume();return context.state==="running"}catch(error){console.warn("Call audio resume was blocked",error);return false}
   };
-  document.addEventListener("pointerdown",()=>{void resumeCallAudio()},{capture:true});
+  const resumeActiveCallAudioFromGesture=()=>{
+   if(activeCall||activeGroupCall){
+    if(remoteAudio?.srcObject){
+     const playback=remoteAudio.play();
+     playback.then(()=>{delete remoteAudio.dataset.callAudioPlaybackPending}).catch(error=>console.warn("Call audio is still waiting for an allowed playback gesture",error));
+    }
+    setCallAudioSession(callSpeakerEnabled?"playback":"play-and-record");
+   }
+   void resumeCallAudio();
+  };
+  document.addEventListener("pointerdown",resumeActiveCallAudioFromGesture,{capture:true});
   let callToneGeneration=0,callVibrationTimer=null;
   const stopCallVibration=()=>{if(callVibrationTimer){clearInterval(callVibrationTimer);callVibrationTimer=null}if(typeof navigator.vibrate==="function")navigator.vibrate(0)};
   const startCallVibration=()=>{stopCallVibration();if(typeof navigator.vibrate!=="function")return;navigator.vibrate([250,120,250,120,500]);callVibrationTimer=setInterval(()=>{if(!callToneIsActive("incoming")){stopCallVibration();return}navigator.vibrate([250,120,250,120,500])},1800)};
@@ -3836,7 +3858,18 @@ async function openConversation(id,title,conversationType="direct",conversationP
   callEnd.onclick=()=>activeGroupCall?void stopGroupCall({notify:true}):stopVoiceCall(true);
   callSpeaker.onclick=()=>void toggleCallSpeaker();
   callMute.onclick=()=>{
-   const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
+   const call=activeGroupCall||activeCall;
+   const peers=activeGroupCall?[...(activeGroupCall.peers?.values?.()||[])]:[activeCall?.peer];
+   const tracks=[...(call?.localStream?.getAudioTracks?.()||[]),...peers.flatMap(peer=>(peer?.getSenders?.()||[]).map(sender=>sender.track).filter(track=>track?.kind==="audio"))];
+   const liveTracks=[...new Set(tracks)].filter(track=>track.readyState==="live");
+   if(!liveTracks.length){showGomoToast("Microphone is not ready yet. Please try again.","error");return}
+   const mute=liveTracks.some(track=>track.enabled);
+   liveTracks.forEach(track=>{track.enabled=!mute});
+   const label=mute?"Unmute mic":"Mute mic";
+   callMute.querySelector(".call-action-label").textContent=label;
+   callMute.setAttribute("aria-label",label);
+   callMute.classList.toggle("is-muted",mute);
+   callMute.setAttribute("aria-pressed",String(mute));
   };
   callCamera.onclick=()=>{
    const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getVideoTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Camera":"Camera off";callCamera.querySelector(".call-action-label").textContent=label;callCamera.setAttribute("aria-label",track.enabled?"Turn camera off":"Turn camera on");callCamera.classList.toggle("is-camera-off",!track.enabled);

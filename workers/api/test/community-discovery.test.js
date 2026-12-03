@@ -17,5 +17,5 @@ test("community discovery supports validated categories and stable sort modes", 
 test("community directory exposes category and sort controls", () => {
   assert.match(frontend, /communityCategoryFilter/);
   assert.match(frontend, /communitySort/);
-  assert.match(frontend, /data-community-category/);
+  assert.match(frontend, /community-category-chip/);
 });

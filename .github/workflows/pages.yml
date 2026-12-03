@@ -199,6 +199,8 @@ jobs:
           PY
       - name: Run YouTube player regression tests
         run: node --test tests/youtube-player-source.test.mjs
+      - name: Run iOS call audio routing regression tests
+        run: node --test tests/ios-call-audio-routing.test.mjs
 
   deploy:
     needs: validate

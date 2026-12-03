@@ -18,6 +18,12 @@ test("post previews only expose public published posts and use the first attache
   assert.match(worker,/if\(linked&&linked\.visibility!==\"public\"\)return fallback\(\)/);
   assert.ok(worker.includes("/v1/media/"));
 });
+test("share landing page displays the same safe cover image used by Open Graph", () => {
+  assert.ok(worker.includes("class=\\\"preview-image\\\""));
+  assert.ok(worker.includes("src=\\\"\"+safeImage"));
+  assert.ok(worker.includes(".preview-image{display:block;width:100%"));
+  assert.ok(worker.includes("object-fit:cover"));
+});
 test("community previews only expose public community details and saved cover image", () => {
   assert.match(worker,/SELECT c\.name,c\.slug,c\.description,c\.visibility,c\.cover_image_url/);
   assert.match(worker,/if\(!row\|\|row\.visibility!==\"public\"\)return fallback\(\)/);

@@ -897,7 +897,7 @@ test("one-to-one call buffers local ICE candidates until the offer or answer is 
 test("iOS Safari falls back to Audio Session API when explicit output sinks are unavailable", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession&&!callAudioOutputElements\(\)\.length/);
+  assert.match(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession/);
   assert.match(frontend, /if\(audioSessionFallback\)\{[\s\S]*?applyIOSCallAudioRoute\("play-and-record"\)/);
   assert.match(frontend, /else if\(audioSessionFallback\)\{[\s\S]*?applyIOSCallAudioRoute\("playback"\)/);
   assert.match(frontend, /if\(!await applyIOSCallAudioRoute\("playback"\)\)throw new Error\("This Safari version cannot switch call audio to the loudspeaker\."/);
@@ -940,4 +940,13 @@ test("iOS route switching does not fail when remote audio playback must be retri
   assert.match(helper, /Promise\.resolve\(playback\)\.then/);
   assert.match(helper, /\.catch\(error=>\{[\s\S]*?callAudioPlaybackPending="true"/);
   assert.doesNotMatch(helper, /catch\(error\)\{if\(error\?\.name!=="NotAllowedError"\)throw error\}/);
+});
+
+
+test("iOS Audio Session routing takes priority over exposed media sink methods", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession/);
+  assert.doesNotMatch(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession&&!callAudioOutputElements\(\)\.length/);
+  assert.match(frontend, /if\(isIOSCallAudio&&!navigator\.audioSession&&!callAudioOutputElements\(\)\.length\)/);
 });

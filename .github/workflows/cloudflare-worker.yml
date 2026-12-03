@@ -543,6 +543,21 @@ jobs:
             echo "Community category schema is in an unexpected state ($category_column_count columns); refusing an unsafe retry."
             exit 1
           fi
+      - name: Apply curated Communities starter gallery
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          cover_column_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('communities') WHERE name='cover_image_url';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$cover_column_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0054_community_starter_gallery.sql
+          elif [ "$cover_column_count" = "1" ]; then
+            echo "Community starter gallery schema is already applied."
+          else
+            echo "Community cover schema is in an unexpected state ($cover_column_count columns); refusing an unsafe retry."
+            exit 1
+          fi
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

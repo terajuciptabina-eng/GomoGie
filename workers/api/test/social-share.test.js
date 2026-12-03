@@ -59,6 +59,14 @@ test("share preview pages never redirect crawlers and use the share URL as canon
   assert.ok(worker.includes("canonical\\\" href=\\\"\"+safeShareUrl"));
   assert.ok(worker.includes("og:url\\\" content=\\\"\"+safeShareUrl"));
 });
+test("share landing page uses premium responsive visual hierarchy", () => {
+  assert.ok(worker.includes("Connect · Share · Discover"));
+  assert.ok(worker.includes("radial-gradient(ellipse at 50% 0%"));
+  assert.ok(worker.includes("font-size:clamp(27px,4.5vw,43px)"));
+  assert.ok(worker.includes("@media(max-width:520px)"));
+  assert.ok(worker.includes("Discover the conversation on GomoGie"));
+  assert.ok(worker.includes("prefers-reduced-motion:reduce"));
+});
 test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);

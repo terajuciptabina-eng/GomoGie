@@ -869,7 +869,7 @@ test("iOS calls explicitly route remote audio to receiver by default and speaker
   assert.match(frontend, /await applyCallAudioSinkToElement\(element\)/, "the shared audio attachment path must apply the selected output sink to each playback element");
   assert.ok(frontend.includes("await discoverCallAudioDevices()"));
   const outgoingStart=frontend.slice(frontend.indexOf("const startVoiceCall=async(mediaType=\"audio\")=>"),frontend.indexOf("const acceptVoiceCall=async()=>"));
-  assert.match(outgoingStart,/getUserMedia\([\s\S]*?setCallAudioSession\("play-and-record"\);[\s\S]*?discoverCallAudioDevices\(\);[\s\S]*?setCallAudioSession\("play-and-record"\);/);
+  assert.match(outgoingStart,/prepareCallAudioSessionForCapture\(\);[\s\S]*?getUserMedia\([\s\S]*?activateCallAudioSessionAfterCapture\(\);[\s\S]*?discoverCallAudioDevices\(\);/, "outgoing calls must prepare the audio session before capture and activate it after microphone permission");
   assert.match(frontend,/if\(audioTracks\.length&&remoteAudio\)\{setCallAudioSession\("play-and-record"\);[\s\S]*?remoteAudio\.playsInline=true;[\s\S]*?applyCallAudioSinkToElement\(remoteAudio\)/);
   assert.ok(!frontend.includes('await applyCallAudioSink("")'));
   assert.ok(!frontend.includes("discoverCallSpeakerDevice"));

@@ -741,7 +741,7 @@ test("starting a group call waits for Messenger recovery instead of failing imme
   assert.match(frontend, /Messenger is still reconnecting\. Please wait and try again\./);
   assert.match(frontend, /let groupCallStartPending=false/);
   assert.match(frontend, /activeCall\|\|groupCallStartPending\|\|voiceCallStartPending\)return/);
-  assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
+  assert.match(frontend, /finally\{groupCallStartPending=false;if\(!activeGroupCall\)\{setCallAudioSession\("auto"\);callButton\.disabled=false;videoCallButton\.disabled=false\}\}/);
 });
 
  
@@ -853,4 +853,23 @@ test("direct and Conference calls enforce role-specific action visibility at run
   assert.match(frontend, /setCallActionVisible\(callMute,!!isConnected\)/);
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!isConnected\)/);
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!activeGroupCall\?\.conferenceOnly&&groupAccepted&&activeGroupCall\?\.role==="host"\)/);
+});
+
+test("calls default to the handset route and expose explicit loudspeaker switching", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.ok(frontend.includes('id="chatCallSpeaker" hidden aria-label="Turn loudspeaker on"'));
+  assert.ok(frontend.includes("navigator.audioSession.type=type"));
+  assert.ok(frontend.includes('setCallAudioSession("play-and-record")'));
+  assert.ok(frontend.includes("navigator.mediaDevices?.selectAudioOutput"));
+  assert.ok(frontend.includes("const discoverCallSpeakerDevice=async()=>"));
+  assert.ok(frontend.includes("epoch===callAudioRoutingEpoch"));
+  assert.ok(frontend.includes("callAudioRoutingEpoch++"));
+  assert.ok(frontend.includes("device.kind===\"audiooutput\""));
+  assert.ok(frontend.includes("element.setSinkId(sinkId)"));
+  assert.ok(frontend.includes('await applyCallAudioSink("")'));
+  assert.ok(frontend.includes("setCallActionVisible(callSpeaker,!!isConnected)"));
+  assert.ok(frontend.includes("setCallActionVisible(callSpeaker,hasLocalMedia)"));
+  assert.ok(frontend.includes("callSpeaker.onclick=()=>void toggleCallSpeaker()"));
+  assert.ok(frontend.includes("resetCallAudioRouting()"));
 });

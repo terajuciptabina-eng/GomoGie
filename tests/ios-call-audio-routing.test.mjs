@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)];
+const scripts = [...html.matchAll(/<script>([\s\\S]*?)<\/script>/g)];
 assert.equal(scripts.length, 1, "GomoGie must have one inline application script");
 const source = scripts[0][1];
 
@@ -18,7 +18,7 @@ function section(startMarker, endMarker) {
 test("call audio session is reset before capture and reactivated after capture", () => {
   const routing = section("const setCallAudioSession=type=>", "const discoverCallAudioDevices=async()=>");
   assert.match(routing, /const prepareCallAudioSessionForCapture=\(\)=>setCallAudioSession\("auto"\)/);
-  assert.match(routing, /const activateCallAudioSessionAfterCapture=\(\)=>\{[\\s\\S]*setCallAudioSession\("auto"\)[\\s\\S]*setCallAudioSession\("play-and-record"\)/);
+  assert.match(routing, /const activateCallAudioSessionAfterCapture=\(\)=>\{[\s\\S]*setCallAudioSession\("auto"\)[\s\\S]*setCallAudioSession\("play-and-record"\)/);
 });
 
 test("outgoing and incoming personal calls activate the session after microphone capture", () => {

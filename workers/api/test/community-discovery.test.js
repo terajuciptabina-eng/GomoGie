@@ -57,3 +57,15 @@ test("starter community copy is migrated to English without replacing existing r
   assert.ok(english.includes("Share responsibly"));
   assert.ok(english.includes("WHERE slug='rumah-renovasi-malaysia'"));
 });
+
+test("My Communities filters include pending private-community requests without exposing them in the public directory", () => {
+  assert.ok(worker.includes('url.searchParams.get("membership")'));
+  assert.match(worker, /\?='pending' AND EXISTS\(SELECT 1 FROM community_members mine WHERE mine\.community_id=c\.id AND mine\.user_id=\? AND mine\.status='pending'\)/);
+  assert.ok(worker.includes('membership,membership,auth.sub,membership,auth.sub,membership,auth.sub'));
+});
+
+test("community share links open the exact community after sign-in", () => {
+  assert.ok(frontend.includes('link.searchParams.set("community",slug)'));
+  assert.ok(frontend.includes('searchParams.get("community")'));
+  assert.ok(frontend.includes('void openCommunity(sharedCommunity)'));
+});

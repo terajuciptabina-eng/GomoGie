@@ -32,7 +32,14 @@ test("feed and Reel share actions use crawler-readable post URLs", () => {
   assert.ok(frontend.includes('API_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)'));
   assert.ok(frontend.includes('API_BASE+"/share/post/"+encodeURIComponent(postId)'));
 });
-test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
+test("legacy GomoGie community, post and profile deep links resolve dynamic link-card metadata", () => {
+  assert.ok(worker.includes('target.searchParams.get("community")'));
+  assert.ok(worker.includes('requestedHash.match(/^#post-'));
+  assert.ok(worker.includes('requestedHash.match(/^#profile-'));
+  assert.ok(worker.includes('handleSocialShareRoute(previewUrl,env,"GET",sharePath)'));
+  assert.ok(worker.includes('description:decodeMeta(meta("og:description"))'));
+});
+\ntest("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);
   assert.ok(worker.includes("JSON.stringify(safeTarget)"));

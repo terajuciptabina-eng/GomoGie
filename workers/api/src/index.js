@@ -742,8 +742,36 @@ async function route(request, env) {
           host === "::1" || host.startsWith("[fc") || host.startsWith("[fd") || host.startsWith("[fe80")) return null;
       target.hash = ""; return target;
     };
+    let requestedHash="";
+    try { requestedHash=new URL(requested).hash; } catch {}
     let target = validateTarget(requested);
     if (!target) return json({ error: "invalid_url" }, 400);
+    // Resolve legacy GomoGie deep links to the same public-only metadata used by
+    // external social crawlers. This also fixes link cards for older community URLs.
+    if (["hellogomogie.com","www.hellogomogie.com"].includes(target.hostname.toLowerCase())) {
+      let sharePath="";
+      const communitySlug=target.searchParams.get("community")||"";
+      const postMatch=requestedHash.match(/^#post-([0-9a-f-]{36})$/i);
+      const profileMatch=requestedHash.match(/^#profile-([a-zA-Z0-9_]{3,24})$/);
+      if (/^[a-z0-9-]{1,80}$/i.test(communitySlug)) sharePath="/share/community/"+encodeURIComponent(communitySlug);
+      else if(postMatch) sharePath="/share/post/"+encodeURIComponent(postMatch[1]);
+      else if(profileMatch) sharePath="/share/profile/"+encodeURIComponent(profileMatch[1]);
+      if(sharePath){
+        const previewUrl=new URL("https://gomogie-api.terajuciptabina.workers.dev"+sharePath);
+        const preview=await handleSocialShareRoute(previewUrl,env,"GET",sharePath);
+        if(!preview||!preview.ok)return json({error:"preview_unavailable"},404);
+        const markup=await preview.text();
+        const meta=key=>{
+          const tag=(markup.match(/<meta\\b[^>]*>/gi)||[]).find(value=>{
+            const name=value.match(/\\b(?:property|name)=["']([^"']+)["']/i)?.[1];
+            return name?.toLowerCase()===key.toLowerCase();
+          });
+          return tag?.match(/\\bcontent=["']([^"']*)["']/i)?.[1]||"";
+        };
+        const decodeMeta=value=>String(value||"").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">");
+        return json({url:requested,hostname:target.hostname,title:decodeMeta(meta("og:title")).slice(0,180),description:decodeMeta(meta("og:description")).slice(0,300),image:decodeMeta(meta("og:image"))},200,{"cache-control":"public, max-age=60"});
+      }
+    }
     const cacheKey = new Request("https://gomogie-link-preview-cache-v2.invalid/" + encodeURIComponent(target.href));
     const cached = await caches.default.match(cacheKey);
     if (cached) return new Response(cached.body, { status: cached.status, headers: cached.headers });

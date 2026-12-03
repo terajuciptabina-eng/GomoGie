@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+
+const frontend = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+
+function extract(source, startMarker, endMarker) {
+  const start = source.indexOf(startMarker);
+  assert.notEqual(start, -1, `Missing source marker: ${startMarker}`);
+  const end = source.indexOf(endMarker, start + startMarker.length);
+  assert.notEqual(end, -1, `Missing end marker: ${endMarker}`);
+  return source.slice(start, end);
+}
+
+const resolverSource = extract(frontend, "function resolveNotificationDestination(", "function openNotificationDestination(");
+const resolveNotificationDestination = vm.runInNewContext(`(${resolverSource})`);
+
+const workerLinkSource = extract(worker, "function notificationDeepLink(", "\nasync function notifyPushDevices(");
+const notificationDeepLink = vm.runInNewContext(`(${workerLinkSource}; notificationDeepLink)`, { URLSearchParams });
+
+test("Marketplace order push deep links preserve orderId and resolve the exact My Orders item", () => {
+  const url = new URL(notificationDeepLink({ type: "marketplace_order_request", orderId: "order-42" }), "https://gomogie.test");
+  const destination = resolveNotificationDestination({
+    type: url.searchParams.get("gomogieNotification"),
+    entityId: url.searchParams.get("entity") || "",
+    orderId: url.searchParams.get("order") || ""
+  });
+  assert.equal(destination.kind, "marketplace-order");
+  assert.equal(destination.orderId, "order-42");
+});
+
+test("Marketplace auction push deep links preserve listing identity and Live Auction type", () => {
+  const url = new URL(notificationDeepLink({ type: "marketplace_live_bid_received", entityId: "listing-9", marketplaceType: "live" }), "https://gomogie.test");
+  const destination = resolveNotificationDestination({
+    type: url.searchParams.get("gomogieNotification"),
+    entityId: url.searchParams.get("listing") || "",
+    listingId: url.searchParams.get("listing") || "",
+    marketplaceType: url.searchParams.get("marketplace") || ""
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(destination)), {
+    kind: "marketplace-listing",
+    listingId: "listing-9",
+    marketplaceType: "live"
+  });
+});
+
+test("Message and call push deep links retain the conversation destination", () => {
+  for (const type of ["message", "call", "call_missed", "message_request_accepted"]) {
+    const url = new URL(notificationDeepLink({ type, conversationId: "conversation-7" }), "https://gomogie.test");
+    const destination = resolveNotificationDestination({
+      type: url.searchParams.get("gomogieNotification"),
+      conversationId: url.searchParams.get("entity") || "",
+      entityId: url.searchParams.get("entity") || ""
+    });
+    assert.equal(destination.kind, "conversation", type);
+    assert.equal(destination.conversationId, "conversation-7", type);
+  }
+});
+
+test("Notification center and startup deep links share one destination resolver and opener", () => {
+  const clickHandler = extract(frontend, "list.onclick=async e=>{", "\n try{await load()}catch(error)");
+  const deepLinkHandler = extract(frontend, "function handleNotificationDeepLink(){", '\nwindow.addEventListener("focus",()=>{refreshNotificationBadge()');
+  assert.match(clickHandler, /openNotificationDestination\(resolveNotificationDestination\(\{\.\.\.n,actorName\}\)\)/);
+  assert.match(deepLinkHandler, /openNotificationDestination\(resolveNotificationDestination\(notification\)\)/);
+  assert.doesNotMatch(clickHandler, /if\(String\(type\|\|"\)\.startsWith\("marketplace_order"\)\)/);
+  assert.doesNotMatch(deepLinkHandler, /if\(String\(type\|\|"\)\.startsWith\("marketplace_order"\)\)/);
+});
+
+test("Request notifications and post interactions resolve to their intended destinations", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(resolveNotificationDestination({ type: "message_request" }))), {
+    kind: "requests", tab: "requests", scrollTarget: "connect-message-requests"
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(resolveNotificationDestination({ type: "friend_request" }))), {
+    kind: "requests", tab: "requests", scrollTarget: "connect-friend-requests"
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(resolveNotificationDestination({ type: "comment", postId: "post-3" }))), {
+    kind: "post", postId: "post-3"
+  });
+});

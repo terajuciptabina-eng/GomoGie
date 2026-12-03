@@ -64,5 +64,8 @@ test("Resume Playback uses the user gesture to unmute and restart YouTube", () =
   assert.match(resume, /musicYouTubePlayer\.unMute\(\)/);
   assert.match(resume, /musicYouTubePlayer\.setVolume\(100\)/);
   assert.match(resume, /musicYouTubePlayer\.playVideo\(\)/);
+  assert.match(resume, /prepareYouTubePlayer\(\)/);
+  assert.match(resume, /player\.cueVideoById\(\{videoId:musicCurrent\.videoId,startSeconds:0\}\)/);
+  assert.match(resume, /musicDock\.style\.position=""/);
   assert.match(resume, /musicResumeNeeded=true/);
 });

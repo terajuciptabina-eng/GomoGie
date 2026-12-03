@@ -439,3 +439,17 @@ test("My Orders renders auction payment deadlines and actionable second-chance o
  assert.ok(frontend.includes('data.auctionOffers||[]'));
  assert.ok(frontend.includes("marketplace_order_auction_payment_final_reminder"));
 });
+
+test("Marketplace tab loads discard stale responses after switching between My Orders, My Listings and catalogue", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const start = frontend.indexOf("function marketplacePage(){");
+ const end = frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()", start);
+ assert.ok(start >= 0 && end > start, "Marketplace page source must exist");
+ const page = frontend.slice(start, end);
+ assert.ok(page.includes("marketplaceLoadSequence=0"));
+ assert.ok(page.includes("const sequence=++marketplaceLoadSequence,requestedMode=mode;"));
+ assert.ok(page.includes("if(sequence!==marketplaceLoadSequence||requestedMode!==mode)return;"));
+ assert.ok(page.includes('requestedMode==="mine"?"&mine=1":"'));
+ assert.ok(page.includes('if(pendingListingId&&requestedMode==="all")'));
+ assert.ok(page.includes('if(sequence!==marketplaceLoadSequence||requestedMode!==mode)return;'));
+});

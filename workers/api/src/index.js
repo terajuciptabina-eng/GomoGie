@@ -839,6 +839,11 @@ async function route(request, env) {
   const optionalFeedAuth = path === "/v1/feed" && !!request.headers.get("Authorization");
   const optionalNewsAuth = path === "/v1/news" && !!request.headers.get("Authorization");
   const newsPreferencesRequest = path === "/v1/news/preferences";
+  async function communityPostAccess(postId,userId){
+    const linked=await env.DB.prepare("SELECT c.visibility,c.owner_id,cm.status membership_status FROM community_posts cp JOIN communities c ON c.id=cp.community_id LEFT JOIN community_members cm ON cm.community_id=c.id AND cm.user_id=? WHERE cp.post_id=? LIMIT 1").bind(userId||"",postId).first();
+    if(!linked)return null;
+    return linked.visibility==="public"||linked.owner_id===userId||linked.membership_status==="active";
+  }
   const communityRequest = path === "/v1/communities" || path.startsWith("/v1/communities/");
   const publicRelationshipRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(relationships|followers|following)$/.test(path);
   const publicProfileRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(profile|mentions)$/.test(path);
@@ -2051,11 +2056,6 @@ stage = "create_call_and_participants";
       env.DB.prepare("INSERT INTO community_members (community_id,user_id,membership_role,status,joined_at) VALUES (?,?, 'owner','active',?)").bind(id,auth.sub,now)
     ]);
     return json({community:{id,name,slug,description,category,coverImageUrl,visibility,createdAt:now,memberCount:1,membershipStatus:"active",membershipRole:"owner"}},201);
-  }
-  async function communityPostAccess(postId,userId){
-    const linked=await env.DB.prepare("SELECT c.visibility,c.owner_id,cm.status membership_status FROM community_posts cp JOIN communities c ON c.id=cp.community_id LEFT JOIN community_members cm ON cm.community_id=c.id AND cm.user_id=? WHERE cp.post_id=? LIMIT 1").bind(userId||"",postId).first();
-    if(!linked)return null;
-    return linked.visibility==="public"||linked.owner_id===userId||linked.membership_status==="active";
   }
   const communityPath=path.match(/^\/v1\/communities\/([a-z0-9-]+)(?:\/(join|leave|members|posts|rules|events|reports)(?:\/([0-9a-f-]+))?)?$/i);
   if(communityPath){

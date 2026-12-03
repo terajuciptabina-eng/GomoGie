@@ -21,6 +21,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Render official branded social preview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          convert -background none assets/brand/gomogie-facebook-share-v3.svg -resize 1200x630! -strip -quality 88 assets/brand/gomogie-facebook-share-v3.jpg
+          identify -format "%wx%h %m %b\\n" assets/brand/gomogie-facebook-share-v3.jpg
       - name: Validate prototype entry point
         run: test -s index.html && test -s assets/brand/GomoGie-wordmark-transparent.svg
       - name: Validate frontend JavaScript and API integration
@@ -211,6 +217,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Render official branded social preview
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          convert -background none assets/brand/gomogie-facebook-share-v3.svg -resize 1200x630! -strip -quality 88 assets/brand/gomogie-facebook-share-v3.jpg
       - name: Configure and enable GitHub Pages
         uses: actions/configure-pages@v5
         with:

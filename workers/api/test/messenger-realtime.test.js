@@ -930,3 +930,14 @@ test("iOS loudspeaker and handset routing reapply the active remote audio elemen
   assert.match(frontend, /applyIOSCallAudioRoute\("playback"\)/);
   assert.match(frontend, /applyIOSCallAudioRoute\("play-and-record"\)/);
 });
+
+
+test("iOS route switching does not fail when remote audio playback must be retried", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const helper = frontend.match(/const applyIOSCallAudioRoute=async type=>\{[\s\S]*?\n  \};/)?.[0] || "";
+  assert.match(helper, /if\(!setCallAudioSession\(type\)\)return false/);
+  assert.match(helper, /Promise\.resolve\(playback\)\.then/);
+  assert.match(helper, /\.catch\(error=>\{[\s\S]*?callAudioPlaybackPending="true"/);
+  assert.doesNotMatch(helper, /catch\(error\)\{if\(error\?\.name!=="NotAllowedError"\)throw error\}/);
+});

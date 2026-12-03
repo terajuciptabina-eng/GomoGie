@@ -1,5 +1,5 @@
 const CACHE_PREFIX="gomogie-shell-";
-const CACHE_NAME=CACHE_PREFIX+"v66";
+const CACHE_NAME=CACHE_PREFIX+"v67";
 const APP_SHELL=["./","./index.html","./install.html","./manifest.webmanifest","./assets/brand/favicon.svg","./assets/brand/apple-touch-icon.png","./assets/brand/icon-192.png","./assets/brand/icon-512.png","./assets/brand/GomoGie-wordmark-transparent.svg","./assets/brand/brand-tokens.css"];
 const scopedURL=path=>new URL(path,self.registration.scope).href;
 const normalizedDataURL=value=>{const clean=new URL(value);clean.search="";clean.hash="";return clean.href};
@@ -71,10 +71,24 @@ self.addEventListener("fetch",event=>{
  }
 });
 self.addEventListener("push",event=>{
- let data={title:"GomoGie",body:"You have a new notification.",url:"./"};
+ let data={title:"GomoGie",body:"You have a new notification.",url:"./",type:"notification"};
  try{if(event.data)data={...data,...event.data.json()}}catch{}
- const isCall=String(data.tag||"").startsWith("call-")||String(data.title||"").startsWith("Incoming ");
- event.waitUntil(self.registration.showNotification(data.title||"GomoGie",{body:data.body||"You have a new notification.",icon:"./assets/brand/icon-192.png",badge:"./assets/brand/icon-192.png",data:{url:data.url||"./"},tag:data.tag||"gomogie-notification",silent:false,requireInteraction:isCall,renotify:isCall,vibrate:isCall?[250,120,250,120,500]:[],actions:Array.isArray(data.actions)?data.actions.slice(0,2):[]}));
+ const isCall=data.type==="call"||String(data.tag||"").startsWith("call-")||String(data.title||"").startsWith("Incoming ");
+ const notificationTag=isCall?(String(data.tag||"").startsWith("call-")?String(data.tag):"call-"+crypto.randomUUID()):(data.tag||"gomogie-notification");
+ const options={
+  body:data.body||"You have a new notification.",
+  icon:"./assets/brand/icon-192.png",
+  badge:"./assets/brand/icon-192.png",
+  data:{url:data.url||"./",type:data.type||"notification",callId:data.callId||null},
+  tag:notificationTag,
+  silent:false,
+  requireInteraction:isCall,
+  renotify:isCall,
+  timestamp:Date.now(),
+  vibrate:isCall?[250,120,250,120,500]:[],
+  actions:Array.isArray(data.actions)?data.actions.slice(0,2):[]
+ };
+ event.waitUntil(self.registration.showNotification(data.title||"GomoGie",options));
 });
 self.addEventListener("notificationclick",event=>{
  event.notification.close();

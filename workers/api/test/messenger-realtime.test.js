@@ -862,6 +862,8 @@ test("calls default to the handset route and expose explicit loudspeaker switchi
   assert.ok(frontend.includes("navigator.audioSession.type=type"));
   assert.ok(frontend.includes('setCallAudioSession("play-and-record")'));
   assert.ok(frontend.includes("navigator.mediaDevices?.selectAudioOutput"));
+  assert.ok(frontend.includes("const discoverCallSpeakerDevice=async()=>"));
+  assert.ok(frontend.includes("device.kind===\"audiooutput\""));
   assert.ok(frontend.includes("element.setSinkId(sinkId)"));
   assert.ok(frontend.includes('await applyCallAudioSink("")'));
   assert.ok(frontend.includes("setCallActionVisible(callSpeaker,!!isConnected)"));

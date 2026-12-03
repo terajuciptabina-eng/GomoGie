@@ -47,12 +47,17 @@ jobs:
           worker = Path("src/index.js").read_text()
           frontend = (Path.cwd().resolve().parents[1] / "index.html").read_text()
           migration = Path("sql/0053_community_discovery_categories.sql").read_text()
+          gallery = Path("sql/0054_community_starter_gallery.sql").read_text()
           assert 'url.searchParams.get("category")' in worker
           assert 'url.searchParams.get("sort") === "newest"' in worker
           assert "validCategories" in worker
           assert "communityCategoryFilter" in frontend and "communitySort" in frontend
           assert "ADD COLUMN category TEXT NOT NULL DEFAULT 'General'" in migration
-          print("Communities discovery category contract validated.")
+          assert "cover_image_url" in gallery and "Rumah & Renovasi Malaysia" in gallery
+          assert "Sembang Kelantan" in gallery and "Foodies Malaysia" in gallery
+          assert "coverImageUrl:c.cover_image_url||\"\"" in worker
+          assert "community-card-cover" in frontend and "community-detail-cover" in frontend
+          print("Communities discovery, starter gallery, cover image API and card rendering validated.")
           PY
 
       - name: Apply additive OAuth identity and handoff schema

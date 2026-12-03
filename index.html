@@ -3523,6 +3523,14 @@ async function openConversation(id,title,conversationType="direct",conversationP
    void applyCallAudioSink("").catch(error=>console.warn("Unable to reset call audio output",error));
    setCallAudioSession("auto");
   };
+  const applyIOSCallAudioRoute=async type=>{
+   if(!setCallAudioSession(type))return false;
+   if(remoteAudio?.srcObject){
+    try{await remoteAudio.play();delete remoteAudio.dataset.callAudioPlaybackPending}
+    catch(error){if(error?.name!=="NotAllowedError")throw error}
+   }
+   return true;
+  };
   const toggleCallSpeaker=async()=>{
    if(!activeCall&&!activeGroupCall)return;
    callSpeaker.disabled=true;
@@ -3532,7 +3540,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     const audioSessionFallback=isIOSCallAudio&&!!navigator.audioSession&&!callAudioOutputElements().length;
     if(callSpeakerEnabled){
      if(audioSessionFallback){
-      if(!setCallAudioSession("play-and-record"))throw new Error("This Safari version cannot restore the handset audio route.");
+      if(!await applyIOSCallAudioRoute("play-and-record"))throw new Error("This Safari version cannot restore the handset audio route.");
      }else{
       if(!callReceiverSinkId)await discoverCallAudioDevices();
       if(!callReceiverSinkId)throw new Error("This browser has not exposed the iPhone receiver output. Earpiece switching is not available in this Safari version.");
@@ -3541,7 +3549,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      }
      callSpeakerEnabled=false;
     }else if(audioSessionFallback){
-     if(!setCallAudioSession("playback"))throw new Error("This Safari version cannot switch call audio to the loudspeaker.");
+     if(!await applyIOSCallAudioRoute("playback"))throw new Error("This Safari version cannot switch call audio to the loudspeaker.");
      callSpeakerEnabled=true;
     }else{
      let selectedDevice=null;

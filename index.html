@@ -3441,6 +3441,41 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(element.sinkId!==undefined&&element.sinkId!==sinkId)throw new Error("The browser did not retain the selected call audio output.");
    return true;
   };
+  let callAudioContext=null;
+  const callAudioPlaybackGraphs=new WeakMap();
+  const primeCallAudioPlayback=async()=>{
+   const AudioContextCtor=window.AudioContext||window.webkitAudioContext;
+   if(!AudioContextCtor)return false;
+   try{
+    if(!callAudioContext||callAudioContext.state==="closed")callAudioContext=new AudioContextCtor();
+    if(callAudioContext.state==="suspended")await callAudioContext.resume();
+    return callAudioContext.state==="running";
+   }catch(error){console.warn("Unable to prepare call audio playback",error);return false}
+  };
+  const attachCallAudioToElement=async(element,stream)=>{
+   if(!element||!stream)return false;
+   const tracks=stream.getAudioTracks().filter(track=>track.readyState==="live");
+   if(!tracks.length)return false;
+   const previous=callAudioPlaybackGraphs.get(element);
+   if(previous){try{previous.source.disconnect();previous.compressor.disconnect();previous.gain.disconnect()}catch{}}
+   element.autoplay=true;element.playsInline=true;element.muted=false;element.defaultMuted=false;element.volume=1;
+   element.setAttribute("autoplay","");element.setAttribute("playsinline","");
+   if(await primeCallAudioPlayback()){
+    try{
+     const source=callAudioContext.createMediaStreamSource(new MediaStream(tracks));
+     const compressor=callAudioContext.createDynamicsCompressor();
+     compressor.threshold.value=-20;compressor.knee.value=12;compressor.ratio.value=3;compressor.attack.value=0.004;compressor.release.value=0.22;
+     const gain=callAudioContext.createGain();gain.gain.value=1.35;
+     const destination=callAudioContext.createMediaStreamDestination();
+     source.connect(compressor);compressor.connect(gain);gain.connect(destination);
+     element.srcObject=destination.stream;
+     callAudioPlaybackGraphs.set(element,{source,compressor,gain,destination});
+    }catch(error){console.warn("Call audio enhancement unavailable; using direct media playback",error);element.srcObject=new MediaStream(tracks)}
+   }else element.srcObject=new MediaStream(tracks);
+   await applyCallAudioSinkToElement(element);
+   await element.play();
+   return true;
+  };
   const callAudioOutputElements=()=>{
    const elements=[remoteAudio,...(groupCallGrid?[...groupCallGrid.querySelectorAll("audio,video")]:[])];
    return [...new Set(elements)].filter(element=>element&&!element.muted&&typeof element.setSinkId==="function");
@@ -3647,7 +3682,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!call.remoteStream.getTracks().some(track=>track.id===event.track.id))call.remoteStream.addTrack(event.track);
     const stream=event.streams?.[0]||call.remoteStream;
     const audioTracks=stream.getAudioTracks();
-    if(audioTracks.length&&remoteAudio){setCallAudioSession("play-and-record");remoteAudio.autoplay=true;remoteAudio.playsInline=true;remoteAudio.setAttribute("playsinline","");remoteAudio.srcObject=new MediaStream(audioTracks);void applyCallAudioSinkToElement(remoteAudio).catch(error=>console.warn("Unable to apply call audio output",error));remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
+    if(audioTracks.length&&remoteAudio){setCallAudioSession("play-and-record");void attachCallAudioToElement(remoteAudio,new MediaStream(audioTracks)).catch(error=>{console.warn("Remote call audio playback failed",error);showGomoToast("Call audio could not start. Tap the call screen and try again.","error")})}
     if(call.mediaType==="video"&&stream.getVideoTracks().length&&remoteVideo){
      remoteVideo.autoplay=true;remoteVideo.muted=true;remoteVideo.defaultMuted=true;remoteVideo.playsInline=true;
      remoteVideo.setAttribute("autoplay","");remoteVideo.setAttribute("muted","");remoteVideo.setAttribute("playsinline","");
@@ -3680,6 +3715,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const startVoiceCall=async(mediaType="audio")=>{
    if(activeCall||activeGroupCall||voiceCallStartPending)return;
    voiceCallStartPending=true;callButton.disabled=true;videoCallButton.disabled=true;
+   void primeCallAudioPlayback();
    try{
     if(!await waitForRealtimeReady()){showGomoToast("Messenger is still reconnecting. Please wait and try again.","error");return}
     if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
@@ -3703,6 +3739,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const acceptVoiceCall=async()=>{
    const call=activeCall;if(!call||call.role!=="callee"||!call.remoteSdp||call.status!=="ringing")return;
    call.status="connecting";stopCallRingtone();
+   void primeCallAudioPlayback();
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    callAccept.disabled=true;callReject.disabled=true;
    try{
@@ -3864,9 +3901,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!tile){tile=document.createElement("div");tile.dataset.groupPeer=userId;tile.style.cssText="position:relative;min-height:120px;background:#151922;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white";groupCallGrid.appendChild(tile)}
    tile.replaceChildren();
    if(group.mediaType==="video"){
-    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=userId===currentUser.id;video.srcObject=stream;if(userId!==currentUser.id)void applyCallAudioSinkToElement(video).catch(error=>console.warn("Unable to apply Conference audio output",error));video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
+    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=true;video.defaultMuted=true;video.srcObject=new MediaStream(stream.getVideoTracks());video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});if(userId!==currentUser.id){const audio=document.createElement("audio");tile.appendChild(audio);void attachCallAudioToElement(audio,stream).catch(error=>console.warn("Unable to play Conference participant audio",error))}
    }else{
-    if(userId!==currentUser.id){const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;void applyCallAudioSinkToElement(audio).catch(error=>console.warn("Unable to apply Conference audio output",error));tile.appendChild(audio);audio.play().catch(()=>{});}
+    if(userId!==currentUser.id){const audio=document.createElement("audio");tile.appendChild(audio);void attachCallAudioToElement(audio,stream).catch(error=>console.warn("Unable to play Conference participant audio",error));}
     const avatar=document.createElement("div");avatar.textContent=groupMemberName(userId);avatar.style.cssText="padding:24px;text-align:center;font-weight:700";tile.appendChild(avatar);
    }
    const label=document.createElement("span");label.textContent=groupMemberName(userId);label.style.cssText="position:absolute;left:8px;bottom:8px;padding:4px 8px;border-radius:8px;background:#0009;color:white;font-size:12px";tile.appendChild(label);
@@ -4000,6 +4037,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const startGroupCall=async(mediaType)=>{
    if(conversationType!=="group"||activeGroupCall||activeCall||groupCallStartPending||voiceCallStartPending)return;
    groupCallStartPending=true;callButton.disabled=true;videoCallButton.disabled=true;
+   void primeCallAudioPlayback();
    let localStream=null;
    try{
     if(!await waitForRealtimeReady()){showGomoToast("Messenger is still reconnecting. Please wait and try again.","error");return}
@@ -4023,6 +4061,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;
    callAccept.disabled=true;callReject.disabled=true;stopCallRingtone();
+   void primeCallAudioPlayback();
    const rejoining=group.status==="joined";
    if(groupCallRingTimer){clearTimeout(groupCallRingTimer);groupCallRingTimer=null}
    try{

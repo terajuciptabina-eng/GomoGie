@@ -2644,7 +2644,9 @@ stage = "create_call_and_participants";
       "WHERE p.id=? AND p.status='published'"
     ).bind(postReadMatch[1]).first();
     if (!post || post.user_status !== "active") return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
-    let canView = post.user_id === auth.sub || post.visibility === "public";
+    const communityAccess=await communityPostAccess(post.id,auth.sub);
+    if(communityAccess===false)return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
+    let canView = communityAccess===true || post.user_id === auth.sub || post.visibility === "public";
     if (!canView && post.visibility === "followers") {
       const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first();
       canView = !!relation;
@@ -2857,6 +2859,7 @@ stage = "create_call_and_participants";
     return json({ reaction: { postId: reactionMatch[1], type } });
   }
   if (reactionMatch && method === "DELETE") {
+    if(await communityPostAccess(reactionMatch[1],auth.sub)===false)return json({error:"post_not_found"},404);
     await env.DB.prepare("DELETE FROM reactions WHERE user_id=? AND post_id=?").bind(auth.sub, reactionMatch[1]).run();
     return new Response(null, { status: 204 });
   }

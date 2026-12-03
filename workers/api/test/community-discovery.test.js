@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const migration = await readFile(new URL("../sql/0053_community_discovery_categories.sql", import.meta.url), "utf8");
+const richMigration = await readFile(new URL("../sql/0056_community_rich_feed.sql", import.meta.url), "utf8");
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
 test("community discovery supports validated categories and stable sort modes", () => {
@@ -68,4 +69,19 @@ test("community share links open the exact community after sign-in", () => {
   assert.ok(frontend.includes('link.searchParams.set("community",slug)'));
   assert.ok(frontend.includes('searchParams.get("community")'));
   assert.ok(frontend.includes('void openCommunity(sharedCommunity)'));
+});
+
+test("community feed supports member-only rich media posts, reactions, comments, polls and pinning", () => {
+  assert.ok(richMigration.includes("ALTER TABLE community_posts ADD COLUMN is_pinned"));
+  assert.ok(richMigration.includes("CREATE TABLE IF NOT EXISTS community_post_polls"));
+  assert.ok(richMigration.includes("CREATE TABLE IF NOT EXISTS community_poll_votes"));
+  assert.ok(worker.includes("communityPostAccess"));
+  assert.ok(worker.includes("communityPollVoteMatch"));
+  assert.ok(worker.includes("gomogie_post_attachments"));
+  assert.ok(worker.includes("UPDATE community_posts SET is_pinned"));
+  assert.ok(frontend.includes("communityPostMedia"));
+  assert.ok(frontend.includes("communityPollQuestion"));
+  assert.ok(frontend.includes("data-community-comment"));
+  assert.ok(frontend.includes("data-community-react"));
+  assert.ok(frontend.includes("data-community-pin"));
 });

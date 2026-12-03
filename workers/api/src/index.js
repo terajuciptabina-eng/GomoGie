@@ -833,19 +833,25 @@ async function route(request, env) {
   }
 
   const publicCommentsRead = method === "GET" && /^\/v1\/posts\/[0-9a-f-]+\/comments$/i.test(path);
+  const optionalCommentsAuth = publicCommentsRead && !!request.headers.get("Authorization");
   const publicMediaRead = method === "GET" && /^\/v1\/media\/[0-9a-f-]+$/i.test(path);
   const publicVideoRead = method === "GET" && /^\/v1\/videos\/[0-9a-f-]+$/i.test(path);
   const followingFeedRequest = path === "/v1/feed" && url.searchParams.get("scope") === "following";
   const optionalFeedAuth = path === "/v1/feed" && !!request.headers.get("Authorization");
   const optionalNewsAuth = path === "/v1/news" && !!request.headers.get("Authorization");
   const newsPreferencesRequest = path === "/v1/news/preferences";
+  async function communityPostAccess(postId,userId){
+    const linked=await env.DB.prepare("SELECT c.visibility,c.owner_id,cm.status membership_status FROM community_posts cp JOIN communities c ON c.id=cp.community_id LEFT JOIN community_members cm ON cm.community_id=c.id AND cm.user_id=? WHERE cp.post_id=? LIMIT 1").bind(userId||"",postId).first();
+    if(!linked)return null;
+    return linked.visibility==="public"||linked.owner_id===userId||linked.membership_status==="active";
+  }
   const communityRequest = path === "/v1/communities" || path.startsWith("/v1/communities/");
   const publicRelationshipRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(relationships|followers|following)$/.test(path);
   const publicProfileRead = method === "GET" && /^\/v1\/users\/[a-zA-Z0-9_]{3,24}\/(profile|mentions)$/.test(path);
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const globalSearchRequest = method === "GET" && path === "/v1/search";
-  const needsAuth = globalSearchRequest || optionalProfileAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const needsAuth = globalSearchRequest || optionalProfileAuth || optionalCommentsAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Your session could not be verified. Please sign in again." }, 401);
@@ -2166,27 +2172,55 @@ stage = "create_call_and_participants";
     }
     if(action==="posts"&&method==="GET"){
       if(!isMember&&community.visibility!=="public")return json({error:"forbidden"},403);
-      const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,u.username,pr.display_name,pr.avatar_url FROM community_posts cp JOIN posts p ON p.id=cp.post_id JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE cp.community_id=? AND p.status='published' ORDER BY p.created_at DESC LIMIT 50").bind(community.id).all();
-      return json({items:(rows.results||[]).map(p=>({id:p.id,content:p.content,createdAt:p.created_at,author:{id:p.user_id,username:p.username,displayName:p.display_name||p.username,avatarUrl:p.avatar_url||""}}))});
+      const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,cp.is_pinned,(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) reaction_count,(SELECT COUNT(*) FROM comments cm WHERE cm.post_id=p.id AND cm.status='published') comment_count,(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) my_reaction FROM community_posts cp JOIN posts p ON p.id=cp.post_id JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE cp.community_id=? AND p.status='published' ORDER BY cp.is_pinned DESC,p.created_at DESC LIMIT 50").bind(auth.sub,community.id).all();
+      const postRows=rows.results||[],ids=postRows.map(p=>p.id),marks=ids.map(()=>"?").join(",");
+      const [attachments,polls,options]=ids.length?await Promise.all([
+        env.DB.prepare("SELECT post_id,media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id IN ("+marks+") ORDER BY post_id,position").bind(...ids).all(),
+        env.DB.prepare("SELECT post_id,question,ends_at FROM community_post_polls WHERE post_id IN ("+marks+")").bind(...ids).all(),
+        env.DB.prepare("SELECT o.id,o.post_id,o.option_text,o.position,COUNT(v.user_id) vote_count,MAX(CASE WHEN v.user_id=? THEN 1 ELSE 0 END) selected FROM community_poll_options o LEFT JOIN community_poll_votes v ON v.option_id=o.id WHERE o.post_id IN ("+marks+") GROUP BY o.id,o.post_id,o.option_text,o.position ORDER BY o.post_id,o.position").bind(auth.sub,...ids).all()
+      ]):[{results:[]},{results:[]},{results:[]}];
+      const mediaByPost=new Map(),pollByPost=new Map(),optionsByPost=new Map();
+      for(const a of attachments.results||[]){if(!mediaByPost.has(a.post_id))mediaByPost.set(a.post_id,[]);mediaByPost.get(a.post_id).push({type:a.media_type,id:a.media_type==="image"?a.media_id:a.video_id,url:a.media_type==="image"?mediaUrl(a.media_id):videoUrl(a.video_id),position:a.position});}
+      for(const p of polls.results||[])pollByPost.set(p.post_id,{question:p.question,endsAt:p.ends_at,options:[]});
+      for(const o of options.results||[]){if(!optionsByPost.has(o.post_id))optionsByPost.set(o.post_id,[]);optionsByPost.get(o.post_id).push({id:o.id,text:o.option_text,voteCount:Number(o.vote_count||0),selected:Boolean(o.selected)});}
+      const items=postRows.map(p=>({id:p.id,content:p.content,createdAt:p.created_at,pinned:Boolean(p.is_pinned),reactionCount:Number(p.reaction_count||0),myReaction:p.my_reaction||null,commentCount:Number(p.comment_count||0),commentsEnabled:Boolean(p.comments_enabled),mediaItems:mediaByPost.get(p.id)||[],poll:pollByPost.has(p.id)?{...pollByPost.get(p.id),options:optionsByPost.get(p.id)||[]}:null,author:{id:p.user_id,username:p.username,displayName:p.display_name||p.username,avatarUrl:p.avatar_url||""}}));
+      return json({items});
     }
     if(action==="posts"&&method==="POST"){
       if(!isMember)return json({error:"membership_required",message:"Join this community before publishing a post."},403);
-      const input=await readJson(request);if(!text(input?.content,5000))return json({error:"validation_error",message:"A post is required (maximum 5,000 characters)."},400);
+      const input=await readJson(request,32768),content=typeof input?.content==="string"?input.content.trim():"",requested=Array.isArray(input?.mediaItems)?input.mediaItems:[],pollInput=input?.poll&&typeof input.poll==="object"?input.poll:null;
+      if(content.length>20000||requested.length>10||requested.some(x=>!x||!["image","video"].includes(x.type)||!text(x.id,64))||new Set(requested.map(x=>x.id)).size!==requested.length)return json({error:"validation_error",message:"Add text, up to 10 valid media files, or a poll."},400);
+      if(!content&&!requested.length&&!pollInput)return json({error:"validation_error",message:"Write something, attach media or create a poll."},400);
+      const verified=[];
+      for(const [position,item] of requested.entries()){
+        const asset=item.type==="image"?await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND owner_id=? AND purpose='post' AND status='ready'").bind(item.id,auth.sub).first():await env.DB.prepare("SELECT id FROM gomogie_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(item.id,auth.sub).first();
+        if(!asset)return json({error:"media_not_available",message:"One or more attachments are unavailable or do not belong to your account."},404);
+        verified.push({type:item.type,id:asset.id,position});
+      }
+      let poll=null;
+      if(pollInput){
+        const question=String(pollInput.question||"").trim(),rawOptions=Array.isArray(pollInput.options)?pollInput.options:[],clean=rawOptions.map(x=>String(x||"").trim()),unique=new Set(clean.map(x=>x.toLowerCase()));
+        if(!text(question,180)||clean.length<2||clean.length>4||clean.some(x=>!text(x,80))||unique.size!==clean.length)return json({error:"invalid_poll",message:"A poll needs a question and 2–4 unique options."},400);
+        poll={question,options:clean,endsAt:new Date(Date.now()+7*86400000).toISOString()};
+      }
       const id=uuid(),now=new Date().toISOString(),postVisibility=community.visibility==="public"?"public":"private";
-      await env.DB.batch([
-        env.DB.prepare("INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,?,'published',1,?,?)").bind(id,auth.sub,input.content.trim(),postVisibility,now,now),
-        env.DB.prepare("INSERT INTO community_posts (community_id,post_id,created_at) VALUES (?,?,?)").bind(community.id,id,now)
-      ]);
-      return json({post:{id,content:input.content.trim(),createdAt:now}},201);
+      const statements=[env.DB.prepare("INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,?,'published',1,?,?)").bind(id,auth.sub,content,postVisibility,now,now),env.DB.prepare("INSERT INTO community_posts (community_id,post_id,created_at,is_pinned) VALUES (?,?,?,0)").bind(community.id,id,now)];
+      for(const item of verified)statements.push(env.DB.prepare("INSERT INTO gomogie_post_attachments (id,post_id,media_type,media_id,video_id,position,created_at) VALUES (?,?,?,?,?,?,?)").bind(uuid(),id,item.type,item.type==="image"?item.id:null,item.type==="video"?item.id:null,item.position,now));
+      if(poll){statements.push(env.DB.prepare("INSERT INTO community_post_polls (post_id,question,ends_at,created_at) VALUES (?,?,?,?)").bind(id,poll.question,poll.endsAt,now));for(const [position,option] of poll.options.entries())statements.push(env.DB.prepare("INSERT INTO community_poll_options (id,post_id,option_text,position) VALUES (?,?,?,?)").bind(uuid(),id,option,position));}
+      await env.DB.batch(statements);
+      const recipients=await env.DB.prepare("SELECT user_id FROM community_members WHERE community_id=? AND status='active' AND user_id<>? LIMIT 500").bind(community.id,auth.sub).all();
+      for(const recipient of recipients.results||[]){await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,"new_post",id,now).run();await notifyPushDevices(env,recipient.user_id,{id,actorId:auth.sub,type:"new_post",preview:content.slice(0,120)});}
+      return json({post:{id,content,createdAt:now,mediaItems:verified.map(x=>({type:x.type,id:x.id,url:x.type==="image"?mediaUrl(x.id):videoUrl(x.id),position:x.position})),poll}},201);
     }
     if(action==="posts"&&actionId&&(method==="PATCH"||method==="DELETE")){
-      const existing=await env.DB.prepare("SELECT p.id,p.user_id FROM community_posts cp JOIN posts p ON p.id=cp.post_id WHERE cp.community_id=? AND p.id=?").bind(community.id,actionId).first();
+      const existing=await env.DB.prepare("SELECT p.id,p.user_id,cp.is_pinned FROM community_posts cp JOIN posts p ON p.id=cp.post_id WHERE cp.community_id=? AND p.id=?").bind(community.id,actionId).first();
       if(!existing)return json({error:"post_not_found"},404);
       if(existing.user_id!==auth.sub&&!isManager)return json({error:"forbidden"},403);
       if(method==="DELETE"){await env.DB.prepare("DELETE FROM posts WHERE id=?").bind(actionId).run();return json({deleted:true});}
-      const input=await readJson(request);
-      if(!text(input?.content,5000))return json({error:"validation_error",message:"A post is required (maximum 5,000 characters)."},400);
-      await env.DB.prepare("UPDATE posts SET content=?,updated_at=? WHERE id=?").bind(input.content.trim(),new Date().toISOString(),actionId).run();
+      const input=await readJson(request),now=new Date().toISOString();
+      if(input?.pinned!==undefined){if(!isManager)return json({error:"forbidden"},403);await env.DB.prepare("UPDATE community_posts SET is_pinned=? WHERE community_id=? AND post_id=?").bind(input.pinned?1:0,community.id,actionId).run();return json({pinned:Boolean(input.pinned)});}
+      if(typeof input?.content!=="string"||input.content.length>20000)return json({error:"validation_error",message:"Post text must be 20,000 characters or fewer."},400);
+      await env.DB.prepare("UPDATE posts SET content=?,updated_at=? WHERE id=?").bind(input.content.trim(),now,actionId).run();
       return json({updated:true});
     }
     if(!action&&method==="PATCH"){
@@ -2611,7 +2645,9 @@ stage = "create_call_and_participants";
       "WHERE p.id=? AND p.status='published'"
     ).bind(postReadMatch[1]).first();
     if (!post || post.user_status !== "active") return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
-    let canView = post.user_id === auth.sub || post.visibility === "public";
+    const communityAccess=await communityPostAccess(post.id,auth.sub);
+    if(communityAccess===false)return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
+    let canView = communityAccess===true || post.user_id === auth.sub || post.visibility === "public";
     if (!canView && post.visibility === "followers") {
       const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first();
       canView = !!relation;
@@ -2792,6 +2828,19 @@ stage = "create_call_and_participants";
     return json({ updated: true, postId: postEditMatch[1], content, visibility });
   }
 
+  const communityPollVoteMatch=path.match(/^\/v1\/posts\/([0-9a-f-]+)\/poll-vote$/i);
+  if(communityPollVoteMatch&&method==="POST"){
+    const postId=communityPollVoteMatch[1],access=await communityPostAccess(postId,auth.sub);
+    if(access!==true)return json({error:"post_not_found"},404);
+    const input=await readJson(request),optionId=String(input?.optionId||"");
+    const poll=await env.DB.prepare("SELECT post_id,ends_at FROM community_post_polls WHERE post_id=?").bind(postId).first();
+    if(!poll)return json({error:"poll_not_found"},404);
+    if(Date.parse(poll.ends_at)<=Date.now())return json({error:"poll_closed"},409);
+    const option=await env.DB.prepare("SELECT id FROM community_poll_options WHERE id=? AND post_id=?").bind(optionId,postId).first();
+    if(!option)return json({error:"invalid_poll_option"},400);
+    await env.DB.prepare("INSERT INTO community_poll_votes (post_id,option_id,user_id,created_at) VALUES (?,?,?,?) ON CONFLICT(post_id,user_id) DO UPDATE SET option_id=excluded.option_id,created_at=excluded.created_at").bind(postId,optionId,auth.sub,new Date().toISOString()).run();
+    return json({voted:true,optionId});
+  }
   const reactionMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)\/reactions$/i);
   if (reactionMatch && method === "POST") {
     const input = await readJson(request) || {};
@@ -2799,6 +2848,7 @@ stage = "create_call_and_participants";
     if (!["like", "love", "haha", "wow", "sad", "angry"].includes(type)) return json({ error: "invalid_reaction" }, 400);
     const post = await env.DB.prepare("SELECT id,user_id FROM posts WHERE id=? AND status='published'").bind(reactionMatch[1]).first();
     if (!post) return json({ error: "post_not_found" }, 404);
+    if(await communityPostAccess(post.id,auth.sub)===false)return json({error:"post_not_found"},404);
     const previous = await env.DB.prepare("SELECT reaction_type FROM reactions WHERE user_id=? AND post_id=?").bind(auth.sub, reactionMatch[1]).first();
     await env.DB.prepare("INSERT INTO reactions (user_id,post_id,reaction_type) VALUES (?,?,?) ON CONFLICT(user_id,post_id) DO UPDATE SET reaction_type=excluded.reaction_type")
       .bind(auth.sub, reactionMatch[1], type).run();
@@ -2810,6 +2860,7 @@ stage = "create_call_and_participants";
     return json({ reaction: { postId: reactionMatch[1], type } });
   }
   if (reactionMatch && method === "DELETE") {
+    if(await communityPostAccess(reactionMatch[1],auth.sub)===false)return json({error:"post_not_found"},404);
     await env.DB.prepare("DELETE FROM reactions WHERE user_id=? AND post_id=?").bind(auth.sub, reactionMatch[1]).run();
     return new Response(null, { status: 204 });
   }
@@ -2817,7 +2868,9 @@ stage = "create_call_and_participants";
   const commentMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)\/comments$/i);
   if (commentMatch && method === "GET") {
     const post = await env.DB.prepare("SELECT id,visibility,status FROM posts WHERE id=?").bind(commentMatch[1]).first();
-    if (!post || post.status !== "published" || post.visibility !== "public") return json({ error: "post_not_found" }, 404);
+    if (!post || post.status !== "published") return json({ error: "post_not_found" }, 404);
+    const communityAccess=await communityPostAccess(post.id,auth?.sub||"");
+    if(communityAccess===false||(!communityAccess&&post.visibility!=="public"))return json({error:"post_not_found"},404);
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 50)));
     const rows = await env.DB.prepare(
       "SELECT c.id,c.post_id,c.user_id,c.parent_id,CASE WHEN c.status='deleted' THEN '' ELSE c.content END AS content,c.status,c.created_at,u.username,p.display_name,p.avatar_url FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN profiles p ON p.user_id=c.user_id WHERE c.post_id=? AND c.status IN ('published','deleted') ORDER BY c.created_at ASC LIMIT ?"
@@ -2829,6 +2882,7 @@ stage = "create_call_and_participants";
     if (!input || !text(input.content, 2000)) return json({ error: "validation_error" }, 400);
     const post = await env.DB.prepare("SELECT id,comments_enabled FROM posts WHERE id=? AND status='published'").bind(commentMatch[1]).first();
     if (!post) return json({ error: "post_not_found" }, 404);
+    if(await communityPostAccess(post.id,auth.sub)===false)return json({error:"post_not_found"},404);
     if (!post.comments_enabled) return json({ error: "comments_disabled" }, 403);
     const mentionNames=[...new Set([...input.content.matchAll(/(?:^|[\s(])@([A-Za-z0-9_]{3,24})\b/g)].map(m=>m[1].toLowerCase()))];
     let mentionRecipients=[];

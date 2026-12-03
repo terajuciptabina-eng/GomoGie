@@ -5,7 +5,7 @@ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
 test("social share routes return crawler-readable Open Graph and Twitter metadata", () => {
-  assert.ok(worker.includes("async function handleSocialShareRoute(url,env,method,path)"));
+  assert.ok(worker.includes("async function handleSocialShareRoute(url,env,method,path,userAgent="" )"));
   assert.ok(worker.includes("(post|community|profile)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));

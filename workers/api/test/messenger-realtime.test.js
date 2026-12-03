@@ -854,3 +854,18 @@ test("direct and Conference calls enforce role-specific action visibility at run
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!isConnected\)/);
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!activeGroupCall\?\.conferenceOnly&&groupAccepted&&activeGroupCall\?\.role==="host"\)/);
 });
+
+test("calls default to the handset route and expose explicit loudspeaker switching", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /id="chatCallSpeaker" hidden aria-label="Turn loudspeaker on"/);
+  assert.match(frontend, /navigator\\.audioSession\\.type=type/);
+  assert.match(frontend, /setCallAudioSession\\("play-and-record"\\)/);
+  assert.match(frontend, /navigator\\.mediaDevices\\?\\.selectAudioOutput/);
+  assert.match(frontend, /element\\.setSinkId\\(sinkId\\)/);
+  assert.match(frontend, /await applyCallAudioSink\\(""\\)/);
+  assert.match(frontend, /setCallActionVisible\\(callSpeaker,!!isConnected\\)/);
+  assert.match(frontend, /setCallActionVisible\\(callSpeaker,hasLocalMedia\\)/);
+  assert.match(frontend, /callSpeaker\\.onclick=\\(\\)=>void toggleCallSpeaker\\(\\)/);
+  assert.match(frontend, /resetCallAudioRouting\\(\\)/);
+});

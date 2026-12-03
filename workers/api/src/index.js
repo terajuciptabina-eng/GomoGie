@@ -2073,7 +2073,7 @@ stage = "create_call_and_participants";
       await env.DB.prepare("DELETE FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,auth.sub).run();
       return json({left:true});
     }
-    const memberAction=path.match(/^\\/v1\\/communities\\/([a-z0-9-]+)\\/members\\/([0-9a-f-]+)$/i);
+    const memberAction=path.match(/^\/v1\/communities\/([a-z0-9-]+)\/members\/([0-9a-f-]+)$/i);
     if(memberAction&&(method==="PATCH"||method==="DELETE")){
       if(!isManager)return json({error:"forbidden"},403);
       const targetId=memberAction[2];

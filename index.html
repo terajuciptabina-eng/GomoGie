@@ -4095,7 +4095,12 @@ async function openConversation(id,title,conversationType="direct",conversationP
    try{
     const result=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/call-invitation");
     const invitation=result?.invitation;
-    if(invitation&&!activeCall&&!threadDisposed)await handleVoiceCallSignal({type:"call.offer",userId:invitation.callerId,callId:invitation.callId,mediaType:invitation.mediaType,sdp:invitation.sdp});
+    const expectedCallId=String(window.gomogiePendingCallId||"");
+    if(expectedCallId&&invitation?.callId!==expectedCallId)return;
+    if(invitation&&!activeCall&&!threadDisposed){
+     window.gomogiePendingCallId="";
+     await handleVoiceCallSignal({type:"call.offer",userId:invitation.callerId,callId:invitation.callId,mediaType:invitation.mediaType,sdp:invitation.sdp});
+    }
    }catch(error){console.warn("Unable to restore pending call invitation",error)}
   };
   const recoverRealtimeConnection=()=>{
@@ -7033,10 +7038,11 @@ function handleNotificationDeepLink(){
   marketplaceType:url.searchParams.get("marketplace")||"",
   conversationId:url.searchParams.get("entity")||""
  };
- const callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"";
+ const callAction=url.searchParams.get("gomogieCallAction")||"",conferenceId=url.searchParams.get("gomogieConference")||"",callId=url.searchParams.get("gomogieCallId")||"";
  if(conferenceId)window.gomogiePendingConferenceId=conferenceId;
+ if(callId)window.gomogiePendingCallId=callId;
  if(callAction==="decline"||callAction==="answer")window.gomogiePendingCallAction=callAction;
- ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference","marketplace","order","listing"].forEach(key=>url.searchParams.delete(key));
+ ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference","gomogieCallId","marketplace","order","listing"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}
  openNotificationDestination(resolveNotificationDestination(notification));

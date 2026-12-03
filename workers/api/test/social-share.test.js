@@ -68,7 +68,8 @@ test("share preview pages never redirect crawlers and use the share URL as canon
 test("share artwork uses the exact official GomoGie wordmark paths", async () => {
   assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
   assert.ok(worker.includes("M 1202,290"));
-  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg"));\n  assert.ok(worker.includes("Official GomoGie branded share preview"));
+  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg"));
+  assert.ok(worker.includes("Official GomoGie branded share preview"));
   assert.ok(worker.includes('alt="GomoGie"'));
   assert.ok(worker.includes(".brand-logo{display:block"));
   assert.ok(!worker.includes('<span class="mark">G</span>'));

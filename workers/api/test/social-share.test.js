@@ -39,7 +39,8 @@ test("legacy GomoGie community, post and profile deep links resolve dynamic link
   assert.ok(worker.includes('handleSocialShareRoute(previewUrl,env,"GET",sharePath)'));
   assert.ok(worker.includes('description:decodeMeta(meta("og:description"))'));
 });
-\ntest("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
+
+test("share metadata escapes user-controlled text and accepts only HTTP(S) image URLs", () => {
   assert.match(worker,/replace\(\/&\/g,"&amp;"\).*replace\(\/<\/g,"&lt;"\)/);
   assert.match(worker,/\["https:","http:"\]\.includes\(parsed\.protocol\)/);
   assert.ok(worker.includes("JSON.stringify(safeTarget)"));

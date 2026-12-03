@@ -762,11 +762,11 @@ async function route(request, env) {
         if(!preview||!preview.ok)return json({error:"preview_unavailable"},404);
         const markup=await preview.text();
         const meta=key=>{
-          const tag=(markup.match(/<meta\\b[^>]*>/gi)||[]).find(value=>{
-            const name=value.match(/\\b(?:property|name)=["']([^"']+)["']/i)?.[1];
+          const tag=(markup.match(/<meta\b[^>]*>/gi)||[]).find(value=>{
+            const name=value.match(/\b(?:property|name)=["']([^"']+)["']/i)?.[1];
             return name?.toLowerCase()===key.toLowerCase();
           });
-          return tag?.match(/\\bcontent=["']([^"']*)["']/i)?.[1]||"";
+          return tag?.match(/\bcontent=["']([^"']*)["']/i)?.[1]||"";
         };
         const decodeMeta=value=>String(value||"").replace(/&amp;/gi,"&").replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'").replace(/&lt;/gi,"<").replace(/&gt;/gi,">");
         return json({url:requested,hostname:target.hostname,title:decodeMeta(meta("og:title")).slice(0,180),description:decodeMeta(meta("og:description")).slice(0,300),image:decodeMeta(meta("og:image"))},200,{"cache-control":"public, max-age=60"});

@@ -599,7 +599,8 @@ function socialShareHtml({title,description,image,target,shareUrl,kind}) {
   const safeDescription=esc(clean(description).slice(0,320)||"Discover and connect on GomoGie.");
   let safeImage="";
   try { const parsed=new URL(String(image||"")); if(["https:","http:"].includes(parsed.protocol))safeImage=parsed.href; } catch {}
-  const socialImage="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1";\n   if(!safeImage)safeImage=socialImage;
+  const socialImage="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1";
+  if(!safeImage)safeImage=socialImage;
   const safeTarget=String(target||"https://hellogomogie.com/");
   const safeShareUrl=esc(shareUrl||safeTarget);
   const safeKind=esc(kind||"GomoGie");

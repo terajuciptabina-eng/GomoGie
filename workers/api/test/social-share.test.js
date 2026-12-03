@@ -20,7 +20,9 @@ test("post previews only expose public published posts and use the first attache
 });
 test("share landing page preserves post media while Open Graph uses the official branded image", () => {
   assert.ok(worker.includes('class="preview-image"'));
-  assert.ok(worker.includes('src="${safeImage}"'));\n  assert.ok(worker.includes('content="${socialImage}"'));\n  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
+  assert.ok(worker.includes('src="${safeImage}"'));
+  assert.ok(worker.includes('content="${socialImage}"'));
+  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
   assert.ok(worker.includes(".preview-image{display:block;width:100%"));
   assert.ok(worker.includes("object-fit:cover"));
 });

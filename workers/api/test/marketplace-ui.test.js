@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 test("Marketplace catalogue uses persistent authenticated API actions, not local demo mutations", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
   assert.ok(start >= 0 && end > start, "Marketplace page source must exist");
   const page = frontend.slice(start, end);
   assert.ok(page.includes('apiRequest(endpoint'));
@@ -35,7 +35,7 @@ test("Marketplace Buy Now payload uses the Worker contract", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.match(page, /type=String\(data\.get\("type"\)\|\|"fixed"\)/);
   assert.match(page, /priceSen=Math\.round\(Number\(data\.get\("price"\)\)\*100\)/);
@@ -48,7 +48,7 @@ test("Marketplace Buy Now payload uses the Worker contract", async () => {
 test("Marketplace product detail dialog renders the listing image and a full-width action", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.ok(page.includes("marketplace-dialog-image"));
   assert.ok(page.includes('item.imageUrl||""'));
@@ -71,7 +71,7 @@ test("Marketplace upload uses the existing validated image pipeline and server-s
 test("Marketplace order requests explain own listings and expose async feedback", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.ok(page.includes('const isOwnListing=String(item.sellerId||"")===String(currentUser?.id||"")'));
   assert.ok(page.includes("You cannot request to buy your own listing."));
@@ -91,7 +91,7 @@ test("Marketplace mobile detail image fills the dialog width without cropping th
 test("Marketplace My Orders renders order status rather than Buy Now listing actions", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.ok(page.includes("const renderOrderCard=order=>"));
   assert.ok(page.includes('mode===\"orders\"?visible.map(renderOrderCard)'));
@@ -100,14 +100,14 @@ test("Marketplace My Orders renders order status rather than Buy Now listing act
 });
 test("Marketplace My Listings uses the server-side owner filter", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.ok(frontend.includes('mode==="mine"?"&mine=1":"'));
+  assert.ok(frontend.includes('requestedMode==="mine"?"&mine=1":"'));
   assert.ok(frontend.includes("Listings published by your account"));
 });
 
 test("Marketplace order cards expose role-specific accept, decline, cancel and receipt actions", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.ok(page.includes('data-order-action="accepted"'));
   assert.ok(page.includes('data-order-action="declined"'));
@@ -224,7 +224,7 @@ test("Marketplace retains all 23 original and synthetic demo items beside live l
  assert.equal((demos.match(/\["(?:fixed|auction|live)"/g) || []).length, 20);
  assert.ok(frontend.includes("const synthetic=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS]"));
  assert.ok(frontend.includes("synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
- assert.ok(frontend.includes('mode==="all"?syntheticTuples.map((tuple,index)=>'));
+ assert.ok(frontend.includes('requestedMode==="all"?syntheticTuples.map((tuple,index)=>'));
  assert.ok(frontend.includes("isSynthetic:true,demoTuple:tuple"));
 });
 test("Synthetic Marketplace items remain demo-only and never call real order or bid APIs", async () => {
@@ -438,4 +438,18 @@ test("My Orders renders auction payment deadlines and actionable second-chance o
  assert.ok(frontend.includes('/v1/marketplace/auction-offers/'));
  assert.ok(frontend.includes('data.auctionOffers||[]'));
  assert.ok(frontend.includes("marketplace_order_auction_payment_final_reminder"));
+});
+
+test("Marketplace tab loads discard stale responses after switching between My Orders, My Listings and catalogue", async () => {
+ const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+ const start = frontend.indexOf("function marketplacePage(){");
+ const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
+ assert.ok(start >= 0 && end > start, "Marketplace page source must exist");
+ const page = frontend.slice(start, end);
+ assert.ok(page.includes("marketplaceLoadSequence=0"));
+ assert.ok(page.includes("const sequence=++marketplaceLoadSequence,requestedMode=mode;"));
+ assert.ok(page.includes("if(sequence!==marketplaceLoadSequence||requestedMode!==mode)return;"));
+ assert.ok(page.includes('requestedMode==="mine"?"&mine=1":"'));
+ assert.ok(page.includes('if(pendingListingId&&requestedMode==="all")'));
+ assert.ok(page.includes('if(sequence!==marketplaceLoadSequence||requestedMode!==mode)return;'));
 });

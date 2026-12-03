@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#10202d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="description" content="GomoGie — Connect. Share. Discover. Landscape social preview.">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://hellogomogie.com/">
@@ -6099,10 +6099,10 @@ function prepareYouTubePlayer(){
   musicYouTubePlayer=new YT.Player(frame,{
    playerVars:{autoplay:0,controls:1,playsinline:1,rel:0,enablejsapi:1,origin:window.location.origin},
    events:{
-    onReady:()=>{musicYouTubePlayerReady=true;const playerFrame=musicYouTubePlayer?.getIframe?.();if(playerFrame){playerFrame.style.display="block";playerFrame.style.width="100%";playerFrame.style.height="100%";playerFrame.style.border="0"}if(musicCurrent?.mediaType!=="video")mediaStage.hidden=true;resolve(musicYouTubePlayer)},
+    onReady:()=>{musicYouTubePlayerReady=true;const playerFrame=musicYouTubePlayer?.getIframe?.();if(playerFrame){playerFrame.referrerPolicy="strict-origin-when-cross-origin";playerFrame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");playerFrame.style.display="block";playerFrame.style.width="100%";playerFrame.style.height="100%";playerFrame.style.border="0"}if(musicCurrent?.mediaType!=="video")mediaStage.hidden=true;resolve(musicYouTubePlayer)},
     onStateChange:onYouTubePlayerStateChange,
     onAutoplayBlocked:()=>{if(musicCurrent?.source==="YouTube"){musicResumeNeeded=true;musicPlayerMessage("Safari blocked autoplay. Tap Resume Playback once.")}},
-    onError:()=>{if(musicCurrent?.source==="YouTube"){musicResumeNeeded=true;musicPlayerMessage("YouTube could not start this video. Tap Resume Playback.")}}
+    onError:event=>{if(musicCurrent?.source==="YouTube"){const code=Number(event?.data)||0;musicResumeNeeded=true;const reasons={2:"Invalid YouTube video ID (error 2).",5:"YouTube HTML5 playback error (error 5).",100:"This YouTube video is private or unavailable (error 100).",101:"This video owner does not allow embedded playback (error 101).",150:"This video owner does not allow embedded playback (error 150).",153:"YouTube did not receive the site Referer identity (error 153)."};musicPlayerMessage(reasons[code]||("YouTube player error "+code+". Open the video on YouTube to check availability."));console.warn("GomoGie YouTube player error",code,{trackId:musicCurrent?.id,videoId:musicCurrent?.videoId,origin:window.location.origin})}}
    }
   });
  })).catch(error=>{musicYouTubePlayerInitPromise=null;console.warn("YouTube prewarm failed",error);return null});

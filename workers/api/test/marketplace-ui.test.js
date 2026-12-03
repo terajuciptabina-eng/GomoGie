@@ -100,14 +100,14 @@ test("Marketplace My Orders renders order status rather than Buy Now listing act
 });
 test("Marketplace My Listings uses the server-side owner filter", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.ok(frontend.includes('mode==="mine"?"&mine=1":"'));
+  assert.ok(frontend.includes('requestedMode==="mine"?"&mine=1":"'));
   assert.ok(frontend.includes("Listings published by your account"));
 });
 
 test("Marketplace order cards expose role-specific accept, decline, cancel and receipt actions", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function marketplacePage(){");
-  const end = frontend.indexOf("\\nasync function loadDiscoverCommunityHighlights()", start);
+  const end = frontend.indexOf("\nasync function loadDiscoverCommunityHighlights()", start);
   const page = frontend.slice(start, end);
   assert.ok(page.includes('data-order-action="accepted"'));
   assert.ok(page.includes('data-order-action="declined"'));
@@ -224,7 +224,7 @@ test("Marketplace retains all 23 original and synthetic demo items beside live l
  assert.equal((demos.match(/\["(?:fixed|auction|live)"/g) || []).length, 20);
  assert.ok(frontend.includes("const synthetic=[...GOMOGIE_ORIGINAL_MARKETPLACE_LISTINGS,...GOMOGIE_DEMO_MARKETPLACE_LISTINGS]"));
  assert.ok(frontend.includes("synthetic.map((demo,index)=>renderDiscoverDemoMarketplaceCard"));
- assert.ok(frontend.includes('mode==="all"?syntheticTuples.map((tuple,index)=>'));
+ assert.ok(frontend.includes('requestedMode==="all"?syntheticTuples.map((tuple,index)=>'));
  assert.ok(frontend.includes("isSynthetic:true,demoTuple:tuple"));
 });
 test("Synthetic Marketplace items remain demo-only and never call real order or bid APIs", async () => {

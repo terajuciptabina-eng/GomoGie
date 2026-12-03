@@ -7,15 +7,15 @@ const migration = await readFile(new URL("../sql/0053_community_discovery_catego
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
 test("community discovery supports validated categories and stable sort modes", () => {
-  assert.match(migration, /ADD COLUMN category TEXT NOT NULL DEFAULT 'General'/);
-  assert.match(worker, /url.searchParams.get("category")/);
-  assert.match(worker, /url.searchParams.get("sort") === "newest"/);
-  assert.match(worker, /validCategories/);
-  assert.match(worker, /category:s*c.category/);
+  assert.ok(migration.includes("ADD COLUMN category TEXT NOT NULL DEFAULT 'General'"));
+  assert.ok(worker.includes('url.searchParams.get("category")'));
+  assert.ok(worker.includes('url.searchParams.get("sort") === "newest"'));
+  assert.ok(worker.includes("validCategories"));
+  assert.ok(worker.includes("category:c.category||"));
 });
 
 test("community directory exposes category and sort controls", () => {
-  assert.match(frontend, /communityCategoryFilter/);
-  assert.match(frontend, /communitySort/);
-  assert.match(frontend, /community-category-chip/);
+  assert.ok(frontend.includes("communityCategoryFilter"));
+  assert.ok(frontend.includes("communitySort"));
+  assert.ok(frontend.includes("community-category-chip"));
 });

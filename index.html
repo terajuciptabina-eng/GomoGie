@@ -3183,7 +3183,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    return '<article class="chat-bubble '+direction+' chat-call-log"><div class="chat-message-text">☎ '+esc(label)+'</div><footer>'+esc(peer||"GomoGie member")+' · '+new Date(event.startedAt).toLocaleString()+'</footer></article>';
   };
   const messageMarkup=m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>';
-  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3 data-chat-title>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions">'+(conversationType==="group"?(groupCreatorId===currentUser.id?'<button type="button" class="chat-call-button" id="chatRenameGroup" aria-label="Rename group" title="Rename group"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatGroupMembers" aria-label="Manage group members" title="Group members"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay muted playsinline hidden></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview" hidden><video id="chatLocalVideo" autoplay muted playsinline hidden></video></div><div id="chatGroupCallGrid" class="chat-group-call-grid" hidden></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallAddPeople" hidden aria-label="Add people to Conference" title="Add people"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M16 11h6"/></svg></span><span class="call-action-label">Add people</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
+  panel.innerHTML='<header class="chat-head"><div class="chat-person-title"><span class="chat-status-dot"></span><div><h3 data-chat-title>'+esc(title)+'</h3><small id="chatPresenceStatus" aria-live="polite">Connecting…</small></div></div><div class="chat-head-actions">'+(conversationType==="group"?(groupCreatorId===currentUser.id?'<button type="button" class="chat-call-button" id="chatRenameGroup" aria-label="Rename group" title="Rename group"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3l-11 11L4 20Z"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatGroupMembers" aria-label="Manage group members" title="Group members"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6M23 11h-6"/></svg></button>':"")+'<button type="button" class="chat-call-button" id="chatVoiceCall" aria-label="Start voice call" title="Voice call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.9.33 1.78.62 2.63a2 2 0 0 1-.45 2.11L8 9.73a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.85.29 1.73.5 2.63.62A2 2 0 0 1 22 16.92z"/></svg></button><button type="button" class="chat-call-button chat-video-call-button" id="chatVideoCall" aria-label="Start video call" title="Video call"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-close" id="closeMessageThread" aria-label="Close conversation">×</button></div></header><section class="chat-call-panel" id="chatCallPanel" hidden><div class="chat-call-state" id="chatCallState" aria-live="polite">Call</div><div class="chat-call-media" id="chatCallMedia" hidden><video id="chatRemoteVideo" autoplay muted playsinline hidden></video><div id="chatLocalPreviewFrame" aria-label="Self camera preview" hidden><video id="chatLocalVideo" autoplay muted playsinline hidden></video></div><div id="chatGroupCallGrid" class="chat-group-call-grid" hidden></div></div><div class="chat-call-actions"><button type="button" id="chatCallAccept" hidden aria-label="Accept call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5 9.2 17 19 7"/></svg></span><span class="call-action-label">Accept</span></button><button type="button" id="chatCallReject" hidden aria-label="Decline call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg></span><span class="call-action-label">Decline</span></button><button type="button" id="chatCallMute" hidden aria-label="Mute mic"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></span><span class="call-action-label">Mute mic</span></button><button type="button" id="chatCallSpeaker" hidden aria-label="Turn loudspeaker on"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3Z"/><path d="M16 9a5 5 0 0 1 0 6M18.5 6.5a9 9 0 0 1 0 11"/></svg></span><span class="call-action-label">Loudspeaker</span></button><button type="button" id="chatCallCamera" hidden aria-label="Turn camera off"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><span class="call-action-label">Camera</span></button><button type="button" id="chatCallSwitchCamera" hidden aria-label="Switch camera"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7h-4l-2-2H9L7 7H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z"/><circle cx="12" cy="13" r="3"/></svg></span><span class="call-action-label">Switch camera</span></button><button type="button" id="chatCallAddPeople" hidden aria-label="Add people to Conference" title="Add people"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM19 8v6M16 11h6"/></svg></span><span class="call-action-label">Add people</span></button><button type="button" id="chatCallEnd" hidden aria-label="End call"><span class="call-action-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15.5c5.5-4.8 12.5-4.8 18 0l-2.5 4a1.5 1.5 0 0 1-2 .5l-2.5-1.5v-3a9 9 0 0 0-4 0v3L7.5 20a1.5 1.5 0 0 1-2-.5L3 15.5Z"/></svg></span><span class="call-action-label">End call</span></button></div></section><audio id="chatRemoteAudio" autoplay playsinline></audio></section><div class="chat-history" id="messageHistory">'+(items.length?items.map(m=>'<article class="chat-bubble '+(m.senderId===currentUser.id?"outgoing":"incoming")+( !m.content&&m.attachments?.length&&m.attachments.every(a=>a.mimeType?.startsWith("audio/"))?" chat-audio-only":"")+'">'+(m.content?'<div class="chat-message-text">'+esc(m.content)+'</div>':"")+(m.attachments?.length?'<div class="chat-attachments">'+m.attachments.map(attachmentMarkup).join("")+'</div>':"")+'<footer>'+esc(m.sender.displayName)+' · '+new Date(m.createdAt).toLocaleString()+messageReceiptMarkup(m)+'</footer></article>').join(""):'<div class="chat-empty"><span>✦</span><strong>Start the conversation</strong><small>Send a message, photo, video or file.</small></div>')+'</div><form id="messageSendForm" class="chat-composer"><div id="messageAttachmentPreview" class="chat-attachment-preview" hidden></div><div class="chat-composer-tools"><button type="button" class="chat-attach-button" id="chatAttachImage" aria-label="Add photos" title="Photo"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachVideo" aria-label="Add video" title="Video"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button><button type="button" class="chat-attach-button" id="chatAttachFile" aria-label="Add files" title="Files"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10z"/><path d="M13 3v7h7M8 14h8M8 17h8"/></svg></button><button type="button" class="chat-attach-button chat-voice-button" id="chatRecordVoice" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button><span class="chat-attach-hint">Photos, videos, files & voice</span><span class="chat-upload-status" id="chatUploadStatus"></span></div><div class="chat-compose-row"><textarea name="content" maxlength="4000" rows="1" placeholder="Write a message…" aria-label="Write a message"></textarea><button class="chat-send-button" type="submit" aria-label="Send message">↑</button></div><input type="file" id="chatImageInput" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden><input type="file" id="chatVideoInput" accept="video/mp4,video/quicktime,.mp4,.mov" multiple hidden><input type="file" id="chatFileInput" accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/plain,application/zip" multiple hidden></form>';
   const history=document.getElementById("messageHistory");if(history)history.scrollTop=history.scrollHeight;
   hydrateChatAudio(panel);hydrateChatVideo(panel);
   let lastThreadHistorySignature="",threadHistoryHasRendered=false,threadHistoryRefreshPromise=null,threadHistoryRefreshQueued=false;
@@ -3400,11 +3400,72 @@ async function openConversation(id,title,conversationType="direct",conversationP
      showGomoToast("Group members updated.");await loadConversations();
     }catch(error){showGomoToast(friendlyGomoError(error),"error")}
    };
-  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callAddPeople=document.getElementById("chatCallAddPeople"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
+  const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callSpeaker=document.getElementById("chatCallSpeaker"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callAddPeople=document.getElementById("chatCallAddPeople"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   const localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
   const groupCallGrid=document.getElementById("chatGroupCallGrid");
   if(groupCallGrid)groupCallGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;width:100%;padding:10px;box-sizing:border-box;max-height:55vh;overflow:auto";
   let activeGroupCall=null,groupCallRingTimer=null;
+  let callSpeakerSinkId="",callSpeakerEnabled=false;
+  const setCallAudioSession=type=>{
+   try{if(navigator.audioSession)navigator.audioSession.type=type}catch(error){console.warn("Unable to update call audio session",error)}
+  };
+  const callAudioOutputElements=()=>{
+   const elements=[remoteAudio,...(groupCallGrid?[...groupCallGrid.querySelectorAll("audio,video")]:[])];
+   return [...new Set(elements)].filter(element=>element&&!element.muted&&typeof element.setSinkId==="function");
+  };
+  const applyCallAudioSink=async sinkId=>{
+   const outputs=callAudioOutputElements();
+   if(sinkId&&!outputs.length)throw new Error("This browser cannot select a call audio output.");
+   await Promise.all(outputs.map(element=>element.setSinkId(sinkId)));
+  };
+  const updateCallSpeakerControl=()=>{
+   if(!callSpeaker)return;
+   const label=callSpeakerEnabled?"Use earpiece":"Loudspeaker";
+   callSpeaker.querySelector(".call-action-label").textContent=label;
+   callSpeaker.setAttribute("aria-label",callSpeakerEnabled?"Switch to earpiece":"Turn loudspeaker on");
+   callSpeaker.classList.toggle("is-speaker-on",callSpeakerEnabled);
+  };
+  const resetCallAudioRouting=()=>{
+   callSpeakerEnabled=false;callSpeakerSinkId="";
+   updateCallSpeakerControl();
+   void applyCallAudioSink("").catch(error=>console.warn("Unable to reset call audio output",error));
+   setCallAudioSession("auto");
+  };
+  const toggleCallSpeaker=async()=>{
+   if(!activeCall&&!activeGroupCall)return;
+   callSpeaker.disabled=true;
+   try{
+    if(callSpeakerEnabled){
+     await applyCallAudioSink("");
+     callSpeakerEnabled=false;
+     setCallAudioSession("play-and-record");
+    }else{
+     let selectedDevice=null;
+     if(callSpeakerSinkId){
+      await applyCallAudioSink(callSpeakerSinkId);
+      callSpeakerEnabled=true;
+     }else if(typeof navigator.mediaDevices?.selectAudioOutput==="function"){
+      selectedDevice=await navigator.mediaDevices.selectAudioOutput();
+      if(!selectedDevice?.deviceId)throw new Error("No audio output was selected.");
+      callSpeakerSinkId=selectedDevice.deviceId;
+      await applyCallAudioSink(callSpeakerSinkId);
+      callSpeakerEnabled=true;
+     }else{
+      const devices=await navigator.mediaDevices?.enumerateDevices?.()||[];
+      selectedDevice=devices.find(device=>device.kind==="audiooutput"&&/speaker|loudspeaker/i.test(device.label||""));
+      if(!selectedDevice?.deviceId)throw new Error("Speaker selection is not supported by this browser.");
+      callSpeakerSinkId=selectedDevice.deviceId;
+      await applyCallAudioSink(callSpeakerSinkId);
+      callSpeakerEnabled=true;
+     }
+    }
+    updateCallSpeakerControl();
+   }catch(error){
+    const message=error.name==="NotAllowedError"?"Allow audio output selection to use the loudspeaker.":error.message==="Speaker selection is not supported by this browser."?"This browser cannot switch call audio output. Use your device's audio output controls.":"Unable to change call audio output. Please try again.";
+    showGomoToast(message,"error");
+    console.warn("Call speaker selection failed",error);
+   }finally{callSpeaker.disabled=false}
+  };
 
   const attachLocalCallPreview=stream=>{
    const track=stream?.getVideoTracks?.()[0];
@@ -3505,6 +3566,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    setCallActionVisible(callReject,waitingForAnswer);
    setCallActionVisible(callEnd,!!activeCall&&!waitingForAnswer);
    setCallActionVisible(callMute,!!isConnected);
+   setCallActionVisible(callSpeaker,!!isConnected);
    setCallActionVisible(callCamera,!!isConnected&&video);
    setCallActionVisible(callSwitchCamera,!!isConnected&&video);
    setCallActionVisible(callAddPeople,!!isConnected);
@@ -3518,6 +3580,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    clearCallInvitation(ended.callId);
    try{ended.peer?.close()}catch{}
    ended.localStream?.getTracks().forEach(track=>track.stop());
+   resetCallAudioRouting();
    if(remoteAudio){remoteAudio.pause();remoteAudio.srcObject=null}
    if(remoteVideo){remoteVideo.pause();remoteVideo.srcObject=null;remoteVideo.hidden=true}
    if(localVideo){localVideo.pause();localVideo.srcObject=null;localVideo.hidden=true;localVideo.onloadedmetadata=null;localVideo.onloadeddata=null}
@@ -3550,7 +3613,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(!call.remoteStream.getTracks().some(track=>track.id===event.track.id))call.remoteStream.addTrack(event.track);
     const stream=event.streams?.[0]||call.remoteStream;
     const audioTracks=stream.getAudioTracks();
-    if(audioTracks.length&&remoteAudio){remoteAudio.autoplay=true;remoteAudio.srcObject=new MediaStream(audioTracks);remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
+    if(audioTracks.length&&remoteAudio){remoteAudio.autoplay=true;remoteAudio.srcObject=new MediaStream(audioTracks);if(callSpeakerEnabled&&callSpeakerSinkId&&typeof remoteAudio.setSinkId==="function")void remoteAudio.setSinkId(callSpeakerSinkId).catch(error=>console.warn("Unable to apply selected call speaker",error));remoteAudio.play().catch(error=>console.warn("Remote call audio playback needs user interaction",error))}
     if(call.mediaType==="video"&&stream.getVideoTracks().length&&remoteVideo){
      remoteVideo.autoplay=true;remoteVideo.muted=true;remoteVideo.defaultMuted=true;remoteVideo.playsInline=true;
      remoteVideo.setAttribute("autoplay","");remoteVideo.setAttribute("muted","");remoteVideo.setAttribute("playsinline","");
@@ -3586,6 +3649,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    try{
     if(!await waitForRealtimeReady()){showGomoToast("Messenger is still reconnecting. Please wait and try again.","error");return}
     if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
+    setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(threadDisposed){localStream.getTracks().forEach(track=>track.stop());return}
     const call={callId:crypto.randomUUID(),role:"caller",status:"preparing",mediaType,remoteUserId:conversationParticipants.find(person=>person.id!==currentUser.id)?.id||"",localStream,peer:null,remoteCandidates:[],cameraFacingMode:"user",cameraSwitching:false};activeCall=call;
@@ -3598,7 +3662,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     sendRealtimeEvent("call.offer",{callId:call.callId,mediaType,sdp:peer.localDescription.sdp});
     showCallPanel(mediaType==="video"?"Calling by video…":"Calling…");callEnd.hidden=false;void startCallWaitingTone();
    }catch(error){stopVoiceCall(false);showGomoToast(error.name==="NotAllowedError"?(mediaType==="video"?"Camera and microphone permission are required.":"Microphone permission is required to make a call."):"Unable to start call. Please try again.","error")}
-   finally{voiceCallStartPending=false;if(!activeCall&&!activeGroupCall){callButton.disabled=false;videoCallButton.disabled=false}}
+   finally{voiceCallStartPending=false;if(!activeCall&&!activeGroupCall){setCallAudioSession("auto");callButton.disabled=false;videoCallButton.disabled=false}}
   };
   const acceptVoiceCall=async()=>{
    const call=activeCall;if(!call||call.role!=="callee"||!call.remoteSdp||call.status!=="ringing")return;
@@ -3606,6 +3670,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
    callAccept.disabled=true;callReject.disabled=true;
    try{
+    setCallAudioSession("play-and-record");
     const localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:call.mediaType==="video"?{facingMode:{ideal:"user"}}:false});
     if(activeCall!==call){localStream.getTracks().forEach(track=>track.stop());return}
     call.localStream=localStream;
@@ -3657,6 +3722,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   callAccept.onclick=()=>activeGroupCall?acceptGroupCall():acceptVoiceCall();
   callReject.onclick=()=>{if(activeGroupCall){void stopGroupCall({decline:true});return}if(activeCall){const call=activeCall;sendRealtimeEvent("call.reject",{callId:call.callId});void recordCallEvent(call,"declined");stopVoiceCall(false)}};
   callEnd.onclick=()=>activeGroupCall?void stopGroupCall({notify:true}):stopVoiceCall(true);
+  callSpeaker.onclick=()=>void toggleCallSpeaker();
   callMute.onclick=()=>{
    const track=(activeGroupCall?.localStream||activeCall?.localStream)?.getAudioTracks()[0];if(!track)return;track.enabled=!track.enabled;const label=track.enabled?"Mute mic":"Unmute mic";callMute.querySelector(".call-action-label").textContent=label;callMute.setAttribute("aria-label",label);callMute.classList.toggle("is-muted",!track.enabled);
   };
@@ -3760,9 +3826,9 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!tile){tile=document.createElement("div");tile.dataset.groupPeer=userId;tile.style.cssText="position:relative;min-height:120px;background:#151922;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:white";groupCallGrid.appendChild(tile)}
    tile.replaceChildren();
    if(group.mediaType==="video"){
-    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=userId===currentUser.id;video.srcObject=stream;video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
+    const video=document.createElement("video");video.autoplay=true;video.playsInline=true;video.muted=userId===currentUser.id;video.srcObject=stream;if(userId!==currentUser.id&&callSpeakerEnabled&&callSpeakerSinkId&&typeof video.setSinkId==="function")void video.setSinkId(callSpeakerSinkId).catch(error=>console.warn("Unable to apply selected Conference speaker",error));video.style.cssText="width:100%;height:100%;min-height:120px;object-fit:cover";tile.appendChild(video);video.play().catch(()=>{});
    }else{
-    if(userId!==currentUser.id){const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;tile.appendChild(audio);audio.play().catch(()=>{});}
+    if(userId!==currentUser.id){const audio=document.createElement("audio");audio.autoplay=true;audio.srcObject=stream;if(callSpeakerEnabled&&callSpeakerSinkId&&typeof audio.setSinkId==="function")void audio.setSinkId(callSpeakerSinkId).catch(error=>console.warn("Unable to apply selected Conference speaker",error));tile.appendChild(audio);audio.play().catch(()=>{});}
     const avatar=document.createElement("div");avatar.textContent=groupMemberName(userId);avatar.style.cssText="padding:24px;text-align:center;font-weight:700";tile.appendChild(avatar);
    }
    const label=document.createElement("span");label.textContent=groupMemberName(userId);label.style.cssText="position:absolute;left:8px;bottom:8px;padding:4px 8px;border-radius:8px;background:#0009;color:white;font-size:12px";tile.appendChild(label);
@@ -3827,6 +3893,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(remoteVideo)remoteVideo.hidden=true;
    const hasLocalMedia=!!activeGroupCall?.localStream&&groupAccepted;
    setCallActionVisible(callMute,hasLocalMedia);
+   setCallActionVisible(callSpeaker,hasLocalMedia);
    setCallActionVisible(callCamera,hasLocalMedia&&activeGroupCall?.mediaType==="video");
    setCallActionVisible(callSwitchCamera,hasLocalMedia&&activeGroupCall?.mediaType==="video");
    setCallActionVisible(callAddPeople,!!activeGroupCall?.conferenceOnly&&groupAccepted&&activeGroupCall?.role==="host");
@@ -3851,6 +3918,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(group.conferenceSocket){try{group.conferenceSocket.close(1000,"conference_ended")}catch{}group.conferenceSocket=null}
    for(const peer of group.peers.values()){try{peer.close()}catch{}}
    group.peers.clear();group.localStream?.getTracks().forEach(track=>track.stop());
+   resetCallAudioRouting();
    if(groupCallGrid)groupCallGrid.replaceChildren();
    if(localPreviewFrame)localPreviewFrame.hidden=false;
    if(remoteVideo)remoteVideo.hidden=false;
@@ -3898,6 +3966,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    try{
     if(!await waitForRealtimeReady()){showGomoToast("Messenger is still reconnecting. Please wait and try again.","error");return}
     if(!navigator.mediaDevices?.getUserMedia||typeof RTCPeerConnection==="undefined"){showGomoToast("Calling is not supported by this browser.","error");return}
+    setCallAudioSession("play-and-record");
     const [capturedStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     localStream=capturedStream;
     const callId=crypto.randomUUID();
@@ -3909,7 +3978,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     showGroupCallPanel("Starting Conference…",false,false);callEnd.hidden=false;
     groupCallRingTimer=setTimeout(()=>{if(activeGroupCall===group&&group.peers.size===0){void stopGroupCall({notify:true});showGomoToast("No one joined the Conference.","info")}},45000);
    }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;showGomoToast(friendlyGomoError(error),"error")}
-   finally{groupCallStartPending=false;if(!activeGroupCall){callButton.disabled=false;videoCallButton.disabled=false}}
+   finally{groupCallStartPending=false;if(!activeGroupCall){setCallAudioSession("auto");callButton.disabled=false;videoCallButton.disabled=false}}
   };
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;
@@ -3919,6 +3988,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    try{
     if(!rejoining)await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:"accept",callId:group.callId})});
     if(group.conferenceOnly)await connectConferenceRealtime(group);
+    setCallAudioSession("play-and-record");
     const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(activeGroupCall!==group){localStream.getTracks().forEach(track=>track.stop());return}
     if(rejoining){
@@ -7609,7 +7679,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  }
  body.connect-chat-open.connect-call-active:has(.chat-call-panel[data-call-media="audio"]:not([hidden])) .chat-call-actions{
   position:absolute!important;z-index:5!important;left:18px!important;right:18px!important;
-  bottom:22px!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  bottom:22px!important;display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
   justify-items:center!important;align-items:start!important;gap:10px!important;
   width:auto!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;
   background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
@@ -7671,7 +7741,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  body.connect-chat-open.connect-call-active .chat-call-actions{
   position:absolute!important;z-index:9!important;left:12px!important;right:12px!important;
   bottom:calc(14px + env(safe-area-inset-bottom))!important;width:auto!important;
-  display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
   justify-items:center!important;align-items:start!important;gap:clamp(3px,1.5vw,10px)!important;
   padding:18px 8px 10px!important;border:1px solid rgba(135,222,210,.12)!important;
   border-radius:24px!important;background:linear-gradient(180deg,rgba(5,20,27,.08),rgba(5,20,27,.78) 38%,rgba(5,20,27,.9))!important;

@@ -163,7 +163,7 @@ jobs:
         run: |
           community_schema_state="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT (SELECT COUNT(*) FROM pragma_table_info('community_posts') WHERE name='is_pinned') AS pin_column,(SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('community_post_polls','community_poll_options','community_poll_votes')) AS poll_tables;" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.pin_column!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.pin_column)+","+String(r.poll_tables));});')"
           if [ "$community_schema_state" = "0,0" ]; then
-            npx wrangler d1 execute gomogie-db --remote --file=workers/api/sql/0056_community_rich_feed.sql
+            npx wrangler d1 execute gomogie-db --remote --file=sql/0056_community_rich_feed.sql
           elif [ "$community_schema_state" = "1,3" ]; then
             echo "Communities rich feed schema is already applied."
           else

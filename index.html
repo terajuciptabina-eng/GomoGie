@@ -3684,6 +3684,18 @@ async function openConversation(id,title,conversationType="direct",conversationP
     return [{urls:"stun:stun.cloudflare.com:3478"},{urls:"stun:stun.l.google.com:19302"}];
    }
   };
+  const inspectCallAudioTransport=async call=>{
+   const peer=call?.peer;
+   if(!peer||typeof peer.getStats!=="function")return null;
+   try{
+    const [stats,senders,receivers]=await Promise.all([peer.getStats(),Promise.resolve(peer.getSenders()),Promise.resolve(peer.getReceivers())]);
+    const outbound=[...stats.values()].filter(item=>item.type==="outbound-rtp"&&(item.kind==="audio"||item.mediaType==="audio")&&!item.isRemote);
+    const inbound=[...stats.values()].filter(item=>item.type==="inbound-rtp"&&(item.kind==="audio"||item.mediaType==="audio")&&!item.isRemote);
+    const summary={role:call.role||"conference",connectionState:peer.connectionState,localAudioTracks:senders.filter(sender=>sender.track?.kind==="audio").map(sender=>({enabled:sender.track.enabled,muted:sender.track.muted,readyState:sender.track.readyState})),remoteAudioTracks:receivers.filter(receiver=>receiver.track?.kind==="audio").map(receiver=>({muted:receiver.track.muted,readyState:receiver.track.readyState})),outboundPackets:outbound.reduce((total,item)=>total+Number(item.packetsSent||0),0),outboundBytes:outbound.reduce((total,item)=>total+Number(item.bytesSent||0),0),inboundPackets:inbound.reduce((total,item)=>total+Number(item.packetsReceived||0),0),inboundBytes:inbound.reduce((total,item)=>total+Number(item.bytesReceived||0),0)};
+    console.info("GomoGie call audio transport diagnostics",summary);
+    return summary;
+   }catch(error){console.warn("Unable to inspect call audio transport",error);return null}
+  };
   const makeVoicePeer=async call=>{
    const iceServers=await getCallIceServers();
    if(activeCall!==call)throw new Error("Call ended before media transport was ready");
@@ -3709,6 +3721,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(activeCall!==call)return;
     if(peer.connectionState==="connected"){
      call.status="connected";
+     setTimeout(()=>{if(activeCall===call&&call.status==="connected")void inspectCallAudioTransport(call)},4000);
      if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
      stopCallRingtone();clearCallInvitation(call.callId);
      showCallPanel(call.mediaType==="video"?"Video call connected":"Voice call connected",{connected:true});

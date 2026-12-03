@@ -858,14 +858,14 @@ test("direct and Conference calls enforce role-specific action visibility at run
 test("calls default to the handset route and expose explicit loudspeaker switching", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /id="chatCallSpeaker" hidden aria-label="Turn loudspeaker on"/);
-  assert.match(frontend, /navigator\\.audioSession\\.type=type/);
-  assert.match(frontend, /setCallAudioSession\\("play-and-record"\\)/);
-  assert.match(frontend, /navigator\\.mediaDevices\\?\\.selectAudioOutput/);
-  assert.match(frontend, /element\\.setSinkId\\(sinkId\\)/);
-  assert.match(frontend, /await applyCallAudioSink\\(""\\)/);
-  assert.match(frontend, /setCallActionVisible\\(callSpeaker,!!isConnected\\)/);
-  assert.match(frontend, /setCallActionVisible\\(callSpeaker,hasLocalMedia\\)/);
-  assert.match(frontend, /callSpeaker\\.onclick=\\(\\)=>void toggleCallSpeaker\\(\\)/);
-  assert.match(frontend, /resetCallAudioRouting\\(\\)/);
+  assert.ok(frontend.includes('id="chatCallSpeaker" hidden aria-label="Turn loudspeaker on"'));
+  assert.ok(frontend.includes("navigator.audioSession.type=type"));
+  assert.ok(frontend.includes('setCallAudioSession("play-and-record")'));
+  assert.ok(frontend.includes("navigator.mediaDevices?.selectAudioOutput"));
+  assert.ok(frontend.includes("element.setSinkId(sinkId)"));
+  assert.ok(frontend.includes('await applyCallAudioSink("")'));
+  assert.ok(frontend.includes("setCallActionVisible(callSpeaker,!!isConnected)"));
+  assert.ok(frontend.includes("setCallActionVisible(callSpeaker,hasLocalMedia)"));
+  assert.ok(frontend.includes("callSpeaker.onclick=()=>void toggleCallSpeaker()"));
+  assert.ok(frontend.includes("resetCallAudioRouting()"));
 });

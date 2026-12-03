@@ -870,7 +870,7 @@ test("iOS calls explicitly route remote audio to receiver by default and speaker
   assert.ok(frontend.includes("await discoverCallAudioDevices()"));
   const outgoingStart=frontend.slice(frontend.indexOf("const startVoiceCall=async(mediaType=\"audio\")=>"),frontend.indexOf("const acceptVoiceCall=async()=>"));
   assert.match(outgoingStart,/prepareCallAudioSessionForCapture\(\);[\s\S]*?getUserMedia\([\s\S]*?activateCallAudioSessionAfterCapture\(\);[\s\S]*?discoverCallAudioDevices\(\);/, "outgoing calls must prepare the audio session before capture and activate it after microphone permission");
-  assert.match(frontend,/if\(audioTracks\.length&&remoteAudio\)\{setCallAudioSession\("play-and-record"\);[\s\S]*?remoteAudio\.playsInline=true;[\s\S]*?applyCallAudioSinkToElement\(remoteAudio\)/);
+  assert.match(frontend,/if\(audioTracks\.length&&remoteAudio\)\{setCallAudioSession\("play-and-record"\);[\s\S]*?attachCallAudioToElement\(remoteAudio,new MediaStream\(audioTracks\)\)/, "remote call audio must enter the shared playback graph after the call audio session is activated");
   assert.ok(!frontend.includes('await applyCallAudioSink("")'));
   assert.ok(!frontend.includes("discoverCallSpeakerDevice"));
 });

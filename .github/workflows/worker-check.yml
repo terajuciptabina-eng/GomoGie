@@ -86,7 +86,7 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: |
           for column in media_type video_id music_json; do
-            present="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_user_stories') WHERE name='$column';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+            present="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_user_stories') WHERE name='$column';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const matches=[];const visit=v=>{if(Array.isArray(v)){v.forEach(visit);return;}if(v&&typeof v==="object"){if(Object.prototype.hasOwnProperty.call(v,"found"))matches.push(v.found);Object.values(v).forEach(visit);}};visit(x);if(!matches.length)process.exit(2);process.stdout.write(String(matches[0]));});')"
             if [ "$present" = "0" ]; then
               case "$column" in
                 media_type) sql="ALTER TABLE gomogie_user_stories ADD COLUMN media_type TEXT NOT NULL DEFAULT 'image' CHECK (media_type IN ('image','video'));" ;;

@@ -29,3 +29,6 @@ ALLOW_REGISTRATION = "true"
 
 [triggers]
 crons = ["* * * * *", "*/15 * * * *", "0 * * * *"]
+[[routes]]
+pattern = "share.hellogomogie.com"
+custom_domain = true

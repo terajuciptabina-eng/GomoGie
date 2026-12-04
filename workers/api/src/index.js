@@ -3549,7 +3549,9 @@ stage = "create_call_and_participants";
     ).bind(postId).first();
     if (!post) return json({ error: "post_not_found" }, 404);
     if (post.user_id === auth.sub) return json({ recorded: false, reason: "own_post" });
-    let canView = post.visibility === "public";
+    const communityAccess = await communityPostAccess(post.id,auth.sub);
+    if (communityAccess === false) return json({ error: "post_not_found" }, 404);
+    let canView = communityAccess === true || post.visibility === "public";
     if (!canView && post.visibility === "followers") {
       const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first();
       canView = !!relation;

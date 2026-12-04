@@ -16,6 +16,19 @@ test("public community reads retain optional authenticated viewer membership con
   assert.ok(worker.includes('if(!isMember)return json({error:"membership_required",message:"Join this community before publishing a post."},403);'));
 });
 
+test("community posts support @mentions for active members with exact-post notifications", () => {
+  assert.ok(worker.includes('url.searchParams.get("community")'));
+  assert.ok(worker.includes("cm.community_id=? AND cm.user_id=u.id AND cm.status='active'"));
+  assert.ok(worker.includes("mention_requires_community_membership"));
+  assert.ok(worker.includes('type:"mention",preview:content.slice(0,120)'));
+  assert.ok(frontend.includes("communityPostMentionSuggestions"));
+  assert.ok(frontend.includes("{community:slug}"));
+});
+test("community posts render clickable hashtags and member mentions", () => {
+  assert.ok(frontend.includes("data-open-hashtag"));
+  assert.ok(frontend.includes("data-open-profile-username"));
+  assert.ok(frontend.includes("postTextHtml(p.content)"));
+});
 test("community discovery supports validated categories and stable sort modes", () => {
   assert.ok(migration.includes("ADD COLUMN category TEXT NOT NULL DEFAULT 'General'"));
   assert.ok(worker.includes('url.searchParams.get("category")'));

@@ -1466,6 +1466,7 @@ body.post-composer-open{overflow:hidden!important;overscroll-behavior:none}
 <nav class="mobile-nav" id="mobileNav"></nav><section class="mobile-more-menu" id="mobileMoreMenu" hidden></section><section class="settings-layer" id="settingsLayer" hidden><section class="settings-dialog" role="dialog" aria-modal="true" aria-label="Account settings"><header class="settings-header"><div><span class="settings-eyebrow">GOMOGIE ACCOUNT</span><h2>Account settings</h2><p>Manage your account, privacy and preferences</p></div><button class="settings-close" id="closeSettings" type="button" aria-label="Close">×</button></header><section class="settings-profile-card"><div class="settings-profile-avatar-wrap"><img id="settingsProfileAvatar" alt="" hidden><span id="settingsProfileInitials">G</span></div><div class="settings-profile-copy"><strong id="settingsProfileName">GomoGie member</strong><span id="settingsIdentity">@member</span><small>GomoGie User</small></div><button class="settings-profile-view" id="settingsViewProfile" type="button">View profile <span aria-hidden="true">↗</span></button></section><div class="settings-account-fields">
  <details class="settings-detail" id="settingsEditProfile"><summary><span class="settings-detail-icon">◉</span><span class="settings-detail-copy"><strong>Edit profile</strong><small>Update your name, bio and photos</small></span></summary><div class="settings-email-note"><p>Change your display name, bio, location, website and profile or cover photo.</p><button class="primary" id="settingsOpenProfileEditor" type="button">Edit profile details</button></div></details>
  <details class="settings-detail" id="settingsNotifications"><summary><span class="settings-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg></span><span class="settings-detail-copy"><strong>Push notifications</strong><small>Manage alerts on this device</small></span></summary><div class="settings-email-note"><p>Enable or turn off push alerts for this device. Your other devices are not affected.</p><button class="primary" id="settingsOpenPushEditor" type="button">Manage push notifications</button></div></details>
+ <details class="settings-detail" id="settingsCallSounds"><summary><span class="settings-detail-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg></span><span class="settings-detail-copy"><strong>Call sounds</strong><small>Remember sound permission on this device</small></span></summary><div class="settings-email-note"><p>Enable call ringtone once on this device. GomoGie will remember your choice and prepare audio after your next interaction when the browser requires it.</p><button class="primary" id="settingsOpenCallSoundEditor" type="button">Manage call sounds</button></div></details>
  <details class="settings-detail" data-icon="@"><summary>Change username</summary><form id="usernameSettingsForm" aria-disabled="true"><label>Username<input name="username" id="settingsUsername" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" disabled></label><label>Current password<input name="password" type="password" autocomplete="current-password" disabled></label><button type="button" class="primary" disabled aria-disabled="true">Save username</button><small>Username changes are disabled. Your username is fixed and cannot be changed.</small><p class="settings-form-message" id="usernameSettingsMessage" role="status"></p></form></details>
  <details class="settings-detail" data-icon="⌑"><summary>Change password</summary><form id="passwordSettingsForm"><label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label><label>New password<input name="newPassword" type="password" minlength="9" maxlength="128" autocomplete="new-password" required></label><label>Confirm new password<input name="confirmPassword" type="password" minlength="9" maxlength="128" autocomplete="new-password" required></label><button type="submit" class="primary">Update password</button><p class="settings-form-message" id="passwordSettingsMessage" role="status"></p></form></details>
  <details class="settings-detail" data-icon="⇄"><summary>Log out all devices</summary><form id="revokeSessionsForm"><p>Sign out every other device currently using your GomoGie account. This device will remain signed in.</p><label>Confirm password<input name="password" type="password" autocomplete="current-password" required></label><button type="submit" class="primary">Log out other devices</button><p class="settings-form-message" id="revokeSessionsMessage" role="status"></p></form></details>
@@ -3797,7 +3798,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   remoteVideo?.addEventListener("resize",syncPortraitCallFrame);
   window.addEventListener("resize",syncPortraitCallFrame,{passive:true});
   let activeCall=null,callRingTimer=null,callConnectionTimer=null,callDisconnectTimer=null,callRingtoneTimer=null,callPlaybackAudioContext=null,callSystemNotification=null;
-  const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!callPlaybackAudioContext)callPlaybackAudioContext=new AudioContextClass();return callPlaybackAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
+  const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!window.gomogieCallAudioContext||window.gomogieCallAudioContext.state==="closed")window.gomogieCallAudioContext=new AudioContextClass();callPlaybackAudioContext=window.gomogieCallAudioContext;return callPlaybackAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
   const resumeCallAudio=async()=>{
    const context=primeCallAudio();if(!context)return false;
    try{if(context.state==="suspended")await context.resume();return context.state==="running"}catch(error){console.warn("Call audio resume was blocked",error);return false}
@@ -3817,7 +3818,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const stopCallVibration=()=>{if(callVibrationTimer){clearInterval(callVibrationTimer);callVibrationTimer=null}if(typeof navigator.vibrate==="function")navigator.vibrate(0)};
   const startCallVibration=()=>{stopCallVibration();if(typeof navigator.vibrate!=="function")return;navigator.vibrate([250,120,250,120,500]);callVibrationTimer=setInterval(()=>{if(!callToneIsActive("incoming")){stopCallVibration();return}navigator.vibrate([250,120,250,120,500])},1800)};
   const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}stopCallVibration()};
-  const callToneIsActive=kind=>!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
+  const callToneIsActive=kind=>localStorage.getItem("gomogie_call_sound_enabled")!=="0"&&!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
   const playCallTonePattern=(kind)=>{
    if(!callPlaybackAudioContext||callPlaybackAudioContext.state!=="running")return;
    const start=callPlaybackAudioContext.currentTime;
@@ -3838,6 +3839,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    });
   };
   const startCallTone=async(kind)=>{
+   if(localStorage.getItem("gomogie_call_sound_enabled")==="0"){stopCallRingtone();return false}
    stopCallRingtone();
    const generation=callToneGeneration;
    const play=async()=>{if(generation!==callToneGeneration||!callToneIsActive(kind))return;if(await resumeCallAudio()&&generation===callToneGeneration&&callToneIsActive(kind))playCallTonePattern(kind)};
@@ -3845,7 +3847,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(generation!==callToneGeneration||!callToneIsActive(kind))return;
    callRingtoneTimer=setInterval(()=>{if(generation!==callToneGeneration||!callToneIsActive(kind)){stopCallRingtone();return}void play()},kind==="waiting"?4000:1800);
   };
-  const startCallRingtone=()=>{startCallVibration();return startCallTone("incoming")};
+  const startCallRingtone=()=>{if(localStorage.getItem("gomogie_call_sound_enabled")==="0")return false;startCallVibration();return startCallTone("incoming")};
   const startCallWaitingTone=()=>startCallTone("waiting");
   const resumeActiveCallTone=()=>{
    if(document.visibilityState!=="visible"||!activeCall||activeCall.status!=="ringing"||!callRingTimer)return;
@@ -6212,6 +6214,7 @@ document.getElementById("closeSettings").onclick=closeAccountSettings;
 document.getElementById("settingsLayer").addEventListener("click",e=>{if(e.target.id==="settingsLayer")closeAccountSettings()});
 document.getElementById("settingsOpenProfileEditor").onclick=()=>{closeAccountSettings();if(!currentUser){openAuth();return}active="profile";selectedProfileId=currentUser.id;editingProfile=true;render()};
 document.getElementById("settingsOpenPushEditor").onclick=()=>{closeAccountSettings();openPushSettings()};
+document.getElementById("settingsOpenCallSoundEditor").onclick=()=>{closeAccountSettings();openCallSoundSettings()};
 document.getElementById("settingsLogout").onclick=async()=>{closeAccountSettings();await signOut()};
 function settingsMessage(id,message,isError=false){const el=document.getElementById(id);if(el){el.textContent=message;el.style.color=isError?"#b73535":""}}
 function syncAccountSettingsFields(){if(!currentUser)return;const u=document.getElementById("settingsUsername"),e=document.getElementById("settingsEmail"),p=document.getElementById("settingsPrivate");if(u)u.value=currentUser.username||"";if(e)e.textContent=currentUser.email||"Not available";if(p)p.checked=!!currentUser.isPrivate}
@@ -7544,6 +7547,57 @@ function openNotificationDestination(destination){
  if(destination.kind==="profile"){active="profile";selectedProfileId=destination.actorId;profileTab="posts";render();return true}
  if(destination.kind==="post"){void openNotificationPost(destination);return true}
  openNotificationCenter();return true;
+}
+async function prepareGomoCallSoundFromGesture(){
+ const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextClass)throw new Error("Call sound is not supported by this browser.");
+ let context=window.gomogieCallAudioContext;
+ if(!context||context.state==="closed"){context=new AudioContextClass();window.gomogieCallAudioContext=context}
+ if(context.state==="suspended")await context.resume();
+ if(context.state!=="running")throw new Error("The browser has not allowed audio playback yet. Tap Enable again.");
+ localStorage.setItem("gomogie_call_sound_enabled","1");
+ return true;
+}
+// Keep one device-level audio context and unlock it from an ordinary user gesture.
+// This avoids creating a fresh, suspended context for every conversation/call.
+document.addEventListener("pointerdown",()=>{
+ if(localStorage.getItem("gomogie_call_sound_enabled")==="0")return;
+ try{
+  const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContextClass)return;
+  let context=window.gomogieCallAudioContext;
+  if(!context||context.state==="closed"){context=new AudioContextClass();window.gomogieCallAudioContext=context}
+  if(context.state==="suspended")void context.resume().catch(error=>console.warn("Call audio unlock deferred",error));
+ }catch(error){console.warn("Call audio unlock unavailable",error)}
+},{capture:true,passive:true});
+async function openCallSoundSettings(){
+ if(!currentUser){openAuth();return}
+ const layer=document.createElement("div");layer.className="push-settings-layer";
+ layer.innerHTML=`<section class="push-settings-dialog" role="dialog" aria-modal="true" aria-label="Call sound settings"><header><div><h2>Call sounds</h2><p>Remember your ringtone preference on this device.</p></div><button class="push-settings-close" type="button" aria-label="Close">×</button></header><div class="push-settings-content"><div class="push-settings-status" id="callSoundStatus" role="status" aria-live="polite"><span class="push-settings-status-icon">…</span><span><strong>Checking this device</strong><small>Please wait</small></span></div><p class="push-settings-help">This setting applies only to this browser/device. Browser and operating-system sound restrictions still apply.</p><button class="push-settings-enable" id="callSoundToggle" type="button">Enable and remember call sounds</button></div></section>`;
+ document.body.appendChild(layer);
+ const status=layer.querySelector("#callSoundStatus"),toggle=layer.querySelector("#callSoundToggle");
+ const close=()=>layer.remove();layer.querySelector(".push-settings-close").onclick=close;layer.addEventListener("click",event=>{if(event.target===layer)close()});
+ const onKey=event=>{if(event.key==="Escape"){close();document.removeEventListener("keydown",onKey)}};document.addEventListener("keydown",onKey);
+ const refresh=()=>{
+  const saved=localStorage.getItem("gomogie_call_sound_enabled"),enabled=saved!=="0",remembered=saved==="1";
+  status.querySelector("strong").textContent=enabled?(remembered?"Call sounds are enabled":"Call sounds are available"):"Call sounds are turned off";
+  status.querySelector("small").textContent=remembered?"Preference remembered on this device":enabled?"Tap below once to remember and prepare audio":"Enable call sounds when you are ready";
+  status.querySelector(".push-settings-status-icon").textContent=enabled?"✓":"•";
+  toggle.textContent=enabled?(remembered?"Turn off call sounds":"Enable and remember call sounds"):"Enable and remember call sounds";
+ };
+ toggle.onclick=async()=>{
+  toggle.disabled=true;
+  try{
+   if(localStorage.getItem("gomogie_call_sound_enabled")==="1"){
+    localStorage.setItem("gomogie_call_sound_enabled","0");
+   }else{
+    await prepareGomoCallSoundFromGesture();
+   }
+   refresh();
+  }catch(error){showGomoNotice(error.message||"Unable to enable call sounds.");refresh()}
+  finally{toggle.disabled=false}
+ };
+ refresh();
 }
 async function openPushSettings(){
  if(!currentUser){openAuth();return}

@@ -1097,6 +1097,44 @@ async function route(request, env) {
     }
   }
 
+  const conferenceStandaloneCreate=path==="/v1/conferences/instant"&&method==="POST";
+  const conferenceMessagesMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/messages$/i);
+  if(auth&&conferenceStandaloneCreate){
+    const input=await readJson(request,2048),mediaType=input?.mediaType==="audio"?"audio":"video";
+    const conferenceId=uuid(),sourceCallId="standalone-"+uuid(),roomKey="conference-"+conferenceId;
+    const now=new Date().toISOString(),expiresAt=new Date(Date.now()+86400000).toISOString();
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO gomogie_conference_sessions (conference_id,source_call_id,source_conversation_id,initiator_id,media_type,status,started_at,expires_at,ended_at) VALUES (?,?,?,?,?,'active',?,?,NULL)").bind(conferenceId,sourceCallId,"conference:"+conferenceId,auth.sub,mediaType,now,expiresAt),
+      env.DB.prepare("INSERT INTO gomogie_group_calls (call_id,conversation_id,initiator_id,media_type,status,started_at,expires_at,ended_at) VALUES (?,?,?,?,'active',?,?,NULL)").bind(conferenceId,roomKey,auth.sub,mediaType,now,expiresAt),
+      env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,'joined',?,?,NULL)").bind(conferenceId,auth.sub,now,now)
+    ]);
+    const host=await env.DB.prepare("SELECT u.id AS userId,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM users u LEFT JOIN profiles pr ON pr.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
+    return json({created:true,conferenceId,meetingUrl:"https://hellogomogie.com/conference.html?meeting="+encodeURIComponent(conferenceId),mediaType,initiatorId:auth.sub,participants:host?[{...host,status:"joined"}]:[]},201);
+  }
+  if(auth&&conferenceMessagesMatch&&(method==="GET"||method==="POST")){
+    const conferenceId=conferenceMessagesMatch[1],roomKey="conference-"+conferenceId;
+    const session=await env.DB.prepare("SELECT status FROM gomogie_conference_sessions WHERE conference_id=? AND expires_at>?").bind(conferenceId,new Date().toISOString()).first();
+    const participant=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
+    if(!session||session.status!=="active")return json({error:"conference_not_found"},404);
+    if(!participant||participant.status!=="joined")return json({error:"conference_forbidden"},403);
+    if(method==="GET"){
+      const rows=await env.DB.prepare("SELECT m.message_id AS messageId,m.sender_id AS senderId,m.body,m.created_at AS createdAt,u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM gomogie_conference_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN profiles p ON p.user_id=u.id WHERE m.conference_id=? ORDER BY m.created_at DESC LIMIT 100").bind(conferenceId).all();
+      return json({items:(rows.results||[]).reverse()});
+    }
+    const input=await readJson(request,8192),body=typeof input?.body==="string"?input.body.trim():"";
+    if(!body||body.length>4000)return json({error:"invalid_conference_message"},400);
+    const messageId=uuid(),createdAt=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO gomogie_conference_messages (message_id,conference_id,sender_id,body,created_at) VALUES (?,?,?,?,?)").bind(messageId,conferenceId,auth.sub,body,createdAt).run();
+    const sender=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
+    let delivered=0;
+    if(env.MESSAGE_ROOMS){
+      const room=env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName(roomKey));
+      const response=await room.fetch(new Request("https://room.internal/broadcast",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"conference.chat.message",conversationId:roomKey,conferenceId,messageId,senderId:auth.sub,body,createdAt,displayName:sender?.displayName||sender?.username||"Participant"})}));
+      if(response.ok){const result=await response.json().catch(()=>({}));delivered=Number(result.delivered||0)}
+    }
+    return json({message:{messageId,conferenceId,senderId:auth.sub,body,createdAt,...(sender||{})},delivered},201);
+  }
+
   const conferenceCreate=path==="/v1/conferences"&&method==="POST";
   const conferencePending=path==="/v1/conferences/active"&&method==="GET";
   const conferenceMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)$/i);
@@ -4119,9 +4157,10 @@ export class GomoGieMessageRoom {
       const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
       const validCallHistory=event?.type==="call.history"&&text(event.callId,64)&&["answered","declined","missed","ended"].includes(event.status);
       const validConferenceStarted=event?.type==="conference.started"&&text(event.conferenceId,64)&&text(event.sourceCallId,64)&&["audio","video"].includes(event.mediaType)&&text(event.initiatorId,64);
+      const validConferenceChat=event?.type==="conference.chat.message"&&text(event.conferenceId,64)&&text(event.messageId,64)&&text(event.senderId,64)&&text(event.body,4000)&&text(event.createdAt,40)&&text(event.displayName,100);
       const validMusicPlaylistChange=event?.type==="music.playlists.changed"&&text(event.ownerId,64)&&["tracks","visibility"].includes(event.reason);
-      if(!(validMusicPlaylistChange||validConferenceStarted||(validBase&&(validCreated||validDelivered||validRead||validCallHistory))))return Response.json({error:"invalid_event"},{status:400});
-      const payload=validMusicPlaylistChange?{type:event.type,ownerId:event.ownerId,reason:event.reason,at:new Date().toISOString()}:validConferenceStarted?{type:event.type,conversationId:event.conversationId,conferenceId:event.conferenceId,sourceCallId:event.sourceCallId,mediaType:event.mediaType,initiatorId:event.initiatorId}:{type:event.type,conversationId:event.conversationId};
+      if(!(validMusicPlaylistChange||validConferenceStarted||validConferenceChat||(validBase&&(validCreated||validDelivered||validRead||validCallHistory))))return Response.json({error:"invalid_event"},{status:400});
+      const payload=validMusicPlaylistChange?{type:event.type,ownerId:event.ownerId,reason:event.reason,at:new Date().toISOString()}:validConferenceStarted?{type:event.type,conversationId:event.conversationId,conferenceId:event.conferenceId,sourceCallId:event.sourceCallId,mediaType:event.mediaType,initiatorId:event.initiatorId}:validConferenceChat?{type:event.type,conversationId:event.conversationId,conferenceId:event.conferenceId,messageId:event.messageId,senderId:event.senderId,body:event.body,createdAt:event.createdAt,displayName:event.displayName}:{type:event.type,conversationId:event.conversationId};
       for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status"]){
         if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }

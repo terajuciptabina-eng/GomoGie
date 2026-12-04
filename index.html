@@ -1139,6 +1139,13 @@ body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="aud
  }
 }
  
+/* Desktop video calls use the full thread viewport; the message composer must not steal stage height. */
+@media(min-width:701px){
+ body.connect-call-active .chat-call-panel[data-call-media="video"]:not([hidden]) ~ .chat-composer{display:none!important}
+ body.connect-call-active .chat-call-panel[data-call-media="video"]:not([hidden]){flex:1 1 0!important;min-height:0!important}
+ body.connect-call-active .chat-call-panel[data-call-media="video"]:not([hidden]) .chat-call-media{flex:1 1 0!important;min-height:0!important}
+}
+
 /* Composer: compact single-line entry, responsive action grid and truly hidden inactive previews. */
 .composer .composer-row{gap:14px;align-items:center;min-width:0}
 .composer .composer-row .avatar{width:44px;height:44px;flex:0 0 44px}

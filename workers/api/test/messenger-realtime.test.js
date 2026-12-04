@@ -1108,6 +1108,12 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "a realtime connection failure must leave the meeting active and enter reconnect handling");
   assert.match(frontend, /if\(m\.type==="group\.call\.join"\)\{const participant=/,
     "joined participants must receive a visible waiting tile before remote media arrives");
+  assert.match(frontend, /function scheduleUnansweredOfferRecovery\(peer,delay=1800\)[\s\S]*?pc\.signalingState!=="have-local-offer"[\s\S]*?restartPeerConnection\(peer,"offer-not-answered-after-peer-join"\)/,
+    "an offer dropped before the remote WebSocket joined must be retried after the peer announces readiness");
+  assert.match(frontend, /pc\.signalingState==="have-local-offer"&&!peer\.pc\.remoteDescription\)scheduleUnansweredOfferRecovery\(peer\)/,
+    "a late peer-join event must recover an unanswered initial SDP offer");
+  assert.match(frontend, /if\(peer\.offerRecoveryTimer\)clearTimeout\(peer\.offerRecoveryTimer\);peer\.offerRecoveryTimer=null;await pc\.setRemoteDescription\(\{type:"answer"/,
+    "a successful SDP answer must cancel the unanswered-offer recovery timer");
   assert.match(frontend, /if\(state\.rosterTimer\)clearInterval\(state\.rosterTimer\)/,
     "roster polling must stop when the conference closes");
 });

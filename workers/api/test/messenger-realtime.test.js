@@ -1094,7 +1094,7 @@ test("Conference participant join signaling is relayed only to the intended join
     initiatorId: "host-1",
     participants: { "host-1": "joined", "member-2": "joined", "member-3": "invited" }
   }));
-  room.webSocketMessage(sender, JSON.stringify({
+  await room.webSocketMessage(sender, JSON.stringify({
     type: "group.call.join",
     callId: conferenceId,
     targetUserId: "host-1",

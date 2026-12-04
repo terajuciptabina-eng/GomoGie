@@ -87,7 +87,7 @@ test("shared post deep links fetch the exact post and scroll it into view after 
   assert.ok(frontend.includes('posts.unshift(normalized)'));
   assert.ok(frontend.includes('document.getElementById("post-"+postId)'));
   assert.ok(frontend.includes('card.scrollIntoView({behavior:"smooth",block:"center"})'));
-  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity&&!sharedMarketplaceListing)await openSharedPostDeepLink()'));
+  assert.ok(frontend.includes("if(!notificationHandled)await openIncomingGomoGieLink()"));
 });
 
 test("share subdomain link previews resolve directly from public D1-backed share metadata", () => {
@@ -97,12 +97,16 @@ test("share subdomain link previews resolve directly from public D1-backed share
   assert.ok(worker.includes('gomogie-link-preview-cache-v3.invalid'));
   assert.ok(worker.includes('{"cache-control":"no-store"}'));
 });
-test("share preview pages never redirect crawlers and use the share URL as canonical", () => {
+test("share preview pages keep crawler metadata and auto-open the exact app destination for people", () => {
   assert.ok(!worker.includes("http-equiv=\\\"refresh\\\""));
   assert.ok(!worker.includes("location.replace("));
   assert.ok(worker.includes('canonical" href="${safeShareUrl}"'));
   assert.ok(worker.includes("url.origin+url.pathname+url.search"), "Preserve cache-busting query in canonical and og:url");
   assert.ok(worker.includes('og:url" content="${safeShareUrl}"'));
+  assert.ok(worker.includes("const crawler=/facebookexternalhit|facebot|whatsapp|twitterbot"));
+  assert.ok(worker.includes("if(crawler)return"));
+  assert.ok(worker.includes("window.location.assign(target)"));
+  assert.ok(worker.includes('href="${safeTarget}"'), "Keep an explicit Open in GomoGie fallback link");
 });
 
 test("share artwork uses the exact official GomoGie wordmark paths", async () => {
@@ -147,12 +151,15 @@ test("Marketplace share pages expose only active listings and exact listing meta
  assert.equal(worker.includes('image=row.image_url||""'),false);
  assert.ok(worker.includes("sharePath && /^\\/share\\/(post|community|profile|marketplace)"));
 });
-test("Marketplace share links offer WhatsApp, Facebook, copy and native share", () => {
- assert.ok(frontend.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
- assert.ok(frontend.includes("https://wa.me/?text="));
- assert.ok(frontend.includes("https://www.facebook.com/sharer/sharer.php?u="));
- assert.ok(frontend.includes("data-copy-marketplace-link"));
- assert.ok(frontend.includes('navigator.share({title:item.title||"Marketplace item"'));
+test("Marketplace sharing offers native GomoGie post composition and copy-link actions", () => {
+ const helper=frontend.slice(frontend.indexOf("async function shareMarketplaceListing("),frontend.indexOf("function marketplacePage(){",frontend.indexOf("async function shareMarketplaceListing(")));
+ assert.ok(helper.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
+ assert.ok(helper.includes("Post to GomoGie"));
+ assert.ok(helper.includes("data-copy-marketplace-link"));
+ assert.ok(helper.includes('composerText.dispatchEvent(new Event("input",{bubbles:true}))'));
+ assert.ok(!helper.includes("WhatsApp"));
+ assert.ok(!helper.includes("Facebook"));
+ assert.ok(!helper.includes("navigator.share"));
  assert.ok(frontend.includes("data-dialog-share"));
 });
 
@@ -170,4 +177,17 @@ test("Marketplace share pages link to the exact listing and expose its real list
  assert.ok(route.includes('new URL(String(row.image_url||""),url.origin)'));
  assert.ok(route.includes('target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id)'));
  assert.ok(route.includes('image=listingImage.href'));
+});
+
+test("Universal deep links open the exact Marketplace, Community, Post and Profile destinations", () => {
+ assert.ok(frontend.includes("async function openIncomingGomoGieLink()"));
+ const resolver=frontend.slice(frontend.indexOf("async function openIncomingGomoGieLink()"),frontend.indexOf("async function loadGomoGieData()"));
+ assert.ok(resolver.includes('url.searchParams.get("listing")'));
+ assert.ok(resolver.includes('url.searchParams.get("community")'));
+ assert.ok(resolver.includes('match(/^#post-([0-9a-f-]{36})$/i)'));
+ assert.match(resolver,/profileMatch=String\(url\.hash\|\|\"\"\)\.match\(\/\^#profile-/);
+ assert.ok(resolver.includes("openSharedPostDeepLink()"));
+ assert.ok(resolver.includes("openSharedProfileDeepLink(profileMatch[1])"));
+ assert.ok(resolver.includes("await openCommunity(community)"));
+ assert.ok(frontend.includes("await openIncomingGomoGieLink()"), "Login must resume the pending destination");
 });

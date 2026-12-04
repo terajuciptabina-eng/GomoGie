@@ -454,15 +454,19 @@ test("Marketplace tab loads discard stale responses after switching between My O
  assert.ok(page.includes('if(sequence!==marketplaceLoadSequence||requestedMode!==mode)return;'));
 });
 
-test("Marketplace listing detail exposes sharing without replacing buy or bidding controls", async () => {
+test("Marketplace listing detail exposes only native Post to GomoGie and Copy link actions", async () => {
  const frontend=await readFile(new URL("../../../index.html",import.meta.url),"utf8");
  const start=frontend.indexOf("function marketplacePage(){"),end=frontend.indexOf("async function loadDiscoverCommunityHighlights()",start);
  const page=frontend.slice(start,end);
+ const helper=frontend.slice(frontend.indexOf("async function shareMarketplaceListing("),frontend.indexOf("function marketplacePage(){",frontend.indexOf("async function shareMarketplaceListing(")));
  assert.ok(page.includes("data-dialog-share"));
  assert.ok(frontend.includes("shareMarketplaceListing(item)"));
  assert.ok(frontend.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
- assert.ok(frontend.includes("https://wa.me/?text="));
- assert.ok(frontend.includes("https://www.facebook.com/sharer/sharer.php?u="));
+ assert.ok(helper.includes("Post to GomoGie"));
+ assert.ok(helper.includes("data-copy-marketplace-link"));
+ assert.ok(!helper.includes("WhatsApp"));
+ assert.ok(!helper.includes("Facebook"));
+ assert.ok(!helper.includes("navigator.share"));
 });
 
 test("Marketplace sharing can prefill the GomoGie post composer with the exact listing URL and preview trigger", async () => {
@@ -489,14 +493,16 @@ test("Marketplace product cards expose a direct Share action without replacing t
  assert.ok(page.includes("data-market-favourite"));
 });
 
-test("Marketplace share query deep links restore the exact listing after session restoration", async () => {
+test("Universal incoming-link resolver routes Marketplace listings after session restoration", async () => {
  const frontend=await readFile(new URL("../../../index.html",import.meta.url),"utf8");
- assert.ok(frontend.includes('sharedUrl.searchParams.get("listing")'));
- assert.ok(frontend.includes('sharedUrl.searchParams.get("marketplace")'));
- assert.ok(frontend.includes('window.gomogiePendingMarketplaceListingId=sharedMarketplaceListing'));
- assert.ok(frontend.includes('active="marketplace";render()'));
+ const resolver=frontend.slice(frontend.indexOf("async function openIncomingGomoGieLink()"),frontend.indexOf("async function loadGomoGieData()"));
+ assert.ok(resolver.includes('url.searchParams.get("listing")'));
+ assert.ok(resolver.includes('url.searchParams.get("marketplace")'));
+ assert.ok(resolver.includes('window.gomogiePendingMarketplaceListingId=listing'));
+ assert.ok(resolver.includes('active="marketplace";render()'));
  assert.ok(frontend.includes('if(pendingListingId)window.gomogiePendingMarketplaceListingId=pendingListingId'));
  assert.ok(frontend.includes("clearSharedListingUrl(target.id)"));
  assert.ok(frontend.includes("clearSharedListingUrl(endedItem.id)"));
  assert.ok(frontend.includes('url.searchParams.delete("listing");url.searchParams.delete("marketplace")'));
+ assert.ok(frontend.includes("await openIncomingGomoGieLink()"));
 });

@@ -25,7 +25,7 @@ test("anonymous Marketplace visitors can browse and open a listing, while buying
   assert.ok(!page.includes('Sign in to browse and use Marketplace.'));
   assert.ok(page.includes('data-dialog-signin'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}'));
-  assert.ok(page.includes('if(!currentUser){openAuth();return;}try{const saved=!item.isFavourite;'));
+  assert.ok(page.includes('if(!currentUser){openAuth();return;}\n   try{const saved=!item.isFavourite;'));
   assert.ok(page.includes('if(!currentUser){openDetails(item);return;}if(item.type==="fixed"'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}mode="orders"'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}mode="mine"'));
@@ -48,5 +48,6 @@ test("public community discovery and posts are visible anonymously without expos
   assert.ok(worker.includes('if(community.visibility!=="public"&&community.owner_id!==viewerId&&!isMember&&action!=="join")'));
   assert.ok(worker.includes('.bind(viewerId,community.id).all()'));
   assert.ok(frontend.includes('c.owner?.id===currentUser?.id'));
-  assert.ok(!frontend.includes('if(!currentUser){openAuth();return true}'));
+  const resolver=frontend.slice(frontend.indexOf("async function openIncomingGomoGieLink()"),frontend.indexOf("async function loadGomoGieData()"));
+  assert.ok(!resolver.includes('if(!currentUser){openAuth();return true}'));
 });

@@ -5138,7 +5138,7 @@ function marketplacePage(){
    if(!currentUser){openAuth();return;}
    try{const saved=!item.isFavourite;await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite",{method:saved?"POST":"DELETE"});item.isFavourite=saved;paint();say(saved?"Item saved to favourites.":"Item removed from favourites.");}catch(error){say(error?.message||"Could not update favourite.");}return;
   }
-  if(button?.hasAttribute("data-market-buy")){if(!currentUser){openAuth();return;}if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))await placeOrder(item);else openDetails(item);return;}
+  if(button?.hasAttribute("data-market-buy")){if(!currentUser){openDetails(item);return;}if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))await placeOrder(item);else openDetails(item);return;}
   if(button?.hasAttribute("data-market-bid")){openDetails(item);return;}
   openDetails(item);
  });

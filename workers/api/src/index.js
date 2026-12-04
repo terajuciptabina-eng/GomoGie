@@ -75,7 +75,7 @@ async function signToken(user, env, lifetimeSeconds = 2592000) {
 async function authenticate(request, env, diagnostic = null) {
   const reject = (reason) => { if (diagnostic) diagnostic.reason = reason; return null; };
   const value = request.headers.get("Authorization") || "";
-  const match = value.match(/^Bearer\\s+(.+)$/i);
+  const match = value.match(/^Bearer\s+(.+)$/i);
   if (!match) return reject("missing_bearer");
   // Missing signing configuration is an infrastructure fault, never evidence
   // that a member's saved token is invalid.

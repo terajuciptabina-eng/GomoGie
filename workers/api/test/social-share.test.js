@@ -12,6 +12,8 @@ test("social share routes return crawler-readable branded Open Graph and Twitter
   assert.ok(worker.includes("max-image-preview:large"));
   assert.ok(worker.includes("safeShareUrl"));
   assert.ok(worker.includes('const imageMeta=safeImage?'));
+  assert.ok(worker.includes('og:image:type'));
+  assert.ok(worker.includes('twitter:image:alt'));
   assert.ok(worker.includes('const twitterCard=safeImage?"summary_large_image":"summary"'));
   assert.ok(worker.includes("content=\"'+safeImage+'\""));
   assert.ok(!worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-2"));
@@ -20,7 +22,8 @@ test("post share pages only expose public posts and retain the attached image", 
   assert.match(worker,/p\.status='published' AND p\.visibility='public' AND u\.status='active'/);
   assert.ok(worker.includes("WHERE post_id=? AND media_type='image' AND media_id IS NOT NULL ORDER BY position ASC LIMIT 1"));
   assert.match(worker,/if\(linked&&linked\.visibility!==\"public\"\)return fallback\(\)/);
-  assert.ok(worker.includes("/v1/media/"));
+  assert.ok(worker.includes("/share/media/"));
+  assert.ok(worker.includes("handleSocialShareMediaRoute(env,method,path)"));
 });
 test("share landing page and crawler metadata use the actual post media, never a generic promotional image", () => {
   assert.ok(worker.includes('class="preview-image"'));
@@ -38,6 +41,17 @@ test("share landing page and crawler metadata use the actual post media, never a
   assert.ok(!worker.includes("aspect-ratio:16/10"));
 });
 
+test("WhatsApp share images are served from the share host with public-only access and crawler-safe headers", () => {
+  assert.ok(worker.includes("async function handleSocialShareMediaRoute(env,method,path)"));
+  assert.ok(worker.includes("await env.MEDIA_BUCKET.head(asset.object_key)"), "Image route must answer HEAD requests");
+  assert.ok(worker.includes('"content-disposition":"inline"'));
+  assert.ok(worker.includes('"cross-origin-resource-policy":"cross-origin"'));
+  assert.ok(worker.includes('"access-control-allow-origin":"*"'));
+  assert.ok(worker.includes("p.visibility='public' AND u.status='active'"));
+  assert.ok(worker.includes("a.media_type='image'"));
+  assert.ok(worker.includes('image="https://share.hellogomogie.com/share/media/"+encodeURIComponent(media.media_id)'));
+  assert.ok(worker.includes('imageType=media.mime_type||""'));
+});
 test("community previews only expose public community details and saved cover image", () => {
   assert.match(worker,/SELECT c\.name,c\.slug,c\.description,c\.visibility,c\.cover_image_url/);
   assert.match(worker,/if\(!row\|\|row\.visibility!==\"public\"\)return fallback\(\)/);

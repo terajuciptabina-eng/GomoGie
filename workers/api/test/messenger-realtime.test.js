@@ -954,3 +954,27 @@ test("iOS Audio Session routing takes priority over exposed media sink methods",
   assert.doesNotMatch(frontend, /const audioSessionFallback=isIOSCallAudio&&!!navigator\.audioSession&&!callAudioOutputElements\(\)\.length/);
   assert.match(frontend, /if\(isIOSCallAudio&&!navigator\.audioSession&&!callAudioOutputElements\(\)\.length\)/);
 });
+
+
+test("one-to-one desktop and mobile calls time out when media never connects", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /let activeCall=null,callRingTimer=null,callConnectionTimer=null,callDisconnectTimer=null/);
+  assert.match(frontend, /const armCallConnectionTimeout=\(\)=>\{/);
+  assert.match(frontend, /Call could not establish a media connection/);
+  assert.match(frontend, /peer\.onconnectionstatechange=handleCallTransportState/);
+  assert.match(frontend, /peer\.oniceconnectionstatechange=handleCallTransportState/);
+  assert.match(frontend, /state==="disconnected"\|\|iceState==="disconnected"/);
+  assert.match(frontend, /Call connection was lost/);
+  assert.match(frontend, /if\(callConnectionTimer\)\{clearTimeout\(callConnectionTimer\);callConnectionTimer=null\}/);
+  assert.match(frontend, /if\(callDisconnectTimer\)\{clearTimeout\(callDisconnectTimer\);callDisconnectTimer=null\}/);
+});
+
+test("direct call connection timeout starts after both caller and callee exchange SDP", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const callerAnswer = frontend.indexOf('activeCall.status="connecting";stopCallRingtone();showCallPanel("Connecting…");armCallConnectionTimeout();');
+  const calleeAnswer = frontend.indexOf('sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);\n    armCallConnectionTimeout();');
+  assert.ok(callerAnswer >= 0, "caller must show connecting and arm a media-connection deadline after answer");
+  assert.ok(calleeAnswer >= 0, "callee must arm a media-connection deadline after sending answer");
+});

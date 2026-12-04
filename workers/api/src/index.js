@@ -3139,11 +3139,11 @@ stage = "create_call_and_participants";
     for (const recipientId of recipients) {
       await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)")
         .bind(uuid(), recipientId, auth.sub, "comment", id, now).run();
-      await notifyPushDevices(env,recipientId,{id:commentMatch[1],actorId:auth.sub,type:"comment",isReply:parent?.user_id===recipientId,preview:input.content.trim().slice(0,120)});
+      await notifyPushDevices(env,recipientId,{id,postId:commentMatch[1],commentId:id,actorId:auth.sub,type:"comment",isReply:parent?.user_id===recipientId,preview:input.content.trim().slice(0,120)});
     }
     for(const recipient of mentionRecipients){
       await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.id,auth.sub,"mention",id,now).run();
-      await notifyPushDevices(env,recipient.id,{id:commentMatch[1],actorId:auth.sub,type:"mention",preview:input.content.trim().slice(0,120)});
+      await notifyPushDevices(env,recipient.id,{id,postId:commentMatch[1],commentId:id,actorId:auth.sub,type:"mention",preview:input.content.trim().slice(0,120)});
     }
     return json({ comment: { id, postId: commentMatch[1], userId: auth.sub, parentId: parent?.id || null, content: input.content.trim(), createdAt: now } }, 201);
   }
@@ -3928,7 +3928,7 @@ async function sendWebPush(subscription,payload,env){
 function notificationDeepLink(notification){
  const params=new URLSearchParams();params.set("gomogieNotification",notification.type||"");
  if(["message","message_request_accepted","call","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
- else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
+ else if(["new_post","reaction","comment","mention"].includes(notification.type)){params.set("post",notification.postId||notification.entityId||notification.id||"");if(notification.commentId)params.set("comment",notification.commentId);}
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
  else if(String(notification.type||"").startsWith("marketplace_order")){params.set("marketplace","orders");params.set("order",notification.orderId||notification.entityId||"");}
  else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}

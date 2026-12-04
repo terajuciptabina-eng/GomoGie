@@ -63,7 +63,7 @@ test("profile previews respect public profile visibility", () => {
   assert.ok(frontend.includes('SHARE_BASE+"/share/profile/"+encodeURIComponent(profileAccount.handle||profileAccount.username||"")'));
 });
 test("feed and Reel share actions use crawler-readable post URLs", () => {
-  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)+"?v=20261204-4"'));
+  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)+"?v=20261204-5"'));
   assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(postId)'));
 });
 test("legacy GomoGie community, post and profile deep links resolve dynamic link-card metadata", () => {

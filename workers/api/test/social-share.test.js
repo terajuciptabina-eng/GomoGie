@@ -144,7 +144,7 @@ test("Marketplace share pages expose only active listings and exact listing meta
  assert.ok(worker.includes("l.status='active' AND u.status='active'"));
  assert.ok(worker.includes("gomogie_marketplace_bids WHERE listing_id=?"));
  assert.ok(worker.includes('target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id)'));
- assert.ok(worker.includes("image=row.image_url||\"\""));
+ assert.equal(worker.includes('image=row.image_url||""'),false);
  assert.ok(worker.includes("sharePath && /^\\/share\\/(post|community|profile|marketplace)"));
 });
 test("Marketplace share links offer WhatsApp, Facebook, copy and native share", () => {

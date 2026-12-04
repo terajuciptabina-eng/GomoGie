@@ -70,7 +70,6 @@ test("share preview pages never redirect crawlers and use the share URL as canon
   assert.ok(!worker.includes("http-equiv=\\\"refresh\\\""));
   assert.ok(!worker.includes("location.replace("));
   assert.ok(worker.includes('canonical" href="${safeShareUrl}"'));
-  assert.ok(worker.includes("url.origin+url.pathname+url.search"), "Canonical URL must preserve share version query");
   assert.ok(worker.includes("url.origin+url.pathname+url.search"), "Preserve cache-busting query in canonical and og:url");
   assert.ok(worker.includes('og:url" content="${safeShareUrl}"'));
 });

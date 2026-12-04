@@ -5223,7 +5223,7 @@ function loadProfileMentions(profileAccount){
  profileMentionsRequests.set(id,task);return task;
 }
 function profile(){
- const a=accounts.find(x=>x.id===selectedProfileId)||(currentUser&&accounts.find(x=>x.id===currentUser.id));if(!a){view.innerHTML='<div class="empty">No profile selected. Open a profile from a post or member list.</div>';return}
+ const a=selectedProfileId?accounts.find(x=>String(x.id)===String(selectedProfileId)):(currentUser&&accounts.find(x=>String(x.id)===String(currentUser.id)));if(!a){view.innerHTML='<div class="empty">No profile selected. Open a profile from a post or member list.</div>';return}
  const mine=!!currentUser&&a.id===currentUser.id,profilePostsLoaded=profileDataLoaded.has(a.id),profilePostsError=profileDataErrors.get(a.id)||"",ownPosts=profilePostsByUser.get(a.id)||[],shown=profileTab==="reels"?ownPosts.filter(p=>p.type==="video"):profileTab==="mentions"?(profileMentionsByUser.get(a.id)||[]):profileTab==="saved"?(mine?posts.filter(p=>savedPosts.has(p.id)):[]):ownPosts;
  loadProfileData(a);
  const avatar=profileDraft.avatarUrl||a.avatarUrl,cover=profileDraft.coverUrl||a.coverUrl||"";
@@ -7150,7 +7150,14 @@ function globalSearchPage(){
  const pulse=section("Pulse · Articles",globalSearchState.pulse,x=>'<button class="global-search-result" type="button" data-search-pulse="'+esc(x.id)+'"><strong>'+esc(x.title||"Article")+'</strong><span>'+esc(x.summary||"")+'</span></button>',"No matching articles found.");
  const watch=section("Watch · Videos",globalSearchState.watch,x=>'<button class="global-search-result" type="button" data-search-watch="'+esc(x.id)+'"><strong>'+esc(x.title||"Video")+'</strong><span>'+esc(x.summary||"")+'</span></button>',"No matching videos found.");
  view.innerHTML='<section class="global-search-page"><header><span>GOMOGIE GLOBAL SEARCH</span><h1>Search results</h1><p>Results for <strong>'+esc(q)+'</strong></p></header>'+(globalSearchState.loading?'<div class="empty">Searching GomoGie…</div>':"")+(globalSearchState.error?'<div class="global-search-error">'+esc(globalSearchState.error)+'</div>':"")+people+postResults+pulse+watch+'</section>';
- view.querySelectorAll("[data-search-profile]").forEach(b=>b.onclick=()=>{active="profile";selectedProfileId=b.dataset.searchProfile;profileTab="posts";render()});
+ view.querySelectorAll("[data-search-profile]").forEach(b=>b.onclick=()=>{
+   const person=globalSearchState.people.find(item=>String(item.id)===String(b.dataset.searchProfile));
+   if(!person?.id)return;
+   const profileAccount={id:String(person.id),handle:String(person.username||""),username:String(person.username||""),displayName:person.displayName||person.username||"Member",avatarUrl:person.avatarUrl||"",coverUrl:"",bio:"",location:"",website:"",joined:"GomoGie",friends:0,followers:0,following:0};
+   const accountIndex=accounts.findIndex(item=>String(item.id)===profileAccount.id);
+   if(accountIndex>=0)accounts[accountIndex]={...accounts[accountIndex],...profileAccount};else accounts.push(profileAccount);
+   selectedProfileId=profileAccount.id;profileTab="posts";editingProfile=false;profileDraft={};active="profile";render();
+  });
  view.querySelectorAll("[data-search-post]").forEach(b=>b.onclick=()=>{const id=b.dataset.searchPost;active="home";render();requestAnimationFrame(()=>document.getElementById("post-"+id)?.scrollIntoView({behavior:"smooth",block:"center"}))});
  view.querySelectorAll("[data-search-pulse]").forEach(b=>b.onclick=()=>{active="pulse";newsMode="for-you";searchQuery=q;render()});
  view.querySelectorAll("[data-search-watch]").forEach(b=>b.onclick=()=>{active="watch";watchSectionMode="discovery";render()});

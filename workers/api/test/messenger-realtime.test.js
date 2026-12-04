@@ -978,3 +978,13 @@ test("direct call connection timeout starts after both caller and callee exchang
   assert.ok(callerAnswer >= 0, "caller must show connecting and arm a media-connection deadline after answer");
   assert.ok(calleeAnswer >= 0, "callee must arm a media-connection deadline after sending answer");
 });
+
+test("desktop video calls render a visible full-height video stage instead of a collapsed call strip", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /@media\(min-width:701px\)\{\s*body\.connect-chat-open\.connect-call-active \.connect-thread:not\(\[hidden\]\)/);
+  assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-history\{display:none!important\}/);
+  assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-call-panel:not\(\[hidden\]\)[\s\S]*?min-height:0!important;max-height:none!important/);
+  assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-call-media\{[\s\S]*?min-height:360px!important/);
+  assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-call-media #chatRemoteVideo\{[\s\S]*?width:100%!important;height:100%!important/);
+});

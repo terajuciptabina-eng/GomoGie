@@ -30,6 +30,7 @@ test("share landing page and crawler metadata use the actual post media, never a
   assert.ok(worker.includes("media_type='image' AND media_id IS NOT NULL ORDER BY position ASC LIMIT 1"));
   assert.ok(worker.includes("JOIN gomogie_video_assets v ON v.id=a.video_id AND v.status='ready'"));
   assert.ok(worker.includes("og:video:type"));
+  assert.ok(worker.includes('image="",video=""'), "Video metadata must be initialized for every share route");
   assert.ok(worker.includes("video.other"));
   assert.ok(worker.includes(".preview-image,.preview-video{display:block;width:100%"));
   assert.ok(worker.includes("aspect-ratio:1200/630"));

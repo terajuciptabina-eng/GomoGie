@@ -658,7 +658,7 @@ async function handleSocialShareRoute(url,env,method,path) {
   if(!match)return null;
   const [,kind,rawId]=match,id=decodeURIComponent(rawId);
   const fallback=()=>new Response("This GomoGie link is unavailable.",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
-  let title="",description="",image="",target="https://hellogomogie.com/";
+  let title="",description="",image="",video="",target="https://hellogomogie.com/";
   if(kind==="community"){
     const row=await env.DB.prepare("SELECT c.name,c.slug,c.description,c.visibility,c.cover_image_url,(SELECT COUNT(*) FROM community_members cm WHERE cm.community_id=c.id AND cm.status='active') AS member_count FROM communities c WHERE c.slug=?").bind(id).first();
     if(!row||row.visibility!=="public")return fallback();

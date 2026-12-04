@@ -470,7 +470,7 @@ test("Marketplace sharing can prefill the GomoGie post composer with the exact l
  const helper=frontend.slice(frontend.indexOf("async function shareMarketplaceListing("),frontend.indexOf("function marketplacePage(){",frontend.indexOf("async function shareMarketplaceListing(")));
  assert.ok(helper.includes("data-share-to-gomogie-post"));
  assert.ok(helper.includes('active="home";render()'));
- assert.ok(helper.includes('composerText.value=message+"\\\\n"+shareUrl'));
+ assert.ok(helper.includes('composerText.value=message+"\\n"+shareUrl'));
  assert.ok(helper.includes('composerText.dispatchEvent(new Event("input",{bubbles:true}))'));
  assert.ok(helper.includes('composerText.focus()'));
 });

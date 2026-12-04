@@ -4174,6 +4174,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(role==="host"){
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")await makeGroupPeer(group,peerId,true);else if(peerId&&member.status==="invited")groupSignal("group.call.invite",group,peerId,{mediaType:group.mediaType})}
    }
+   startGroupCallRosterSync(group);
   };
   const startConferenceFromPersonalCall=async()=>{
    const call=activeCall;if(!call||call.status!=="connected"||!call.callId)return;
@@ -4303,7 +4304,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
      else if(group.accepted&&(member.status==="joined"||group.peers.has(peerId)))groupSignal("group.call.leave",group,peerId);
     }
    }
-   if(group.conferencePing){clearInterval(group.conferencePing);group.conferencePing=null}
+   if(group.rosterSyncTimer){clearInterval(group.rosterSyncTimer);group.rosterSyncTimer=null}if(group.conferencePing){clearInterval(group.conferencePing);group.conferencePing=null}
    if(group.conferenceSocket){try{group.conferenceSocket.close(1000,"conference_ended")}catch{}group.conferenceSocket=null}
    for(const peer of group.peers.values()){try{peer.close()}catch{}}
    group.peers.clear();group.localStream?.getTracks().forEach(track=>track.stop());
@@ -4365,6 +4366,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     const created=await apiRequest("/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"POST",body:JSON.stringify({callId,mediaType})});
     const group={callId,role:"host",status:"ringing",mediaType,participants:created.participants||conversationParticipants.map(member=>({...member,userId:member.id,status:"invited"})),peers:new Map(),pendingCandidates:new Map(),pendingOffers:new Map(),localStream,iceServers,cameraFacingMode:"user",cameraSwitching:false,accepted:true};
     activeGroupCall=group;
+    startGroupCallRosterSync(group);
     if(mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id)groupSignal("group.call.invite",group,peerId,{mediaType})}
     showGroupCallPanel("Starting Conference…",false,false);callEnd.hidden=false;
@@ -4378,6 +4380,35 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!latest.session||latest.session.callId!==group.callId)throw new Error("The group call is no longer active.");
    group.participants=latest.participants||group.participants;
    return group.participants;
+  };
+  const syncGroupCallRoster=async group=>{
+   if(activeGroupCall!==group||!group.accepted||!group.localStream||group.rosterSyncInFlight)return;
+   group.rosterSyncInFlight=true;
+   try{
+    const previous=new Map((group.participants||[]).map(member=>[member.userId||member.id,member.status]));
+    await refreshGroupCallParticipants(group);
+    if(activeGroupCall!==group)return;
+    const joined=new Set(group.participants.filter(member=>member.status==="joined").map(member=>member.userId||member.id));
+    for(const [peerId,peer] of [...group.peers.entries()]){
+     if(joined.has(peerId))continue;
+     if(peer.__gomogieReconnectTimer)clearTimeout(peer.__gomogieReconnectTimer);
+     try{peer.close()}catch{}
+     group.peers.delete(peerId);
+     groupCallGrid?.querySelectorAll("[data-group-peer]").forEach(tile=>{if(tile.dataset.groupPeer===peerId)tile.remove()});
+    }
+    for(const member of group.participants){
+     const peerId=member.userId||member.id;
+     if(!peerId||peerId===currentUser.id||member.status!=="joined")continue;
+     if(previous.get(peerId)!=="joined")groupSignal("group.call.join",group,peerId);
+     await makeGroupPeer(group,peerId,currentUser.id.localeCompare(peerId)<0);
+    }
+   }catch(error){console.warn("Group-call participant roster sync failed",error)}
+   finally{group.rosterSyncInFlight=false}
+  };
+  const startGroupCallRosterSync=group=>{
+   if(!group||group.rosterSyncTimer)return;
+   void syncGroupCallRoster(group);
+   group.rosterSyncTimer=setInterval(()=>void syncGroupCallRoster(group),3000);
   };
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;
@@ -4404,7 +4435,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(group.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
     for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined"){groupSignal("group.call.join",group,peerId);await makeGroupPeer(group,peerId,currentUser.id.localeCompare(peerId)<0)}}
     if(!rejoining)for(const [peerId,sdp] of group.pendingOffers){const peer=await makeGroupPeer(group,peerId,false);await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp}));const answer=await peer.createAnswer();await peer.setLocalDescription(answer);groupSignal("group.call.answer",group,peerId,{sdp:peer.localDescription.sdp});for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));group.pendingCandidates.delete(peerId)}
-    group.pendingOffers.clear();showGroupCallPanel(rejoining?"Rejoining Conference…":"Joining Conference…",false,false);
+    group.pendingOffers.clear();startGroupCallRosterSync(group);showGroupCallPanel(rejoining?"Rejoining Conference…":"Joining Conference…",false,false);
    }catch(error){
     showGomoToast(error.name==="NotAllowedError"?"Microphone and camera permission are required to join.":friendlyGomoError(error),"error");
     if(rejoining&&activeGroupCall===group){group.localStream?.getTracks().forEach(track=>track.stop());group.localStream=null;group.accepted=false;group.status="joined";showGroupCallPanel("Unable to rejoin — tap Rejoin to try again",false,true)}

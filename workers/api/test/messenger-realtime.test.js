@@ -543,7 +543,7 @@ test("production D1 migrations and Worker deployment only run on pushes to main"
   const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
   assert.doesNotMatch(workflow, /github\.event_name\s*!=\s*'pull_request'/);
   assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
-  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 22);
+  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 23);
   assert.match(workflow, /Apply curated Communities starter gallery/);
   assert.match(workflow, /Apply English Communities starter content/);
   assert.match(workflow, /Apply Communities rich feed schema/);

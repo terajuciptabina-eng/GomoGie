@@ -1088,64 +1088,6 @@ body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="aud
 }
 .connect-thread[hidden]{display:none!important}
 
-/* Desktop video calls need a real stage height; the mobile fullscreen rules do not apply above 700px. */
-@media(min-width:701px){
- body.connect-call-active .connect-thread:not([hidden]){
-  display:flex!important;flex-direction:column!important;
-  height:min(76dvh,820px)!important;min-height:560px!important;max-height:calc(100dvh - 150px)!important;
-  overflow:hidden!important;
- }
- body.connect-call-active .chat-head{flex:0 0 auto!important}
- body.connect-call-active .chat-history{display:none!important}
- body.connect-call-active .chat-call-panel:not([hidden]){
-  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
-  width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
-  overflow:hidden!important;background:#07141b!important;border:0!important;
-  padding:14px 18px 18px!important;gap:10px!important;
- }
- body.connect-call-active .chat-call-state{
-  position:relative!important;z-index:3!important;flex:0 0 auto!important;
-  color:#f3fffd!important;padding:4px 2px!important;
- }
- body.connect-call-active .chat-call-media{
-  position:relative!important;display:block!important;flex:1 1 auto!important;
-  width:100%!important;height:auto!important;min-height:360px!important;max-height:none!important;
-  aspect-ratio:auto!important;border-radius:16px!important;background:#07141b!important;overflow:hidden!important;
- }
- body.connect-call-active .chat-call-media #chatRemoteVideo{
-  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
-  object-fit:contain!important;object-position:center!important;background:#07141b!important;
- }
- body.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame{
-  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
-  max-width:none!important;max-height:none!important;border-radius:16px!important;overflow:hidden!important;
- }
- body.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame{
-  top:18px!important;right:18px!important;left:auto!important;bottom:auto!important;
-  width:clamp(120px,16vw,190px)!important;height:auto!important;aspect-ratio:3/4!important;
-  z-index:3!important;border-radius:14px!important;overflow:hidden!important;
- }
- body.connect-call-active .chat-call-actions{
-  position:absolute!important;z-index:5!important;left:18px!important;right:18px!important;
-  bottom:18px!important;width:auto!important;display:flex!important;justify-content:center!important;
-  gap:16px!important;padding:22px 16px 8px!important;background:linear-gradient(180deg,transparent,rgba(5,19,25,.78))!important;
- }
- body.connect-call-active .chat-call-actions button{
-  flex:0 1 92px!important;min-width:72px!important;min-height:76px!important;
-  align-items:center!important;justify-content:flex-start!important;color:#fff!important;
- }
- body.connect-call-active .chat-call-actions .call-action-icon{
-  width:54px!important;height:54px!important;
- }
-}
- 
-/* Desktop video calls use the full thread viewport; the message composer must not steal stage height. */
-@media(min-width:701px){
- body.connect-call-active .chat-call-panel[data-call-media="video"]:not([hidden]) ~ .chat-composer{display:none!important}
- body.connect-call-active .chat-call-panel[data-call-media="video"]:not([hidden]){flex:1 1 0!important;min-height:0!important}
- body.connect-call-active .chat-call-panel[data-call-media="video"]:not([hidden]) .chat-call-media{flex:1 1 0!important;min-height:0!important}
-}
-
 /* Composer: compact single-line entry, responsive action grid and truly hidden inactive previews. */
 .composer .composer-row{gap:14px;align-items:center;min-width:0}
 .composer .composer-row .avatar{width:44px;height:44px;flex:0 0 44px}
@@ -3556,7 +3498,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const callPanel=document.getElementById("chatCallPanel"),callState=document.getElementById("chatCallState"),callAccept=document.getElementById("chatCallAccept"),callReject=document.getElementById("chatCallReject"),callEnd=document.getElementById("chatCallEnd"),callMute=document.getElementById("chatCallMute"),callSpeaker=document.getElementById("chatCallSpeaker"),callCamera=document.getElementById("chatCallCamera"),callSwitchCamera=document.getElementById("chatCallSwitchCamera"),callAddPeople=document.getElementById("chatCallAddPeople"),callButton=document.getElementById("chatVoiceCall"),videoCallButton=document.getElementById("chatVideoCall"),remoteAudio=document.getElementById("chatRemoteAudio"),remoteVideo=document.getElementById("chatRemoteVideo"),localVideo=document.getElementById("chatLocalVideo"),callMedia=document.getElementById("chatCallMedia");
   const localPreviewFrame=document.getElementById("chatLocalPreviewFrame");
   const groupCallGrid=document.getElementById("chatGroupCallGrid");
-  if(groupCallGrid)groupCallGrid.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;width:100%;padding:10px;box-sizing:border-box;max-height:55vh;overflow:auto";
+  // Conference grid sizing is owned by the responsive call stylesheet.
   let activeGroupCall=null,groupCallRingTimer=null;
   let callReceiverSinkId="",callSpeakerSinkId="",callSpeakerEnabled=false,callAudioRoutingEpoch=0;
   const setCallAudioSession=type=>{
@@ -3851,14 +3793,18 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const video=activeCall?.mediaType==="video";
    const waitingForAnswer=activeCall?.role==="callee"&&incoming;
    const isConnected=connected||activeCall?.status==="connected";
+   const localAudioReady=!!activeCall?.localStream?.getAudioTracks?.().some(track=>track.readyState==="live");
+   const localVideoReady=!!activeCall?.localStream?.getVideoTracks?.().some(track=>track.readyState==="live");
+   const localMediaReady=!!activeCall&&!waitingForAnswer&&localAudioReady;
    callPanel.dataset.callMedia=video?"video":"audio";callMedia.hidden=!video||!activeCall?.localStream;
    setCallActionVisible(callAccept,waitingForAnswer);
    setCallActionVisible(callReject,waitingForAnswer);
    setCallActionVisible(callEnd,!!activeCall&&!waitingForAnswer);
-   setCallActionVisible(callMute,!!isConnected);
-   setCallActionVisible(callSpeaker,!!isConnected);
-   setCallActionVisible(callCamera,!!isConnected&&video);
-   setCallActionVisible(callSwitchCamera,!!isConnected&&video);
+   // Keep essential controls available during ringing/connecting/reconnecting once local tracks are live.
+   setCallActionVisible(callMute,localMediaReady);
+   setCallActionVisible(callSpeaker,localMediaReady);
+   setCallActionVisible(callCamera,localMediaReady&&video&&localVideoReady);
+   setCallActionVisible(callSwitchCamera,localMediaReady&&video&&localVideoReady);
    setCallActionVisible(callAddPeople,!!isConnected);
   };
   const stopVoiceCall=(notify=false)=>{
@@ -8336,6 +8282,127 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
  body.connect-chat-open.connect-call-active #chatLocalPreviewFrame{top:calc(env(safe-area-inset-top) + 82px)!important;width:clamp(84px,16vw,108px)!important}
  body.connect-chat-open.connect-call-active .chat-call-actions{bottom:calc(6px + env(safe-area-inset-bottom))!important;padding:8px 4px 4px!important}
  body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{width:42px!important;height:42px!important}
+}
+
+/* Desktop and iPad call experience: a single stage for voice, video and Conference. */
+.chat-group-call-grid{position:absolute;inset:0;z-index:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));grid-auto-rows:minmax(120px,1fr);align-content:center;gap:10px;max-height:55vh;overflow:auto;padding:12px;box-sizing:border-box}
+.chat-group-call-grid[hidden]{display:none!important}
+.chat-group-call-grid>[data-group-peer]{min-width:0;min-height:0!important;aspect-ratio:16/9;border:1px solid rgba(132,222,211,.18);border-radius:16px!important;background:#102a32!important}
+@media(min-width:701px){
+ body.connect-call-active .connect-thread:not([hidden]){
+  display:flex!important;flex-direction:column!important;position:relative!important;
+  height:min(78dvh,860px)!important;min-height:560px!important;max-height:calc(100dvh - 120px)!important;
+  overflow:hidden!important;
+ }
+ body.connect-call-active .chat-head{flex:0 0 auto!important}
+ body.connect-call-active .chat-history,
+ body.connect-call-active .chat-composer{display:none!important}
+ body.connect-call-active .chat-call-panel:not([hidden]){
+  position:relative!important;inset:auto!important;z-index:2!important;display:flex!important;
+  flex:1 1 0!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;
+  width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:16px 18px 18px!important;gap:12px!important;overflow:hidden!important;
+  border:0!important;border-radius:0 0 24px 24px!important;background:radial-gradient(ellipse at 50% 36%,#123b42 0%,#0a2831 56%,#061820 100%)!important;
+ }
+ body.connect-call-active .chat-call-state{
+  position:absolute!important;z-index:8!important;top:16px!important;left:18px!important;
+  display:inline-flex!important;align-items:center!important;gap:10px!important;
+  max-width:calc(100% - 36px)!important;margin:0!important;padding:9px 13px!important;
+  border:1px solid rgba(135,222,210,.16)!important;border-radius:999px!important;
+  background:rgba(7,29,37,.72)!important;color:#f1fffc!important;font-size:13px!important;font-weight:750!important;
+  backdrop-filter:blur(14px)!important;-webkit-backdrop-filter:blur(14px)!important;
+ }
+ body.connect-call-active .chat-call-media{
+  position:relative!important;flex:1 1 0!important;display:block!important;
+  width:100%!important;height:auto!important;min-width:0!important;min-height:0!important;max-height:none!important;
+  margin:0!important;aspect-ratio:auto!important;border:0!important;border-radius:18px!important;
+  overflow:hidden!important;background:#07141b!important;isolation:isolate!important;
+ }
+ body.connect-call-active .chat-call-media #chatRemoteVideo{
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  min-height:0!important;max-height:none!important;object-fit:cover!important;object-position:center!important;
+  background:#07141b!important;transform:none!important;
+ }
+ body.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame{
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;aspect-ratio:auto!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+ }
+ body.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame{
+  top:18px!important;right:18px!important;left:auto!important;bottom:auto!important;
+  width:clamp(116px,16vw,184px)!important;height:auto!important;aspect-ratio:3/4!important;
+  max-width:24%!important;border:2px solid rgba(255,255,255,.96)!important;border-radius:16px!important;
+  background:#102a32!important;box-shadow:0 10px 30px rgba(0,0,0,.3)!important;overflow:hidden!important;
+ }
+ body.connect-call-active .chat-call-actions{
+  position:absolute!important;z-index:9!important;left:18px!important;right:18px!important;
+  bottom:18px!important;display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:flex-end!important;
+  gap:12px!important;width:auto!important;margin:0!important;padding:24px 14px 8px!important;
+  border:1px solid rgba(135,222,210,.12)!important;border-radius:22px!important;
+  background:linear-gradient(180deg,transparent 0%,rgba(5,19,25,.34) 28%,rgba(5,19,25,.86) 100%)!important;
+  backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
+ }
+ body.connect-call-active .chat-call-actions button{
+  display:flex!important;flex:0 1 82px!important;min-width:68px!important;min-height:72px!important;
+  flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;
+  padding:0 2px!important;border:0!important;border-radius:14px!important;background:transparent!important;
+  color:#f4fffd!important;font-size:12px!important;line-height:1.2!important;font-weight:700!important;
+  text-align:center!important;white-space:normal!important;overflow-wrap:anywhere!important;
+ }
+ body.connect-call-active .chat-call-actions .call-action-icon{
+  display:grid!important;place-items:center!important;width:54px!important;height:54px!important;
+  border:1px solid rgba(255,255,255,.22)!important;border-radius:50%!important;
+  background:rgba(13,43,51,.92)!important;color:#effffc!important;box-shadow:0 8px 20px rgba(0,0,0,.2)!important;
+ }
+ body.connect-call-active .chat-call-actions #chatCallEnd .call-action-icon,
+ body.connect-call-active .chat-call-actions #chatCallReject .call-action-icon{
+  background:linear-gradient(145deg,#e34b61,#c92d49)!important;border-color:#ff9aa7!important;color:#fff!important;
+ }
+ body.connect-call-active .chat-call-actions button[disabled]{opacity:.55!important;cursor:wait!important}
+ body.connect-call-active .chat-call-actions button:focus-visible .call-action-icon{outline:3px solid #00ae9c!important;outline-offset:3px!important}
+ body.connect-call-active .chat-call-panel[data-call-media="video"]:has(.chat-call-media[hidden]){
+  align-items:center!important;justify-content:center!important;gap:22px!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="video"]:has(.chat-call-media[hidden]) .chat-call-state{
+  position:relative!important;top:auto!important;left:auto!important;max-width:100%!important;margin:0!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="video"]:has(.chat-call-media[hidden]) .chat-call-actions{
+  position:relative!important;inset:auto!important;left:auto!important;right:auto!important;bottom:auto!important;
+  width:min(100%,420px)!important;margin:0 auto!important;background:transparent!important;border:0!important;
+  box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="audio"]{
+  align-items:center!important;justify-content:center!important;gap:26px!important;
+  padding:28px!important;background:radial-gradient(ellipse at 50% 42%,#16454a 0%,#0b2932 52%,#061820 100%)!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-state{
+  position:relative!important;top:auto!important;left:auto!important;max-width:100%!important;
+  padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  font-size:15px!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-media{display:none!important}
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-actions{
+  position:relative!important;inset:auto!important;left:auto!important;right:auto!important;bottom:auto!important;
+  display:flex!important;flex-wrap:wrap!important;justify-content:center!important;align-items:center!important;
+  width:min(100%,620px)!important;margin:12px auto 0!important;padding:0!important;border:0!important;
+  border-radius:0!important;background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-actions button{flex:0 1 88px!important}
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-actions .call-action-icon{
+  width:60px!important;height:60px!important;border:1px solid rgba(126,226,211,.25)!important;
+  background:linear-gradient(145deg,#0c716d,#084e55)!important;color:#effffc!important;
+ }
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-actions #chatCallEnd .call-action-icon,
+ body.connect-call-active .chat-call-panel[data-call-media="audio"] .chat-call-actions #chatCallReject .call-action-icon{
+  background:linear-gradient(145deg,#e34b61,#c92d49)!important;border-color:#ff9aa7!important;
+ }
+ body.connect-call-active .chat-group-call-grid{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));grid-auto-rows:minmax(150px,1fr);gap:12px;padding:18px;max-height:none}
+}
+@media(min-width:701px) and (max-width:900px){
+ body.connect-call-active .chat-call-actions{left:10px!important;right:10px!important;gap:8px!important;padding:20px 8px 6px!important}
+ body.connect-call-active .chat-call-actions button{flex-basis:72px!important;min-width:62px!important}
+ body.connect-call-active .chat-call-actions .call-action-icon{width:48px!important;height:48px!important}
+ body.connect-call-active .chat-group-call-grid{grid-template-columns:repeat(auto-fit,minmax(160px,1fr));padding:12px}
 }
 </style><style>
 .story-video-panel[hidden],.story-music-panel[hidden]{display:none!important}

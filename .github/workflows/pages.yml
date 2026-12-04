@@ -173,7 +173,7 @@ jobs:
           assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
-          assert re.search(r'const CACHE_NAME=CACHE_PREFIX\+"v70";', worker), 'Service worker must use a versioned app-shell cache'
+          assert re.search(r'const CACHE_NAME=CACHE_PREFIX\+"v71";', worker), 'Service worker must use a versioned app-shell cache'
           assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Production canonical URL must use hellogomogie.com'
           assert '<meta property="og:url" content="https://hellogomogie.com/">' in html, 'Open Graph URL must use the production domain'
           assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Canonical metadata must be a real HTML link, not escaped text'

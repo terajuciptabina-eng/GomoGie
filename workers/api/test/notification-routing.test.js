@@ -78,6 +78,38 @@ test("Notification center and startup deep links share one destination resolver 
   assert.doesNotMatch(deepLinkHandler, /if\(String\(type\|\|"\)\.startsWith\("marketplace_order"\)\)/);
 });
 
+test("Comment notifications preserve the exact comment target for in-app and push navigation", () => {
+  const notification = {
+    type: "comment",
+    entityId: "comment-9",
+    postId: "post-3",
+    commentPreview: "A comment",
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(resolveNotificationDestination(notification))), {
+    kind: "post",
+    postId: "post-3",
+    commentId: "comment-9",
+  });
+  const url = new URL(notificationDeepLink({
+    type: "comment",
+    postId: "post-3",
+    commentId: "comment-9",
+  }), "https://gomogie.test");
+  assert.equal(url.searchParams.get("post"), "post-3");
+  assert.equal(url.searchParams.get("comment"), "comment-9");
+});
+
+test("Notification post navigation fetches posts absent from the current feed before opening comments", () => {
+  const opener = extract(frontend, "async function openNotificationPost(destination){", "function openNotificationDestination(destination){");
+  assert.match(opener, /apiRequest\("\/v1\/posts\/"\+encodeURIComponent\(postId\)\)/);
+  assert.match(opener, /normalizeApiFeedItems\(\[result\.post\]\)/);
+  assert.match(opener, /requestAnimationFrame\(\(\)=>requestAnimationFrame\(resolve\)\)/);
+  assert.match(opener, /await openThread\(postId,destination\.commentId\)/);
+  const thread = extract(frontend, "async function openThread(postId,focusCommentId=\"\"){", "function bindMentionAutocomplete");
+  assert.match(thread, /data-thread-comment-id/);
+  assert.match(thread, /target\.scrollIntoView\(\{behavior:"smooth",block:"center"\}\)/);
+});
+
 test("Request notifications and post interactions resolve to their intended destinations", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(resolveNotificationDestination({ type: "message_request" }))), {
     kind: "requests", tab: "requests", scrollTarget: "connect-message-requests"

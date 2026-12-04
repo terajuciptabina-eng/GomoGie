@@ -1849,17 +1849,35 @@ async function restoreSession(){
   syncAuthButton()
  }catch(error){
   console.warn("Session verification failed; diagnostic retained:",error);
-  if(error.status===401){
-   // Do not keep a cached identity looking signed in after the API rejects its token.
+  const definitiveAuthFailures=new Set([
+   "missing_bearer","malformed_token","unsupported_token_header","signature_invalid",
+   "invalid_claims","token_expired","account_not_found","account_inactive","session_revoked",
+   "token_parse_or_verification_error"
+  ]);
+  const invalidSession=error.status===401&&definitiveAuthFailures.has(error.code);
+  if(invalidSession){
+   // Erase a token only when the Worker has identified a definitive auth failure.
+   // Transient service/configuration failures must never destroy saved credentials.
    await clearToken();resetMusicPlaylistAccount("");currentUser=null;selectedProfileId=null;editingProfile=false;profileDraft={};followed.clear();followingFeedPosts=[];feedMode="for-you";
-   saveAuthDiagnostic({stage:"stale_session_cleared",status:401,code:error.code||"unauthorized",rememberedUserPresent:!!remembered});
+   saveAuthDiagnostic({stage:"stale_session_cleared",status:401,code:error.code,rememberedUserPresent:!!remembered});
    if(active==="profile")openAuth("login");
   }else{
    resetMusicPlaylistAccount("");currentUser=null;
-   saveAuthDiagnostic({stage:"auth_check_failed",status:error.status||0,hasToken:true,rememberedUserPresent:!!remembered,code:error.code||"unknown",message:String(error.message||error)});
+   saveAuthDiagnostic({stage:error.status===401?"auth_recovery_required":"auth_check_failed",status:error.status||0,hasToken:true,rememberedUserPresent:!!remembered,code:error.code||"unknown",message:String(error.message||error)});
   }
   syncAuthButton()
  }
+}
+let sessionRestoreRetryInFlight=false;
+async function retrySessionRestore(){
+ if(sessionRestoreRetryInFlight||currentUser||!navigator.onLine||!document.getElementById("authLayer")?.hidden)return;
+ sessionRestoreRetryInFlight=true;
+ try{
+  if(!await getToken())return;
+  await restoreSession();
+  if(currentUser){ensureCurrentUserInAccounts();render();syncAuthButton()}
+ }catch(error){console.warn("Session recovery retry deferred:",error)}
+ finally{sessionRestoreRetryInFlight=false}
 }
 async function fetchPublicApiFeed(){
  const controller=new AbortController();let timeoutId;
@@ -7411,7 +7429,7 @@ async function handleOAuthReturn(){
   const response=await fetch(API_BASE+"/v1/auth/oauth/exchange",{method:"POST",headers:{"content-type":"application/json",accept:"application/json"},body:JSON.stringify({code}),cache:"no-store"});
   const result=await response.json().catch(()=>({}));
   if(!response.ok||!validAccessToken(result.accessToken))throw new Error(result.message||"Kod log masuk tamat tempoh. Cuba sekali lagi.");
-  await saveToken(result.accessToken);currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"");
+  const tokenPersisted=await saveToken(result.accessToken);if(!tokenPersisted)throw new Error("This browser could not save your session securely. Check Safari website data settings and try again.");currentUser={...result.user};resetMusicPlaylistAccount(currentUser.id||"");
   try{localStorage.setItem(USER_KEY,JSON.stringify(currentUser))}catch(storageError){console.warn("Remembered user profile unavailable:",storageError)}
   setAuthError("");
  }catch(error){openAuth("login");setAuthError(error.message||"Log masuk sosial gagal.")}
@@ -7444,8 +7462,8 @@ async function localGet(key){const db=await openLocalDB();return new Promise((re
 async function localSet(key,value){const db=await openLocalDB();return new Promise((resolve,reject)=>{const tx=db.transaction("cache","readwrite");tx.objectStore("cache").put(value,key);tx.oncomplete=()=>{db.close();resolve()};tx.onerror=()=>{db.close();reject(tx.error)}})}
 async function saveLocalPendingPosts(){try{await localSet("pending-posts",localPendingPosts)}catch(e){console.warn("Pending post cache unavailable",e)}}
 function updateConnectionState(){const n=document.getElementById("connectionNotice");if(n){const offline=!navigator.onLine;n.classList.toggle("visible",offline||backendDegraded);n.textContent=offline?"You are offline. Showing your last loaded feed; publishing and messaging are unavailable.":backendDegraded?"GomoGie data is temporarily limited by the database daily quota. Showing previously cached content where available; your saved data is safe.":""}}
-window.addEventListener("online",()=>{updateConnectionState();void refreshFeedDelta()});window.addEventListener("offline",updateConnectionState);
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void refreshFeedDelta()});
+window.addEventListener("online",()=>{updateConnectionState();void refreshFeedDelta();if(!currentUser)void retrySessionRestore()});window.addEventListener("offline",updateConnectionState);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){void refreshFeedDelta();if(!currentUser)void retrySessionRestore()}});
 // R2 can fail transiently during regional incidents. Retry media reads before showing a placeholder.
 document.addEventListener("error",event=>{
  const element=event.target;

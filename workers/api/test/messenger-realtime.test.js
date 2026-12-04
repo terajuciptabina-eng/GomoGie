@@ -982,7 +982,8 @@ test("direct call connection timeout starts after both caller and callee exchang
 test("desktop video calls render a visible full-height video stage instead of a collapsed call strip", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /@media\(min-width:701px\)\{\s*body\.connect-chat-open\.connect-call-active \.connect-thread:not\(\[hidden\]\)/);
+  assert.match(frontend, /@media\(min-width:701px\)\{\s*body\.connect-call-active \.connect-thread:not\(\[hidden\]\)/);
+  assert.doesNotMatch(frontend.slice(frontend.indexOf("/* Desktop video calls need a real stage height;"), frontend.indexOf("/* Composer: compact single-line entry")), /body\.connect-chat-open\.connect-call-active/);
   assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-history\{display:none!important\}/);
   assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-call-panel:not\(\[hidden\]\)[\s\S]*?min-height:0!important;max-height:none!important/);
   assert.match(frontend, /body\.connect-chat-open\.connect-call-active \.chat-call-media\{[\s\S]*?min-height:360px!important/);

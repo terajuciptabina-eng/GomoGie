@@ -88,8 +88,8 @@ test("standalone Conference browser client provides responsive meeting, screen-s
   assert.match(page, /conference\.chat\.message/);
   assert.match(page, /v1\/conferences\/.*\/messages/);
   assert.match(page, /v1\/realtime\/turn-credentials/);
-  assert.match(page, /@media\(max-width:850px\)/);
-  assert.match(page, /@media\(max-width:520px\)/);
+  assert.match(page, /@media\(max-width:900px\)/);
+  assert.match(page, /@media\(max-width:680px\)/);
   assert.doesNotMatch(page, /window\.(alert|confirm|prompt)\s*\(/);
   const script = page.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
   assert.ok(script, "Conference client script must exist");

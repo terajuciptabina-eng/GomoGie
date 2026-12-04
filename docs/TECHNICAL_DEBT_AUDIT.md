@@ -1,6 +1,6 @@
 # GomoGie — Technical Debt and Patch-Cleanup Audit
 
-**Audit date:** 3 December 2026  
+**Audit date:** 4 December 2026  
 **Repository:** `terajuciptabina-eng/GomoGie`  
 **Source branch:** `main` at `26c74b8897a012e70cdd661218aff561840b63c3` before PR #164  
 **Scope:** Frontend CSS cascade, Marketplace notification routing, Worker function declarations and development documentation.
@@ -18,7 +18,7 @@ The Marketplace and Mobile Navigation cleanups have merged and deployed. Notific
 | Marketplace All Listings | An obsolete horizontal-carousel rule conflicted with the approved catalogue grid. | **Cleaned, merged and deployed** |
 | Mobile Navigation | Old six-column and flex-navigation rules were superseded by the final five-destination floating navigation. | **Cleaned, merged and deployed successfully** |
 | Music Player | Multiple rules target the dock and its subcomponents, including video, YouTube compact, mobile and minimized states. | **Audited; consolidation deferred pending device verification** |
-| Notification routing | Notification-centre clicks and startup push deep links previously duplicated destination decisions; Worker serializes push URL parameters. | **Frontend resolver consolidated in PR #164; CI passed; pending review, merge and device verification** |
+| Notification routing | Notification-centre clicks and startup push deep links previously duplicated destination decisions; Worker serializes push URL parameters. | **Frontend resolver consolidated in PR #164; CI passed; pending review, merge and device verification** |\n| Calls (voice/video/Conference) | Call-specific CSS had multiple desktop state blocks; outgoing media controls were hidden until ICE connected; Conference grid sizing was partly inline. | **Consolidated on feature branch; automated and device verification pending** |
 | Worker declarations | Static scan found 53 named function declarations and no repeated function names in the current Worker source. | **No duplicate named declarations detected** |
 | Documentation | CSS cascade cleanup rules added to Development Rules. | **Updated on cleanup branch** |
 
@@ -92,7 +92,7 @@ The current Worker source is approximately 4,011 lines. A static scan found 53 n
 
 This is a lexical scan, not a full AST or runtime proof. It does not establish that all route branches are free of repeated logic, nor that all authorization paths are correct. No Worker changes are included in this cleanup phase.
 
-## 6. Remaining work and verification
+## 6. Voice, video and Conference call UI\n\nThe call UI is being consolidated into the existing `gomogie-call-ui-authoritative` stylesheet. The superseded desktop call-state block and the separate composer-height patch were removed rather than counter-overridden. The consolidated desktop/iPad layout provides a single call stage, hides chat history and composer while a call is active, presents remote video as the main stage, keeps local video as picture-in-picture when the remote stream is present, and uses a compact centered layout for voice calls. Conference participant-grid layout is now owned by the responsive stylesheet rather than inline CSS.\n\nOutgoing one-to-one calls now expose mute, speaker and camera controls once their local media tracks are live, without waiting for ICE to reach `connected`. Incoming calls still show Accept/Decline before local capture; camera controls require a live local video track. Add-people remains gated on a connected call. This avoids presenting unusable controls before permissions or media capture are ready.\n\nRegression tests cover desktop/iPad call layout, composer visibility, Conference grid ownership and controls during ringing/connecting. A service-worker app-shell cache bump to v71 updates the dependent assertions in both GitHub Actions workflows and Messenger tests. CI and deployment will be checked before release. Real desktop Safari, iPad Safari and iPhone Safari calls remain required to verify actual media playback, speaker routing and two-way video.\n\n## 7. Remaining work and verification
 
 1. Review and approve PR #164 before merge; do not deploy this branch before approval.
 2. Verify notification delivery and destination handling on iPhone Safari, iPad Safari and desktop after approved deployment.

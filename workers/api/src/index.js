@@ -4190,9 +4190,9 @@ export class GomoGieMessageRoom {
       // Delete atomically before delivery so concurrent signals are not lost or replayed twice.
       const pendingKey="conference-signals:"+userId;
       try{
-        const pending=await this.state.storage.transaction(async transaction=>{
-          const queued=await transaction.get(pendingKey);
-          await transaction.delete(pendingKey);
+        const pending=await this.state.storage.transaction(async()=>{
+          const queued=await this.state.storage.get(pendingKey);
+          await this.state.storage.delete(pendingKey);
           return Array.isArray(queued)?queued:[];
         });
         const now=Date.now();
@@ -4343,15 +4343,15 @@ export class GomoGieMessageRoom {
           const pendingKey="conference-signals:"+payload.targetUserId;
           const now=Date.now();
           try{
-            await this.state.storage.transaction(async transaction=>{
-              const queued=await transaction.get(pendingKey);
+            await this.state.storage.transaction(async()=>{
+              const queued=await this.state.storage.get(pendingKey);
               let pending=Array.isArray(queued)?queued.filter(item=>item?.event&&Number.isFinite(item.queuedAt)&&now-item.queuedAt<=20000):[];
               // A newer SDP description supersedes older queued negotiation from this sender.
               if(signalType==="group.call.offer"||signalType==="group.call.answer"){
                 pending=pending.filter(item=>item.event?.userId!==attachment.userId);
               }
               pending.push({queuedAt:now,event});
-              await transaction.put(pendingKey,pending.slice(-96));
+              await this.state.storage.put(pendingKey,pending.slice(-96));
             });
             console.info("Conference signaling queued for offline participant",payload.callId,attachment.userId,payload.targetUserId,signalType);
           }catch(error){console.warn("Conference signaling mailbox write failed",payload.callId,payload.targetUserId,signalType,error?.name||"storage_failed")}

@@ -165,7 +165,11 @@ Automated Worker, Messenger and Marketplace checks passed on the latest PR revis
 - [x] Show clear loading, empty and recoverable error states.
 - [x] Explicitly disclose that reach, impressions, views and engagement analytics are not yet supplied by the API; do not display estimates or synthetic metrics.
 - [x] Add regression tests for live data sourcing, unavailable analytics, creator actions and responsive layout.
-- [ ] Pass GitHub Actions validation, merge PR #239 and verify the deployed Studio on desktop Safari, iPad Safari and iPhone Safari.
+- [x] Pass GitHub Actions validation, merge PR #239 and deploy the Studio foundation through GitHub Pages.
+- [x] Verify GitHub Pages frontend validation/deployment, Cloudflare Worker tests, deploy and smoke tests.
+- [x] Add a published-content library with All, Posts and Videos filters using actual attached media types.
+- [x] Reuse existing post edit, privacy and delete actions instead of introducing duplicate post-management APIs.
+- [ ] Verify the Studio content library in signed-in desktop Safari, iPad Safari and iPhone Safari.
 
 This is the first Studio foundation increment. Audience analytics, per-post performance, creator/channel settings, moderation status and any optional monetisation controls remain unimplemented until their data contracts, permissions and product behaviour are defined and verified.
 

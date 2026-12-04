@@ -11,7 +11,7 @@ test("Creator Studio loads the signed-in creator's own profile content", () => {
   assert.notEqual(start, -1, "Studio renderer must exist");
   assert.ok(studio.includes("loadProfileData(profileAccount)"));
   assert.ok(studio.includes("profilePostsByUser.get(id)||[]"));
-  assert.ok(studio.includes("items.map(postCard)"));
+  assert.ok(studio.includes("filteredItems.map(postCard)"));
   assert.ok(frontend.includes('apiRequest("/v1/users/"+encodeURIComponent(username)+"/relationships"'));
 });
 

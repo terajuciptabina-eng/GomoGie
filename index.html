@@ -1725,7 +1725,7 @@ body.post-composer-open{overflow:hidden!important;overscroll-behavior:none}
 </section>
 <section class="auth-layer" id="authLayer" hidden><form class="auth-dialog" id="loginForm"><button class="auth-close" type="button" id="closeAuth" aria-label="Close">×</button><h2 id="authTitle">Welcome back</h2><p id="authIntro">Log in to your GomoGie account.</p><div id="loginFields"><label>Email or username<input name="login" autocomplete="username" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><label class="remember-login"><input type="checkbox" id="rememberLogin" checked> Remember my username on this device</label></div><div id="registerFields" hidden><label>Display name<input name="displayName" autocomplete="name" maxlength="60"></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}"></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>Password (minimum 9 characters)<input name="registerPassword" type="password" autocomplete="new-password" minlength="9" maxlength="128"></label></div><div class="oauth-actions" aria-label="Social sign in"><button class="oauth-button oauth-google" id="googleSignIn" type="button"><span class="oauth-google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button><button class="oauth-button oauth-facebook" id="facebookSignIn" type="button"><span class="oauth-facebook-mark" aria-hidden="true">f</span><span>Continue with Facebook</span></button></div><div class="auth-divider"><span>or use email</span></div><p class="auth-error" id="authError" role="alert"></p><button class="primary" type="submit" id="loginSubmit">Log in</button><small id="authSwitchText">New to GomoGie? <button type="button" id="showRegister" class="auth-switch">Create account</button></small></form></section>
 <script>
-const labels={home:["⌂","Home"],pulse:["⌁","Pulse"],watch:["▷","Watch"],discover:["◎","Discover"],music:["♫","Music"],communities:["♧","Communities"],connect:["✉","Connect"],conference:["<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"6\" width=\"13\" height=\"12\" rx=\"3\"/><path d=\"m16 10 5-3v10l-5-3z\"/></svg>","Conference"],studio:["▤","Studio"],profile:["◉","Profile"]};let developerAccess=false,developerRole="",developerCapabilities=[],developerAccessUserId="";
+const labels={home:["⌂","Home"],pulse:["⌁","Pulse"],watch:["▷","Watch"],discover:["◎","Discover"],music:["♫","Music"],communities:["♧","Communities"],connect:["✉","Connect"],conference:["<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"7.5\" cy=\"7\" r=\"3\"/><path d=\"M1.8 19v-1.4A4.6 4.6 0 0 1 6.4 13h2.2a4.6 4.6 0 0 1 4.6 4.6V19\"/><rect x=\"14\" y=\"8\" width=\"8\" height=\"9\" rx=\"2\"/><path d=\"m17 8 1-2h2l1 2\"/></svg>","Conference"],studio:["▤","Studio"],profile:["◉","Profile"]};let developerAccess=false,developerRole="",developerCapabilities=[],developerAccessUserId="";
 let newsRefreshError="",viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVideoItems=[],newsContentFilter="all",newsPreferences={region:"MY",interests:["national","politics","business","technology","sports","entertainment","world","lifestyle"]},newsMode="for-you",pulseVisibleCount=12,pulseLoadBusy=false,pulseHasMore=true,watchNewsVisibleCount=8,watchPostVisibleCount=8,watchLoadBusy=false,watchHasMore=true,watchNewsHasMore=true,watchPostsHasMore=true,watchSectionMode="discovery";
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":"home"),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,searchQuery="";
 const view=document.getElementById("view");
@@ -4341,6 +4341,13 @@ async function openConversation(id,title,conversationType="direct",conversationP
    }catch(error){localStream?.getTracks().forEach(track=>track.stop());activeGroupCall=null;resetCallAudioRouting();showGomoToast(friendlyGomoError(error),"error")}
    finally{groupCallStartPending=false;if(!activeGroupCall){setCallAudioSession("auto");callButton.disabled=false;videoCallButton.disabled=false}}
   };
+  const refreshGroupCallParticipants=async group=>{
+   const endpoint=group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call";
+   const latest=await apiRequest(endpoint);
+   if(!latest.session||latest.session.callId!==group.callId)throw new Error("The group call is no longer active.");
+   group.participants=latest.participants||group.participants;
+   return group.participants;
+  };
   const acceptGroupCall=async()=>{
    const group=activeGroupCall;if(!group||group.accepted)return;
    callAccept.disabled=true;callReject.disabled=true;stopCallRingtone();
@@ -4350,6 +4357,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    try{
     if(!rejoining)await apiRequest(group.conferenceOnly?"/v1/conferences/"+encodeURIComponent(group.conferenceId):"/v1/conversations/"+encodeURIComponent(id)+"/group-call",{method:"PATCH",body:JSON.stringify({action:"accept",callId:group.callId})});
     if(group.conferenceOnly)await connectConferenceRealtime(group);
+    await refreshGroupCallParticipants(group);
     prepareCallAudioSessionForCapture();
     const [localStream,iceServers]=await Promise.all([navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:group.mediaType==="video"?{facingMode:{ideal:"user"}}:false}),getCallIceServers()]);
     if(activeGroupCall!==group){localStream.getTracks().forEach(track=>track.stop());return}
@@ -4363,7 +4371,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop());
     group.localStream=localStream;group.iceServers=iceServers;group.accepted=true;group.status="connecting";
     if(group.mediaType==="video"){groupCallGrid.hidden=false;renderGroupCallTile(group,currentUser.id,localStream)}
-    for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined")groupSignal("group.call.join",group,peerId)}
+    for(const member of group.participants){const peerId=member.userId||member.id;if(peerId&&peerId!==currentUser.id&&member.status==="joined"){groupSignal("group.call.join",group,peerId);await makeGroupPeer(group,peerId,currentUser.id.localeCompare(peerId)<0)}}
     if(!rejoining)for(const [peerId,sdp] of group.pendingOffers){const peer=await makeGroupPeer(group,peerId,false);await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp}));const answer=await peer.createAnswer();await peer.setLocalDescription(answer);groupSignal("group.call.answer",group,peerId,{sdp:peer.localDescription.sdp});for(const candidate of group.pendingCandidates.get(peerId)||[])await peer.addIceCandidate(new RTCIceCandidate(candidate));group.pendingCandidates.delete(peerId)}
     group.pendingOffers.clear();showGroupCallPanel(rejoining?"Rejoining Conference…":"Joining Conference…",false,false);
    }catch(error){
@@ -4457,7 +4465,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    const peerId=message.userId;
    if(message.type==="group.call.join"&&group.accepted){
     const member=group.participants.find(item=>(item.userId||item.id)===peerId);if(member)member.status="joined";
-    await makeGroupPeer(group,peerId,true);return;
+    await makeGroupPeer(group,peerId,currentUser.id.localeCompare(peerId)<0);return;
    }
    if(message.type==="group.call.offer"){
     if(!group.accepted){group.pendingOffers.set(peerId,message.sdp);showGroupCallPanel("Incoming Conference call from "+groupMemberName(peerId),false,true);return}

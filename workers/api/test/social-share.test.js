@@ -11,20 +11,23 @@ test("social share routes return crawler-readable branded Open Graph and Twitter
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
   assert.ok(worker.includes("max-image-preview:large"));
   assert.ok(worker.includes("safeShareUrl"));
-  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-2"));
-  assert.ok(worker.includes('content="${socialImage}"'));
+  assert.ok(worker.includes('const imageMeta=safeImage?'));
+  assert.ok(worker.includes('const twitterCard=safeImage?"summary_large_image":"summary"'));
+  assert.ok(worker.includes("content=\"'+safeImage+'\""));
+  assert.ok(!worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-2"));
 });
 test("post share pages only expose public posts and retain the attached image", () => {
   assert.match(worker,/p\.status='published' AND p\.visibility='public' AND u\.status='active'/);
-  assert.match(worker,/SELECT media_type,media_id FROM gomogie_post_attachments WHERE post_id=\? ORDER BY position ASC LIMIT 1/);
+  assert.ok(worker.includes("WHERE post_id=? AND media_type='image' ORDER BY position ASC LIMIT 1"));
   assert.match(worker,/if\(linked&&linked\.visibility!==\"public\"\)return fallback\(\)/);
   assert.ok(worker.includes("/v1/media/"));
 });
-test("share landing page preserves post media while Open Graph uses the official branded image", () => {
+test("share landing page and crawler metadata use the actual post media, never a generic promotional image", () => {
   assert.ok(worker.includes('class="preview-image"'));
-  assert.ok(worker.includes('src="${safeImage}"'));
-  assert.ok(worker.includes('content="${socialImage}"'));
-  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-2"));
+  assert.ok(worker.includes("src=\"'+safeImage+'\""));
+  assert.ok(worker.includes('${imageMarkup}'));
+  assert.ok(worker.includes('<div class="preview-no-image">'));
+  assert.ok(worker.includes("media_type='image' ORDER BY position ASC LIMIT 1"));
   assert.ok(worker.includes(".preview-image{display:block;width:100%"));
   assert.ok(worker.includes("aspect-ratio:1200/630"));
   assert.ok(worker.includes("object-fit:contain"));
@@ -42,7 +45,7 @@ test("profile previews respect public profile visibility", () => {
   assert.ok(frontend.includes('SHARE_BASE+"/share/profile/"+encodeURIComponent(profileAccount.handle||profileAccount.username||"")'));
 });
 test("feed and Reel share actions use crawler-readable post URLs", () => {
-  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)'));
+  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)+"?v=20261204-3"'));
   assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(postId)'));
 });
 test("legacy GomoGie community, post and profile deep links resolve dynamic link-card metadata", () => {
@@ -69,8 +72,9 @@ test("share preview pages never redirect crawlers and use the share URL as canon
 
 test("share artwork uses the exact official GomoGie wordmark paths", async () => {
   assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
-  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg"));
-  assert.ok(worker.includes("Official GomoGie branded share preview"));
+  assert.ok(frontend.includes("gomogie-facebook-share-v3.jpg"));
+  assert.ok(!worker.includes("gomogie-facebook-share-v3.jpg"));
+  assert.ok(!worker.includes("Official GomoGie branded share preview"));
   assert.ok(worker.includes('alt="GomoGie"'));
   assert.ok(worker.includes(".brand-logo{display:block"));
   assert.ok(!worker.includes('<span class="mark">G</span>'));

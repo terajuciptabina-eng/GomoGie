@@ -44,7 +44,7 @@ jobs:
           assert len(scripts) == 1, f'Expected one inline application script, found {len(scripts)}'
           Path('/tmp/gomogie-inline.js').write_text(scripts[0])
           assert 'https://share.hellogomogie.com' in html
-          share_image = 'https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1'
+          share_image = 'https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2'
           assert f'<meta property="og:image" content="{share_image}">' in html, 'Facebook Open Graph image must use the 1200x630 landscape JPEG'
           assert f'<meta name="twitter:image" content="{share_image}">' in html, 'Twitter card image must match the Facebook share image'
           assert 'assets/brand/gomogie-facebook-share-v3.jpg' in html, 'Social share image reference missing'

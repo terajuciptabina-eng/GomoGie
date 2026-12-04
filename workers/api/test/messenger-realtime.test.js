@@ -1031,3 +1031,35 @@ test("desktop and iPad calls use one responsive call stage without a composer or
   assert.doesNotMatch(frontend, /Desktop video calls use the full thread viewport/);
   assert.doesNotMatch(frontend, /groupCallGrid\.style\.cssText/);
 });
+
+test("message room broadcasts authoritative personal, group and conference call termination events", async () => {
+  const socket = socketMock();
+  const room = createRoom([socket]);
+  const events = [
+    { type: "call.end", conversationId: "conversation-1", callId: "call-12345678-1234", userId: "caller-1" },
+    { type: "group.call.end", conversationId: "group-1", callId: "group-call-12345678", userId: "host-1" },
+    { type: "group.call.end", conversationId: "conference-conference-12345678", conferenceId: "conference-12345678", callId: "conference-12345678", userId: "host-1" }
+  ];
+  for (const event of events) {
+    const response = await room.fetch(new Request("https://room.internal/broadcast", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(event)
+    }));
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { delivered: 1 });
+  }
+  assert.deepEqual(socket.sent.map(JSON.parse), events);
+});
+
+test("call termination API broadcasts close events and same-account devices process them", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /type:"call\.end",callId,userId:auth\.sub/);
+  assert.match(worker, /type:"group\.call\.end",callId,userId:auth\.sub/);
+  assert.match(worker, /type:"group\.call\.end",callId:conferenceId,userId:auth\.sub,conferenceId/);
+  assert.match(frontend, /message\.userId===currentUser\.id&&message\.type!=="call\.end"/);
+  assert.match(frontend, /message\.userId===currentUser\.id&&message\.type!=="group\.call\.end"/);
+});
+

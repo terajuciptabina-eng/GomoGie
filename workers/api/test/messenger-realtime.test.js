@@ -1064,3 +1064,47 @@ test("call termination API broadcasts close events and same-account devices proc
   assert.match(frontend, /message\.userId===currentUser\.id&&message\.type!=="group\.call\.end"/);
 });
 
+
+
+test("Conference remote video negotiation has one offerer and keeps joined participants synchronized", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(frontend, /if\(state\.user\.id\.localeCompare\(remoteId\)>0\|\|peer\.makingOffer\|\|state\.closed\)return/,
+    "only the deterministic lower-ID peer may initiate SDP offers");
+  assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
+    "remote media tracks must be attached to a visible participant tile");
+  assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");
+  assert.match(frontend, /pendingRemoteCandidates\.push\(m\.candidate\)/, "remote ICE must wait until the remote SDP description is installed");
+  assert.match(frontend, /await flushRemoteCandidates\(peer\)/, "queued ICE must be applied after setting the remote description");
+  assert.match(frontend, /async function refreshParticipants\(\)/,
+    "the conference roster must refresh from the authoritative API");
+  assert.match(frontend, /state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\)/,
+    "participant status must synchronize while the meeting is active");
+  assert.match(frontend, /if\(m\.type==="group\.call\.join"\)\{const participant=/,
+    "joined participants must receive a visible waiting tile before remote media arrives");
+  assert.match(frontend, /if\(state\.rosterTimer\)clearInterval\(state\.rosterTimer\)/,
+    "roster polling must stop when the conference closes");
+});
+
+test("Conference participant join signaling is relayed only to the intended joined peer", async () => {
+  const conferenceId = "conference-call-12345678";
+  const roomKey = "conference-" + conferenceId;
+  const sender = socketMock(), target = socketMock(), unrelated = socketMock();
+  sender.serializeAttachment({ userId: "member-2", conversationId: roomKey, conferenceId });
+  target.serializeAttachment({ userId: "host-1", conversationId: roomKey, conferenceId });
+  unrelated.serializeAttachment({ userId: "member-3", conversationId: roomKey, conferenceId });
+  const room = createRoom([sender, target, unrelated], groupCallDbMock({
+    initiatorId: "host-1",
+    participants: { "host-1": "joined", "member-2": "joined", "member-3": "invited" }
+  }));
+  await room.webSocketMessage(sender, JSON.stringify({
+    type: "group.call.join",
+    callId: conferenceId,
+    targetUserId: "host-1",
+    peerUserId: "host-1"
+  }));
+  assert.equal(target.sent.length, 1);
+  assert.equal(unrelated.sent.length, 0);
+  assert.equal(JSON.parse(target.sent[0]).type, "group.call.join");
+  assert.equal(JSON.parse(target.sent[0]).userId, "member-2");
+});

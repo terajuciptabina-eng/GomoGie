@@ -655,7 +655,7 @@ h1{max-width:650px;margin:0;color:var(--ink);font-size:clamp(27px,4.5vw,43px);li
 }
 async function handleSocialShareMediaRoute(env,method,path) {
   if(method!=="GET"&&method!=="HEAD")return null;
-  const match=path.match(/^\\/share\\/media\\/([0-9a-f-]{36})$/i);
+  const match=path.match(/^\/share\/media\/([0-9a-f-]{36})$/i);
   if(!match)return null;
   if(!env.MEDIA_BUCKET)return new Response("Media unavailable.",{status:503,headers:{"cache-control":"no-store"}});
   const mediaId=match[1];

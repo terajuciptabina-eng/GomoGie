@@ -1690,7 +1690,7 @@ body.post-composer-open{overflow:hidden!important;overscroll-behavior:none}
 <section class="auth-layer" id="authLayer" hidden><form class="auth-dialog" id="loginForm"><button class="auth-close" type="button" id="closeAuth" aria-label="Close">×</button><h2 id="authTitle">Welcome back</h2><p id="authIntro">Log in to your GomoGie account.</p><div id="loginFields"><label>Email or username<input name="login" autocomplete="username" required maxlength="254"></label><label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><label class="remember-login"><input type="checkbox" id="rememberLogin" checked> Remember my username on this device</label></div><div id="registerFields" hidden><label>Display name<input name="displayName" autocomplete="name" maxlength="60"></label><label>Username<input name="username" autocomplete="username" minlength="3" maxlength="24" pattern="[A-Za-z0-9_]{3,24}"></label><label>Email<input name="email" type="email" autocomplete="email" maxlength="254"></label><label>Password (minimum 9 characters)<input name="registerPassword" type="password" autocomplete="new-password" minlength="9" maxlength="128"></label></div><div class="oauth-actions" aria-label="Social sign in"><button class="oauth-button oauth-google" id="googleSignIn" type="button"><span class="oauth-google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button><button class="oauth-button oauth-facebook" id="facebookSignIn" type="button"><span class="oauth-facebook-mark" aria-hidden="true">f</span><span>Continue with Facebook</span></button></div><div class="auth-divider"><span>or use email</span></div><p class="auth-error" id="authError" role="alert"></p><button class="primary" type="submit" id="loginSubmit">Log in</button><small id="authSwitchText">New to GomoGie? <button type="button" id="showRegister" class="auth-switch">Create account</button></small></form></section>
 <script>
 const labels={home:["⌂","Home"],pulse:["⌁","Pulse"],watch:["▷","Watch"],discover:["◎","Discover"],music:["♫","Music"],communities:["♧","Communities"],connect:["✉","Connect"],studio:["▤","Studio"],profile:["◉","Profile"]};let developerAccess=false,developerRole="",developerCapabilities=[],developerAccessUserId="";
-let viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVideoItems=[],newsContentFilter="all",newsPreferences={region:"MY",interests:["national","politics","business","technology","sports","entertainment","world","lifestyle"]},newsMode="for-you",pulseVisibleCount=12,pulseLoadBusy=false,pulseHasMore=true,watchNewsVisibleCount=8,watchPostVisibleCount=8,watchLoadBusy=false,watchHasMore=true,watchNewsHasMore=true,watchPostsHasMore=true,watchSectionMode="discovery";
+let newsRefreshError="",viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVideoItems=[],newsContentFilter="all",newsPreferences={region:"MY",interests:["national","politics","business","technology","sports","entertainment","world","lifestyle"]},newsMode="for-you",pulseVisibleCount=12,pulseLoadBusy=false,pulseHasMore=true,watchNewsVisibleCount=8,watchPostVisibleCount=8,watchLoadBusy=false,watchHasMore=true,watchNewsHasMore=true,watchPostsHasMore=true,watchSectionMode="discovery";
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":"home"),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,searchQuery="";
 const view=document.getElementById("view");
 const API_BASE="https://gomogie-api.terajuciptabina.workers.dev";
@@ -2519,16 +2519,25 @@ function refreshViralNewsInBackground(){
     newsPreferences={region:pref.region||"MY",interests:Array.isArray(pref.interests)?pref.interests:newsPreferences.interests};
    }catch(error){console.warn("News preferences refresh deferred:",error)}
   }
-  const [personal,global,archive,videos]=await Promise.all([
+  const results=await Promise.allSettled([
    apiRequest("/v1/news?mode=for-you&limit=30"),
    apiRequest("/v1/news?mode=global&limit=30"),
    apiRequest("/v1/news?mode=archive&limit=30"),
    apiRequest("/v1/news?mode=videos&limit=30")
   ]);
-  viralNewsItems=Array.isArray(personal.items)?personal.items:[];
-  viralNewsGlobalItems=Array.isArray(global.items)?global.items:[];
-  viralNewsArchiveItems=Array.isArray(archive.items)?archive.items:[];
-  viralVideoItems=Array.isArray(videos.items)?videos.items:[];
+  const [personalResult,globalResult,archiveResult,videosResult]=results;
+  const itemsOf=result=>result.status==="fulfilled"&&Array.isArray(result.value?.items)?result.value.items:null;
+  const personalItems=itemsOf(personalResult),globalItems=itemsOf(globalResult);
+  const failures=results.map((result,index)=>result.status==="rejected"?["For You","Global","Archive","Watch"][index]+": "+String(result.reason?.message||result.reason):"").filter(Boolean);
+  newsRefreshError=failures.join(" · ");
+  if(personalItems!==null)viralNewsItems=personalItems.length?personalItems:(globalItems?.length?globalItems:viralNewsItems);
+  else if(!viralNewsItems.length&&globalItems?.length)viralNewsItems=globalItems;
+  if(globalItems!==null)viralNewsGlobalItems=globalItems.length?globalItems:(personalItems?.length?personalItems:viralNewsGlobalItems);
+  else if(!viralNewsGlobalItems.length&&personalItems?.length)viralNewsGlobalItems=personalItems;
+  const archiveItems=itemsOf(archiveResult),videoItems=itemsOf(videosResult);
+  if(archiveItems!==null)viralNewsArchiveItems=archiveItems;
+  if(videoItems!==null)viralVideoItems=videoItems;
+  if(results.every(result=>result.status==="rejected"))throw new Error(failures.join(" · ")||"All discovery feeds are unavailable.");
   // Keep article artwork for Global/Archive without repeating preview lookups.
   const imageTargets=[...new Map([...viralNewsItems,...viralNewsGlobalItems,...viralNewsArchiveItems]
    .filter(item=>!item.image_url&&item.canonical_url)
@@ -2549,6 +2558,7 @@ function refreshViralNewsInBackground(){
    .catch(error=>console.warn("News cache save deferred:",error));
   if(active==="pulse")render();
  }).catch(async error=>{
+  newsRefreshError=String(error?.message||error||"News discovery is temporarily unavailable.");
   console.warn("Background Viral News refresh failed; cached content retained:",error);
   if(/had bacaan harian D1|daily row read limit/i.test(String(error.message||"")))backendDegraded=true;
   if(!viralNewsItems.length&&!viralNewsGlobalItems.length&&!viralNewsArchiveItems.length&&!viralVideoItems.length){
@@ -2563,6 +2573,7 @@ function refreshViralNewsInBackground(){
     }
    }catch(cacheError){console.warn("News cache unavailable:",cacheError)}
   }
+  if(active==="pulse")render();
  }).finally(()=>{newsRefreshPromise=null});
  return newsRefreshPromise;
 }
@@ -2646,7 +2657,7 @@ function dedupeViralNews(items){
  });
 }
 function viralNewsBlock(items,compact=false){
- if(!items?.length)return '<section class="viral-news-block"><div class="viral-news-heading"><div><span class="viral-news-kicker">CONTENT DISCOVERY</span><h3>📰 '+(compact?"Content for you":"GomoGie Content Discovery")+'</h3></div>'+(compact?'<button type="button" data-open-news="pulse">See all</button>':'')+'</div><div class="empty">No news stories available yet. New updates are checked automatically.</div></section>';
+ if(!items?.length)return '<section class="viral-news-block"><div class="viral-news-heading"><div><span class="viral-news-kicker">CONTENT DISCOVERY</span><h3>📰 '+(compact?"Content for you":"GomoGie Content Discovery")+'</h3></div>'+(compact?'<button type="button" data-open-news="pulse">See all</button>':'')+'</div>'+(newsRefreshError?'<div class="empty" role="status">Unable to load news right now. Please try again.<div style="margin-top:12px"><button type="button" class="soft" data-news-retry>Try again</button></div></div>':'<div class="empty">No news stories available yet. New updates are checked automatically.</div>')+'</section>';
  return '<section class="viral-news-block"><div class="viral-news-heading"><div><span class="viral-news-kicker">CONTENT DISCOVERY</span><h3>📰 '+(compact?"Content for you":"GomoGie Content Discovery")+'</h3></div>'+(compact?'<button type="button" data-open-news="pulse">See all</button>':'')+'</div>'+dedupeViralNews(items).map(viralNewsCard).join("")+'</section>';
 }
 function newsPreferencesPanel(){
@@ -2904,7 +2915,13 @@ async function loadMorePulse(){
   const filtered=filterUnreadNews(source.filter(item=>item&&(item.content_type||"article")==="article"&&!item.embed_url&&!item.video_url&&(newsContentFilter!=="entertainment"||item.category==="entertainment")).filter(item=>!searchQuery||String(item.title+" "+item.summary).toLowerCase().includes(searchQuery.toLowerCase().replace(/^#/,""))));
   if(filtered.length>pulseVisibleCount){pulseVisibleCount=Math.min(filtered.length,pulseVisibleCount+12);renderKeepingFeedPosition();return}
   const mode=newsMode==="global"?"global":newsMode==="archive"?"archive":"for-you";
-  const response=await apiRequest("/v1/news?mode="+mode+"&limit=30&offset="+source.length);
+  let response;
+  try{response=await apiRequest("/v1/news?mode="+mode+"&limit=30&offset="+source.length)}
+  catch(error){
+   if(mode!=="for-you")throw error;
+   console.warn("For You pagination failed; retrying with Global discovery:",error);
+   response=await apiRequest("/v1/news?mode=global&limit=30&offset="+source.length);
+  }
   const incoming=Array.isArray(response.items)?response.items:[];
   const seen=new Set(source.map(item=>String(item.id)));
   const fresh=incoming.filter(item=>item&&item.id&&!seen.has(String(item.id))&&(item.content_type||"article")==="article"&&!item.embed_url&&!item.video_url);
@@ -5847,6 +5864,7 @@ function bind(){
   const sourceLink=card.querySelector(".viral-news-foot a");
   if(sourceLink)sourceLink.addEventListener("click",()=>markNewsAsRead(id));
  });
+ document.querySelectorAll("[data-news-retry]").forEach(b=>b.onclick=()=>{newsRefreshError="";void refreshViralNewsInBackground()});
  document.querySelectorAll("[data-content-filter]").forEach(b=>b.onclick=()=>{newsContentFilter=b.dataset.contentFilter;pulseVisibleCount=12;pulseHasMore=true;render()});
  document.querySelectorAll("[data-open-news]").forEach(b=>b.onclick=()=>{active="pulse";render()});
  document.querySelectorAll("[data-share-discovery]").forEach(b=>b.onclick=()=>{

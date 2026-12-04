@@ -960,7 +960,7 @@ test("one-to-one desktop and mobile calls time out when media never connects", a
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   assert.match(frontend, /let activeCall=null,callRingTimer=null,callConnectionTimer=null,callDisconnectTimer=null/);
-  assert.match(frontend, /const armCallConnectionTimeout=\(\)=>\{/);
+  assert.match(frontend, /const armCallConnectionTimeout=call=>\{/);
   assert.match(frontend, /Call could not establish a media connection/);
   assert.match(frontend, /peer\.onconnectionstatechange=handleCallTransportState/);
   assert.match(frontend, /peer\.oniceconnectionstatechange=handleCallTransportState/);
@@ -973,8 +973,8 @@ test("one-to-one desktop and mobile calls time out when media never connects", a
 test("direct call connection timeout starts after both caller and callee exchange SDP", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const callerAnswer = frontend.indexOf('activeCall.status="connecting";stopCallRingtone();showCallPanel("Connecting…");armCallConnectionTimeout();');
-  const calleeAnswer = frontend.indexOf('sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);\n    armCallConnectionTimeout();');
+  const callerAnswer = frontend.indexOf('activeCall.status="connecting";stopCallRingtone();showCallPanel("Connecting…");armCallConnectionTimeout(call);');
+  const calleeAnswer = frontend.indexOf('sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);\n    armCallConnectionTimeout(call);');
   assert.ok(callerAnswer >= 0, "caller must show connecting and arm a media-connection deadline after answer");
   assert.ok(calleeAnswer >= 0, "callee must arm a media-connection deadline after sending answer");
 });

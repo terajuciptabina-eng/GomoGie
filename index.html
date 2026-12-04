@@ -4485,7 +4485,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const handleGroupCallSignal=async message=>{
    const group=activeGroupCall;
    const conferenceEvent=!!group?.conferenceOnly&&message.conferenceId===group.conferenceId;
-   if(message.userId===currentUser.id||!message.callId||(!conferenceEvent&&(conversationType!=="group"||message.conversationId!==id)))return;
+   if((message.userId===currentUser.id&&message.type!=="group.call.end")||!message.callId||(!conferenceEvent&&(conversationType!=="group"||message.conversationId!==id)))return;
    if(message.type==="group.call.invite"){if(!conferenceEvent)await restorePendingGroupCall();return}
    if(!group||group.callId!==message.callId)return;
    const peerId=message.userId;
@@ -4517,7 +4517,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(message.type==="group.call.end"){await stopGroupCall({notify:false});showGomoToast("Conference ended.","info")}
   };
   const handleVoiceCallSignal=async message=>{
-   if(message.userId===currentUser.id||!message.callId)return;
+   if((message.userId===currentUser.id&&message.type!=="call.end")||!message.callId)return;
    if(message.type==="call.offer"){
     if(activeCall){sendRealtimeEvent("call.busy",{callId:message.callId});return}
     if(!["audio","video"].includes(message.mediaType)||typeof message.sdp!=="string")return;

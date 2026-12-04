@@ -1215,7 +1215,10 @@ async function route(request, env) {
         env.DB.prepare("UPDATE gomogie_conference_sessions SET status='ended',ended_at=? WHERE conference_id=? AND status='active'").bind(now,conferenceId),
         env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now,conferenceId),
         env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now,conferenceId)
-      ]);return json({updated:true,status:"ended"});
+      ]);
+      try{await broadcastConversationEvent(env,"conference-"+conferenceId,{type:"group.call.end",callId:conferenceId,userId:auth.sub,conferenceId})}
+      catch(error){console.warn("Conference termination broadcast deferred",conferenceId,error)}
+      return json({updated:true,status:"ended"});
     }
     if(action==="accept"){
       if(mine.status!=="invited"||session.expiresAt<=now)return json({error:"conference_invitation_expired"},409);
@@ -1227,10 +1230,14 @@ async function route(request, env) {
     const next=action==="decline"?"declined":"left";
     await env.DB.prepare("UPDATE gomogie_group_call_participants SET status=?,left_at=? WHERE call_id=? AND user_id=? AND status IN ('invited','joined')").bind(next,now,conferenceId,auth.sub).run();
     const joined=await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(conferenceId).first();
-    if(Number(joined?.count||0)===0)await env.DB.batch([
-      env.DB.prepare("UPDATE gomogie_conference_sessions SET status='ended',ended_at=? WHERE conference_id=?").bind(now,conferenceId),
-      env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=?").bind(now,conferenceId)
-    ]);
+    if(Number(joined?.count||0)===0){
+      await env.DB.batch([
+        env.DB.prepare("UPDATE gomogie_conference_sessions SET status='ended',ended_at=? WHERE conference_id=?").bind(now,conferenceId),
+        env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=?").bind(now,conferenceId)
+      ]);
+      try{await broadcastConversationEvent(env,"conference-"+conferenceId,{type:"group.call.end",callId:conferenceId,userId:auth.sub,conferenceId})}
+      catch(error){console.warn("Last participant conference termination broadcast deferred",conferenceId,error)}
+    }
     return json({updated:true,status:next});
   }
   if(auth&&conferenceTicketMatch&&method==="POST"){
@@ -1343,6 +1350,8 @@ stage = "create_call_and_participants";
           env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now, callId),
           env.DB.prepare("DELETE FROM notifications WHERE actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, conversationId)
         ]);
+        try{await broadcastConversationEvent(env,conversationId,{type:"group.call.end",callId,userId:auth.sub})}
+        catch(error){console.warn("Group call termination broadcast deferred",callId,error)}
         return json({ updated: true, status: "ended" });
       }
       if (action === "accept") {
@@ -1358,7 +1367,11 @@ stage = "create_call_and_participants";
       await env.DB.prepare("UPDATE gomogie_group_call_participants SET status=?,left_at=? WHERE call_id=? AND user_id=? AND status IN ('invited','joined')").bind(nextStatus, now, callId, auth.sub).run();
       await env.DB.prepare("DELETE FROM notifications WHERE recipient_id=? AND actor_id=? AND type='call' AND entity_id=?").bind(auth.sub, call.initiator_id, conversationId).run();
       const active = await env.DB.prepare("SELECT COUNT(*) AS count FROM gomogie_group_call_participants WHERE call_id=? AND status='joined'").bind(callId).first();
-      if (Number(active?.count || 0) === 0) await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
+      if (Number(active?.count || 0) === 0) {
+        await env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now, callId);
+        try{await broadcastConversationEvent(env,conversationId,{type:"group.call.end",callId,userId:auth.sub})}
+        catch(error){console.warn("Last participant group call termination broadcast deferred",callId,error)}
+      }
       return json({ updated: true, status: nextStatus });
     }
     } catch (error) {
@@ -1457,6 +1470,10 @@ stage = "create_call_and_participants";
       notificationId=uuid();
       await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(notificationId,recipientId,notificationActorId,type,conversationId,now).run();
       await notifyPushDevices(env,recipientId,{id:notificationId,actorId:notificationActorId,type,mediaType:call.media_type,url:"./?gomogieNotification="+type+"&entity="+encodeURIComponent(conversationId)});
+    }
+    if(event!=="answered"){
+      try{await broadcastConversationEvent(env,conversationId,{type:"call.end",callId,userId:auth.sub})}
+      catch(error){console.warn("Messenger call termination broadcast deferred",callId,error)}
     }
     try{await broadcastConversationEvent(env,conversationId,{type:"call.history",callId,status:nextStatus})}catch(error){console.warn("Messenger call history broadcast deferred",callId,error)}
     return json({updated:true,status:nextStatus,notificationId});
@@ -4157,12 +4174,14 @@ export class GomoGieMessageRoom {
       const validDelivered=event?.type==="message.delivered"&&text(event.recipientId,64)&&text(event.deliveredAt,40);
       const validRead=event?.type==="message.read"&&text(event.readerId,64)&&text(event.readAt,40);
       const validCallHistory=event?.type==="call.history"&&text(event.callId,64)&&["answered","declined","missed","ended"].includes(event.status);
+      const validCallEnd=event?.type==="call.end"&&validBase&&text(event.callId,64)&&text(event.userId,64);
+      const validGroupCallEnd=event?.type==="group.call.end"&&validBase&&text(event.callId,64)&&text(event.userId,64)&&(!event.conferenceId||text(event.conferenceId,64));
       const validConferenceStarted=event?.type==="conference.started"&&text(event.conferenceId,64)&&text(event.sourceCallId,64)&&["audio","video"].includes(event.mediaType)&&text(event.initiatorId,64);
       const validConferenceChat=event?.type==="conference.chat.message"&&text(event.conferenceId,64)&&text(event.messageId,64)&&text(event.senderId,64)&&text(event.body,4000)&&text(event.createdAt,40)&&text(event.displayName,100);
       const validMusicPlaylistChange=event?.type==="music.playlists.changed"&&text(event.ownerId,64)&&["tracks","visibility"].includes(event.reason);
-      if(!(validMusicPlaylistChange||validConferenceStarted||validConferenceChat||(validBase&&(validCreated||validDelivered||validRead||validCallHistory))))return Response.json({error:"invalid_event"},{status:400});
+      if(!(validMusicPlaylistChange||validConferenceStarted||validConferenceChat||(validBase&&(validCreated||validDelivered||validRead||validCallHistory||validCallEnd||validGroupCallEnd))))return Response.json({error:"invalid_event"},{status:400});
       const payload=validMusicPlaylistChange?{type:event.type,ownerId:event.ownerId,reason:event.reason,at:new Date().toISOString()}:validConferenceStarted?{type:event.type,conversationId:event.conversationId,conferenceId:event.conferenceId,sourceCallId:event.sourceCallId,mediaType:event.mediaType,initiatorId:event.initiatorId}:validConferenceChat?{type:event.type,conversationId:event.conversationId,conferenceId:event.conferenceId,messageId:event.messageId,senderId:event.senderId,body:event.body,createdAt:event.createdAt,displayName:event.displayName}:{type:event.type,conversationId:event.conversationId};
-      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status"]){
+      for(const key of ["messageId","senderId","recipientId","readerId","createdAt","deliveredAt","readAt","callId","status","userId","conferenceId"]){
         if(event[key]!==undefined&&text(String(event[key]),160))payload[key]=String(event[key]);
       }
       const delivered=this.broadcast(payload);

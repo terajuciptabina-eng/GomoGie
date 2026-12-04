@@ -81,6 +81,9 @@ test("standalone Conference browser client provides responsive meeting, screen-s
   const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
   assert.match(page, /getDisplayMedia/);
   assert.match(page, /iPhone\|iPad\|iPod/);
+  assert.match(page, /navigator\.maxTouchPoints>1/);
+  assert.match(page, /env\(safe-area-inset-top\)/);
+  assert.match(page, /env\(safe-area-inset-bottom\)/);
   assert.match(page, /Screen sharing is unavailable/);
   assert.match(page, /conference\.chat\.message/);
   assert.match(page, /v1\/conferences\/.*\/messages/);

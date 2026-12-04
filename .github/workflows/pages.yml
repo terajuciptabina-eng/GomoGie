@@ -90,7 +90,7 @@ jobs:
           assert '.chat-call-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))' in html, 'Video call controls must use a compact four-column layout'
           assert '.chat-call-actions button[hidden]{display:none}' in html, 'Hidden call actions must remain hidden under the grid layout'
           assert 'gesturestart",e=>e.preventDefault()' not in html, 'Do not block iOS pinch gestures'
-          assert 'async function openThread(postId)' in html, 'Threaded conversation UI missing'
+          assert 'async function openThread(postId,focusCommentId="")' in html, 'Threaded conversation UI missing'
           assert 'body:JSON.stringify({content,parentId})' in html, 'Nested replies must send the selected parent comment ID'
           assert 'data-thread-edit=' in html and 'data-thread-delete=' in html, 'Own replies must expose edit and delete controls'
           assert 'maxlength="20000"' in html and 'id="composerText" rows="3"' in html, 'Long-form composer must support multiline posts up to 20,000 characters'

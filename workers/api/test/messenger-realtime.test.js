@@ -1117,6 +1117,10 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "Conference signaling handlers must be attached before waiting for WebSocket open so early SDP offers cannot be dropped");
   assert.match(frontend, /flushLocalCandidates\(peer\);scheduleUnansweredOfferRecovery\(peer,7000\)/,
     "every initial SDP offer must have an independent recovery watchdog even if the peer-join event was missed");
+  assert.match(frontend, /function syncCameraControl\(\)[\s\S]*?Controls only your camera on this device[\s\S]*?Turn camera off[\s\S]*?Turn camera on/,
+    "camera control must clearly describe the local device action and current camera state");
+  assert.match(frontend, /\$\("cameraBtn"\)\.onclick=\(\)=>\{const tracks=\(state\.stream\?\.getVideoTracks\(\)\|\|\[\]\)\.filter\(track=>track\.readyState==="live"\)[\s\S]*?track\.enabled=nextEnabled[\s\S]*?syncCameraControl\(\)\}/,
+    "the camera button must toggle only this device's local camera tracks");
   assert.match(frontend, /audioUnlocked:false/);
   assert.match(frontend, /video\.muted=isLocal\|\|state\.speakerMuted\|\|!state\.audioUnlocked/);
   assert.match(frontend, /if\(!state\.audioUnlocked\)\{state\.audioUnlocked=true;state\.speakerMuted=false\}[\s\S]*?video\.play\(\)\.catch/,

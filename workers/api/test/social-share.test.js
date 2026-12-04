@@ -20,7 +20,7 @@ test("social share routes return crawler-readable branded Open Graph and Twitter
 });
 test("post share pages only expose public posts and retain the attached image", () => {
   assert.match(worker,/p\.status='published' AND p\.visibility='public' AND u\.status='active'/);
-  assert.ok(worker.includes("WHERE post_id=? AND media_type='image' AND media_id IS NOT NULL ORDER BY position ASC LIMIT 1"));
+  assert.ok(worker.includes("WHERE a.post_id=? AND a.media_type='image' AND a.media_id IS NOT NULL ORDER BY a.position ASC LIMIT 1"));
   assert.match(worker,/if\(linked&&linked\.visibility!==\"public\"\)return fallback\(\)/);
   assert.ok(worker.includes("/share/media/"));
   assert.ok(worker.includes("handleSocialShareMediaRoute(env,method,path)"));
@@ -30,7 +30,7 @@ test("share landing page and crawler metadata use the actual post media, never a
   assert.ok(worker.includes("src=\"'+safeImage+'\""));
   assert.ok(worker.includes('${imageMarkup}'));
   assert.ok(worker.includes('<div class="preview-no-image">'));
-  assert.ok(worker.includes("media_type='image' AND media_id IS NOT NULL ORDER BY position ASC LIMIT 1"));
+  assert.ok(worker.includes("a.media_type='image' AND a.media_id IS NOT NULL ORDER BY a.position ASC LIMIT 1"));
   assert.ok(worker.includes("JOIN gomogie_video_assets v ON v.id=a.video_id AND v.status='ready'"));
   assert.ok(worker.includes("og:video:type"));
   assert.ok(worker.includes('image="",video=""'), "Video metadata must be initialized for every share route");

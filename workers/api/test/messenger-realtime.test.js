@@ -1083,8 +1083,13 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "a peer stuck in ICE checking or disconnected state must be restarted after a bounded grace period");
   assert.match(frontend, /iceConnectionState==="checking"\)schedulePeerRecovery\(peer,"ice-checking",18000\)/,
     "stalled ICE checking must trigger bounded peer recovery");
-  assert.match(frontend, /peer\.recoveryAttempts\|\|0\)>=3/,
-    "peer recovery must be bounded to avoid an infinite reconnect loop");
+  assert.match(frontend, /lastJoinSignalAt:0,lastRecoveryAt:0/);
+  assert.match(frontend, /Date\.now\(\)-\(peer\.lastJoinSignalAt\|\|0\)>=5000[\s\S]*?signal\("group\.call\.join",participant\.userId\)/,
+    "joined peers must be re-announced while their media path is missing, recovering signals dropped before the other peer socket opened");
+  assert.match(frontend, /if\(peer\.lastRecoveryAt&&now-peer\.lastRecoveryAt<12000\)\{schedulePeerRecovery\(peer,reason,12000-\(now-peer\.lastRecoveryAt\)\);return\}/,
+    "media recovery must be rate-limited instead of permanently stopping after three unanswered offers");
+  assert.match(frontend, /Waiting for media: /,
+    "the meeting status must distinguish roster presence from an established remote media path");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");

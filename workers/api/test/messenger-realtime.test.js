@@ -1080,6 +1080,14 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "the conference roster must refresh from the authoritative API");
   assert.match(frontend, /state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\)/,
     "participant status must synchronize while the meeting is active");
+  assert.match(frontend, /ACTIVE_CONFERENCE_KEY="gomogie-active-conference"/,
+    "the active conference ID must be retained across a same-tab browser refresh");
+  assert.match(frontend, /function setActiveConference\(id\)[\s\S]*?sessionStorage\.setItem\(ACTIVE_CONFERENCE_KEY,id\)/,
+    "joining a meeting must persist its ID for reload recovery");
+  assert.match(frontend, /const shouldResume=!!getToken\(\)&&\(action==="answer"\|\|!!savedMeeting&&\(!fromUrl\|\|fromUrl===savedMeeting\)\)/,
+    "a refresh must automatically restore the active meeting for the same authenticated tab");
+  assert.match(frontend, /async function leaveMeeting\(\)\{clearActiveConference\(\)/,
+    "explicitly leaving a meeting must clear the persisted active meeting");
   assert.match(frontend, /void refreshParticipants\(\);state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\);void loadChat\(\)\.catch/,
     "participant synchronization must start before chat history can block the meeting");
   assert.match(frontend, /try\{await connectRealtime\(\);\$\("meetingStatus"\)\.textContent=/,

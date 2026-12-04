@@ -26,7 +26,7 @@ test("anonymous Marketplace visitors can browse and open a listing, while buying
   assert.ok(page.includes('data-dialog-signin'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}try{const saved=!item.isFavourite;'));
-  assert.ok(page.includes('if(!currentUser){openAuth();return;}if(item.type==="fixed"'));
+  assert.ok(page.includes('if(!currentUser){openDetails(item);return;}if(item.type==="fixed"'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}mode="orders"'));
   assert.ok(page.includes('if(!currentUser){openAuth();return;}mode="mine"'));
 });

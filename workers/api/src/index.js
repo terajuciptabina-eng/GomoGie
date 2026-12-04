@@ -2246,11 +2246,11 @@ stage = "create_call_and_participants";
       "(SELECT membership_role FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=?) my_role," +
       "u.username owner_username,p.display_name owner_name,p.avatar_url owner_avatar " +
       "FROM communities c JOIN users u ON u.id=c.owner_id LEFT JOIN profiles p ON p.user_id=u.id " +
-      "WHERE (c.visibility IN ('public','approval') OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active') OR (?='pending' AND EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='pending'))) " +
+      "WHERE ((?='' AND c.visibility='public') OR (?<>'' AND c.visibility IN ('public','approval')) OR c.owner_id=? OR EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active') OR (?='pending' AND EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='pending'))) " +
       "AND (?='' OR c.name LIKE '%'||?||'%' OR c.description LIKE '%'||?||'%') AND (?='' OR c.category=?) " +
       "AND (?='' OR (?='joined' AND EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='active')) " +
       "OR (?='created' AND c.owner_id=?) OR (?='pending' AND EXISTS(SELECT 1 FROM community_members mine WHERE mine.community_id=c.id AND mine.user_id=? AND mine.status='pending'))) ORDER BY " + orderBy + " LIMIT 100"
-    ).bind(auth.sub,auth.sub,auth.sub,auth.sub,membership,auth.sub,q,q,q,category,category,membership,membership,auth.sub,membership,auth.sub,membership,auth.sub).all();
+    ).bind(viewerId,viewerId,viewerId,viewerId,membership,viewerId,q,q,q,category,category,membership,membership,viewerId,membership,viewerId,membership,viewerId).all();
     return json({items:(rows.results||[]).map(c=>({id:c.id,name:c.name,slug:c.slug,description:c.description,category:c.category||"General",coverImageUrl:c.cover_image_url||"",visibility:c.visibility,createdAt:c.created_at,memberCount:Number(c.member_count||0),membershipStatus:c.my_status||null,membershipRole:c.my_role||null,owner:{id:c.owner_id,username:c.owner_username,displayName:c.owner_name||c.owner_username,avatarUrl:c.owner_avatar||""}}))});
   }
   if (path === "/v1/communities" && method === "POST") {
@@ -2381,12 +2381,12 @@ stage = "create_call_and_participants";
     }
     if(action==="posts"&&method==="GET"){
       if(!isMember&&community.visibility!=="public")return json({error:"forbidden"},403);
-      const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,cp.is_pinned,(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) reaction_count,(SELECT COUNT(*) FROM comments cm WHERE cm.post_id=p.id AND cm.status='published') comment_count,(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) my_reaction FROM community_posts cp JOIN posts p ON p.id=cp.post_id JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE cp.community_id=? AND p.status='published' ORDER BY cp.is_pinned DESC,p.created_at DESC LIMIT 50").bind(auth.sub,community.id).all();
+      const rows=await env.DB.prepare("SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,cp.is_pinned,(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) reaction_count,(SELECT COUNT(*) FROM comments cm WHERE cm.post_id=p.id AND cm.status='published') comment_count,(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) my_reaction FROM community_posts cp JOIN posts p ON p.id=cp.post_id JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE cp.community_id=? AND p.status='published' ORDER BY cp.is_pinned DESC,p.created_at DESC LIMIT 50").bind(viewerId,community.id).all();
       const postRows=rows.results||[],ids=postRows.map(p=>p.id),marks=ids.map(()=>"?").join(",");
       const [attachments,polls,options]=ids.length?await Promise.all([
         env.DB.prepare("SELECT post_id,media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id IN ("+marks+") ORDER BY post_id,position").bind(...ids).all(),
         env.DB.prepare("SELECT post_id,question,ends_at FROM community_post_polls WHERE post_id IN ("+marks+")").bind(...ids).all(),
-        env.DB.prepare("SELECT o.id,o.post_id,o.option_text,o.position,COUNT(v.user_id) vote_count,MAX(CASE WHEN v.user_id=? THEN 1 ELSE 0 END) selected FROM community_poll_options o LEFT JOIN community_poll_votes v ON v.option_id=o.id WHERE o.post_id IN ("+marks+") GROUP BY o.id,o.post_id,o.option_text,o.position ORDER BY o.post_id,o.position").bind(auth.sub,...ids).all()
+        env.DB.prepare("SELECT o.id,o.post_id,o.option_text,o.position,COUNT(v.user_id) vote_count,MAX(CASE WHEN v.user_id=? THEN 1 ELSE 0 END) selected FROM community_poll_options o LEFT JOIN community_poll_votes v ON v.option_id=o.id WHERE o.post_id IN ("+marks+") GROUP BY o.id,o.post_id,o.option_text,o.position ORDER BY o.post_id,o.position").bind(viewerId,...ids).all()
       ]):[{results:[]},{results:[]},{results:[]}];
       const mediaByPost=new Map(),pollByPost=new Map(),optionsByPost=new Map();
       for(const a of attachments.results||[]){if(!mediaByPost.has(a.post_id))mediaByPost.set(a.post_id,[]);mediaByPost.get(a.post_id).push({type:a.media_type,id:a.media_type==="image"?a.media_id:a.video_id,url:a.media_type==="image"?mediaUrl(a.media_id):videoUrl(a.video_id),position:a.position});}

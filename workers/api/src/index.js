@@ -693,7 +693,7 @@ async function handleSocialShareMediaRoute(env,method,path) {
 }
 async function handleSocialShareRoute(url,env,method,path) {
   if(method!=="GET"&&method!=="HEAD")return null;
-  const match=path.match(/^\/share\/(post|community|profile)\/([a-zA-Z0-9_-]{1,80})\/?$/);
+  const match=path.match(/^\/share\/(post|community|profile|marketplace)\/([a-zA-Z0-9_-]{1,80})\/?$/);
   if(!match)return null;
   const [,kind,rawId]=match,id=decodeURIComponent(rawId);
   const fallback=()=>new Response("This GomoGie link is unavailable.",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
@@ -719,6 +719,17 @@ async function handleSocialShareRoute(url,env,method,path) {
     if(media?.media_id){image="https://share.hellogomogie.com/share/media/"+encodeURIComponent(media.media_id);imageType=media.mime_type||"";}
     else if(videoAsset?.video_id)video=videoUrl(videoAsset.video_id)+"?v="+mediaVersion;
     target="https://hellogomogie.com/#post-"+encodeURIComponent(id);
+  }else if(kind==="marketplace"){
+    if(!/^[0-9a-f-]{36}$/i.test(id))return fallback();
+    const row=await env.DB.prepare("SELECT l.id,l.title,l.description,l.listing_type,l.price_sen,l.image_url,l.location,l.condition,l.status,l.created_at,l.ends_at,u.username AS seller_username FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id WHERE l.id=? AND l.status='active' AND u.status='active'").bind(id).first();
+    if(!row)return fallback();
+    const bids=await env.DB.prepare("SELECT COUNT(*) AS bid_count,MAX(amount_sen) AS highest_bid FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first();
+    const type=row.listing_type==="fixed"?"Buy Now":row.listing_type==="live"?"Live Auction":"Bidding";
+    const amount=Number(row.listing_type==="fixed"?row.price_sen:(bids?.highest_bid||row.price_sen));
+    title=String(row.title||"Marketplace item")+" · GomoGie Marketplace";
+    description=[type,"RM"+(amount/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2}),row.listing_type==="fixed"?"Available now":Number(bids?.bid_count||0)+" bids",row.description||""].filter(Boolean).join(" · ").slice(0,320);
+    image=row.image_url||"";
+    target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id);
   }else if(kind==="profile"){
     const row=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS display_name,p.bio,p.avatar_url,p.cover_url,p.is_private FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.username=? COLLATE NOCASE AND u.status='active'").bind(id).first();
     if(!row||Number(row.is_private||0))return fallback();
@@ -852,7 +863,7 @@ async function route(request, env) {
       if (!sharePath && /^[a-z0-9-]{1,80}$/i.test(communitySlug)) sharePath="/share/community/"+encodeURIComponent(communitySlug);
       else if (!sharePath && postMatch) sharePath="/share/post/"+encodeURIComponent(postMatch[1]);
       else if (!sharePath && profileMatch) sharePath="/share/profile/"+encodeURIComponent(profileMatch[1]);
-      if(sharePath && /^\/share\/(post|community|profile)\/[a-zA-Z0-9_-]{1,80}\/?$/.test(sharePath)){
+      if(sharePath && /^\/share\/(post|community|profile|marketplace)\/[a-zA-Z0-9_-]{1,80}\/?$/.test(sharePath)){
         const previewUrl=new URL("https://share.hellogomogie.com"+sharePath);
         const preview=await handleSocialShareRoute(previewUrl,env,"GET",sharePath);
         if(!preview||!preview.ok)return json({error:"preview_unavailable"},404);

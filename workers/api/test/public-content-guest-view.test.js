@@ -37,6 +37,11 @@ test("invalid optional bearer tokens do not block public content while protected
   assert.ok(worker.includes('const publicPostRead = method === "GET"'));
 });
 
+test("Home and Following feeds exclude community-linked posts for full and incremental reads", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.ok(worker.includes('const audienceSql = audienceSqlBase + " AND NOT EXISTS (SELECT 1 FROM community_posts cp WHERE cp.post_id=p.id)"'));
+  assert.ok(worker.includes('const removedIds = incremental ? changedIds.filter(id=>knownIds.has(id)&&!visibleIds.has(id)) : []'));
+});
 test("public feed and exact public-post endpoints retain server-side audience filtering", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   assert.ok(worker.includes("p.status='published' AND p.visibility='public' AND u.status='active'"));

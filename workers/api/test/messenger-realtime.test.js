@@ -1080,6 +1080,10 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "the conference roster must refresh from the authoritative API");
   assert.match(frontend, /state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\)/,
     "participant status must synchronize while the meeting is active");
+  assert.match(frontend, /void refreshParticipants\(\);state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\);void loadChat\(\)\.catch/,
+    "participant synchronization must start before chat history can block the meeting");
+  assert.match(frontend, /try\{await connectRealtime\(\);\$\("meetingStatus"\)\.textContent=/,
+    "a realtime connection failure must leave the meeting active and enter reconnect handling");
   assert.match(frontend, /if\(m\.type==="group\.call\.join"\)\{const participant=/,
     "joined participants must receive a visible waiting tile before remote media arrives");
   assert.match(frontend, /if\(state\.rosterTimer\)clearInterval\(state\.rosterTimer\)/,

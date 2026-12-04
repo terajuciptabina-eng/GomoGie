@@ -513,6 +513,11 @@ test("group-call session schema and authenticated membership/action routes are w
   assert.ok(frontend.includes('if(rejoining){'));
   assert.ok(frontend.includes('if(rejoining)group.localStream?.getTracks().forEach(track=>track.stop())'));
   assert.ok(frontend.includes('group.pendingOffers.clear();group.pendingCandidates.clear()'));
+  assert.ok(frontend.includes("const refreshGroupCallParticipants=async group=>"), "accepted participants must refresh the authoritative joined-member list");
+  assert.ok(frontend.includes("await refreshGroupCallParticipants(group)"), "all joining peers must discover participants who joined earlier");
+  assert.ok(frontend.includes("currentUser.id.localeCompare(peerId)<0"), "only one side of each peer pair should initiate the WebRTC offer");
+  assert.match(frontend, /groupSignal\("group\.call\.join",group,peerId\);await makeGroupPeer\(group,peerId,currentUser\.id\.localeCompare\(peerId\)<0\)/, "new participants must establish mesh peers with every already-joined participant");
+  assert.match(frontend, /conference:\["<svg[\s\S]*?Conference"\]/, "Conference sidebar uses a combined people-and-video icon");
   assert.ok(frontend.includes('if(rejoining&&activeGroupCall===group)'));
   assert.ok(frontend.includes('Unable to rejoin — tap Rejoin to try again'));
   assert.match(worker, /groupCallMatch/);

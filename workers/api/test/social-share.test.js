@@ -87,7 +87,7 @@ test("shared post deep links fetch the exact post and scroll it into view after 
   assert.ok(frontend.includes('posts.unshift(normalized)'));
   assert.ok(frontend.includes('document.getElementById("post-"+postId)'));
   assert.ok(frontend.includes('card.scrollIntoView({behavior:"smooth",block:"center"})'));
-  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity)await openSharedPostDeepLink()'));
+  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity&&!sharedMarketplaceListing)await openSharedPostDeepLink()'));
 });
 
 test("share subdomain link previews resolve directly from public D1-backed share metadata", () => {

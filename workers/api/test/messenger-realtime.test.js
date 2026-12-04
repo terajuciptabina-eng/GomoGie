@@ -1118,9 +1118,9 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
   assert.match(frontend, /flushLocalCandidates\(peer\);scheduleUnansweredOfferRecovery\(peer,7000\)/,
     "every initial SDP offer must have an independent recovery watchdog even if the peer-join event was missed");
   assert.match(frontend, /audioUnlocked:false/);
-  assert.match(frontend, /video\.muted=isLocal\|\|state\.speakerMuted\|\|!state\.audioUnlocked/);
-  assert.match(frontend, /if\(!state\.audioUnlocked\)\{state\.audioUnlocked=true;state\.speakerMuted=false\}[\s\S]*?video\.play\(\)\.catch/,
-    "the explicit Enable audio control must unmute and start remote playback within the user gesture");
+  assert.match(frontend, /audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/);
+  assert.ok(frontend.includes('document.querySelectorAll(".tile audio")'),
+    "the explicit Enable audio control must unmute remote audio within the user gesture");
   assert.match(frontend, /function scheduleUnansweredOfferRecovery\(peer,delay=7000\)[\s\S]*?pc\.signalingState!=="have-local-offer"[\s\S]*?restartPeerConnection\(peer,"offer-not-answered-after-peer-join"\)/,
     "an offer dropped before the remote WebSocket joined must be retried after the peer announces readiness");
   assert.match(frontend, /pc\.signalingState==="have-local-offer"&&!peer\.pc\.remoteDescription\)scheduleUnansweredOfferRecovery\(peer,7000\)/,
@@ -1181,7 +1181,7 @@ test("Conference remote media keeps one stable stream per participant and retrie
     .map(([, , source]) => source)
     .filter(source => source.trim());
   for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");
-  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)\{stream\.addTrack\(e\.track\)\}/,
+  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)stream\.addTrack\(e\.track\)/,
     "audio and video tracks from the same participant must be merged into one stable remote stream");
   assert.doesNotMatch(frontend, /if\(e\.streams\[0\]\)\{stream=e\.streams\[0\];state\.remoteStreams\.set\(remoteId,stream\)\}/,
     "a later track event must not replace an existing remote stream and drop the earlier media track");
@@ -1203,4 +1203,22 @@ test("Standalone Conference always negotiates bidirectional audio and video tran
     "screen sharing must reuse the negotiated video sender even when the local camera track is unavailable");
   assert.match(frontend, /if\(sender\)await sender\.replaceTrack\(camera\)\.catch\(\(\)=>\{\}\)/,
     "stopping screen sharing must restore the camera or clear the outgoing video sender");
+});
+
+
+test("Conference remote media rendering preserves video elements and uses a dedicated audio playback element", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(frontend, /tile\.innerHTML='<div class="avatar"><\/div><video autoplay playsinline><\/video><audio autoplay playsinline><\/audio><span class="name"><\/span>'/,
+    "participant tiles must create persistent video and audio elements once");
+  assert.match(frontend, /if\(video\.srcObject!==stream\)video\.srcObject=stream;if\(audio\.srcObject!==stream\)audio\.srcObject=stream/,
+    "adding or unmuting another remote track must not replace the existing video element or restart the stream");
+  assert.match(frontend, /video\.muted=true;audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/,
+    "remote video must remain muted while remote audio is played through its own controllable audio element");
+  assert.match(frontend, /document\.querySelectorAll\("\.tile audio"\)/,
+    "the explicit Enable audio control must unlock remote audio elements rather than unmuting video elements");
+  assert.match(frontend, /e\.track\.onmute=\(\)=>console\.warn\("Conference remote media track muted"/,
+    "remote track mute transitions must be observable for diagnosing intermittent media");
+  assert.doesNotMatch(frontend, /tile\.innerHTML='<div class="avatar">'.*?if\(stream\)\{const video=document\.createElement\("video"\)/,
+    "remote track events must not destroy and recreate the participant video element");
 });

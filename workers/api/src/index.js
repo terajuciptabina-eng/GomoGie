@@ -1051,7 +1051,7 @@ async function route(request, env) {
   const optionalPostAuth = publicPostRead && !!request.headers.get("Authorization");
   // Public GET routes may inspect a supplied session for personalised fields, but an expired/invalid optional token must never turn public content into a login wall.
   const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth || optionalCommunityAuth;
-  const needsAuth = globalSearchRequest || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const needsAuth = globalSearchRequest || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) {
@@ -3522,6 +3522,48 @@ stage = "create_call_and_participants";
     const joinColumn = kind === "followers" ? "follower_id" : "following_id";
     const rows = await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM follows f JOIN users u ON u.id=f." + joinColumn + " LEFT JOIN profiles p ON p.user_id=u.id WHERE f." + column + "=? AND f.status='accepted' AND u.status='active' ORDER BY f.created_at DESC LIMIT 200").bind(target.id).all();
     return json({ items: (rows.results || []).map(row => ({ id: row.id, username: row.username, displayName: row.display_name || row.username, avatarUrl: row.avatar_url || "" })) });
+  }
+
+  const creatorAnalyticsMatch = path.match(/^\/v1\/users\/([a-zA-Z0-9_]{3,24})\/analytics$/);
+  if (creatorAnalyticsMatch && method === "GET") {
+    const target = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind(creatorAnalyticsMatch[1]).first();
+    if (!target) return json({ error: "user_not_found" }, 404);
+    if (target.id !== auth.sub) return json({ error: "analytics_forbidden", message: "Creator analytics are private to the account owner." }, 403);
+    const requestedDays = Number(url.searchParams.get("days") || 30);
+    const rangeDays = [7,30,90].includes(requestedDays) ? requestedDays : 30;
+    const since = new Date(Date.now() - rangeDays * 86400000).toISOString().slice(0,10);
+    const stats = await env.DB.prepare(
+      "SELECT COUNT(*) AS impressions,COUNT(DISTINCT viewer_id) AS reach FROM gomogie_creator_post_impressions WHERE creator_id=? AND event_day>=?"
+    ).bind(target.id,since).first();
+    return json({ rangeDays, impressions: Number(stats?.impressions || 0), reach: Number(stats?.reach || 0) });
+  }
+
+  if (path === "/v1/analytics/impressions" && method === "POST") {
+    const input = await readJson(request);
+    const postId = String(input?.postId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId)) {
+      return json({ error: "invalid_post_id" }, 400);
+    }
+    const post = await env.DB.prepare(
+      "SELECT p.id,p.user_id,p.visibility FROM posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND u.status='active'"
+    ).bind(postId).first();
+    if (!post) return json({ error: "post_not_found" }, 404);
+    if (post.user_id === auth.sub) return json({ recorded: false, reason: "own_post" });
+    let canView = post.visibility === "public";
+    if (!canView && post.visibility === "followers") {
+      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first();
+      canView = !!relation;
+    }
+    if (!canView && post.visibility === "friends") {
+      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(auth.sub,post.user_id,post.user_id,auth.sub).first();
+      canView = !!relation;
+    }
+    if (!canView) return json({ error: "post_not_visible" }, 403);
+    const now = new Date(), eventDay = now.toISOString().slice(0,10);
+    const result = await env.DB.prepare(
+      "INSERT OR IGNORE INTO gomogie_creator_post_impressions (id,post_id,creator_id,viewer_id,event_day,created_at) VALUES (?,?,?,?,?,?)"
+    ).bind(uuid(),post.id,post.user_id,auth.sub,eventDay,now.toISOString()).run();
+    return json({ recorded: Number(result.meta?.changes || 0) > 0 });
   }
 
   const followMatch = path.match(/^\/v1\/users\/([a-zA-Z0-9_]{3,24})\/follow$/);

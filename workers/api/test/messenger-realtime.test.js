@@ -1176,8 +1176,8 @@ test("Messenger Conference roster polling reconciles joined members and creates 
 test("Conference remote media keeps one stable stream per participant and retries unsent ICE candidates", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
-  const script = [...frontend.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
-    .filter(([, attrs]) => !/\\btype\\s*=\\s*["']application\\//i.test(attrs))
+  const script = [...frontend.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
+    .filter(([, attrs]) => !/\btype\s*=\s*["']application\//i.test(attrs))
     .map(([, , source]) => source)
     .filter(source => source.trim());
   for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");

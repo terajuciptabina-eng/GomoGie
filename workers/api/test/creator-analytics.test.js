@@ -6,6 +6,7 @@ const frontend = await readFile(new URL("../../../index.html", import.meta.url),
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const migration = await readFile(new URL("../sql/0057_creator_post_impressions.sql", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
+const workerCheckWorkflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
 
 test("Creator impression schema deduplicates one authenticated viewer per post per day", () => {
   assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS gomogie_creator_post_impressions"));
@@ -13,6 +14,7 @@ test("Creator impression schema deduplicates one authenticated viewer per post p
   assert.ok(migration.includes("idx_gomogie_creator_impressions_owner_day"));
   assert.ok(migration.includes("idx_gomogie_creator_impressions_viewer_day"));
   assert.ok(workflow.includes("sql/0057_creator_post_impressions.sql"));
+  assert.ok(workerCheckWorkflow.includes("sql/0057_creator_post_impressions.sql"));
 });
 
 test("Impression endpoint requires authentication and accepts only valid published posts", () => {

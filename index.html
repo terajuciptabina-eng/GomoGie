@@ -1870,7 +1870,7 @@ async function restoreSession(){
 }
 let sessionRestoreRetryInFlight=false;
 async function retrySessionRestore(){
- if(sessionRestoreRetryInFlight||currentUser||!navigator.onLine||!document.getElementById("authLayer")?.hidden)return;
+ if(sessionRestoreRetryInFlight||!sessionRestoreComplete||currentUser||!navigator.onLine||!document.getElementById("authLayer")?.hidden)return;
  sessionRestoreRetryInFlight=true;
  try{
   if(!await getToken())return;

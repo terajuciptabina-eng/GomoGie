@@ -18,6 +18,7 @@ test("Creator Studio loads the signed-in creator's own profile content", () => {
 test("Creator Studio shows only API-backed audience counts and never invents performance metrics", () => {
   assert.ok(studio.includes('metric(audience?.data?Number(audience.data.followers||0):"—","Followers"'));
   assert.ok(studio.includes('metric(audience?.data?Number(audience.data.following||0):"—","Following"'));
+  assert.ok(studio.includes('metric(audience?.data?Number(audience.data.friends||0):"—","Friends"'));
   assert.ok(studio.includes("Reach, impressions, views and engagement analytics are not currently provided by the API."));
   assert.ok(studio.includes("No estimated or sample figures are shown here."));
   assert.doesNotMatch(studio, /Math\.random|sampleViews|fakeReach|demoMetric|mockReach/i);

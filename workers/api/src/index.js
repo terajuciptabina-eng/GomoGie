@@ -2404,7 +2404,7 @@ stage = "create_call_and_participants";
       const input=await readJson(request,32768),content=typeof input?.content==="string"?input.content.trim():"",requested=Array.isArray(input?.mediaItems)?input.mediaItems:[],pollInput=input?.poll&&typeof input.poll==="object"?input.poll:null;
       if(content.length>20000||requested.length>10||requested.some(x=>!x||!["image","video"].includes(x.type)||!text(x.id,64))||new Set(requested.map(x=>x.id)).size!==requested.length)return json({error:"validation_error",message:"Add text, up to 10 valid media files, or a poll."},400);
       if(!content&&!requested.length&&!pollInput)return json({error:"validation_error",message:"Write something, attach media or create a poll."},400);
-      const mentionNames=[...new Set([...content.matchAll(/(?:^|[\\s(])@([A-Za-z0-9_]{3,24})\\b/g)].map(m=>m[1].toLowerCase()))];
+      const mentionNames=[...new Set([...content.matchAll(/(?:^|[\s(])@([A-Za-z0-9_]{3,24})\b/g)].map(m=>m[1].toLowerCase()))];
       let mentionRecipients=[];
       if(mentionNames.length){
         const marks=mentionNames.map(()=>"?").join(",");

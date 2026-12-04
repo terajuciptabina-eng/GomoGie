@@ -7150,13 +7150,25 @@ function globalSearchPage(){
  const pulse=section("Pulse · Articles",globalSearchState.pulse,x=>'<button class="global-search-result" type="button" data-search-pulse="'+esc(x.id)+'"><strong>'+esc(x.title||"Article")+'</strong><span>'+esc(x.summary||"")+'</span></button>',"No matching articles found.");
  const watch=section("Watch · Videos",globalSearchState.watch,x=>'<button class="global-search-result" type="button" data-search-watch="'+esc(x.id)+'"><strong>'+esc(x.title||"Video")+'</strong><span>'+esc(x.summary||"")+'</span></button>',"No matching videos found.");
  view.innerHTML='<section class="global-search-page"><header><span>GOMOGIE GLOBAL SEARCH</span><h1>Search results</h1><p>Results for <strong>'+esc(q)+'</strong></p></header>'+(globalSearchState.loading?'<div class="empty">Searching GomoGie…</div>':"")+(globalSearchState.error?'<div class="global-search-error">'+esc(globalSearchState.error)+'</div>':"")+people+postResults+pulse+watch+'</section>';
- view.querySelectorAll("[data-search-profile]").forEach(b=>b.onclick=()=>{
+ view.querySelectorAll("[data-search-profile]").forEach(b=>b.onclick=async()=>{
    const person=globalSearchState.people.find(item=>String(item.id)===String(b.dataset.searchProfile));
-   if(!person?.id)return;
-   const profileAccount={id:String(person.id),handle:String(person.username||""),username:String(person.username||""),displayName:person.displayName||person.username||"Member",avatarUrl:person.avatarUrl||"",coverUrl:"",bio:"",location:"",website:"",joined:"GomoGie",friends:0,followers:0,following:0};
-   const accountIndex=accounts.findIndex(item=>String(item.id)===profileAccount.id);
-   if(accountIndex>=0)accounts[accountIndex]={...accounts[accountIndex],...profileAccount};else accounts.push(profileAccount);
-   selectedProfileId=profileAccount.id;profileTab="posts";editingProfile=false;profileDraft={};active="profile";render();
+   const username=String(person?.username||"").trim();
+   if(!person?.id||!username)return;
+   b.disabled=true;b.setAttribute("aria-busy","true");
+   try{
+    const payload=await apiRequest("/v1/users/"+encodeURIComponent(username)+"/profile",{cacheTtlMs:0});
+    if(!payload?.profile?.id||String(payload.profile.id)!==String(person.id)||!Array.isArray(payload.items))throw new Error("The selected member profile could not be loaded.");
+    const profile=payload.profile,id=String(profile.id);
+    const profileAccount={id,handle:profile.username,username:profile.username,displayName:profile.displayName||profile.username,avatarUrl:profile.avatarUrl||person.avatarUrl||"",coverUrl:profile.coverUrl||"",bio:profile.bio||"",location:profile.location||"",website:profile.website||"",joined:profile.createdAt||"GomoGie",friends:0,followers:0,following:0,isPrivate:!!profile.isPrivate};
+    const accountIndex=accounts.findIndex(item=>String(item.id)===id);
+    if(accountIndex>=0)accounts[accountIndex]={...accounts[accountIndex],...profileAccount};else accounts.push(profileAccount);
+    profilePostsByUser.set(id,normalizeApiFeedItems(payload.items).map(item=>({...item,authorId:id})));
+    profileDataErrors.delete(id);profileDataLoaded.add(id);
+    selectedProfileId=id;profileTab="posts";editingProfile=false;profileDraft={};active="profile";render();
+   }catch(error){
+    b.disabled=false;b.removeAttribute("aria-busy");
+    showGomoNotice(error.message||"Unable to load this member profile. Please try again.");
+   }
   });
  view.querySelectorAll("[data-search-post]").forEach(b=>b.onclick=()=>{const id=b.dataset.searchPost;active="home";render();requestAnimationFrame(()=>document.getElementById("post-"+id)?.scrollIntoView({behavior:"smooth",block:"center"}))});
  view.querySelectorAll("[data-search-pulse]").forEach(b=>b.onclick=()=>{active="pulse";newsMode="for-you";searchQuery=q;render()});

@@ -2404,6 +2404,15 @@ stage = "create_call_and_participants";
       const input=await readJson(request,32768),content=typeof input?.content==="string"?input.content.trim():"",requested=Array.isArray(input?.mediaItems)?input.mediaItems:[],pollInput=input?.poll&&typeof input.poll==="object"?input.poll:null;
       if(content.length>20000||requested.length>10||requested.some(x=>!x||!["image","video"].includes(x.type)||!text(x.id,64))||new Set(requested.map(x=>x.id)).size!==requested.length)return json({error:"validation_error",message:"Add text, up to 10 valid media files, or a poll."},400);
       if(!content&&!requested.length&&!pollInput)return json({error:"validation_error",message:"Write something, attach media or create a poll."},400);
+      const mentionNames=[...new Set([...content.matchAll(/(?:^|[\s(])@([A-Za-z0-9_]{3,24})\b/g)].map(m=>m[1].toLowerCase()))];
+      let mentionRecipients=[];
+      if(mentionNames.length){
+        const marks=mentionNames.map(()=>"?").join(",");
+        const found=await env.DB.prepare("SELECT u.id,u.username FROM users u JOIN community_members cm ON cm.user_id=u.id AND cm.community_id=? AND cm.status='active' WHERE u.status='active' AND lower(u.username) IN ("+marks+")").bind(community.id,...mentionNames).all();
+        const byName=new Map((found.results||[]).map(person=>[person.username.toLowerCase(),person]));
+        if(mentionNames.some(name=>!byName.has(name)))return json({error:"mention_requires_community_membership",message:"You can mention active members of this community only."},403);
+        mentionRecipients=[...byName.values()].filter(person=>person.id!==auth.sub);
+      }
       const verified=[];
       for(const [position,item] of requested.entries()){
         const asset=item.type==="image"?await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND owner_id=? AND purpose='post' AND status='ready'").bind(item.id,auth.sub).first():await env.DB.prepare("SELECT id FROM gomogie_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(item.id,auth.sub).first();
@@ -2422,7 +2431,9 @@ stage = "create_call_and_participants";
       if(poll){statements.push(env.DB.prepare("INSERT INTO community_post_polls (post_id,question,ends_at,created_at) VALUES (?,?,?,?)").bind(id,poll.question,poll.endsAt,now));for(const [position,option] of poll.options.entries())statements.push(env.DB.prepare("INSERT INTO community_poll_options (id,post_id,option_text,position) VALUES (?,?,?,?)").bind(uuid(),id,option,position));}
       await env.DB.batch(statements);
       const recipients=await env.DB.prepare("SELECT user_id FROM community_members WHERE community_id=? AND status='active' AND user_id<>? LIMIT 500").bind(community.id,auth.sub).all();
-      for(const recipient of recipients.results||[]){await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,"new_post",id,now).run();await notifyPushDevices(env,recipient.user_id,{id,actorId:auth.sub,type:"new_post",preview:content.slice(0,120)});}
+      const mentionedIds=new Set(mentionRecipients.map(person=>person.id));
+      for(const recipient of recipients.results||[]){if(mentionedIds.has(recipient.user_id))continue;await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.user_id,auth.sub,"new_post",id,now).run();await notifyPushDevices(env,recipient.user_id,{id,actorId:auth.sub,type:"new_post",preview:content.slice(0,120)});}
+      for(const recipient of mentionRecipients){await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.id,auth.sub,"mention",id,now).run();await notifyPushDevices(env,recipient.id,{id,postId:id,actorId:auth.sub,type:"mention",preview:content.slice(0,120)});}
       return json({post:{id,content,createdAt:now,mediaItems:verified.map(x=>({type:x.type,id:x.id,url:x.type==="image"?mediaUrl(x.id):videoUrl(x.id),position:x.position})),poll}},201);
     }
     if(action==="posts"&&actionId&&(method==="PATCH"||method==="DELETE")){
@@ -3221,13 +3232,25 @@ stage = "create_call_and_participants";
     const q=(url.searchParams.get("q")||"").trim().replace(/^@/,"").slice(0,24);
     if(q.length<2)return json({items:[]});
     const mentionsOnly=url.searchParams.get("scope")==="mentions";
-    const relationFilter=mentionsOnly
-      ? " AND (EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=u.id) OR (fr.recipient_id=? AND fr.requester_id=u.id))) OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=u.id AND f.following_id=? AND f.status='accepted'))"
-      : "";
-    const sql="SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND u.id<>? AND (u.username LIKE ? OR p.display_name LIKE ?)"+relationFilter+" ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 20";
-    const rows=mentionsOnly
-      ? await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",auth.sub,auth.sub,auth.sub,q).all()
-      : await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",q).all();
+    const communitySlug=mentionsOnly?(url.searchParams.get("community")||"").trim().toLowerCase().slice(0,80):"";
+    let relationFilter="",rows;
+    if(mentionsOnly&&communitySlug){
+      const community=await env.DB.prepare("SELECT id FROM communities WHERE slug=?").bind(communitySlug).first();
+      if(!community)return json({error:"community_not_found"},404);
+      const viewerMembership=await env.DB.prepare("SELECT 1 AS allowed FROM community_members WHERE community_id=? AND user_id=? AND status='active'").bind(community.id,auth.sub).first();
+      if(!viewerMembership)return json({error:"community_membership_required",message:"Join this community to mention its members."},403);
+      relationFilter=" AND EXISTS (SELECT 1 FROM community_members cm WHERE cm.community_id=? AND cm.user_id=u.id AND cm.status='active')";
+      const sql="SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND u.id<>? AND (u.username LIKE ? OR p.display_name LIKE ?)"+relationFilter+" ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 20";
+      rows=await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",community.id,q).all();
+    }else{
+      relationFilter=mentionsOnly
+        ? " AND (EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=u.id) OR (fr.recipient_id=? AND fr.requester_id=u.id))) OR EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=u.id AND f.following_id=? AND f.status='accepted'))"
+        : "";
+      const sql="SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND u.id<>? AND (u.username LIKE ? OR p.display_name LIKE ?)"+relationFilter+" ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 20";
+      rows=mentionsOnly
+        ? await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",auth.sub,auth.sub,auth.sub,q).all()
+        : await env.DB.prepare(sql).bind(auth.sub,"%"+q+"%","%"+q+"%",q).all();
+    }
     return json({items:(rows.results||[]).map(x=>({id:x.id,username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""}))});
   }
   if (path === "/v1/friends" && method === "GET") {

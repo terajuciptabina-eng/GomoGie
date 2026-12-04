@@ -44,6 +44,10 @@ test("share landing page and crawler metadata use the actual post media, never a
 test("WhatsApp share images are served from the share host with public-only access and crawler-safe headers", () => {
   assert.ok(worker.includes("async function handleSocialShareMediaRoute(env,method,path)"));
   assert.ok(worker.includes("await env.MEDIA_BUCKET.head(asset.object_key)"), "Image route must answer HEAD requests");
+  assert.ok(worker.includes("env.IMAGES.input(object.body)"), "Share image must be optimized from its R2 object");
+  assert.ok(worker.includes('.transform({width:1200,height:630,fit:"scale-down"})'));
+  assert.ok(worker.includes('.output({format:"image/jpeg",quality:70,anim:false})'));
+  assert.ok(worker.includes("await caches.default.put(cacheKey,response.clone())"), "Optimized thumbnail must be cached");
   assert.ok(worker.includes('"content-disposition":"inline"'));
   assert.ok(worker.includes('"cross-origin-resource-policy":"cross-origin"'));
   assert.ok(worker.includes('"access-control-allow-origin":"*"'));

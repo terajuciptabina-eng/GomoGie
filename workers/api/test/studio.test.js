@@ -12,7 +12,7 @@ test("Creator Studio loads the signed-in creator's own profile content", () => {
   assert.ok(studio.includes("loadProfileData(profileAccount)"));
   assert.ok(studio.includes("profilePostsByUser.get(id)||[]"));
   assert.ok(studio.includes("items.map(postCard)"));
-  assert.ok(studio.includes('apiRequest("/v1/users/"+encodeURIComponent(username)+"/relationships"'));
+  assert.ok(frontend.includes('apiRequest("/v1/users/"+encodeURIComponent(username)+"/relationships"'));
 });
 
 test("Creator Studio shows only API-backed audience counts and never invents performance metrics", () => {

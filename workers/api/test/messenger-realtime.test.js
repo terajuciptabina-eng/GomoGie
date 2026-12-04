@@ -1079,6 +1079,12 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "a failed peer connection must be replaced rather than reusing a stale signaling state");
   assert.match(frontend, /async function reconnect\(\)[\s\S]*?for\(const \[id,peer\] of state\.peers\)[\s\S]*?peer\.pc\.close\(\)[\s\S]*?state\.peers\.clear\(\)[\s\S]*?connectRealtime\(\)/,
     "a realtime reconnect must rebuild peer connections so an abandoned SDP offer cannot block media recovery");
+  assert.match(frontend, /function schedulePeerRecovery\(peer,reason,delay=15000\)[\s\S]*?restartPeerConnection\(peer,reason\)/,
+    "a peer stuck in ICE checking or disconnected state must be restarted after a bounded grace period");
+  assert.match(frontend, /iceConnectionState==="checking"\)schedulePeerRecovery\(peer,"ice-checking",18000\)/,
+    "stalled ICE checking must trigger bounded peer recovery");
+  assert.match(frontend, /peer\.recoveryAttempts\|\|0\)>=3/,
+    "peer recovery must be bounded to avoid an infinite reconnect loop");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");

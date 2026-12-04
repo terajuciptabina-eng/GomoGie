@@ -1204,3 +1204,21 @@ test("Standalone Conference always negotiates bidirectional audio and video tran
   assert.match(frontend, /if\(sender\)await sender\.replaceTrack\(camera\)\.catch\(\(\)=>\{\}\)/,
     "stopping screen sharing must restore the camera or clear the outgoing video sender");
 });
+
+
+test("Conference remote media rendering preserves video elements and uses a dedicated audio playback element", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(frontend, /tile\.innerHTML='<div class="avatar"><\/div><video autoplay playsinline><\/video><audio autoplay playsinline><\/audio><span class="name"><\/span>'/,
+    "participant tiles must create persistent video and audio elements once");
+  assert.match(frontend, /if\(video\.srcObject!==stream\)video\.srcObject=stream;if\(audio\.srcObject!==stream\)audio\.srcObject=stream/,
+    "adding or unmuting another remote track must not replace the existing video element or restart the stream");
+  assert.match(frontend, /video\.muted=true;audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/,
+    "remote video must remain muted while remote audio is played through its own controllable audio element");
+  assert.match(frontend, /document\.querySelectorAll\("\.tile audio"\)/,
+    "the explicit Enable audio control must unlock remote audio elements rather than unmuting video elements");
+  assert.match(frontend, /e\.track\.onmute=\(\)=>console\.warn\("Conference remote media track muted"/,
+    "remote track mute transitions must be observable for diagnosing intermittent media");
+  assert.doesNotMatch(frontend, /tile\.innerHTML='<div class="avatar">'.*?if\(stream\)\{const video=document\.createElement\("video"\)/,
+    "remote track events must not destroy and recreate the participant video element");
+});

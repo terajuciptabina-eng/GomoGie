@@ -124,3 +124,13 @@ Do not claim a feature, test, deployment or security property is complete withou
 - Add or update regression assertions for the final cascade and critical state variants. Syntax checks do not prove layout correctness; verify on real Safari devices before declaring visual cleanup complete.
 - Keep the technical-debt inventory in `docs/TECHNICAL_DEBT_AUDIT.md` current when a cleanup phase changes status.
 
+
+
+## Public content and guest viewing
+- Content explicitly published with a **Public** audience must be readable without signing in. This includes public Marketplace listings, public posts and their public media, public profiles, and public community pages/content.
+- Public share URLs and in-app deep links must resolve to the exact public object; never replace a valid public destination with the Home screen or a login wall.
+- Authentication is required for mutations and account-specific/private surfaces, including creating or managing listings, buying, bidding, favouriting, commenting, reacting, following, messaging, joining restricted communities, My Orders and My Listings.
+- A valid or expired optional session may personalise a public GET response, but an invalid/expired bearer token must fall back to anonymous public access. It must not turn public content into a 401/login prompt.
+- Public access must be enforced and filtered by the Worker/API. Frontend visibility is not an authorisation boundary. Followers-only, friends-only, private-profile and private-community content must remain protected server-side.
+- Public post media and Marketplace listing images must be delivered to signed-out viewers when the parent content is public and active. Private or removed content must not become accessible by guessing a media URL.
+- Add regression tests for guest viewing and for the separate authentication requirements on every write action. Verify the exact deep link in a signed-out browser session.

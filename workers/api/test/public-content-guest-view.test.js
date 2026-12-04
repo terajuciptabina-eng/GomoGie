@@ -11,7 +11,8 @@ test("public Marketplace highlights are fetched for signed-out visitors", async 
   assert.ok(section.includes('apiRequest("/v1/marketplace?type=all&limit=12"'));
   assert.ok(!section.includes("if(!currentUser){row.innerHTML="));
   assert.ok(section.includes("if(!currentUser){openAuth();return;}"), "saving a listing must still require sign-in");
-  assert.ok(section.includes("data-highlight-signin"), "purchase and bid actions must be gated separately from viewing");
+  assert.ok(frontend.includes("data-highlight-signin"), "purchase and bid actions must be gated separately from viewing");
+  assert.ok(frontend.includes('backdrop.querySelector("[data-highlight-signin]")'));
 });
 
 test("Marketplace private tabs check the selected mode only after it is initialized", async () => {

@@ -18,7 +18,7 @@ test("social share routes return crawler-readable branded Open Graph and Twitter
 });
 test("post share pages only expose public posts and retain the attached image", () => {
   assert.match(worker,/p\.status='published' AND p\.visibility='public' AND u\.status='active'/);
-  assert.ok(worker.includes("WHERE post_id=? AND media_type='image' ORDER BY position ASC LIMIT 1"));
+  assert.ok(worker.includes("WHERE post_id=? AND media_type='image' AND media_id IS NOT NULL ORDER BY position ASC LIMIT 1"));
   assert.match(worker,/if\(linked&&linked\.visibility!==\"public\"\)return fallback\(\)/);
   assert.ok(worker.includes("/v1/media/"));
 });
@@ -27,8 +27,11 @@ test("share landing page and crawler metadata use the actual post media, never a
   assert.ok(worker.includes("src=\"'+safeImage+'\""));
   assert.ok(worker.includes('${imageMarkup}'));
   assert.ok(worker.includes('<div class="preview-no-image">'));
-  assert.ok(worker.includes("media_type='image' ORDER BY position ASC LIMIT 1"));
-  assert.ok(worker.includes(".preview-image{display:block;width:100%"));
+  assert.ok(worker.includes("media_type='image' AND media_id IS NOT NULL ORDER BY position ASC LIMIT 1"));
+  assert.ok(worker.includes("JOIN gomogie_video_assets v ON v.id=a.video_id AND v.status='ready'"));
+  assert.ok(worker.includes("og:video:type"));
+  assert.ok(worker.includes("video.other"));
+  assert.ok(worker.includes(".preview-image,.preview-video{display:block;width:100%"));
   assert.ok(worker.includes("aspect-ratio:1200/630"));
   assert.ok(worker.includes("object-fit:contain"));
   assert.ok(!worker.includes("aspect-ratio:16/10"));
@@ -45,7 +48,7 @@ test("profile previews respect public profile visibility", () => {
   assert.ok(frontend.includes('SHARE_BASE+"/share/profile/"+encodeURIComponent(profileAccount.handle||profileAccount.username||"")'));
 });
 test("feed and Reel share actions use crawler-readable post URLs", () => {
-  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)+"?v=20261204-3"'));
+  assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(b.dataset.share)+"?v=20261204-4"'));
   assert.ok(frontend.includes('SHARE_BASE+"/share/post/"+encodeURIComponent(postId)'));
 });
 test("legacy GomoGie community, post and profile deep links resolve dynamic link-card metadata", () => {
@@ -67,6 +70,7 @@ test("share preview pages never redirect crawlers and use the share URL as canon
   assert.ok(!worker.includes("http-equiv=\\\"refresh\\\""));
   assert.ok(!worker.includes("location.replace("));
   assert.ok(worker.includes('canonical" href="${safeShareUrl}"'));
+  assert.ok(worker.includes("url.origin+url.pathname+url.search"), "Preserve cache-busting query in canonical and og:url");
   assert.ok(worker.includes('og:url" content="${safeShareUrl}"'));
 });
 

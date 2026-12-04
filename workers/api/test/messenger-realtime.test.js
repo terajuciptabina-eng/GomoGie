@@ -1118,9 +1118,9 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
   assert.match(frontend, /flushLocalCandidates\(peer\);scheduleUnansweredOfferRecovery\(peer,7000\)/,
     "every initial SDP offer must have an independent recovery watchdog even if the peer-join event was missed");
   assert.match(frontend, /audioUnlocked:false/);
-  assert.match(frontend, /video\.muted=isLocal\|\|state\.speakerMuted\|\|!state\.audioUnlocked/);
-  assert.match(frontend, /if\(!state\.audioUnlocked\)\{state\.audioUnlocked=true;state\.speakerMuted=false\}[\s\S]*?video\.play\(\)\.catch/,
-    "the explicit Enable audio control must unmute and start remote playback within the user gesture");
+  assert.match(frontend, /audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/);
+  assert.match(frontend, /if\(!state\.audioUnlocked\)\{state\.audioUnlocked=true;state\.speakerMuted=false\}[\s\S]*?document\.querySelectorAll\("\\.tile audio"\)/,
+    "the explicit Enable audio control must unmute remote audio within the user gesture");
   assert.match(frontend, /function scheduleUnansweredOfferRecovery\(peer,delay=7000\)[\s\S]*?pc\.signalingState!=="have-local-offer"[\s\S]*?restartPeerConnection\(peer,"offer-not-answered-after-peer-join"\)/,
     "an offer dropped before the remote WebSocket joined must be retried after the peer announces readiness");
   assert.match(frontend, /pc\.signalingState==="have-local-offer"&&!peer\.pc\.remoteDescription\)scheduleUnansweredOfferRecovery\(peer,7000\)/,
@@ -1181,7 +1181,7 @@ test("Conference remote media keeps one stable stream per participant and retrie
     .map(([, , source]) => source)
     .filter(source => source.trim());
   for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");
-  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)\{stream\.addTrack\(e\.track\)\}/,
+  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)stream\.addTrack\(e\.track\)/,
     "audio and video tracks from the same participant must be merged into one stable remote stream");
   assert.doesNotMatch(frontend, /if\(e\.streams\[0\]\)\{stream=e\.streams\[0\];state\.remoteStreams\.set\(remoteId,stream\)\}/,
     "a later track event must not replace an existing remote stream and drop the earlier media track");

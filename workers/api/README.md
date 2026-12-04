@@ -168,3 +168,17 @@ The provider app must be configured for the appropriate web OAuth product and pr
 `OAUTH_FRONTEND_URL` is a non-secret Worker variable set in `wrangler.toml`. Keep it pointed at the canonical GitHub Pages app URL. New OAuth-created accounts obey `ALLOW_REGISTRATION`; existing linked identities can still sign in when registration is closed. A verified Google email may be linked to an existing account. Facebook identities are not auto-linked to an existing email; the user must use the original sign-in method until a separate authenticated account-link flow is implemented.
 
 Do not deploy the Worker with OAuth enabled until migration 0028 is applied and all four provider secrets are configured. Missing credentials return a safe configuration error; they do not affect password login.
+
+## Creator Studio impression analytics
+
+Migration `0057_creator_post_impressions.sql` creates the deduplicated impression event store. The Cloudflare Worker deployment workflow applies this additive migration before deploying the Worker.
+
+Authenticated endpoints:
+
+- `POST /v1/analytics/impressions` with `{ "postId": "<published-post-uuid>" }` records at most one impression per viewer, post and UTC day.
+- `GET /v1/users/:username/analytics?days=7|30|90` returns `reach`, the distinct authenticated accounts that viewed the creator's posts, and `impressions`, the deduplicated post-view events in the requested range.
+
+The analytics read endpoint is owner-only. Impression writes reject unavailable posts and enforce the same public, follower, friend and Community visibility checks as post reads. Creator self-views and guest sessions are not counted. The frontend sends an event after at least 50% of a verified post card remains visible for one second.
+
+This is the first measurement increment only. It does not yet measure guest reach, video plays, watch time, click-through, or a full engagement breakdown. Do not present these as available until their event collection and reporting are implemented.
+

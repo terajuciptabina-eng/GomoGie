@@ -1171,3 +1171,22 @@ test("Messenger Conference roster polling reconciles joined members and creates 
   assert.match(frontend, /if\(group\.rosterSyncTimer\)\{clearInterval\(group\.rosterSyncTimer\);group\.rosterSyncTimer=null\}/,
     "roster polling must stop when the call ends");
 });
+
+
+test("Conference remote media keeps one stable stream per participant and retries unsent ICE candidates", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  const script = [...frontend.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+    .filter(([, attrs]) => !/\\btype\\s*=\\s*["']application\\//i.test(attrs))
+    .map(([, , source]) => source)
+    .filter(source => source.trim());
+  for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");
+  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)\{stream\.addTrack\(e\.track\)\}/,
+    "audio and video tracks from the same participant must be merged into one stable remote stream");
+  assert.doesNotMatch(frontend, /if\(e\.streams\[0\]\)\{stream=e\.streams\[0\];state\.remoteStreams\.set\(remoteId,stream\)\}/,
+    "a later track event must not replace an existing remote stream and drop the earlier media track");
+  assert.match(frontend, /if\(!peer\.signalingReady\|\|!signal\("group\.call\.ice",remoteId,\{candidate\}\)\)peer\.pendingLocalCandidates\.push\(candidate\)/,
+    "ICE candidates must remain queued when signaling is not ready or a socket send fails");
+  assert.match(frontend, /function flushLocalCandidates\(peer\)[\s\S]*?peer\.pendingLocalCandidates\.unshift\(\.\.\.pending\.slice\(index\)\)/,
+    "queued ICE candidates must not be discarded when a send fails");
+});

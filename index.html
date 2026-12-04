@@ -2530,9 +2530,9 @@ function refreshViralNewsInBackground(){
   const personalItems=itemsOf(personalResult),globalItems=itemsOf(globalResult);
   const failures=results.map((result,index)=>result.status==="rejected"?["For You","Global","Archive","Watch"][index]+": "+String(result.reason?.message||result.reason):"").filter(Boolean);
   newsRefreshError=failures.join(" · ");
-  if(personalItems!==null)viralNewsItems=personalItems.length?personalItems:(globalItems?.length?globalItems:[]);
+  if(personalItems!==null)viralNewsItems=personalItems.length?personalItems:(globalItems?.length?globalItems:viralNewsItems);
   else if(!viralNewsItems.length&&globalItems?.length)viralNewsItems=globalItems;
-  if(globalItems!==null)viralNewsGlobalItems=globalItems.length?globalItems:(personalItems?.length?personalItems:[]);
+  if(globalItems!==null)viralNewsGlobalItems=globalItems.length?globalItems:(personalItems?.length?personalItems:viralNewsGlobalItems);
   else if(!viralNewsGlobalItems.length&&personalItems?.length)viralNewsGlobalItems=personalItems;
   const archiveItems=itemsOf(archiveResult),videoItems=itemsOf(videosResult);
   if(archiveItems!==null)viralNewsArchiveItems=archiveItems;

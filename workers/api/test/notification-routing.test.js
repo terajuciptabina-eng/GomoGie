@@ -122,3 +122,15 @@ test("Request notifications and post interactions resolve to their intended dest
     kind: "post", postId: "post-3"
   });
 });
+
+
+test("Conference invitation notifications open the exact meeting instead of Messenger or Home", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(resolveNotificationDestination({
+    type: "conference_invite",
+    entityId: "meeting-123",
+  }))), {
+    kind: "conference",
+    conferenceId: "meeting-123",
+  });
+  assert.match(frontend, /destination\.kind==="conference"\)\{window\.location\.href="\.\/conference\.html\?meeting="/);
+});

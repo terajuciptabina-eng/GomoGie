@@ -155,3 +155,9 @@ test("Marketplace share links offer WhatsApp, Facebook, copy and native share", 
  assert.ok(frontend.includes('navigator.share({title:item.title||"Marketplace item"'));
  assert.ok(frontend.includes("data-dialog-share"));
 });
+
+test("Marketplace share metadata converts stored relative media paths to absolute crawler-readable URLs", () => {
+ assert.ok(worker.includes('new URL(String(row.image_url||""),url.origin)'));
+ assert.ok(worker.includes('if(["https:","http:"].includes(listingImage.protocol))image=listingImage.href'));
+ assert.ok(worker.includes('image=row.image_url||"")==false);
+});

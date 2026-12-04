@@ -2074,7 +2074,7 @@ stage = "create_call_and_participants";
       "(SELECT MAX(b.amount_sen) FROM gomogie_marketplace_bids b WHERE b.listing_id=l.id) highest_bid," +
       "EXISTS(SELECT 1 FROM gomogie_marketplace_favourites f WHERE f.listing_id=l.id AND f.user_id=?) is_favourite " +
       "FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=l.seller_id " +
-      "WHERE ((?=1 AND l.seller_id=?) OR (?=0 AND l.status='active')) AND (?='all' OR l.listing_type=?) AND (?='' OR l.title LIKE '%'||?||'%' OR l.description LIKE '%'||?||'%' OR l.category LIKE '%'||?||'%') " +
+      "WHERE u.status='active' AND ((?=1 AND l.seller_id=?) OR (?=0 AND l.status='active')) AND (?='all' OR l.listing_type=?) AND (?='' OR l.title LIKE '%'||?||'%' OR l.description LIKE '%'||?||'%' OR l.category LIKE '%'||?||'%') " +
       "ORDER BY l.created_at DESC LIMIT ? OFFSET ?"
     ).bind(viewerId,mine?1:0,viewerId,mine?1:0,type,type,q,q,q,q,limit,offset).all();
     return json({items:(rows.results||[]).map(x=>({id:x.id,sellerId:x.seller_id,title:x.title,description:x.description,category:x.category,type:x.listing_type,priceSen:Number(x.price_sen),currency:x.currency,condition:x.condition,imageUrl:x.image_url,location:x.location,status:x.status,endsAt:x.ends_at,createdAt:x.created_at,seller:{username:x.seller_username,displayName:x.seller_name||x.seller_username,avatarUrl:x.seller_avatar||""},bidCount:Number(x.bid_count||0),currentBidSen:Number(x.highest_bid||x.price_sen),isFavourite:Boolean(x.is_favourite)})),limit,offset});
@@ -2171,8 +2171,9 @@ stage = "create_call_and_participants";
       const [bids,summary,seller]=await Promise.all([
        env.DB.prepare("SELECT b.amount_sen,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 20").bind(id).all(),
        env.DB.prepare("SELECT COUNT(*) bid_count,MAX(amount_sen) highest_bid FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first(),
-       env.DB.prepare("SELECT u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(listing.seller_id).first()
+       env.DB.prepare("SELECT u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=? AND u.status='active'").bind(listing.seller_id).first()
       ]);
+      if(!auth&&(listing.status!=="active"||!seller))return json({error:"listing_not_found"},404);
       const visibleBids=auth?(bids.results||[]):(bids.results||[]).map(({amount_sen,created_at})=>({amount_sen,created_at}));
       return json({listing:{id:listing.id,sellerId:listing.seller_id,seller:{username:seller?.username||"member",displayName:seller?.display_name||seller?.username||"member",avatarUrl:seller?.avatar_url||""},title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,currentBidSen:Number(summary?.highest_bid||listing.price_sen),bidCount:Number(summary?.bid_count||0),condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:visibleBids});
     }

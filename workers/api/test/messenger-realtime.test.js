@@ -1090,7 +1090,6 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "media recovery must be rate-limited instead of permanently stopping after three unanswered offers");
   assert.match(frontend, /Waiting for media: /,
     "the meeting status must distinguish roster presence from an established remote media path");
-    "peer recovery must be bounded to avoid an infinite reconnect loop");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");

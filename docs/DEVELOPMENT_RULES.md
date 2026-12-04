@@ -134,3 +134,12 @@ Do not claim a feature, test, deployment or security property is complete withou
 - Public access must be enforced and filtered by the Worker/API. Frontend visibility is not an authorisation boundary. Followers-only, friends-only, private-profile and private-community content must remain protected server-side.
 - Public post media and Marketplace listing images must be delivered to signed-out viewers when the parent content is public and active. Private or removed content must not become accessible by guessing a media URL.
 - Add regression tests for guest viewing and for the separate authentication requirements on every write action. Verify the exact deep link in a signed-out browser session.
+
+## Icon consistency and shared visual language
+- An icon representing the same action, destination, feature or entity must use the same approved icon artwork and visual treatment everywhere in GomoGie. This applies across desktop, tablet and mobile, including sidebar navigation, bottom navigation, menus, headers, buttons, dialogs, notifications and feature screens.
+- Use one shared icon registry/component or canonical icon asset per semantic meaning. Do not substitute different glyphs, emoji, platform-native symbols or independently redrawn variants for the same meaning.
+- Keep icon geometry and styling consistent: SVG/viewBox, stroke or fill treatment, stroke width, line caps/joins, optical size, alignment and active/disabled states. Size may adapt responsively only when necessary, without changing the icon design.
+- Reuse the same icon source in every UI surface; do not duplicate inline icon definitions or create screen-specific versions when a shared component can be used.
+- Before adding or changing an icon, search for existing uses of that semantic icon and update/reuse the shared source. Audit desktop, iPad and iPhone layouts for visual parity.
+- Add regression assertions or visual tests for shared icon reuse where practical. A UI change is not complete if the same function displays inconsistent icons on different screens or device sizes.
+

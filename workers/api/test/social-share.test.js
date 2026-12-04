@@ -11,7 +11,7 @@ test("social share routes return crawler-readable branded Open Graph and Twitter
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
   assert.ok(worker.includes("max-image-preview:large"));
   assert.ok(worker.includes("safeShareUrl"));
-  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
+  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-2"));
   assert.ok(worker.includes('content="${socialImage}"'));
 });
 test("post share pages only expose public posts and retain the attached image", () => {
@@ -24,9 +24,11 @@ test("share landing page preserves post media while Open Graph uses the official
   assert.ok(worker.includes('class="preview-image"'));
   assert.ok(worker.includes('src="${safeImage}"'));
   assert.ok(worker.includes('content="${socialImage}"'));
-  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-1"));
+  assert.ok(worker.includes("gomogie-facebook-share-v3.jpg?v=20261204-2"));
   assert.ok(worker.includes(".preview-image{display:block;width:100%"));
-  assert.ok(worker.includes("object-fit:cover"));
+  assert.ok(worker.includes("aspect-ratio:1200/630"));
+  assert.ok(worker.includes("object-fit:contain"));
+  assert.ok(!worker.includes("aspect-ratio:16/10"));
 });
 
 test("community previews only expose public community details and saved cover image", () => {

@@ -384,7 +384,10 @@ test("voice calls always render audio-only UI and never expose video preview con
     "Voice calls must use a compact panel instead of the full-screen video layout");
   assert.match(frontend, /\.chat-call-panel\[data-call-media="audio"\] \.chat-call-state\{color:#fff!important\}/,
     "Voice call status must remain legible on the dark call surface");
-  assert.match(frontend.slice(show, stop), /const localAudioReady=!!activeCall\?\.localStream\?\.getAudioTracks\?\.\(\)\.some\(track=>track\.readyState==="live"\)/);\n  assert.match(frontend.slice(show, stop), /const localMediaReady=!!activeCall&&!waitingForAnswer&&localAudioReady/);\n  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,localMediaReady\)/);\n  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSpeaker,localMediaReady\)/);
+  assert.match(frontend.slice(show, stop), /const localAudioReady=!!activeCall\?\.localStream\?\.getAudioTracks\?\.\(\)\.some\(track=>track\.readyState==="live"\)/);
+  assert.match(frontend.slice(show, stop), /const localMediaReady=!!activeCall&&!waitingForAnswer&&localAudioReady/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,localMediaReady\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSpeaker,localMediaReady\)/);
   assert.match(frontend.slice(show, stop), /setCallActionVisible\(callCamera,localMediaReady&&video&&localVideoReady\)/);
   assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSwitchCamera,localMediaReady&&video&&localVideoReady\)/);
   assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);

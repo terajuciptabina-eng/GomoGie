@@ -7369,7 +7369,7 @@ function resolveNotificationDestination(notification={}){
  if(type==="message_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-message-requests"};
  if(type==="friend_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-friend-requests"};
  if((type==="follow"||type==="friend_accepted")&&(notification.actorId||notification.actor?.id))return {kind:"profile",actorId:String(notification.actorId||notification.actor.id)};
- if(["new_post","reaction","comment","mention"].includes(type))return {kind:"post",postId:String(notification.postId||entityId||""),commentId:(type==="comment"||(type==="mention"&&notification.commentPreview))?entityId:""};
+ if(["new_post","reaction","comment","mention"].includes(type)){const destination={kind:"post",postId:String(notification.postId||entityId||"")};const commentId=(type==="comment"||(type==="mention"&&notification.commentPreview))?entityId:"";if(commentId)destination.commentId=commentId;return destination;}
  return {kind:"notifications"};
 }
 async function openNotificationPost(destination){

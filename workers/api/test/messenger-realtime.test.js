@@ -890,7 +890,9 @@ test("direct and Conference calls enforce role-specific action visibility at run
   assert.match(frontend, /const waitingForAnswer=activeCall\?\.role==="callee"&&incoming/);
   assert.match(frontend, /setCallActionVisible\(callAccept,waitingForAnswer\)/);
   assert.match(frontend, /setCallActionVisible\(callReject,waitingForAnswer\)/);
-  assert.match(frontend, /setCallActionVisible\(callMute,!!isConnected\)/);
+  assert.match(frontend, /setCallActionVisible\(callMute,localMediaReady\)/);
+  assert.match(frontend, /setCallActionVisible\(callSpeaker,localMediaReady\)/);
+  assert.match(frontend, /setCallActionVisible\(callCamera,localMediaReady&&video&&localVideoReady\)/);
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!isConnected\)/);
   assert.match(frontend, /setCallActionVisible\(callAddPeople,!!activeGroupCall\?\.conferenceOnly&&groupAccepted&&activeGroupCall\?\.role==="host"\)/);
 });

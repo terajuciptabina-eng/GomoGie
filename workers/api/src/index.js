@@ -1167,7 +1167,7 @@ async function route(request, env) {
   }
   if(auth&&conferenceInviteMatch&&method==="POST"){
     const conferenceId=conferenceInviteMatch[1],session=await env.DB.prepare("SELECT initiator_id,status,media_type,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
-    if(!session||session.status!=="active"||session.expiresAt<=now)return json({error:"conference_not_found"},404)
+    if(!session||session.status!=="active"||session.expires_at<=new Date().toISOString())return json({error:"conference_not_found"},404)
     if(session.initiator_id!==auth.sub)return json({error:"conference_invite_forbidden"},403);
     const host=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
     if(host?.status!=="joined")return json({error:"conference_participant_inactive"},403);
@@ -1203,7 +1203,7 @@ async function route(request, env) {
   if(auth&&conferenceMatch&&(method==="GET"||method==="PATCH")){
     const conferenceId=conferenceMatch[1],now=new Date().toISOString();
     const session=await env.DB.prepare("SELECT conference_id AS callId,conference_id AS conferenceId,source_call_id AS sourceCallId,initiator_id AS initiatorId,media_type AS mediaType,status,started_at AS startedAt,expires_at AS expiresAt FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
-    if(!session||session.status!=="active")return json({error:"conference_not_found"},404);
+    if(!session||session.status!=="active"||session.expiresAt<=now)return json({error:"conference_not_found"},404);
     const mine=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
     if(!mine)return json({error:"conference_forbidden"},403);
     if(method==="GET"){const rows=await env.DB.prepare("SELECT p.user_id AS userId,p.status,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM gomogie_group_call_participants p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE p.call_id=? ORDER BY p.invited_at ASC").bind(conferenceId).all();return json({session,participants:rows.results||[]})}

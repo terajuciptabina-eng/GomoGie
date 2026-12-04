@@ -14,7 +14,7 @@ function extract(source, startMarker, endMarker) {
   return source.slice(start, end);
 }
 
-const resolverSource = extract(frontend, "function resolveNotificationDestination(", "function openNotificationDestination(");
+const resolverSource = extract(frontend, "function resolveNotificationDestination(", "async function openNotificationPost(");
 const resolveNotificationDestination = vm.runInNewContext(`(${resolverSource})`);
 
 const workerLinkSource = extract(worker, "function notificationDeepLink(", "\nasync function notifyPushDevices(");

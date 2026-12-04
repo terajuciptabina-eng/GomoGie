@@ -32,10 +32,10 @@ body:not(.meeting-active) .app{height:64px;min-height:64px;grid-template-rows:64
 
 /* Lobby is content-sized: never stretch the welcome card to the full viewport height. */
 body:not(.meeting-active){display:flex;flex-direction:column;min-height:100dvh;height:100dvh}
-body:not(.meeting-active) .app{flex:0 0 64px}
+body:not(.meeting-active) .app{flex:0 0 64px;min-height:0;height:64px}
 body:not(.meeting-active) .lobby{height:auto;min-height:0;max-height:none;margin:auto;width:min(600px,calc(100% - 32px));padding:clamp(28px,3vw,40px);align-self:center;justify-content:center}
-@media(max-width:900px){body:not(.meeting-active) .app{flex:0 0 58px}body:not(.meeting-active) .lobby{height:auto;min-height:0;margin:auto;width:min(560px,calc(100% - 28px));padding:28px}}
-@media(max-width:680px){body:not(.meeting-active){height:auto;min-height:100dvh}body:not(.meeting-active) .app{flex:0 0 56px}body:not(.meeting-active) .lobby{height:auto;min-height:0;margin:24px auto;width:calc(100% - 24px);padding:24px 20px}}
+@media(max-width:900px){body:not(.meeting-active) .app{flex:0 0 58px;min-height:0;height:58px}body:not(.meeting-active) .lobby{height:auto;min-height:0;margin:auto;width:min(560px,calc(100% - 28px));padding:28px}}
+@media(max-width:680px){body:not(.meeting-active){height:auto;min-height:100dvh}body:not(.meeting-active) .app{flex:0 0 56px;min-height:0;height:56px}body:not(.meeting-active) .lobby{height:auto;min-height:0;margin:24px auto;width:calc(100% - 24px);padding:24px 20px}}
 
 </style>
 </head>

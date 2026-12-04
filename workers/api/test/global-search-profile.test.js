@@ -11,3 +11,15 @@ test("global search opens the selected result account, not the signed-in user's 
   assert.ok(frontend.includes('selectedProfileId=profileAccount.id;profileTab="posts";editingProfile=false;profileDraft={};active="profile";render()'));
   assert.ok(frontend.includes('const a=selectedProfileId?accounts.find(x=>String(x.id)===String(selectedProfileId)):(currentUser&&accounts.find(x=>String(x.id)===String(currentUser.id)))'));
 });
+
+test("global search fetches and validates the selected profile before navigating",()=>{
+ const start=frontend.indexOf('view.querySelectorAll("[data-search-profile]").forEach');
+ const end=frontend.indexOf('view.querySelectorAll("[data-search-post]")',start);
+ const handler=frontend.slice(start,end);
+ assert.ok(handler.includes('apiRequest("/v1/users/"+encodeURIComponent(username)+"/profile",{cacheTtlMs:0})'));
+ assert.ok(handler.includes('String(payload.profile.id)!==String(person.id)'));
+ assert.ok(handler.includes('profilePostsByUser.set(id,normalizeApiFeedItems(payload.items)'));
+ assert.ok(handler.includes('profileDataLoaded.add(id)'));
+ assert.ok(handler.includes('selectedProfileId=id;profileTab="posts";editingProfile=false;profileDraft={};active="profile";render()'));
+ assert.ok(handler.includes('showGomoNotice(error.message||"Unable to load this member profile. Please try again.")'));
+});

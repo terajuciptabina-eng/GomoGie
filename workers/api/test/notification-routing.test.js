@@ -103,6 +103,7 @@ test("Notification post navigation fetches posts absent from the current feed be
   const opener = extract(frontend, "async function openNotificationPost(destination){", "function openNotificationDestination(destination){");
   assert.match(opener, /apiRequest\("\/v1\/posts\/"\+encodeURIComponent\(postId\)\)/);
   assert.match(opener, /normalizeApiFeedItems\(\[result\.post\]\)/);
+  assert.match(opener, /if\(!posts\.some\(item=>String\(item\.id\)===postId\)\)/, "posts found in Following or profile caches must also be inserted into the Home feed");
   assert.match(opener, /requestAnimationFrame\(\(\)=>requestAnimationFrame\(resolve\)\)/);
   assert.match(opener, /await openThread\(postId,destination\.commentId\)/);
   const thread = extract(frontend, "async function openThread(postId,focusCommentId=\"\"){", "function bindMentionAutocomplete");

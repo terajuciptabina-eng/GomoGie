@@ -7381,11 +7381,13 @@ async function openNotificationPost(destination){
    const result=await apiRequest("/v1/posts/"+encodeURIComponent(postId));
    if(!result?.post?.id)throw new Error("The post is no longer available.");
    post=normalizeApiFeedItems([result.post])[0];
-   posts=[post,...posts.filter(item=>String(item.id)!==postId)].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
   }catch(error){
    showGomoNotice(error.message||"Unable to open the post. It may have been deleted or its privacy settings changed.");
    return false;
   }
+ }
+ if(!posts.some(item=>String(item.id)===postId)){
+  posts=[post,...posts.filter(item=>String(item.id)!==postId)].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
  }
  feedMode="for-you";
  active="home";

@@ -453,3 +453,14 @@ test("Marketplace tab loads discard stale responses after switching between My O
  assert.ok(page.includes('if(pendingListingId&&requestedMode==="all")'));
  assert.ok(page.includes('if(sequence!==marketplaceLoadSequence||requestedMode!==mode)return;'));
 });
+
+test("Marketplace listing detail exposes sharing without replacing buy or bidding controls", async () => {
+ const frontend=await readFile(new URL("../../../index.html",import.meta.url),"utf8");
+ const start=frontend.indexOf("function marketplacePage(){"),end=frontend.indexOf("async function loadDiscoverCommunityHighlights()",start);
+ const page=frontend.slice(start,end);
+ assert.ok(page.includes("data-dialog-share"));
+ assert.ok(page.includes("shareMarketplaceListing(item)"));
+ assert.ok(page.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
+ assert.ok(page.includes("https://wa.me/?text="));
+ assert.ok(page.includes("https://www.facebook.com/sharer/sharer.php?u="));
+});

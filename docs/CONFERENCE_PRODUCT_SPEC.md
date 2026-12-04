@@ -49,3 +49,20 @@ GomoGie Conference is a standalone online meeting and presentation product inspi
 - Host end, participant leave, reconnect, refresh/rejoin, and permission-denied states.
 - Test viewport widths 360px, 390px, 768px, 1024px and 1440px.
 - No regressions to Messenger voice/video calls or existing group chats.
+
+
+## Delivery status — current branch implementation
+
+The current implementation increment adds:
+- Instant meeting creation without an active Messenger call.
+- A dedicated responsive meeting page at `/conference.html`.
+- Authenticated invitations to accepted friends, with a six-person server-enforced room limit.
+- WebRTC audio/video mesh using the existing short-lived Conference realtime ticket flow and TURN credentials.
+- Desktop screen sharing where the browser exposes the Screen Capture API. iPhone/iPad browsers without that API are shown an explicit unsupported state; they can still join, watch shared content, use camera/microphone and chat.
+- Isolated, persisted meeting chat with realtime delivery.
+- Dedicated in-app and Web Push invitation notifications linking to the exact meeting.
+- A separate Conference entry point in the GomoGie app shell.
+
+Not yet part of this increment and must not be represented as shipped: scheduled meetings, a waiting-room/admission queue, co-host/presenter role management, host mute-all/remove controls, meeting recordings, file attachments in meeting chat, and an SFU architecture for larger rooms. Current media topology is a six-participant peer mesh and should be treated as an MVP scale limit.
+
+Automated regression tests validate source wiring, API authorization markers, client script parsing, screen-share capability detection, responsive breakpoints and notification routing. Real device acceptance on macOS desktop and iPhone/iPad remains required before claiming production-ready cross-device media quality.

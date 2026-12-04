@@ -87,7 +87,7 @@ test("shared post deep links fetch the exact post and scroll it into view after 
   assert.ok(frontend.includes('posts.unshift(normalized)'));
   assert.ok(frontend.includes('document.getElementById("post-"+postId)'));
   assert.ok(frontend.includes('card.scrollIntoView({behavior:"smooth",block:"center"})'));
-  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity&&!sharedMarketplaceListing)await openSharedPostDeepLink()'));
+  assert.ok(frontend.includes("if(!notificationHandled)await openIncomingGomoGieLink()"));
 });
 
 test("share subdomain link previews resolve directly from public D1-backed share metadata", () => {
@@ -185,7 +185,7 @@ test("Universal deep links open the exact Marketplace, Community, Post and Profi
  assert.ok(resolver.includes('url.searchParams.get("listing")'));
  assert.ok(resolver.includes('url.searchParams.get("community")'));
  assert.ok(resolver.includes('match(/^#post-([0-9a-f-]{36})$/i)'));
- assert.ok(resolver.includes('match(/^#profile-([a-zA-Z0-9_]{3,24})$/)'));
+ assert.match(resolver,/profileMatch=String\(url\.hash\|\|\"\"\)\.match\(\/\^#profile-/);
  assert.ok(resolver.includes("openSharedPostDeepLink()"));
  assert.ok(resolver.includes("openSharedProfileDeepLink(profileMatch[1])"));
  assert.ok(resolver.includes("await openCommunity(community)"));

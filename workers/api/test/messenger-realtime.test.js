@@ -1069,8 +1069,8 @@ test("call termination API broadcasts close events and same-account devices proc
 test("Conference remote video negotiation has one offerer and keeps joined participants synchronized", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
-  assert.match(frontend, /if\(state\.user\.id\.localeCompare\(remoteId\)>0\|\|peer\.makingOffer\|\|state\.closed\)return/,
-    "only the deterministic lower-ID peer may initiate SDP offers");
+  assert.match(frontend, /if\(state\.closed\|\|!state\.joined\|\|state\.user\.id\.localeCompare\(remoteId\)>0\|\|peer\.makingOffer\|\|pc\.signalingState!=="stable"\|\|state\.socket\?\.readyState!==WebSocket\.OPEN\)return/,
+    "only the deterministic lower-ID peer may initiate SDP offers while the meeting and signaling socket are active");
   assert.match(frontend, /async function startPeerOffer\(peer\)[\s\S]*?pc\.createOffer\(\)[\s\S]*?pc\.setLocalDescription\(offer\)[\s\S]*?signal\("group\.call\.offer"/,
     "the deterministic offerer must explicitly create and send an SDP offer for every joined peer");
   assert.match(frontend, /pc\.onnegotiationneeded=\(\)=>\{void startPeerOffer\(peer\)\}/,

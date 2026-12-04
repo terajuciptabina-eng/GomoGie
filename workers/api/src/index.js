@@ -728,7 +728,7 @@ async function handleSocialShareRoute(url,env,method,path) {
     const amount=Number(row.listing_type==="fixed"?row.price_sen:(bids?.highest_bid||row.price_sen));
     title=String(row.title||"Marketplace item")+" · GomoGie Marketplace";
     description=[type,"RM"+(amount/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2}),row.listing_type==="fixed"?"Available now":Number(bids?.bid_count||0)+" bids",row.description||""].filter(Boolean).join(" · ").slice(0,320);
-    image=row.image_url||"";
+    try{const listingImage=new URL(String(row.image_url||""),url.origin);if(["https:","http:"].includes(listingImage.protocol))image=listingImage.href}catch{}
     target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id);
   }else if(kind==="profile"){
     const row=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS display_name,p.bio,p.avatar_url,p.cover_url,p.is_private FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.username=? COLLATE NOCASE AND u.status='active'").bind(id).first();

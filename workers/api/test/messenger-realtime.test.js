@@ -988,4 +988,6 @@ test("desktop video calls render a visible full-height video stage instead of a 
   assert.match(frontend, /body\.connect-call-active \.chat-call-panel:not\(\[hidden\]\)[\s\S]*?min-height:0!important;max-height:none!important/);
   assert.match(frontend, /body\.connect-call-active \.chat-call-media\{[\s\S]*?min-height:360px!important/);
   assert.match(frontend, /body\.connect-call-active \.chat-call-media #chatRemoteVideo\{[\s\S]*?width:100%!important;height:100%!important/);
+  assert.match(frontend, /body\.connect-call-active \.chat-call-panel\[data-call-media="video"\]:not\(\[hidden\]\) ~ \.chat-composer\{display:none!important\}/);
+  assert.match(frontend, /body\.connect-call-active \.chat-call-panel\[data-call-media="video"\]:not\(\[hidden\]\) \.chat-call-media\{flex:1 1 0!important;min-height:0!important\}/);
 });

@@ -80,6 +80,16 @@ test("legacy GomoGie community, post and profile deep links resolve dynamic link
   assert.ok(worker.includes('description:decodeMeta(meta("og:description"))'));
 });
 
+test("shared post deep links fetch the exact post and scroll it into view after session restoration", () => {
+  assert.ok(frontend.includes('async function openSharedPostDeepLink()'));
+  assert.ok(frontend.includes('match(/^#post-([0-9a-f-]{36})$/i)'));
+  assert.ok(frontend.includes('apiRequest("/v1/posts/"+encodeURIComponent(postId))'));
+  assert.ok(frontend.includes('posts.unshift(normalized)'));
+  assert.ok(frontend.includes('document.getElementById("post-"+postId)'));
+  assert.ok(frontend.includes('card.scrollIntoView({behavior:"smooth",block:"center"})'));
+  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity)await openSharedPostDeepLink()'));
+});
+
 test("share subdomain link previews resolve directly from public D1-backed share metadata", () => {
   assert.ok(worker.includes('const isShareHost=target.hostname.toLowerCase()==="share.hellogomogie.com"'));
   assert.ok(worker.includes('let sharePath=isShareHost?target.pathname:""'));

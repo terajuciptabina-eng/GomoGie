@@ -3819,7 +3819,6 @@ async function openConversation(id,title,conversationType="direct",conversationP
   const startCallVibration=()=>{stopCallVibration();if(typeof navigator.vibrate!=="function")return;navigator.vibrate([250,120,250,120,500]);callVibrationTimer=setInterval(()=>{if(!callToneIsActive("incoming")){stopCallVibration();return}navigator.vibrate([250,120,250,120,500])},1800)};
   const stopCallRingtone=()=>{callToneGeneration++;if(callRingtoneTimer){clearInterval(callRingtoneTimer);callRingtoneTimer=null}stopCallVibration()};
   const callToneIsActive=kind=>localStorage.getItem("gomogie_call_sound_enabled")!=="0"&&!!activeCall&&activeCall.status==="ringing"&&!!callRingTimer&&(kind==="waiting"?activeCall.role==="caller":activeCall.role==="callee");
-  window.addEventListener("gomogie-call-sound-changed",()=>{if(localStorage.getItem("gomogie_call_sound_enabled")==="0")stopCallRingtone()});
   const playCallTonePattern=(kind)=>{
    if(!callPlaybackAudioContext||callPlaybackAudioContext.state!=="running")return;
    const start=callPlaybackAudioContext.currentTime;
@@ -7591,7 +7590,6 @@ async function openCallSoundSettings(){
   try{
    if(localStorage.getItem("gomogie_call_sound_enabled")==="1"){
     localStorage.setItem("gomogie_call_sound_enabled","0");
-    window.dispatchEvent(new Event("gomogie-call-sound-changed"));
    }else{
     await prepareGomoCallSoundFromGesture();
    }

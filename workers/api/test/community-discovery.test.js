@@ -67,8 +67,10 @@ test("My Communities filters include pending private-community requests without 
 
 test("community share links open the exact community after sign-in", () => {
   assert.ok(frontend.includes('new URL(SHARE_BASE+"/share/community/"+encodeURIComponent(slug))'));
-  assert.ok(frontend.includes('searchParams.get("community")'));
-  assert.ok(frontend.includes('void openCommunity(sharedCommunity)'));
+  assert.ok(frontend.includes('url.searchParams.get("community")'));
+  assert.ok(frontend.includes('await openCommunity(community)'));
+  assert.ok(frontend.includes("if(!currentUser){openAuth();return true}"));
+  assert.ok(frontend.includes("await openIncomingGomoGieLink()"));
 });
 
 test("community feed supports member-only rich media posts, reactions, comments, polls and pinning", () => {

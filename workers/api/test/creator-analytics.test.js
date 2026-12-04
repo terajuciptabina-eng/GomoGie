@@ -15,6 +15,7 @@ test("Creator impression schema deduplicates one authenticated viewer per post p
   assert.ok(migration.includes("idx_gomogie_creator_impressions_viewer_day"));
   assert.ok(workflow.includes("sql/0057_creator_post_impressions.sql"));
   assert.ok(workerCheckWorkflow.includes("sql/0057_creator_post_impressions.sql"));
+  assert.ok(workerCheckWorkflow.includes("github.event_name == 'push' && github.ref == 'refs/heads/main'"));
 });
 
 test("Impression endpoint requires authentication and accepts only valid published posts", () => {

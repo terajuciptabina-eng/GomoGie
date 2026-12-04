@@ -3025,7 +3025,7 @@ async function openCommunity(slug){
   apiRequest(base,{cacheTtlMs:15000}),apiRequest(base+"/members",{cacheTtlMs:15000}).catch(()=>({items:[]})),
   apiRequest(base+"/posts?refresh="+Date.now()).catch(()=>({items:[]})),apiRequest(base+"/rules",{cacheTtlMs:30000}).catch(()=>({items:[]})),
   apiRequest(base+"/events",{cacheTtlMs:15000}).catch(()=>({items:[]})),apiRequest(base+"/reports",{cacheTtlMs:10000}).catch(()=>({items:[]}))]);
- const c=data.community,owner=c.owner?.id===currentUser.id,member=c.membershipStatus==="active",manager=owner||c.membershipRole==="moderator";
+ const c=data.community,owner=c.owner?.id===currentUser?.id,member=c.membershipStatus==="active",manager=owner||c.membershipRole==="moderator";
  const memberRows=members.items||[];
  const postRows=posts.items||[];
  const ruleRows=rules.items||[];
@@ -3034,10 +3034,10 @@ async function openCommunity(slug){
   const postMarkup=postRows.length?postRows.map(p=>{
    const mediaMarkup=(p.mediaItems||[]).map(item=>item.type==="video"?'<video class="community-post-video" controls playsinline preload="metadata" src="'+esc(item.url)+'"></video>':'<img class="community-post-image" src="'+esc(item.url)+'" alt="Community post attachment" loading="lazy" decoding="async">').join("");
    const pollMarkup=p.poll?'<section class="community-poll"><strong>'+esc(p.poll.question)+'</strong>'+p.poll.options.map(option=>'<button type="button" class="community-poll-option'+(option.selected?' selected':'')+'" data-community-poll-vote="'+esc(option.id)+'" data-community-post="'+esc(p.id)+'"><span>'+esc(option.text)+'</span><small>'+Number(option.voteCount||0)+' votes</small></button>').join("")+'<small>Poll closes '+new Date(p.poll.endsAt).toLocaleString()+'</small></section>':'';
-   return '<article class="community-post" data-community-post-card="'+esc(p.id)+'">'+(p.pinned?'<span class="community-pinned-label">PINNED</span>':'')+'<div class="community-post-heading"><strong>'+esc(p.author.displayName)+' <small>@'+esc(p.author.username)+'</small></strong><span class="community-post-actions">'+(manager?'<button type="button" data-community-pin="'+esc(p.id)+'">'+(p.pinned?'Unpin':'Pin')+'</button>':'')+(p.author.id===currentUser.id||manager?'<button type="button" data-post-edit="'+esc(p.id)+'">Edit</button><button type="button" data-post-delete="'+esc(p.id)+'">Delete</button>':'')+(p.author.id!==currentUser.id?'<button type="button" data-post-report="'+esc(p.id)+'">Report</button>':'')+'</span></div>'+(p.content?'<p>'+esc(p.content)+'</p>':'')+(mediaMarkup?'<div class="community-post-media">'+mediaMarkup+'</div>':'')+pollMarkup+'<small>'+new Date(p.createdAt).toLocaleString()+'</small><div class="community-post-engagement"><button type="button" data-community-react="'+esc(p.id)+'" class="'+(p.myReaction?'is-reacted':'')+'">'+(p.myReaction?'♥':'♡')+' Like · '+Number(p.reactionCount||0)+'</button><button type="button" data-community-comment="'+esc(p.id)+'">Comments · '+Number(p.commentCount||0)+'</button></div><div class="community-comment-thread" data-community-comments="'+esc(p.id)+'" hidden></div></article>';
+   return '<article class="community-post" data-community-post-card="'+esc(p.id)+'">'+(p.pinned?'<span class="community-pinned-label">PINNED</span>':'')+'<div class="community-post-heading"><strong>'+esc(p.author.displayName)+' <small>@'+esc(p.author.username)+'</small></strong><span class="community-post-actions">'+(manager?'<button type="button" data-community-pin="'+esc(p.id)+'">'+(p.pinned?'Unpin':'Pin')+'</button>':'')+(p.author.id===currentUser?.id||manager?'<button type="button" data-post-edit="'+esc(p.id)+'">Edit</button><button type="button" data-post-delete="'+esc(p.id)+'">Delete</button>':'')+(currentUser&&p.author.id!==currentUser.id?'<button type="button" data-post-report="'+esc(p.id)+'">Report</button>':'')+'</span></div>'+(p.content?'<p>'+esc(p.content)+'</p>':'')+(mediaMarkup?'<div class="community-post-media">'+mediaMarkup+'</div>':'')+pollMarkup+'<small>'+new Date(p.createdAt).toLocaleString()+'</small><div class="community-post-engagement"><button type="button" data-community-react="'+esc(p.id)+'" class="'+(p.myReaction?'is-reacted':'')+'">'+(p.myReaction?'♥':'♡')+' Like · '+Number(p.reactionCount||0)+'</button><button type="button" data-community-comment="'+esc(p.id)+'">Comments · '+Number(p.commentCount||0)+'</button></div><div class="community-comment-thread" data-community-comments="'+esc(p.id)+'" hidden></div></article>';
   }).join(""):'<div class="empty">No posts yet. Be the first to start a conversation.</div>';
  const ruleMarkup=ruleRows.length?ruleRows.map(r=>'<article class="community-rule"><div class="community-post-heading"><strong>'+esc(r.title)+'</strong>'+(manager?'<span class="community-post-actions"><button type="button" data-rule-edit="'+esc(r.id)+'">Edit</button><button type="button" data-rule-delete="'+esc(r.id)+'">Delete</button></span>':'')+'</div><p>'+esc(r.body)+'</p></article>').join(""):'<p class="community-muted">No community rules published yet.</p>';
- const eventMarkup=eventRows.length?eventRows.map(ev=>'<article class="community-rule"><div class="community-post-heading"><strong>'+esc(ev.title)+'</strong>'+((ev.creator_id===currentUser.id||manager)?'<span class="community-post-actions"><button type="button" data-event-edit="'+esc(ev.id)+'">Edit</button><button type="button" data-event-delete="'+esc(ev.id)+'">Delete</button></span>':'')+'</div><p>'+esc(ev.description||"")+'</p><small>'+new Date(ev.starts_at).toLocaleString()+(ev.location?' · '+esc(ev.location):'')+'</small></article>').join(""):'<p class="community-muted">No upcoming events.</p>';
+ const eventMarkup=eventRows.length?eventRows.map(ev=>'<article class="community-rule"><div class="community-post-heading"><strong>'+esc(ev.title)+'</strong>'+((currentUser&&ev.creator_id===currentUser.id||manager)?'<span class="community-post-actions"><button type="button" data-event-edit="'+esc(ev.id)+'">Edit</button><button type="button" data-event-delete="'+esc(ev.id)+'">Delete</button></span>':'')+'</div><p>'+esc(ev.description||"")+'</p><small>'+new Date(ev.starts_at).toLocaleString()+(ev.location?' · '+esc(ev.location):'')+'</small></article>').join(""):'<p class="community-muted">No upcoming events.</p>';
  const activeMembers=memberRows.filter(m=>m.status==="active");
  const pendingMembers=memberRows.filter(m=>m.status==="pending");
  const bannedMembers=memberRows.filter(m=>m.status==="banned");
@@ -4948,7 +4948,7 @@ function marketplacePage(){
   document.getElementById("marketplaceResultsCaption").textContent=mode==="orders"?"Purchase requests you sent and requests received for your listings":mode==="mine"?"Listings published by your account":query?'Search results for "'+esc(query)+'"':"Latest items from the community";
  };
  const load=async()=>{
-  if(!currentUser){if(pendingListingId)window.gomogiePendingMarketplaceListingId=pendingListingId;cards.innerHTML='<div class="discover-community-empty">Sign in to view this Marketplace listing. <button type="button" id="marketplaceShareSignIn">Sign in</button></div>';document.getElementById("marketplaceShareSignIn")?.addEventListener("click",()=>openAuth());return;}
+  if(!currentUser&&requestedMode!=="all"){if(pendingListingId)window.gomogiePendingMarketplaceListingId=pendingListingId;cards.innerHTML='<div class="discover-community-empty">Sign in to view '+(requestedMode==="orders"?"your orders":"your listings")+'. <button type="button" id="marketplaceShareSignIn">Sign in</button></div>';document.getElementById("marketplaceShareSignIn")?.addEventListener("click",()=>openAuth());return;}
   const sequence=++marketplaceLoadSequence,requestedMode=mode;
   cards.innerHTML='<div class="discover-community-empty">Loading '+(requestedMode==="orders"?"your orders":requestedMode==="mine"?"your listings":"Marketplace")+'…</div>';
   try{
@@ -4994,14 +4994,15 @@ function marketplacePage(){
  };
  const openDetails=item=>{
   const isOwnListing=String(item.sellerId||"")===String(currentUser?.id||"");
-  const buyAction=item.status!=="active"?'<p class="marketplace-order-status" role="status">'+(item.status==="ended"?"Auction ended":"This listing is no longer available")+'</p>':item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
+  const buyAction=item.status!=="active"?'<p class="marketplace-order-status" role="status">'+(item.status==="ended"?"Auction ended":"This listing is no longer available")+'</p>':!currentUser?'<button type="button" class="discover-market-buy" data-dialog-signin>Sign in to '+(item.type==="fixed"?"buy":"bid")+'</button>':item.type==="fixed"?(isOwnListing?'<button type="button" class="discover-market-buy" data-dialog-buy disabled aria-disabled="true">Your listing</button>':'<button type="button" class="discover-market-buy" data-dialog-buy>Request to buy</button>'):'<form data-dialog-bid><label>Your bid (RM)<input name="amount" type="number" min="0.01" step="0.01" required></label><button class="discover-market-buy" type="submit">Submit bid</button></form>';
   const orderHint=isOwnListing?'<p class="marketplace-order-status" role="status">You cannot request to buy your own listing.</p>':(item.type==="fixed"?'<p class="marketplace-order-status" role="status" hidden></p>':'');
-  const messageSeller=!isOwnListing&&item.seller?.username?'<button type="button" class="marketplace-order-message" data-dialog-message>Message seller</button>':"";
-  const messageBidder=isOwnListing&&item.type!=="fixed"&&Number(item.bidCount||0)>0?'<button type="button" class="marketplace-order-message" data-dialog-message-bidder>Message highest bidder</button>':"";
+  const messageSeller=currentUser&&!isOwnListing&&item.seller?.username?'<button type="button" class="marketplace-order-message" data-dialog-message>Message seller</button>':"";
+  const messageBidder=currentUser&&isOwnListing&&item.type!=="fixed"&&Number(item.bidCount||0)>0?'<button type="button" class="marketplace-order-message" data-dialog-message-bidder>Message highest bidder</button>':"";
   const liveMeta=item.type!=="fixed"?'<p class="marketplace-dialog-meta" data-auction-bid-count>'+Number(item.bidCount||0)+' bids · '+(item.type==="live"?"Live updates":"Auction updates")+'</p>':"";
   const shareAction='<button type="button" class="marketplace-order-message marketplace-share-trigger" data-dialog-share>↗ Share item</button>';
   const el=dialog(item.title,'<p class="marketplace-dialog-description">'+esc(item.description||"No description provided.")+'</p><strong class="discover-demo-product-price" data-auction-current-bid>'+money(item.type==="fixed"?item.priceSen:item.currentBidSen||item.priceSen)+'</strong>'+liveMeta+'<p class="marketplace-dialog-meta">'+esc(item.location||"Location not specified")+' · '+esc(item.condition||"used")+'</p><p class="marketplace-dialog-seller">Seller: @'+esc(item.seller?.username||"member")+'</p><div class="marketplace-dialog-actions">'+buyAction+orderHint+messageSeller+messageBidder+shareAction+'</div>',item.imageUrl||"");
   el.querySelector("[data-dialog-share]")?.addEventListener("click",()=>void shareMarketplaceListing(item));
+  el.querySelector("[data-dialog-signin]")?.addEventListener("click",()=>openAuth());
   el.querySelector("[data-dialog-buy]:not(:disabled)")?.addEventListener("click",()=>placeOrder(item,el));
   el.querySelector("[data-dialog-message]")?.addEventListener("click",()=>{closeDialog();void openMarketplaceMessenger(item.seller?.username,{itemTitle:item.title,role:"buyer",reason:item.type==="fixed"?"listing":"bid",listingId:item.id})});
   el.querySelector("[data-dialog-message-bidder]")?.addEventListener("click",async()=>{try{const detail=await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id));const bidder=detail.bids?.[0]?.username;if(!bidder)throw new Error("There is no bidder to message yet.");closeDialog();await openMarketplaceMessenger(bidder,{itemTitle:item.title,role:"seller",reason:"bid",listingId:item.id})}catch(error){showGomoToast(error?.message||"Unable to open the bidder conversation.","error")}});
@@ -5049,10 +5050,10 @@ function marketplacePage(){
  };
  const filter=type=>{mode="all";marketplaceFilter=type;activeType=type;if(panel)panel.hidden=type!=="sell";syncMarketplaceTabs();paint();};
  document.getElementById("marketplaceBack")?.addEventListener("click",()=>{active="discover";render()});
- document.getElementById("marketplaceSellOpen")?.addEventListener("click",()=>{filter("all");if(panel)panel.hidden=false;panel?.scrollIntoView({behavior:"smooth",block:"center"})});
+ document.getElementById("marketplaceSellOpen")?.addEventListener("click",()=>{if(!currentUser){openAuth();return;}filter("all");if(panel)panel.hidden=false;panel?.scrollIntoView({behavior:"smooth",block:"center"})});
  document.querySelectorAll("[data-market-category]").forEach(button=>button.addEventListener("click",()=>filter(button.dataset.marketCategory)));
- document.querySelector("[data-market-orders]")?.addEventListener("click",()=>{mode="orders";activeType="all";if(panel)panel.hidden=true;syncMarketplaceTabs();void load()});
- document.querySelector("[data-market-mine]")?.addEventListener("click",()=>{mode="mine";activeType="all";if(panel)panel.hidden=true;syncMarketplaceTabs();void load()});
+ document.querySelector("[data-market-orders]")?.addEventListener("click",()=>{if(!currentUser){openAuth();return;}mode="orders";activeType="all";if(panel)panel.hidden=true;syncMarketplaceTabs();void load()});
+ document.querySelector("[data-market-mine]")?.addEventListener("click",()=>{if(!currentUser){openAuth();return;}mode="mine";activeType="all";if(panel)panel.hidden=true;syncMarketplaceTabs();void load()});
  document.getElementById("marketplaceSearch")?.addEventListener("input",event=>{query=event.target.value.trim().toLowerCase();paint()});
  const marketplaceTypeInput=document.querySelector('#marketplaceSellForm [name="type"]');
   const marketplaceAuctionEnd=panel.querySelector(".marketplace-auction-end");
@@ -5134,9 +5135,10 @@ function marketplacePage(){
   const item=listings.find(x=>String(x.id)===card.dataset.marketId);if(!item)return;
   if(button?.hasAttribute("data-market-share-card")){void shareMarketplaceListing(item);return;}
   if(button?.hasAttribute("data-market-favourite")){
+   if(!currentUser){openAuth();return;}
    try{const saved=!item.isFavourite;await apiRequest("/v1/marketplace/"+encodeURIComponent(item.id)+"/favourite",{method:saved?"POST":"DELETE"});item.isFavourite=saved;paint();say(saved?"Item saved to favourites.":"Item removed from favourites.");}catch(error){say(error?.message||"Could not update favourite.");}return;
   }
-  if(button?.hasAttribute("data-market-buy")){if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))await placeOrder(item);else openDetails(item);return;}
+  if(button?.hasAttribute("data-market-buy")){if(!currentUser){openAuth();return;}if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))await placeOrder(item);else openDetails(item);return;}
   if(button?.hasAttribute("data-market-bid")){openDetails(item);return;}
   openDetails(item);
  });
@@ -5167,8 +5169,7 @@ function marketplacePage(){
    showFormStatus(message,"error");say(message);
   }finally{submit.disabled=false;submit.textContent="Publish listing";}
  });
- if(!currentUser){cards.innerHTML='<div class="discover-community-empty">Sign in to browse and use Marketplace.</div>';say("Marketplace actions require a signed-in GomoGie account.");}
- else void load();
+ void load();
  filter(marketplaceFilter);
 }
 async function loadDiscoverCommunityHighlights(){
@@ -7746,7 +7747,6 @@ async function openIncomingGomoGieLink(){
  }
  if(community&&/^[a-z0-9-]{1,80}$/i.test(community)){
   active="communities";render();
-  if(!currentUser){openAuth();return true}
   await openCommunity(community);return true;
  }
  if(postMatch)return openSharedPostDeepLink();

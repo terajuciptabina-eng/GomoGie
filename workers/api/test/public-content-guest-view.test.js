@@ -29,7 +29,7 @@ test("Marketplace private tabs check the selected mode only after it is initiali
 
 test("invalid optional bearer tokens do not block public content while protected actions remain authenticated", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
-  assert.ok(worker.includes("const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth;"));
+  assert.ok(worker.includes("const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth || optionalCommunityAuth;"));
   assert.ok(worker.includes("const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;"));
   assert.ok(worker.includes("if (needsAuth && !auth)"));
   assert.ok(worker.includes('const optionalFeedAuth = path === "/v1/feed" && !followingFeedRequest'));

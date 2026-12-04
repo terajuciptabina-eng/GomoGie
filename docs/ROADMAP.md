@@ -170,6 +170,10 @@ Automated Worker, Messenger and Marketplace checks passed on the latest PR revis
 - [x] Add a published-content library with All, Posts and Videos filters using actual attached media types.
 - [x] Reuse existing post edit, privacy and delete actions instead of introducing duplicate post-management APIs.
 - [ ] Verify the Studio content library in signed-in desktop Safari, iPad Safari and iPhone Safari.
+- [x] Add authenticated, privacy-checked post impression collection with one viewer/post event per day.
+- [x] Add private 7/30/90-day Creator analytics endpoint for unique reach and impressions.
+- [x] Instrument verified feed/profile posts after at least 50% visibility for one second; exclude creator self-views and unauthenticated guests.
+- [ ] Validate analytics counts against real signed-in accounts and deployed D1 data; video views, watch time and engagement breakdown remain future work.
 
 This is the first Studio foundation increment. Audience analytics, per-post performance, creator/channel settings, moderation status and any optional monetisation controls remain unimplemented until their data contracts, permissions and product behaviour are defined and verified.
 

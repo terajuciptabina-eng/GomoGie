@@ -4186,6 +4186,22 @@ export class GomoGieMessageRoom {
       const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.state.acceptWebSocket(server);
       server.serializeAttachment({userId,conversationId,conferenceId});
       server.send(JSON.stringify({type:"realtime.ready",channel:"conference",conferenceId,at:new Date().toISOString()}));
+      // Drain short-lived SDP/ICE signals that arrived before this participant's socket.
+      // Delete atomically before delivery so concurrent signals are not lost or replayed twice.
+      const pendingKey="conference-signals:"+userId;
+      try{
+        const pending=await this.state.storage.transaction(async()=>{
+          const queued=await this.state.storage.get(pendingKey);
+          await this.state.storage.delete(pendingKey);
+          return Array.isArray(queued)?queued:[];
+        });
+        const now=Date.now();
+        for(const item of pending){
+          if(!item?.event||!Number.isFinite(item.queuedAt)||now-item.queuedAt>20000)continue;
+          try{server.send(JSON.stringify(item.event))}
+          catch(error){console.warn("Conference queued signal delivery failed",conferenceId,userId,item.event?.type,error?.name||"send_failed")}
+        }
+      }catch(error){console.warn("Conference signal mailbox read failed",conferenceId,userId,error?.name||"storage_failed")}
       return new Response(null,{status:101,webSocket:client});
     }
     if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
@@ -4312,11 +4328,33 @@ export class GomoGieMessageRoom {
           try { socket.close(1008, "group_call_not_authorized"); } catch {}
           return;
         }
+        let delivered=0;
         for (const peer of this.state.getWebSockets()) {
           if (peer === socket) continue;
           const peerAttachment = peer.deserializeAttachment();
           if (peerAttachment?.conversationId !== attachment.conversationId || peerAttachment?.userId !== payload.targetUserId) continue;
-          try { peer.send(JSON.stringify(event)); } catch { try { peer.close(1011, "delivery_failed"); } catch {} }
+          try { peer.send(JSON.stringify(event)); delivered++; }
+          catch { try { peer.close(1011, "delivery_failed"); } catch {} }
+        }
+        // Durable Objects do not retain messages for sockets that have not connected yet.
+        // Preserve only short-lived SDP/ICE negotiation messages; roster/state events are
+        // deliberately not queued because they are refreshed from the authoritative API.
+        if(delivered===0&&["group.call.offer","group.call.answer","group.call.ice"].includes(signalType)){
+          const pendingKey="conference-signals:"+payload.targetUserId;
+          const now=Date.now();
+          try{
+            await this.state.storage.transaction(async()=>{
+              const queued=await this.state.storage.get(pendingKey);
+              let pending=Array.isArray(queued)?queued.filter(item=>item?.event&&Number.isFinite(item.queuedAt)&&now-item.queuedAt<=20000):[];
+              // A newer SDP description supersedes older queued negotiation from this sender.
+              if(signalType==="group.call.offer"||signalType==="group.call.answer"){
+                pending=pending.filter(item=>item.event?.userId!==attachment.userId);
+              }
+              pending.push({queuedAt:now,event});
+              await this.state.storage.put(pendingKey,pending.slice(-96));
+            });
+            console.info("Conference signaling queued for offline participant",payload.callId,attachment.userId,payload.targetUserId,signalType);
+          }catch(error){console.warn("Conference signaling mailbox write failed",payload.callId,payload.targetUserId,signalType,error?.name||"storage_failed")}
         }
       } else this.broadcast(event, socket);
     } catch { try { socket.close(1008, "invalid_message"); } catch {} }

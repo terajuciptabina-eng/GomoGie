@@ -99,3 +99,16 @@ test("standalone Conference browser client provides responsive meeting, screen-s
   assert.ok(script, "Conference client script must exist");
   assert.doesNotThrow(() => new Function(script), "Conference client script must parse");
 });
+
+
+test("Conference realtime queues short-lived SDP/ICE when a target socket is offline and replays on connect", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /const pendingKey="conference-signals:"\+userId/);
+  assert.match(worker, /const pendingKey="conference-signals:"\+payload\.targetUserId/);
+  assert.match(worker, /this\.state\.storage\.transaction/);
+  assert.match(worker, /\["group\.call\.offer","group\.call\.answer","group\.call\.ice"\]/);
+  assert.match(worker, /now-item\.queuedAt>20000/);
+  assert.match(worker, /pending\.slice\(-96\)/);
+  assert.match(worker, /queued signal delivery failed/i);
+  assert.match(worker, /roster\/state events are[\s\S]*?not queued/);
+});

@@ -66,11 +66,29 @@ test("standalone Conference can start without Messenger and persists isolated me
   const migration = await readFile(new URL("../sql/0049_conference_meeting_messages.sql", import.meta.url), "utf8");
   assert.match(worker, /conferenceStandaloneCreate/);
   assert.match(worker, /path==="\\/v1\\/conferences\\/instant"/);
-  assert.match(worker, /standalone-\+uuid\(\)/);
+  assert.match(worker, /sourceCallId="standalone-"\+uuid\(\)/);
   assert.match(worker, /conferenceMessagesMatch/);
   assert.match(worker, /gomogie_conference_messages/);
   assert.match(worker, /conference\.chat\.message/);
   assert.match(worker, /validConferenceChat/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_messages/);
   assert.match(migration, /conference_id, created_at DESC/);
+});
+
+
+test("standalone Conference browser client provides responsive meeting, screen-share and chat flows", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /getDisplayMedia/);
+  assert.match(page, /iPhone\|iPad\|iPod/);
+  assert.match(page, /Screen sharing is unavailable/);
+  assert.match(page, /conference\.chat\.message/);
+  assert.match(page, /v1\/conferences\/.*\/messages/);
+  assert.match(page, /v1\/realtime\/turn-credentials/);
+  assert.match(page, /@media\(max-width:850px\)/);
+  assert.match(page, /@media\(max-width:520px\)/);
+  assert.doesNotMatch(page, /window\.(alert|confirm|prompt)\s*\(/);
+  const script = page.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
+  assert.ok(script, "Conference client script must exist");
+  assert.doesNotThrow(() => new Function(script), "Conference client script must parse");
 });

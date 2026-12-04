@@ -65,7 +65,7 @@ test("standalone Conference can start without Messenger and persists isolated me
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const migration = await readFile(new URL("../sql/0049_conference_meeting_messages.sql", import.meta.url), "utf8");
   assert.match(worker, /conferenceStandaloneCreate/);
-  assert.match(worker, /path==="\\/v1\\/conferences\\/instant"/);
+  assert.ok(worker.includes('path==="/v1/conferences/instant"'));
   assert.match(worker, /sourceCallId="standalone-"\+uuid\(\)/);
   assert.match(worker, /conferenceMessagesMatch/);
   assert.match(worker, /gomogie_conference_messages/);

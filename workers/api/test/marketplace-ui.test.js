@@ -461,6 +461,6 @@ test("Marketplace listing detail exposes sharing without replacing buy or biddin
  assert.ok(page.includes("data-dialog-share"));
  assert.ok(frontend.includes("shareMarketplaceListing(item)"));
  assert.ok(frontend.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
- assert.ok(page.includes("https://wa.me/?text="));
- assert.ok(page.includes("https://www.facebook.com/sharer/sharer.php?u="));
+ assert.ok(frontend.includes("https://wa.me/?text="));
+ assert.ok(frontend.includes("https://www.facebook.com/sharer/sharer.php?u="));
 });

@@ -5175,10 +5175,11 @@ function marketplacePage(){
 }
 async function loadDiscoverCommunityHighlights(){
  const container=document.getElementById("discoverCommunityCards");if(!container)return;
+ container.setAttribute("aria-busy","true");
  try{
   const data=await apiRequest("/v1/communities",{cacheTtlMs:30000});
-  communityCache=data.items||[];
-  const items=communityCache.filter(c=>c&&c.slug&&c.visibility!=="private");
+  communityCache=Array.isArray(data?.items)?data.items:[];
+  const items=communityCache.filter(c=>c&&c.slug&&c.visibility==="public");
   if(!container.isConnected)return;
   container.innerHTML=items.length?items.map((c,index)=>{
    const name=String(c.name||"Community"),description=String(c.description||"Connect with members who share your interests.");
@@ -5187,7 +5188,10 @@ async function loadDiscoverCommunityHighlights(){
    return '<article class="discover-community-card" role="button" tabindex="0" data-community-card-slug="'+esc(c.slug)+'"><div class="discover-community-cover tone-'+(index+1)+'">'+(c.coverImageUrl?'<img class="discover-community-cover-image" src="'+esc(c.coverImageUrl)+'" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.remove()">':'')+'<span class="discover-community-cover-mark" aria-hidden="true">'+initial+'</span><span class="discover-community-cover-label">GOMOGIE COMMUNITY</span></div><div class="discover-community-card-copy"><strong>'+esc(name)+'</strong><p>'+esc(description)+'</p><div class="discover-community-card-meta"><span>♧ '+count.toLocaleString("en-MY")+' members</span><button type="button" data-discover-community="'+esc(c.slug)+'">Explore</button></div></div></article>';
   }).join(""):'<div class="discover-community-empty">No public communities yet. Be the first to create one.</div>';
  }catch(error){
-  if(container.isConnected)container.innerHTML='<div class="discover-community-empty">Communities are temporarily unavailable. Try again later.</div>';
+  console.error("GomoGie Discover community highlights failed:",{status:error?.status||null,code:error?.code||"network_error",message:String(error?.message||error)});
+  if(container.isConnected)container.innerHTML='<div class="discover-community-empty" role="status">Unable to load public communities'+(error?.status?' (HTTP '+Number(error.status)+')':' due to a connection issue')+'. <button type="button" data-discover-community-retry>Try again</button></div>';
+ }finally{
+  if(container.isConnected)container.removeAttribute("aria-busy");
  }
 }
 function discoverPage(){
@@ -5199,6 +5203,7 @@ function discoverPage(){
  }));
  document.getElementById("discoverCommunitiesSeeAll")?.addEventListener("click",()=>{active="communities";render()});
  document.getElementById("discoverCommunityCards")?.addEventListener("click",event=>{
+  if(event.target.closest("[data-discover-community-retry]")){loadDiscoverCommunityHighlights();return}
   const card=event.target.closest("[data-community-card-slug]");const button=event.target.closest("[data-discover-community]");const slug=button?.dataset.discoverCommunity||card?.dataset.communityCardSlug;if(!slug)return;
   active="communities";render();openCommunity(slug);
  });

@@ -599,7 +599,7 @@ function socialShareHtml({title,description,image,target,shareUrl,kind}) {
   const safeDescription=esc(clean(description).slice(0,320)||"Discover and connect on GomoGie.");
   let safeImage="";
   try { const parsed=new URL(String(image||"")); if(["https:","http:"].includes(parsed.protocol))safeImage=parsed.href; } catch {}
-  const socialImage="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1";
+  const socialImage="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2";
   if(!safeImage)safeImage=socialImage;
   const safeTarget=String(target||"https://hellogomogie.com/");
   const safeShareUrl=esc(shareUrl||safeTarget);
@@ -618,7 +618,7 @@ body{margin:0;min-height:100vh;min-height:100svh;padding:clamp(22px,5vw,64px) 18
 .card-inner{padding:clamp(20px,4.2vw,38px)}
 .eyebrow{display:flex;align-items:center;gap:9px;margin-bottom:20px;color:var(--teal);font-size:12px;font-weight:850;letter-spacing:.13em;text-transform:uppercase}
 .eyebrow:before{content:"";width:20px;height:2px;border-radius:2px;background:var(--teal)}
-.preview-image{display:block;width:100%;aspect-ratio:16/9;max-height:390px;object-fit:cover;border-radius:18px;background:#edf2f2;box-shadow:0 8px 24px #142b3512}
+.preview-image{display:block;width:100%;aspect-ratio:1200/630;max-height:390px;object-fit:contain;border-radius:18px;background:#edf2f2;box-shadow:0 8px 24px #142b3512}
 .copy{padding-top:25px}
 h1{max-width:650px;margin:0;color:var(--ink);font-size:clamp(27px,4.5vw,43px);line-height:1.13;font-weight:820;letter-spacing:-.045em;overflow-wrap:anywhere}
 .description{max-width:620px;margin:15px 0 0;color:#5b6e77;font-size:clamp(15px,2vw,18px);line-height:1.65;overflow-wrap:anywhere}
@@ -629,7 +629,7 @@ h1{max-width:650px;margin:0;color:var(--ink);font-size:clamp(27px,4.5vw,43px);li
 .cta span{font-size:19px;line-height:1}
 .footer{display:flex;justify-content:center;gap:8px;margin:17px 0 0;color:#87969b;font-size:12px}
 .footer strong{color:#60747b;font-weight:750}
-@media(max-width:520px){body{padding:24px 14px}.topbar{margin:0 4px 14px}.top-note{font-size:10px}.card{border-radius:22px}.card-inner{padding:18px}.eyebrow{margin-bottom:15px;font-size:11px}.preview-image{aspect-ratio:16/10;border-radius:14px}.copy{padding-top:21px}h1{font-size:clamp(26px,8vw,34px)}.description{margin-top:11px;font-size:15px}.actions{align-items:flex-start;flex-direction:column-reverse;gap:13px;margin-top:22px;padding-top:18px}.cta{width:100%;min-height:50px}.action-note{font-size:12px}}
+@media(max-width:520px){body{padding:24px 14px}.topbar{margin:0 4px 14px}.top-note{font-size:10px}.card{border-radius:22px}.card-inner{padding:18px}.eyebrow{margin-bottom:15px;font-size:11px}.preview-image{aspect-ratio:1200/630;border-radius:14px}.copy{padding-top:21px}h1{font-size:clamp(26px,8vw,34px)}.description{margin-top:11px;font-size:15px}.actions{align-items:flex-start;flex-direction:column-reverse;gap:13px;margin-top:22px;padding-top:18px}.cta{width:100%;min-height:50px}.action-note{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.cta{transition:none}}
 </style></head><body><div class="shell"><header class="topbar"><div class="wordmark"><img class="brand-logo" src="https://hellogomogie.com/assets/brand/GomoGie-wordmark-transparent.svg" alt="GomoGie" width="1663" height="291"></div><div class="top-note">Connect · Share · Discover</div></header><main class="card"><div class="card-inner"><div class="eyebrow">${safeKind} · Shared on GomoGie</div><img class="preview-image" src="${safeImage}" alt="${safeTitle}" loading="eager"><section class="copy"><h1>${bodyTitle}</h1><p class="description">${safeDescription}</p></section><div class="actions"><span class="action-note">Discover the conversation on GomoGie</span><a class="cta" href="${safeTarget}">Open in GomoGie <span aria-hidden="true">↗</span></a></div></div></main><footer class="footer"><strong>GomoGie</strong><span>·</span><span>Your all-in-one social &amp; content platform</span></footer></div></body></html>`
   return new Response(html,{status:200,headers:{"content-type":"text/html; charset=utf-8","cache-control":"public, max-age=60, s-maxage=300","x-content-type-options":"nosniff","referrer-policy":"strict-origin-when-cross-origin","vary":"accept-encoding"}});

@@ -9,8 +9,8 @@
 <meta property="og:title" content="GomoGie — Connect. Share. Discover.">
 <meta property="og:description" content="A social space to connect with friends, share moments and discover what matters.">
 <meta property="og:url" content="https://hellogomogie.com/">
-<meta property="og:image" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1">
-<meta property="og:image:secure_url" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1">
+<meta property="og:image" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2">
+<meta property="og:image:secure_url" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -18,7 +18,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="GomoGie — Connect. Share. Discover.">
 <meta name="twitter:description" content="A social space to connect with friends, share moments and discover what matters.">
-<meta name="twitter:image" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1">
+<meta name="twitter:image" content="https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2">
 <link rel="icon" type="image/svg+xml" href="assets/brand/favicon.svg">
 <link rel="apple-touch-icon" sizes="180x180" href="assets/brand/apple-touch-icon.png?v=5">
 <meta name="apple-mobile-web-app-title" content="GomoGie">
@@ -6068,7 +6068,7 @@ async function hydratePostLinkPreviews(root=document){
   let fallback;
   try{
    const target=new URL(href),isGomoGie=(target.hostname==="hellogomogie.com"&&target.pathname.replace(/\/+$/,"")==="")||(target.hostname==="terajuciptabina-eng.github.io"&&target.pathname.replace(/\/+$/,"").toLowerCase()==="/gomogie");
-   fallback=isGomoGie?{title:"GomoGie — Connect. Share. Discover.",description:"Connect with friends, share moments and discover what matters.",hostname:"hellogomogie.com",image:"https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-1"}:{title:target.hostname,description:"Open this link to view the shared page.",hostname:target.hostname,image:""};
+   fallback=isGomoGie?{title:"GomoGie — Connect. Share. Discover.",description:"Connect with friends, share moments and discover what matters.",hostname:"hellogomogie.com",image:"https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2"}:{title:target.hostname,description:"Open this link to view the shared page.",hostname:target.hostname,image:""};
    const response=await fetch(API_BASE+"/v1/link-preview?url="+encodeURIComponent(href),{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(7000)});
    if(response.ok){const data=await response.json();if(data&&data.title)fallback={...fallback,...data,hostname:data.hostname||fallback.hostname,image:data.image||fallback.image}}
   }catch(error){console.warn("Link preview unavailable; using a safe fallback:",error)}

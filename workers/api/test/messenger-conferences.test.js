@@ -88,6 +88,10 @@ test("standalone Conference browser client provides responsive meeting, screen-s
   assert.match(page, /conference\.chat\.message/);
   assert.match(page, /v1\/conferences\/.*\/messages/);
   assert.match(page, /v1\/realtime\/turn-credentials/);
+  assert.match(page, /const hasTurn=servers\.some\(server=>\(Array\.isArray\(server\.urls\)\?server\.urls:\[server\.urls\]\)\.some\(url=>typeof url==="string"&&url\.toLowerCase\(\)\.startsWith\("turn:"\)\)\)/,
+    "Conference must verify that returned ICE servers include a TURN relay");
+  assert.match(page, /TURN relay unavailable\. Conference video may fail between different networks/,
+    "Conference must visibly warn when it falls back to STUN without TURN");
   assert.match(page, /@media\(max-width:900px\)/);
   assert.match(page, /@media\(max-width:680px\)/);
   assert.doesNotMatch(page, /window\.(alert|confirm|prompt)\s*\(/);

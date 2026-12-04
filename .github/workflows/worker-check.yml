@@ -227,6 +227,22 @@ jobs:
             cat /tmp/gomogie-news.json
           fi
 
+      - name: Verify real public post image preview for WhatsApp
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        env:
+          SHARE_POST_ID: beaf00f6-503e-4a95-abcb-cfa43dbb4fff
+        run: |
+          share_url="https://share.hellogomogie.com/share/post/${SHARE_POST_ID}?v=20261204-5"
+          curl --silent --show-error --fail --connect-timeout 8 --max-time 20 --retry 2 --retry-delay 2 --retry-all-errors -H "User-Agent: WhatsApp/2.0" "$share_url" -o /tmp/gomogie-share.html
+          image_url="$(node -e 'const fs=require("fs");const html=fs.readFileSync("/tmp/gomogie-share.html","utf8");const match=html.match(/<meta property="og:image" content="([^"]+)"/i);if(!match){console.error("Share page has no og:image");process.exit(1)}console.log(match[1]);')"
+          case "$image_url" in
+            https://share.hellogomogie.com/share/media/*) ;;
+            *) echo "::error::Share page did not return the same-origin public image URL: $image_url"; exit 1 ;;
+          esac
+          head_status="$(curl --silent --show-error --connect-timeout 8 --max-time 20 -I -o /dev/null -w "%{http_code}" "$image_url")"
+          if [ "$head_status" != "200" ]; then echo "::error::WhatsApp image HEAD request returned HTTP $head_status"; exit 1; fi
+          curl --silent --show-error --fail --connect-timeout 8 --max-time 30 "$image_url" -o /tmp/gomogie-share-image.bin -D /tmp/gomogie-share-image.headers
+          node -e 'const fs=require("fs");const h=fs.readFileSync("/tmp/gomogie-share-image.headers","utf8").toLowerCase();const b=fs.readFileSync("/tmp/gomogie-share-image.bin");const ok=h.includes("content-type: image/jpeg")||h.includes("content-type: image/png")||h.includes("content-type: image/webp")||h.includes("content-type: image/gif");if(!ok||!b.length){console.error("Invalid image response",h.slice(0,500),"bytes",b.length);process.exit(1)}const jpeg=b[0]===0xff&&b[1]===0xd8;const png=b[0]===0x89&&b[1]===0x50&&b[2]===0x4e&&b[3]===0x47;const gif=b.toString("ascii",0,3)==="GIF";const webp=b.toString("ascii",8,12)==="WEBP";if(!(jpeg||png||gif||webp)){console.error("Response body is not a recognized image");process.exit(1)}console.log("WhatsApp share thumbnail verified:",b.length,"bytes",h.split("\\n").find(x=>x.startsWith("content-type:"))||"image");'
       - name: Report missing Cloudflare deployment credentials
         if: ${{ env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == '' }}
         run: |

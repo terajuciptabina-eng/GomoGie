@@ -2701,7 +2701,14 @@ stage = "create_call_and_participants";
       return await env.DB.prepare(base+"ORDER BY published_at DESC LIMIT ? OFFSET ?").bind(limit,offset).all();
     };
     let rows=await readItems();
-    let refreshed=false;
+    let refreshed=false,personalizedFallback=false;
+    // A member's saved interests can temporarily have no matching publishers.
+    // Keep Pulse useful by falling back to current articles rather than returning
+    // an empty For You page while Global Trending has available stories.
+    if(mode==="for-you"&&auth&&!(rows.results||[]).some(item=>(item.content_type||"article")==="article")){
+      const fallbackRows=await env.DB.prepare(base+"AND content_type='article' ORDER BY published_at DESC LIMIT ? OFFSET ?").bind(limit,offset).all();
+      if((fallbackRows.results||[]).length){rows=fallbackRows;personalizedFallback=true;}
+    }
     // For You may refresh an empty catalogue. Video discovery also checks APHD's
     // own feed freshness so this publisher is not hidden behind another source's
     // last-checked timestamp. The scheduled 15-minute sync remains the normal path.
@@ -2740,7 +2747,7 @@ stage = "create_call_and_participants";
     const videoSourceIds=NEWS_FEEDS.filter(feed=>feed.contentType==="video"||feed.contentType==="documentary").map(feed=>feed.id);
     const videoPlaceholders=videoSourceIds.map(()=>"?").join(",");
     const sourceStatuses=videoSourceIds.length?await env.DB.prepare("SELECT s.id,s.name,s.active,s.last_checked_at,s.last_error,r.last_attempt_at,r.last_success_at,r.last_http_status,r.feed_item_count,r.accepted_count,r.upsert_changes,r.last_error AS run_error FROM gomogie_news_sources s LEFT JOIN gomogie_news_source_runs r ON r.source_id=s.id WHERE s.id IN ("+videoPlaceholders+") ORDER BY s.name,s.id").bind(...videoSourceIds).all():{results:[]};
-    return json({mode,region,interests,refreshed,sourceStatus:{name:source?.name||"BERNAMA",lastCheckedAt:source?.last_checked_at||null,lastError:source?.last_error||null},sourceStatuses:sourceStatuses.results||[],items:(rows.results||[]).map(x=>({...x,title:decodeNewsXml(x.title).replace(/Â/g,""),summary:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.summary).replace(/Â/g,""),body_text:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.body_text).replace(/Â/g,""),trendScore:Number(x.trend_score||0)}))});
+    return json({mode,region,interests,refreshed,personalizedFallback,sourceStatus:{name:source?.name||"BERNAMA",lastCheckedAt:source?.last_checked_at||null,lastError:source?.last_error||null},sourceStatuses:sourceStatuses.results||[],items:(rows.results||[]).map(x=>({...x,title:decodeNewsXml(x.title).replace(/Â/g,""),summary:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.summary).replace(/Â/g,""),body_text:(x.content_type==="video"||x.content_type==="documentary")?"":decodeNewsXml(x.body_text).replace(/Â/g,""),trendScore:Number(x.trend_score||0)}))});
   }
   if (path === "/v1/feed" && method === "GET") {
     const limit = Math.min(30, Math.max(1, Number(url.searchParams.get("limit") || 20)));

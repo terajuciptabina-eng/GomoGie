@@ -1024,6 +1024,10 @@ async function route(request, env) {
   }
 
   const publicCommentsRead = method === "GET" && /^\/v1\/posts\/[0-9a-f-]+\/comments$/i.test(path);
+  const publicPostRead = method === "GET" && /^\/v1\/posts\/[0-9a-f-]+$/i.test(path);
+  const publicMarketplaceListRead = method === "GET" && path === "/v1/marketplace" && url.searchParams.get("mine") !== "1";
+  const publicMarketplaceDetailRead = method === "GET" && /^\/v1\/marketplace\/[0-9a-f-]+$/i.test(path);
+  const publicCommunityRead = method === "GET" && (path === "/v1/communities" || /^\/v1\/communities\/[a-z0-9-]+(?:\/(posts|rules|events))?$/i.test(path));
   const optionalCommentsAuth = publicCommentsRead && !!request.headers.get("Authorization");
   const publicMediaRead = method === "GET" && /^\/v1\/media\/[0-9a-f-]+$/i.test(path);
   const publicVideoRead = method === "GET" && /^\/v1\/videos\/[0-9a-f-]+$/i.test(path);
@@ -1042,7 +1046,9 @@ async function route(request, env) {
   const optionalProfileAuth = publicProfileRead && !!request.headers.get("Authorization");
   const musicPlaylistVisibilityRequest = method === "PATCH" && /^\/v1\/music\/playlists\/[a-zA-Z0-9_-]{1,80}\/visibility$/.test(path);
   const globalSearchRequest = method === "GET" && path === "/v1/search";
-  const needsAuth = globalSearchRequest || optionalProfileAuth || optionalCommentsAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const optionalMarketplaceAuth = (publicMarketplaceListRead || publicMarketplaceDetailRead) && !!request.headers.get("Authorization");
+  const optionalPostAuth = publicPostRead && !!request.headers.get("Authorization");
+  const needsAuth = globalSearchRequest || optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) {
@@ -1055,6 +1061,7 @@ async function route(request, env) {
         : "Your session could not be verified. Please sign in again."
     }, unavailable ? 503 : 401);
   }
+  const viewerId=auth?.sub||"";
   if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {
     const turnKeyId = env.REALTIME_TURN_TOKEN_ID || "";
     const turnApiToken = env.REALTIME_TURN_TOKEN_SECRET || "";
@@ -2069,7 +2076,7 @@ stage = "create_call_and_participants";
       "FROM gomogie_marketplace_listings l JOIN users u ON u.id=l.seller_id LEFT JOIN profiles p ON p.user_id=l.seller_id " +
       "WHERE ((?=1 AND l.seller_id=?) OR (?=0 AND l.status='active')) AND (?='all' OR l.listing_type=?) AND (?='' OR l.title LIKE '%'||?||'%' OR l.description LIKE '%'||?||'%' OR l.category LIKE '%'||?||'%') " +
       "ORDER BY l.created_at DESC LIMIT ? OFFSET ?"
-    ).bind(auth.sub,mine?1:0,auth.sub,mine?1:0,type,type,q,q,q,q,limit,offset).all();
+    ).bind(viewerId,mine?1:0,viewerId,mine?1:0,type,type,q,q,q,q,limit,offset).all();
     return json({items:(rows.results||[]).map(x=>({id:x.id,sellerId:x.seller_id,title:x.title,description:x.description,category:x.category,type:x.listing_type,priceSen:Number(x.price_sen),currency:x.currency,condition:x.condition,imageUrl:x.image_url,location:x.location,status:x.status,endsAt:x.ends_at,createdAt:x.created_at,seller:{username:x.seller_username,displayName:x.seller_name||x.seller_username,avatarUrl:x.seller_avatar||""},bidCount:Number(x.bid_count||0),currentBidSen:Number(x.highest_bid||x.price_sen),isFavourite:Boolean(x.is_favourite)})),limit,offset});
   }
   if (path === "/v1/marketplace" && method === "POST") {
@@ -2160,12 +2167,14 @@ stage = "create_call_and_participants";
     const listing=await env.DB.prepare("SELECT * FROM gomogie_marketplace_listings WHERE id=?").bind(id).first();
     if(!listing)return json({error:"listing_not_found"},404);
     if(!action&&method==="GET"){
+      if(listing.status!=="active"&&!auth)return json({error:"listing_not_found"},404);
       const [bids,summary,seller]=await Promise.all([
        env.DB.prepare("SELECT b.amount_sen,b.created_at,u.username FROM gomogie_marketplace_bids b JOIN users u ON u.id=b.bidder_id WHERE b.listing_id=? ORDER BY b.amount_sen DESC,b.created_at DESC LIMIT 20").bind(id).all(),
        env.DB.prepare("SELECT COUNT(*) bid_count,MAX(amount_sen) highest_bid FROM gomogie_marketplace_bids WHERE listing_id=?").bind(id).first(),
        env.DB.prepare("SELECT u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(listing.seller_id).first()
       ]);
-      return json({listing:{id:listing.id,sellerId:listing.seller_id,seller:{username:seller?.username||"member",displayName:seller?.display_name||seller?.username||"member",avatarUrl:seller?.avatar_url||""},title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,currentBidSen:Number(summary?.highest_bid||listing.price_sen),bidCount:Number(summary?.bid_count||0),condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:bids.results||[]});
+      const visibleBids=auth?(bids.results||[]):(bids.results||[]).map(({amount_sen,created_at})=>({amount_sen,created_at}));
+      return json({listing:{id:listing.id,sellerId:listing.seller_id,seller:{username:seller?.username||"member",displayName:seller?.display_name||seller?.username||"member",avatarUrl:seller?.avatar_url||""},title:listing.title,description:listing.description,category:listing.category,type:listing.listing_type,priceSen:listing.price_sen,currentBidSen:Number(summary?.highest_bid||listing.price_sen),bidCount:Number(summary?.bid_count||0),condition:listing.condition,imageUrl:listing.image_url,location:listing.location,status:listing.status,endsAt:listing.ends_at},bids:visibleBids});
     }
     if(action==="bid"&&method==="POST"){
       if(listing.seller_id===auth.sub)return json({error:"seller_cannot_bid"},403);
@@ -2263,9 +2272,9 @@ stage = "create_call_and_participants";
     const slug=communityPath[1],action=communityPath[2]||"",actionId=communityPath[3]||"";
     const community=await env.DB.prepare("SELECT * FROM communities WHERE slug=?").bind(slug).first();
     if(!community)return json({error:"community_not_found"},404);
-    const mine=await env.DB.prepare("SELECT membership_role,status FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,auth.sub).first();
+    const mine=await env.DB.prepare("SELECT membership_role,status FROM community_members WHERE community_id=? AND user_id=?").bind(community.id,viewerId).first();
     const isMember=mine?.status==="active",isManager=isMember&&["owner","moderator"].includes(mine.membership_role);
-    if(community.visibility!=="public"&&community.owner_id!==auth.sub&&!isMember&&action!=="join"&&!(action===""&&method==="GET"))return json({error:"community_not_found"},404);
+    if(community.visibility!=="public"&&community.owner_id!==viewerId&&!isMember&&action!=="join")return json({error:"community_not_found"},404);
     if(action==="join"&&method==="POST"){
       if(mine?.status==="banned")return json({error:"community_membership_blocked",message:"You cannot rejoin this community. Contact a community owner if you believe this is a mistake."},403);
       if(isMember)return json({membershipStatus:"active",membershipRole:mine.membership_role});
@@ -2852,15 +2861,15 @@ stage = "create_call_and_participants";
       "WHERE p.id=? AND p.status='published'"
     ).bind(postReadMatch[1]).first();
     if (!post || post.user_status !== "active") return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
-    const communityAccess=await communityPostAccess(post.id,auth.sub);
+    const communityAccess=await communityPostAccess(post.id,viewerId);
     if(communityAccess===false)return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
-    let canView = communityAccess===true || post.user_id === auth.sub || post.visibility === "public";
+    let canView = communityAccess===true || post.user_id === viewerId || post.visibility === "public";
     if (!canView && post.visibility === "followers") {
-      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first();
+      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(viewerId,post.user_id).first();
       canView = !!relation;
     }
     if (!canView && post.visibility === "friends") {
-      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(auth.sub,post.user_id,post.user_id,auth.sub).first();
+      const relation = await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(viewerId,post.user_id,post.user_id,viewerId).first();
       canView = !!relation;
     }
     if (!canView) return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);

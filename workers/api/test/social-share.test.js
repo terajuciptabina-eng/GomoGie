@@ -24,7 +24,7 @@ test("post share pages only expose public posts and retain the attached image", 
 });
 test("share landing page and crawler metadata use the actual post media, never a generic promotional image", () => {
   assert.ok(worker.includes('class="preview-image"'));
-  assert.ok(worker.includes('src="${safeImage}"'));
+  assert.ok(worker.includes('src="'+safeImage+'"'));
   assert.ok(worker.includes('${imageMarkup}'));
   assert.ok(worker.includes('<div class="preview-no-image">'));
   assert.ok(worker.includes("media_type='image' ORDER BY position ASC LIMIT 1"));

@@ -474,3 +474,29 @@ test("Marketplace sharing can prefill the GomoGie post composer with the exact l
  assert.ok(helper.includes('composerText.dispatchEvent(new Event("input",{bubbles:true}))'));
  assert.ok(helper.includes('composerText.focus()'));
 });
+
+
+test("Marketplace product cards expose a direct Share action without replacing the favourite control", async () => {
+ const frontend=await readFile(new URL("../../../index.html",import.meta.url),"utf8");
+ const start=frontend.indexOf("function marketplacePage(){");
+ const end=frontend.indexOf("async function loadDiscoverCommunityHighlights()",start);
+ const page=frontend.slice(start,end);
+ assert.ok(page.includes('class="discover-market-share"'));
+ assert.ok(page.includes('aria-label="Share item"'));
+ assert.ok(page.includes("data-market-share-card"));
+ assert.ok(page.includes('button?.hasAttribute("data-market-share-card")'));
+ assert.ok(page.includes("void shareMarketplaceListing(item)"));
+ assert.ok(page.includes("data-market-favourite"));
+});
+
+test("Marketplace share query deep links restore the exact listing after session restoration", async () => {
+ const frontend=await readFile(new URL("../../../index.html",import.meta.url),"utf8");
+ assert.ok(frontend.includes('sharedUrl.searchParams.get("listing")'));
+ assert.ok(frontend.includes('sharedUrl.searchParams.get("marketplace")'));
+ assert.ok(frontend.includes('window.gomogiePendingMarketplaceListingId=sharedMarketplaceListing'));
+ assert.ok(frontend.includes('active="marketplace";render()'));
+ assert.ok(frontend.includes('if(pendingListingId)window.gomogiePendingMarketplaceListingId=pendingListingId'));
+ assert.ok(frontend.includes("clearSharedListingUrl(target.id)"));
+ assert.ok(frontend.includes("clearSharedListingUrl(endedItem.id)"));
+ assert.ok(frontend.includes('url.searchParams.delete("listing");url.searchParams.delete("marketplace")'));
+});

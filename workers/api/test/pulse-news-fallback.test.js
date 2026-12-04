@@ -12,6 +12,8 @@ test("Pulse applies discovery modes independently when one endpoint rejects", ()
   assert.match(frontend, /if\(results\.every\(result=>result\.status==="rejected"\)\)/);
   assert.match(frontend, /if\(archiveItems!==null\)viralNewsArchiveItems=archiveItems/);
   assert.match(frontend, /if\(videoItems!==null\)viralVideoItems=videoItems/);
+  assert.match(frontend, /For You pagination failed; retrying with Global discovery/);
+  assert.match(frontend, /mode!=="for-you"\)throw error/);
 });
 
 test("Authenticated For You falls back to published articles when preferences match no articles", () => {

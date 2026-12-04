@@ -63,7 +63,7 @@ test("My Communities filters include pending private-community requests without 
   assert.ok(worker.includes('url.searchParams.get("membership")'));
   assert.match(worker, /\?='pending' AND EXISTS\(SELECT 1 FROM community_members mine WHERE mine\.community_id=c\.id AND mine\.user_id=\? AND mine\.status='pending'\)/);
   const directoryQueryStart = worker.indexOf('const rows = await env.DB.prepare(\n      "SELECT c.id');
-  const directoryQueryEnd = worker.indexOf(").all();", directoryQueryStart);
+  const directoryQueryEnd = worker.indexOf(").all();", directoryQueryStart) + 1;
   const directoryQuery = worker.slice(directoryQueryStart, directoryQueryEnd);
   assert.equal((directoryQuery.match(/\?/g) || []).length, 20, "community directory SQL placeholders must match all 20 bound values");
   assert.ok(directoryQuery.includes(".bind(viewerId,viewerId,membership,membership,viewerId,viewerId,membership,viewerId,q,q,q,category,category,membership,membership,viewerId,membership,viewerId,membership,viewerId)"));

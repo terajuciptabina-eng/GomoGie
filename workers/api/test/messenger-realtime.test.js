@@ -1071,6 +1071,10 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
   assert.match(frontend, /if\(state\.user\.id\.localeCompare\(remoteId\)>0\|\|peer\.makingOffer\|\|state\.closed\)return/,
     "only the deterministic lower-ID peer may initiate SDP offers");
+  assert.match(frontend, /async function startPeerOffer\(peer\)[\s\S]*?pc\.createOffer\(\)[\s\S]*?pc\.setLocalDescription\(offer\)[\s\S]*?signal\("group\.call\.offer"/,
+    "the deterministic offerer must explicitly create and send an SDP offer for every joined peer");
+  assert.match(frontend, /pc\.onnegotiationneeded=\(\)=>\{void startPeerOffer\(peer\)\}/,
+    "renegotiation events must use the same guarded offer path");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");

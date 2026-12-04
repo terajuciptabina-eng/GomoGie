@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
 
 test("social share routes return crawler-readable branded Open Graph and Twitter metadata", () => {
   assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path)'));
@@ -45,6 +46,7 @@ test("WhatsApp share images are served from the share host with public-only acce
   assert.ok(worker.includes("async function handleSocialShareMediaRoute(env,method,path)"));
   assert.ok(worker.includes("await env.MEDIA_BUCKET.head(asset.object_key)"), "Image route must answer HEAD requests");
   assert.ok(worker.includes("env.IMAGES.input(object.body)"), "Share image must be optimized from its R2 object");
+  assert.match(config,/\[images\]\s+binding\s*=\s*"IMAGES"/);
   assert.ok(worker.includes('.transform({width:1200,height:630,fit:"scale-down"})'));
   assert.ok(worker.includes('.output({format:"image/jpeg",quality:70,anim:false})'));
   assert.ok(worker.includes("await caches.default.put(cacheKey,response.clone())"), "Optimized thumbnail must be cached");

@@ -1088,6 +1088,57 @@ body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="aud
 }
 .connect-thread[hidden]{display:none!important}
 
+/* Desktop video calls need a real stage height; the mobile fullscreen rules do not apply above 700px. */
+@media(min-width:701px){
+ body.connect-call-active .connect-thread:not([hidden]){
+  display:flex!important;flex-direction:column!important;
+  height:min(76dvh,820px)!important;min-height:560px!important;max-height:calc(100dvh - 150px)!important;
+  overflow:hidden!important;
+ }
+ body.connect-call-active .chat-head{flex:0 0 auto!important}
+ body.connect-call-active .chat-history{display:none!important}
+ body.connect-call-active .chat-call-panel:not([hidden]){
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:hidden!important;background:#07141b!important;border:0!important;
+  padding:14px 18px 18px!important;gap:10px!important;
+ }
+ body.connect-call-active .chat-call-state{
+  position:relative!important;z-index:3!important;flex:0 0 auto!important;
+  color:#f3fffd!important;padding:4px 2px!important;
+ }
+ body.connect-call-active .chat-call-media{
+  position:relative!important;display:block!important;flex:1 1 auto!important;
+  width:100%!important;height:auto!important;min-height:360px!important;max-height:none!important;
+  aspect-ratio:auto!important;border-radius:16px!important;background:#07141b!important;overflow:hidden!important;
+ }
+ body.connect-call-active .chat-call-media #chatRemoteVideo{
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  object-fit:contain!important;object-position:center!important;background:#07141b!important;
+ }
+ body.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame{
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;border-radius:16px!important;overflow:hidden!important;
+ }
+ body.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame{
+  top:18px!important;right:18px!important;left:auto!important;bottom:auto!important;
+  width:clamp(120px,16vw,190px)!important;height:auto!important;aspect-ratio:3/4!important;
+  z-index:3!important;border-radius:14px!important;overflow:hidden!important;
+ }
+ body.connect-call-active .chat-call-actions{
+  position:absolute!important;z-index:5!important;left:18px!important;right:18px!important;
+  bottom:18px!important;width:auto!important;display:flex!important;justify-content:center!important;
+  gap:16px!important;padding:22px 16px 8px!important;background:linear-gradient(180deg,transparent,rgba(5,19,25,.78))!important;
+ }
+ body.connect-call-active .chat-call-actions button{
+  flex:0 1 92px!important;min-width:72px!important;min-height:76px!important;
+  align-items:center!important;justify-content:flex-start!important;color:#fff!important;
+ }
+ body.connect-call-active .chat-call-actions .call-action-icon{
+  width:54px!important;height:54px!important;
+ }
+}
+ 
 /* Composer: compact single-line entry, responsive action grid and truly hidden inactive previews. */
 .composer .composer-row{gap:14px;align-items:center;min-width:0}
 .composer .composer-row .avatar{width:44px;height:44px;flex:0 0 44px}
@@ -3717,7 +3768,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
   remoteVideo?.addEventListener("loadedmetadata",syncPortraitCallFrame);
   remoteVideo?.addEventListener("resize",syncPortraitCallFrame);
   window.addEventListener("resize",syncPortraitCallFrame,{passive:true});
-  let activeCall=null,callRingTimer=null,callRingtoneTimer=null,callPlaybackAudioContext=null,callSystemNotification=null;
+  let activeCall=null,callRingTimer=null,callConnectionTimer=null,callDisconnectTimer=null,callRingtoneTimer=null,callPlaybackAudioContext=null,callSystemNotification=null;
   const primeCallAudio=()=>{try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return null;if(!callPlaybackAudioContext)callPlaybackAudioContext=new AudioContextClass();return callPlaybackAudioContext}catch(error){console.warn("Unable to prepare call audio",error);return null}};
   const resumeCallAudio=async()=>{
    const context=primeCallAudio();if(!context)return false;
@@ -3807,6 +3858,8 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(!activeCall)return;
    const ended=activeCall;ended.status="ended";activeCall=null;stopCallRingtone();
    if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
+   if(callConnectionTimer){clearTimeout(callConnectionTimer);callConnectionTimer=null}
+   if(callDisconnectTimer){clearTimeout(callDisconnectTimer);callDisconnectTimer=null}
    if(callSystemNotification){try{callSystemNotification.close()}catch{}callSystemNotification=null}
    if(notify&&ended.callId){sendRealtimeEvent("call.end",{callId:ended.callId});void recordCallEvent(ended,"ended")}
    clearCallInvitation(ended.callId);
@@ -3818,6 +3871,20 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(localVideo){localVideo.pause();localVideo.srcObject=null;localVideo.hidden=true;localVideo.onloadedmetadata=null;localVideo.onloadeddata=null}
    if(localPreviewFrame)localPreviewFrame.hidden=true;
    callPanel.hidden=true;delete callPanel.dataset.callMedia;callMedia.hidden=true;document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
+  };
+  const clearCallTransportTimers=()=>{
+   if(callConnectionTimer){clearTimeout(callConnectionTimer);callConnectionTimer=null}
+   if(callDisconnectTimer){clearTimeout(callDisconnectTimer);callDisconnectTimer=null}
+  };
+  const armCallConnectionTimeout=call=>{
+   if(!call)return;
+   if(callConnectionTimer)clearTimeout(callConnectionTimer);
+   callConnectionTimer=setTimeout(()=>{
+    callConnectionTimer=null;
+    if(activeCall!==call||call.status==="connected")return;
+    showGomoToast("Call could not establish a media connection. Please try again.","error");
+    stopVoiceCall(false);
+   },25000);
   };
   let callIceServersCache=null,callIceServersExpiresAt=0;
   const getCallIceServers=async()=>{
@@ -3867,19 +3934,39 @@ async function openConversation(id,title,conversationType="direct",conversationP
      if(remoteVideo.readyState>=2)remoteVideo.play().catch(error=>console.warn("Remote video playback deferred",error));
     }
    };
-   peer.onconnectionstatechange=()=>{
+   const handleCallTransportState=()=>{
     if(activeCall!==call)return;
-    if(peer.connectionState==="connected"){
+    const state=peer.connectionState,iceState=peer.iceConnectionState;
+    if(state==="connected"||iceState==="connected"||iceState==="completed"){
+     clearCallTransportTimers();
      call.status="connected";
      setTimeout(()=>{if(activeCall===call&&call.status==="connected")void inspectCallAudioTransport(call)},4000);
      if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
      stopCallRingtone();clearCallInvitation(call.callId);
      showCallPanel(call.mediaType==="video"?"Video call connected":"Voice call connected",{connected:true});
-    }else if(["failed","disconnected","closed"].includes(peer.connectionState)){
-     if(peer.connectionState==="failed")showGomoToast("Call connection failed. Check network access and try again.","error");
-     if(peer.connectionState!=="disconnected")stopVoiceCall(false);
+     return;
+    }
+    if(state==="failed"||state==="closed"||iceState==="failed"){
+     clearCallTransportTimers();
+     showGomoToast("Call connection failed. Check network access and try again.","error");
+     stopVoiceCall(false);
+     return;
+    }
+    if(state==="disconnected"||iceState==="disconnected"){
+     call.status="reconnecting";
+     showCallPanel("Reconnecting call…");
+     if(callDisconnectTimer)clearTimeout(callDisconnectTimer);
+     callDisconnectTimer=setTimeout(()=>{
+      callDisconnectTimer=null;
+      if(activeCall===call&&peer.connectionState!=="connected"&&peer.iceConnectionState!=="connected"&&peer.iceConnectionState!=="completed"){
+       showGomoToast("Call connection was lost. Please call again.","error");
+       stopVoiceCall(false);
+      }
+     },12000);
     }
    };
+   peer.onconnectionstatechange=handleCallTransportState;
+   peer.oniceconnectionstatechange=handleCallTransportState;
    return peer;
   };
   const flushLocalCallCandidates=call=>{if(!call||activeCall!==call)return;call.signalingReady=true;const queued=call.pendingLocalCandidates||[];call.pendingLocalCandidates=[];for(const candidate of queued)sendRealtimeEvent("call.ice",{callId:call.callId,candidate})};
@@ -3931,6 +4018,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
     sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);
+    armCallConnectionTimeout(call);
     void recordCallEvent(call,"answered");
     clearCallInvitation(call.callId);stopCallRingtone();
     showCallPanel("Connecting…");callEnd.hidden=false;
@@ -4402,7 +4490,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    }
    if(!activeCall||activeCall.callId!==message.callId)return;
    if(message.type==="call.answer"&&activeCall.role==="caller"&&activeCall.peer){
-    activeCall.status="connecting";stopCallRingtone();
+    activeCall.status="connecting";stopCallRingtone();showCallPanel("Connecting…");armCallConnectionTimeout(activeCall);
     if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
     try{await activeCall.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));await addPendingCallCandidates(activeCall)}catch(error){console.warn("Call answer rejected",error);stopVoiceCall(false)}
    }else if(message.type==="call.ice"&&message.candidate){

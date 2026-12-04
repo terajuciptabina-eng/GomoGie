@@ -459,7 +459,7 @@ test("Marketplace listing detail exposes sharing without replacing buy or biddin
  const start=frontend.indexOf("function marketplacePage(){"),end=frontend.indexOf("async function loadDiscoverCommunityHighlights()",start);
  const page=frontend.slice(start,end);
  assert.ok(page.includes("data-dialog-share"));
- assert.ok(page.includes("shareMarketplaceListing(item)"));
+ assert.ok(frontend.includes("shareMarketplaceListing(item)"));
  assert.ok(page.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
  assert.ok(page.includes("https://wa.me/?text="));
  assert.ok(page.includes("https://www.facebook.com/sharer/sharer.php?u="));

@@ -59,3 +59,18 @@ test("Conference room identities are separate from Messenger conversation identi
   assert.match(worker, /conversationId!=="conference-"\+conferenceId/);
   assert.match(worker, /SELECT initiator_id,status FROM gomogie_group_calls WHERE call_id=\? AND conversation_id=\?/);
 });
+
+
+test("standalone Conference can start without Messenger and persists isolated meeting chat", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0049_conference_meeting_messages.sql", import.meta.url), "utf8");
+  assert.match(worker, /conferenceStandaloneCreate/);
+  assert.match(worker, /path==="\\/v1\\/conferences\\/instant"/);
+  assert.match(worker, /standalone-\+uuid\(\)/);
+  assert.match(worker, /conferenceMessagesMatch/);
+  assert.match(worker, /gomogie_conference_messages/);
+  assert.match(worker, /conference\.chat\.message/);
+  assert.match(worker, /validConferenceChat/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_messages/);
+  assert.match(migration, /conference_id, created_at DESC/);
+});

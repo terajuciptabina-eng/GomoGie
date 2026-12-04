@@ -4439,7 +4439,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
    }
    if(!activeCall||activeCall.callId!==message.callId)return;
    if(message.type==="call.answer"&&activeCall.role==="caller"&&activeCall.peer){
-    activeCall.status="connecting";stopCallRingtone();showCallPanel("Connecting…");armCallConnectionTimeout();
+    activeCall.status="connecting";stopCallRingtone();showCallPanel("Connecting…");armCallConnectionTimeout(activeCall);
     if(callRingTimer){clearTimeout(callRingTimer);callRingTimer=null}
     try{await activeCall.peer.setRemoteDescription(new RTCSessionDescription({type:"answer",sdp:message.sdp}));await addPendingCallCandidates(activeCall)}catch(error){console.warn("Call answer rejected",error);stopVoiceCall(false)}
    }else if(message.type==="call.ice"&&message.candidate){

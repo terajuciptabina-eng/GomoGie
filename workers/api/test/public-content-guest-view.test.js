@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+test("public Marketplace highlights are fetched for signed-out visitors", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("async function bindDiscoverMarketplaceHighlights()");
+  const end = frontend.indexOf("\nfunction openDiscoverMarketplaceListing(", start);
+  assert.ok(start >= 0 && end > start);
+  const section = frontend.slice(start, end);
+  assert.ok(section.includes('apiRequest("/v1/marketplace?type=all&limit=12"'));
+  assert.ok(!section.includes("if(!currentUser){row.innerHTML="));
+  assert.ok(section.includes("if(!currentUser){openAuth();return;}"), "saving a listing must still require sign-in");
+  assert.ok(frontend.includes("data-highlight-signin"), "purchase and bid actions must be gated separately from viewing");
+  assert.ok(frontend.includes('backdrop.querySelector("[data-highlight-signin]")'));
+});
+
+test("Marketplace private tabs check the selected mode only after it is initialized", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("function marketplacePage(){");
+  const end = frontend.indexOf("async function loadDiscoverCommunityHighlights()", start);
+  const page = frontend.slice(start, end);
+  const loadStart = page.indexOf("const load=async()=>{");
+  const declaration = page.indexOf("const sequence=++marketplaceLoadSequence,requestedMode=mode;", loadStart);
+  const guard = page.indexOf('if(!currentUser&&requestedMode!=="all")', loadStart);
+  assert.ok(loadStart >= 0 && declaration > loadStart && guard > declaration);
+  assert.ok(page.includes('requestedMode==="orders"?"your orders":"your listings"'));
+});
+
+test("invalid optional bearer tokens do not block public content while protected actions remain authenticated", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.ok(worker.includes("const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth;"));
+  assert.ok(worker.includes("const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;"));
+  assert.ok(worker.includes("if (needsAuth && !auth)"));
+  assert.ok(worker.includes('const optionalFeedAuth = path === "/v1/feed" && !followingFeedRequest'));
+  assert.ok(worker.includes('const publicMarketplaceListRead = method === "GET"'));
+  assert.ok(worker.includes('const publicPostRead = method === "GET"'));
+});
+
+test("public feed and exact public-post endpoints retain server-side audience filtering", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.ok(worker.includes("p.status='published' AND p.visibility='public' AND u.status='active'"));
+  assert.ok(worker.includes("post.visibility === \"public\""));
+  assert.ok(worker.includes("if (!canView) return json({error:\"post_not_found\""));
+});

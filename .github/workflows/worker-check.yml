@@ -279,7 +279,7 @@ jobs:
           assert 'CREATE TABLE IF NOT EXISTS gomogie_story_video_assets' in story_video_schema and 'video/quicktime' in story_video_schema, 'Story MP4/MOV media table missing'
           assert 'path==="/v1/stories/video"&&method==="POST"' in worker and 'gomogie_story_video_assets' in worker, 'Story video upload must use isolated storage'
           assert 'LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id' in worker, 'Story feed must join the Story-owned video table'
-          assert 'path.startsWith("/v1/stories")' in worker and 'const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null' in worker, 'Story media must retain authenticated API access'
+          assert 'path.startsWith("/v1/stories")' in worker and 'const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null' in worker and 'if (needsAuth && !auth)' in worker, 'Story media must retain authenticated API access while optional public reads remain anonymous-capable'
           assert '.bind(storyMediaMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub)' in worker, 'Story media must enforce the requesting viewer audience'
           assert 'cache-control":"private, no-store"' in worker, 'Private Story media must not be cached publicly'
           assert "SET media_context='story'" not in worker and "media_context='story'" not in worker, 'Story uploads must respect the existing media_context CHECK constraint'

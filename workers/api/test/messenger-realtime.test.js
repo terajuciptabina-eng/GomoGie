@@ -1108,3 +1108,21 @@ test("Conference participant join signaling is relayed only to the intended join
   assert.equal(JSON.parse(target.sent[0]).type, "group.call.join");
   assert.equal(JSON.parse(target.sent[0]).userId, "member-2");
 });
+
+
+test("Messenger Conference roster polling reconciles joined members and creates missing media peers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /const syncGroupCallRoster=async group=>/,
+    "active group calls must reconcile participants against the authoritative API");
+  assert.match(frontend, /setInterval\(\(\)=>void syncGroupCallRoster\(group\),3000\)/,
+    "the active Conference roster must refresh even if a realtime join event is missed");
+  assert.match(frontend, /if\(previous\.get\(peerId\)!=="joined"\)groupSignal\("group\.call\.join",group,peerId\)/,
+    "newly joined members must be announced to their peer");
+  assert.match(frontend, /await makeGroupPeer\(group,peerId,currentUser\.id\.localeCompare\(peerId\)<0\)/,
+    "a missing peer connection must be created using deterministic offerer selection");
+  assert.match(frontend, /startGroupCallRosterSync\(group\)/,
+    "roster synchronization must start for accepted and host Conference sessions");
+  assert.match(frontend, /if\(group\.rosterSyncTimer\)\{clearInterval\(group\.rosterSyncTimer\);group\.rosterSyncTimer=null\}/,
+    "roster polling must stop when the call ends");
+});

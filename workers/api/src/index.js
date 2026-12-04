@@ -4018,6 +4018,7 @@ async function notifyPushDevices(env,userId,notification){
   message_request:{title:"Message request from "+name,body:preview||"You received a message request."},
   message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."},
   call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie. Tap to open and answer."},
+  conference_invite:{title:"GomoGie Conference invitation",body:name+" invited you to a meeting. Open GomoGie Conference to join."},
   call_answered:{title:"Call answered",body:name+" answered your call."},
   call_declined:{title:"Call declined",body:name+" declined your call."},
   call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},

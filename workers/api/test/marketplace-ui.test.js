@@ -464,3 +464,13 @@ test("Marketplace listing detail exposes sharing without replacing buy or biddin
  assert.ok(frontend.includes("https://wa.me/?text="));
  assert.ok(frontend.includes("https://www.facebook.com/sharer/sharer.php?u="));
 });
+
+test("Marketplace sharing can prefill the GomoGie post composer with the exact listing URL and preview trigger", async () => {
+ const frontend=await readFile(new URL("../../../index.html",import.meta.url),"utf8");
+ const helper=frontend.slice(frontend.indexOf("async function shareMarketplaceListing("),frontend.indexOf("function marketplacePage(){",frontend.indexOf("async function shareMarketplaceListing(")));
+ assert.ok(helper.includes("data-share-to-gomogie-post"));
+ assert.ok(helper.includes('active="home";render()'));
+ assert.ok(helper.includes('composerText.value=message+"\\n"+shareUrl'));
+ assert.ok(helper.includes('composerText.dispatchEvent(new Event("input",{bubbles:true}))'));
+ assert.ok(helper.includes('composerText.focus()'));
+});

@@ -1190,3 +1190,17 @@ test("Conference remote media keeps one stable stream per participant and retrie
   assert.match(frontend, /function flushLocalCandidates\(peer\)[\s\S]*?peer\.pendingLocalCandidates\.unshift\(\.\.\.pending\.slice\(index\)\)/,
     "queued ICE candidates must not be discarded when a send fails");
 });
+
+
+test("Standalone Conference always negotiates bidirectional audio and video transceivers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(frontend, /for\(const kind of \["audio","video"\]\)\{const track=localTracks\.find\(item=>item\.kind===kind&&item\.readyState==="live"\)\|\|null;pc\.addTransceiver\(track\|\|kind,\{direction:"sendrecv"/,
+    "each peer must negotiate both audio and video receive/send directions even when one local device has no camera track");
+  assert.doesNotMatch(frontend, /for\(const track of state\.stream\?\.getTracks\(\)\|\|\[\]\)pc\.addTrack\(track,state\.stream\)/,
+    "local tracks must attach to the pre-negotiated transceivers instead of conditionally creating media sections");
+  assert.match(frontend, /getTransceivers\(\)\.find\(t=>t\.receiver\.track\?\.kind==="video"\)\?\.sender/,
+    "screen sharing must reuse the negotiated video sender even when the local camera track is unavailable");
+  assert.match(frontend, /if\(sender\)await sender\.replaceTrack\(camera\)\.catch\(\(\)=>\{\}\)/,
+    "stopping screen sharing must restore the camera or clear the outgoing video sender");
+});

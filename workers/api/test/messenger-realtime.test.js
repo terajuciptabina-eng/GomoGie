@@ -1073,7 +1073,10 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "only the deterministic lower-ID peer may initiate SDP offers");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");
-  assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");\n  assert.match(frontend, /pendingRemoteCandidates\.push\(m\.candidate\)/, "remote ICE must wait until the remote SDP description is installed");\n  assert.match(frontend, /await flushRemoteCandidates\(peer\)/, "queued ICE must be applied after setting the remote description");\n  assert.match(frontend, /async function refreshParticipants\(\)/,
+  assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");
+  assert.match(frontend, /pendingRemoteCandidates\.push\(m\.candidate\)/, "remote ICE must wait until the remote SDP description is installed");
+  assert.match(frontend, /await flushRemoteCandidates\(peer\)/, "queued ICE must be applied after setting the remote description");
+  assert.match(frontend, /async function refreshParticipants\(\)/,
     "the conference roster must refresh from the authoritative API");
   assert.match(frontend, /state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\)/,
     "participant status must synchronize while the meeting is active");

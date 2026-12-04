@@ -773,8 +773,8 @@ async function route(request, env) {
     const row=await env.DB.prepare("DELETE FROM gomogie_conference_tickets WHERE token_hash=? AND conference_id=? AND expires_at>? RETURNING user_id").bind(await oauthSha256(ticket),conferenceId,now).first();
     if(!row)return json({error:"realtime_ticket_expired_or_used"},401);
     const participant=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,row.user_id).first();
-    const session=await env.DB.prepare("SELECT status FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
-    if(!participant||!["invited","joined"].includes(participant.status)||session?.status!=="active")return json({error:"conference_forbidden"},403);
+    const session=await env.DB.prepare("SELECT status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    if(!participant||!["invited","joined"].includes(participant.status)||session?.status!=="active"||session.expires_at<=now)return json({error:"conference_forbidden"},403);
     if(!env.MESSAGE_ROOMS)return json({error:"realtime_unavailable"},503);
     const roomKey="conference-"+conferenceId,headers=new Headers(request.headers);
     headers.set("x-gomogie-user-id",row.user_id);headers.set("x-gomogie-conversation-id",roomKey);headers.set("x-gomogie-conference-id",conferenceId);
@@ -1115,7 +1115,7 @@ async function route(request, env) {
     const conferenceId=conferenceMessagesMatch[1],roomKey="conference-"+conferenceId;
     const session=await env.DB.prepare("SELECT status FROM gomogie_conference_sessions WHERE conference_id=? AND expires_at>?").bind(conferenceId,new Date().toISOString()).first();
     const participant=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
-    if(!session||session.status!=="active")return json({error:"conference_not_found"},404);
+    if(!session||session.status!=="active"||session.expires_at<=new Date().toISOString())return json({error:"conference_not_found"},404);
     if(!participant||participant.status!=="joined")return json({error:"conference_forbidden"},403);
     if(method==="GET"){
       const rows=await env.DB.prepare("SELECT m.message_id AS messageId,m.sender_id AS senderId,m.body,m.created_at AS createdAt,u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM gomogie_conference_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN profiles p ON p.user_id=u.id WHERE m.conference_id=? ORDER BY m.created_at DESC LIMIT 100").bind(conferenceId).all();
@@ -1166,8 +1166,8 @@ async function route(request, env) {
     return json({invitation:{...row,host:host||null}});
   }
   if(auth&&conferenceInviteMatch&&method==="POST"){
-    const conferenceId=conferenceInviteMatch[1],session=await env.DB.prepare("SELECT initiator_id,status,media_type FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
-    if(!session||session.status!=="active")return json({error:"conference_not_found"},404);
+    const conferenceId=conferenceInviteMatch[1],session=await env.DB.prepare("SELECT initiator_id,status,media_type,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    if(!session||session.status!=="active"||session.expiresAt<=now)return json({error:"conference_not_found"},404)
     if(session.initiator_id!==auth.sub)return json({error:"conference_invite_forbidden"},403);
     const host=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
     if(host?.status!=="joined")return json({error:"conference_participant_inactive"},403);
@@ -1236,8 +1236,8 @@ async function route(request, env) {
   if(auth&&conferenceTicketMatch&&method==="POST"){
     const conferenceId=conferenceTicketMatch[1],now=new Date().toISOString();
     const participant=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
-    const session=await env.DB.prepare("SELECT status FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
-    if(!participant||!["invited","joined"].includes(participant.status)||session?.status!=="active")return json({error:"conference_forbidden"},403);
+    const session=await env.DB.prepare("SELECT status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    if(!participant||!["invited","joined"].includes(participant.status)||session?.status!=="active"||session.expires_at<=now)return json({error:"conference_forbidden"},403);
     const ticket=oauthRandom(32),expiresAt=new Date(Date.now()+60000).toISOString();
     await env.DB.prepare("INSERT INTO gomogie_conference_tickets (token_hash,conference_id,user_id,expires_at,created_at) VALUES (?,?,?,?,?)").bind(await oauthSha256(ticket),conferenceId,auth.sub,expiresAt,now).run();
     return json({ticket,expiresAt,expiresIn:60},201);

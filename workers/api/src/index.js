@@ -2859,10 +2859,13 @@ stage = "create_call_and_participants";
   const postReadMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)$/i);
   if (postReadMatch && method === "GET") {
     const post = await env.DB.prepare(
-      "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,u.status AS user_status,pr.display_name,pr.avatar_url,pr.cover_url " +
+      "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,u.status AS user_status,pr.display_name,pr.avatar_url,pr.cover_url,"+
+      "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count,"+
+      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count,"+
+      "(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) AS my_reaction "+
       "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
       "WHERE p.id=? AND p.status='published'"
-    ).bind(postReadMatch[1]).first();
+    ).bind(viewerId,postReadMatch[1]).first();
     if (!post || post.user_status !== "active") return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
     const communityAccess=await communityPostAccess(post.id,viewerId);
     if(communityAccess===false)return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
@@ -2889,6 +2892,7 @@ stage = "create_call_and_participants";
       id:post.id,userId:post.user_id,content:post.content,visibility:post.visibility,status:"published",
       mediaType:mediaItems[0]?.type || "text",mediaUrl:mediaItems[0]?.url || "",mediaItems,
       commentsEnabled:Boolean(post.comments_enabled),createdAt:post.created_at,
+      reactionCount:Number(post.reaction_count||0),commentCount:Number(post.comment_count||0),myReaction:post.my_reaction||null,
       author:{id:post.user_id,username:post.username,displayName:post.display_name || post.username,avatarUrl:post.avatar_url || "",coverUrl:post.cover_url || ""}
     }});
   }

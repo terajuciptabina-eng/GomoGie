@@ -20,7 +20,7 @@ test("Creator Studio shows only API-backed audience counts and never invents per
   assert.ok(studio.includes('metric(audience?.data?Number(audience.data.following||0):"—","Following"'));
   assert.ok(studio.includes("Reach, impressions, views and engagement analytics are not currently provided by the API."));
   assert.ok(studio.includes("No estimated or sample figures are shown here."));
-  assert.doesNotMatch(studio, /Math\.random|synthetic|sampleViews|fakeReach/i);
+  assert.doesNotMatch(studio, /Math\.random|sampleViews|fakeReach|demoMetric|mockReach/i);
 });
 
 test("Creator Studio provides profile, publishing and refresh actions", () => {

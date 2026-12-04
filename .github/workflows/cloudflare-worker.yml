@@ -585,6 +585,12 @@ jobs:
             echo "Communities rich feed schema is partially applied ($community_schema_state); refusing an unsafe retry."
             exit 1
           fi
+      - name: Apply Creator Studio post impression analytics schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0057_creator_post_impressions.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

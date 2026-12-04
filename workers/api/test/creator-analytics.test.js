@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const migration = await readFile(new URL("../sql/0057_creator_post_impressions.sql", import.meta.url), "utf8");
+const workflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
+
+test("Creator impression schema deduplicates one authenticated viewer per post per day", () => {
+  assert.ok(migration.includes("CREATE TABLE IF NOT EXISTS gomogie_creator_post_impressions"));
+  assert.ok(migration.includes("UNIQUE(post_id, viewer_id, event_day)"));
+  assert.ok(migration.includes("idx_gomogie_creator_impressions_owner_day"));
+  assert.ok(migration.includes("idx_gomogie_creator_impressions_viewer_day"));
+  assert.ok(workflow.includes("sql/0057_creator_post_impressions.sql"));
+});
+
+test("Impression endpoint requires authentication and accepts only valid published posts", () => {
+  assert.ok(worker.includes('path.startsWith("/v1/analytics/")'));
+  assert.ok(worker.includes('if (path === "/v1/analytics/impressions" && method === "POST")'));
+  assert.ok(worker.includes("invalid_post_id"));
+  assert.ok(worker.includes("p.status='published' AND u.status='active'"));
+  assert.ok(worker.includes("INSERT OR IGNORE INTO gomogie_creator_post_impressions"));
+});
+
+test("Impression endpoint excludes creator self-views and enforces post and community visibility", () => {
+  assert.ok(worker.includes('post.user_id === auth.sub) return json({ recorded: false, reason: "own_post" })'));
+  assert.ok(worker.includes("const communityAccess = await communityPostAccess(post.id,auth.sub)"));
+  assert.ok(worker.includes('post.visibility === "followers"'));
+  assert.ok(worker.includes('post.visibility === "friends"'));
+  assert.ok(worker.includes("post_not_visible"));
+});
+
+test("Creator analytics endpoint is private and returns deduplicated reach and impressions for a bounded range", () => {
+  assert.ok(worker.includes("const creatorAnalyticsMatch = path.match"));
+  assert.ok(worker.includes('target.id !== auth.sub'));
+  assert.ok(worker.includes("analytics_forbidden"));
+  assert.ok(worker.includes("[7,30,90].includes(requestedDays)"));
+  assert.ok(worker.includes("COUNT(*) AS impressions,COUNT(DISTINCT viewer_id) AS reach"));
+});
+
+test("Frontend records only verified posts after sustained visibility and skips the creator's own posts", () => {
+  assert.ok(frontend.includes("data-analytics-verified="));
+  assert.ok(frontend.includes('root.querySelectorAll(\'article.card[data-analytics-verified="true"]\')'));
+  assert.ok(frontend.includes("entry.intersectionRatio>=0.5"));
+  assert.ok(frontend.includes("},1000)"));
+  assert.ok(frontend.includes('card.dataset.analyticsAuthorId===String(currentUser.id)'));
+  assert.ok(frontend.includes('apiRequest("/v1/analytics/impressions",{method:"POST"'));
+});
+
+test("Studio displays reach and impressions from the private analytics API, never sample estimates", () => {
+  assert.ok(frontend.includes('/analytics?days=30'));
+  assert.ok(frontend.includes('"Reach"'));
+  assert.ok(frontend.includes('"Impressions"'));
+  assert.ok(frontend.includes("analytics.data.reach"));
+  assert.ok(frontend.includes("analytics.data.impressions"));
+  assert.ok(frontend.includes("Only signed-in members are counted"));
+});
+
+test("Signing out clears cached Creator Studio analytics and audience data", () => {
+  assert.ok(frontend.includes('currentUser=null;studioAnalytics={id:"",data:null,loading:false,error:""};studioAudience={id:"",data:null,loading:false,error:""};'));
+});

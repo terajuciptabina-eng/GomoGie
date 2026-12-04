@@ -5381,7 +5381,7 @@ function findPostById(postId){
  for(const collection of collections){if(!Array.isArray(collection))continue;const found=collection.find(item=>String(item?.id||"")===id);if(found)return found;}
  return null;
 }
-async function openThread(postId){
+async function openThread(postId,focusCommentId=""){
  const post=findPostById(postId);
  if(!post)return;
  const isLive=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(postId);
@@ -5412,7 +5412,7 @@ async function openThread(postId){
   const timeUnit=elapsed<3600000?"minute":elapsed<86400000?"hour":"day";
   const timeDivisor=timeUnit==="minute"?60000:timeUnit==="hour"?3600000:86400000;
   const time=Number.isFinite(elapsed)?new Intl.RelativeTimeFormat("en",{numeric:"auto"}).format(-Math.max(1,Math.round(elapsed/timeDivisor)),timeUnit):"";
-  return '<article class="thread-item '+(depth?'reply':'')+'"><img class="thread-avatar" src="'+esc(avatar)+'" alt="" loading="lazy"><div class="thread-author-line"><span class="thread-author">'+esc(c.author?.displayName||c.author?.username||"Member")+'</span><span class="thread-handle">@'+esc(c.author?.username||"member")+'</span>'+(time?'<time class="thread-time">'+esc(time)+'</time>':'')+'</div><div class="thread-content '+(c.deleted?'thread-deleted':'')+'">'+(c.deleted?'This reply was deleted.':postTextHtml(c.content))+'</div>'+(!c.deleted&&currentUser&&c.userId===currentUser.id?'<details class="thread-more"><summary aria-label="Reply options">⋯</summary><div class="thread-more-panel"><button type="button" data-thread-edit="'+esc(c.id)+'">Edit</button><button type="button" data-thread-delete="'+esc(c.id)+'">Delete</button></div></details>':'')+(!c.deleted?'<button class="thread-reply" type="button" data-thread-reply="'+esc(c.id)+'">Reply</button>':'')+renderComments(c.id,depth+1)+'</article>';
+  return '<article class="thread-item '+(depth?'reply':'')+'" data-thread-comment-id="'+esc(c.id)+'"><img class="thread-avatar" src="'+esc(avatar)+'" alt="" loading="lazy"><div class="thread-author-line"><span class="thread-author">'+esc(c.author?.displayName||c.author?.username||"Member")+'</span><span class="thread-handle">@'+esc(c.author?.username||"member")+'</span>'+(time?'<time class="thread-time">'+esc(time)+'</time>':'')+'</div><div class="thread-content '+(c.deleted?'thread-deleted':'')+'">'+(c.deleted?'This reply was deleted.':postTextHtml(c.content))+'</div>'+(!c.deleted&&currentUser&&c.userId===currentUser.id?'<details class="thread-more"><summary aria-label="Reply options">⋯</summary><div class="thread-more-panel"><button type="button" data-thread-edit="'+esc(c.id)+'">Edit</button><button type="button" data-thread-delete="'+esc(c.id)+'">Delete</button></div></details>':'')+(!c.deleted?'<button class="thread-reply" type="button" data-thread-reply="'+esc(c.id)+'">Reply</button>':'')+renderComments(c.id,depth+1)+'</article>';
  }).join("");
  const load=async()=>{const data=await apiRequest("/v1/posts/"+encodeURIComponent(postId)+"/comments?limit=50");items=data.items||[];list.innerHTML=items.length?renderComments():'<div class="empty">No replies yet. Start the conversation.</div>'};
  list.addEventListener("click",async e=>{
@@ -5472,7 +5472,14 @@ async function openThread(postId){
   }catch(error){showGomoNotice(error.message)}
   finally{submit.disabled=false;submit.textContent="Reply"}
  };
- try{await load()}catch(error){list.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
+ try{
+  await load();
+  if(focusCommentId){
+   const target=list.querySelector('[data-thread-comment-id="'+CSS.escape(focusCommentId)+'"]');
+   if(target){target.classList.add("thread-notification-target");requestAnimationFrame(()=>target.scrollIntoView({behavior:"smooth",block:"center"}))}
+   else showGomoNotice("The post opened, but the specific comment is no longer available in this conversation.");
+  }
+ }catch(error){list.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
 }
 function bindMentionAutocomplete(input,dropdown){
  if(!input||!dropdown)return;
@@ -7362,8 +7369,33 @@ function resolveNotificationDestination(notification={}){
  if(type==="message_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-message-requests"};
  if(type==="friend_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-friend-requests"};
  if((type==="follow"||type==="friend_accepted")&&(notification.actorId||notification.actor?.id))return {kind:"profile",actorId:String(notification.actorId||notification.actor.id)};
- if(["new_post","reaction","comment","mention"].includes(type))return {kind:"post",postId:String(notification.postId||entityId||"")};
+ if(["new_post","reaction","comment","mention"].includes(type))return {kind:"post",postId:String(notification.postId||entityId||""),commentId:(type==="comment"||(type==="mention"&&notification.commentPreview))?entityId:""};
  return {kind:"notifications"};
+}
+async function openNotificationPost(destination){
+ const postId=String(destination?.postId||"");
+ if(!postId){showGomoNotice("This notification does not contain a valid post link.");return false}
+ let post=findPostById(postId);
+ if(!post){
+  try{
+   const result=await apiRequest("/v1/posts/"+encodeURIComponent(postId));
+   if(!result?.post?.id)throw new Error("The post is no longer available.");
+   post=normalizeApiFeedItems([result.post])[0];
+   posts=[post,...posts.filter(item=>String(item.id)!==postId)].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  }catch(error){
+   showGomoNotice(error.message||"Unable to open the post. It may have been deleted or its privacy settings changed.");
+   return false;
+  }
+ }
+ feedMode="for-you";
+ active="home";
+ render();
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ const target=document.getElementById("post-"+postId);
+ if(!target){showGomoNotice("The post loaded, but could not be placed in the Home feed. Please try again.");return false}
+ target.scrollIntoView({behavior:"smooth",block:"center"});
+ if(destination.commentId)await openThread(postId,destination.commentId);
+ return true;
 }
 function openNotificationDestination(destination){
  if(!destination)return false;
@@ -7372,7 +7404,7 @@ function openNotificationDestination(destination){
  if(destination.kind==="conversation"){active="connect";nav();connect("messages",destination.conversationId,destination.title||"");bind();return true}
  if(destination.kind==="requests"){active="connect";nav();connect(destination.tab||"requests","","",destination.scrollTarget||"");bind();return true}
  if(destination.kind==="profile"){active="profile";selectedProfileId=destination.actorId;profileTab="posts";render();return true}
- if(destination.kind==="post"){active="home";render();requestAnimationFrame(()=>{const target=document.getElementById("post-"+destination.postId);if(target)target.scrollIntoView({behavior:"smooth",block:"center"})});return true}
+ if(destination.kind==="post"){void openNotificationPost(destination);return true}
  openNotificationCenter();return true;
 }
 async function openPushSettings(){
@@ -7432,6 +7464,7 @@ function handleNotificationDeepLink(){
   type,
   entityId:url.searchParams.get("entity")||"",
   postId:url.searchParams.get("post")||"",
+  commentId:url.searchParams.get("comment")||"",
   actorId:url.searchParams.get("actor")||"",
   orderId:url.searchParams.get("order")||"",
   listingId:url.searchParams.get("listing")||"",
@@ -7442,7 +7475,7 @@ function handleNotificationDeepLink(){
  if(conferenceId)window.gomogiePendingConferenceId=conferenceId;
  if(callId)window.gomogiePendingCallId=callId;
  if(callAction==="decline"||callAction==="answer")window.gomogiePendingCallAction=callAction;
- ["gomogieNotification","entity","post","actor","gomogieCallAction","gomogieConference","gomogieCallId","marketplace","order","listing"].forEach(key=>url.searchParams.delete(key));
+ ["gomogieNotification","entity","post","comment","actor","gomogieCallAction","gomogieConference","gomogieCallId","marketplace","order","listing"].forEach(key=>url.searchParams.delete(key));
  window.history.replaceState(null,"",url.pathname+url.search+url.hash);
  if(!currentUser){openAuth();return true}
  openNotificationDestination(resolveNotificationDestination(notification));

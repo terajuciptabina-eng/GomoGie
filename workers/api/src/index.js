@@ -4340,7 +4340,7 @@ export class GomoGieMessageRoom {
         // Preserve only short-lived SDP/ICE negotiation messages; roster/state events are
         // deliberately not queued because they are refreshed from the authoritative API.
         if(delivered===0&&["group.call.offer","group.call.answer","group.call.ice"].includes(signalType)){
-          const pendingKey="conference-signals:"+payload.targetUserId";
+          const pendingKey="conference-signals:"+payload.targetUserId;
           const now=Date.now();
           try{
             await this.state.storage.transaction(async transaction=>{

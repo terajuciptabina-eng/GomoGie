@@ -56,3 +56,7 @@ test("Studio displays reach and impressions from the private analytics API, neve
   assert.ok(frontend.includes("analytics.data.impressions"));
   assert.ok(frontend.includes("Only signed-in members are counted"));
 });
+
+test("Signing out clears cached Creator Studio analytics and audience data", () => {
+  assert.ok(frontend.includes('currentUser=null;studioAnalytics={id:"",data:null,loading:false,error:""};studioAudience={id:"",data:null,loading:false,error:""};'));
+});

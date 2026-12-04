@@ -65,7 +65,7 @@ test("My Communities filters include pending private-community requests without 
   const directoryQueryStart = worker.indexOf('const rows = await env.DB.prepare(\n      "SELECT c.id');
   const directoryQueryEnd = worker.indexOf(").all();", directoryQueryStart);
   const directoryQuery = worker.slice(directoryQueryStart, directoryQueryEnd);
-  assert.equal((directoryQuery.match(/\\?/g) || []).length, 20, "community directory SQL placeholders must match all 20 bound values");
+  assert.equal((directoryQuery.match(/\?/g) || []).length, 20, "community directory SQL placeholders must match all 20 bound values");
   assert.ok(directoryQuery.includes(".bind(viewerId,viewerId,membership,membership,viewerId,viewerId,membership,viewerId,q,q,q,category,category,membership,membership,viewerId,membership,viewerId,membership,viewerId)"));
 });
 

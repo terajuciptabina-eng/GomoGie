@@ -7,7 +7,7 @@ const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf
 
 test("social share routes return crawler-readable branded Open Graph and Twitter metadata", () => {
   assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path)'));
-  assert.ok(worker.includes("(post|community|profile)"));
+  assert.ok(worker.includes("(post|community|profile|marketplace)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
   assert.ok(worker.includes("max-image-preview:large"));

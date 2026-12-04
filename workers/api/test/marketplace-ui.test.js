@@ -78,7 +78,7 @@ test("Marketplace order requests explain own listings and expose async feedback"
   assert.ok(page.includes("Sending request…"));
   assert.ok(page.includes("Request sent to the seller. Payment has not started."));
   assert.ok(page.includes("marketplace-order-status"));
-  assert.ok(page.includes('if(button?.hasAttribute("data-market-buy")){if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))'));
+  assert.ok(page.includes('if(button?.hasAttribute("data-market-buy")){if(!currentUser){openAuth();return;}if(item.type==="fixed"&&String(item.sellerId||"")!==String(currentUser?.id||""))'));
 });
 
 test("Marketplace mobile detail image fills the dialog width without cropping the full photo", async () => {

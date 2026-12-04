@@ -384,12 +384,39 @@ test("voice calls always render audio-only UI and never expose video preview con
     "Voice calls must use a compact panel instead of the full-screen video layout");
   assert.match(frontend, /\.chat-call-panel\[data-call-media="audio"\] \.chat-call-state\{color:#fff!important\}/,
     "Voice call status must remain legible on the dark call surface");
-  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,!!isConnected\)/);
-  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callCamera,!!isConnected&&video\)/);
-  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSwitchCamera,!!isConnected&&video\)/);
+  assert.match(frontend.slice(show, stop), /const localAudioReady=!!activeCall\?\.localStream\?\.getAudioTracks\?\.\(\)\.some\(track=>track\.readyState==="live"\)/);\n  assert.match(frontend.slice(show, stop), /const localMediaReady=!!activeCall&&!waitingForAnswer&&localAudioReady/);\n  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callMute,localMediaReady\)/);\n  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSpeaker,localMediaReady\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callCamera,localMediaReady&&video&&localVideoReady\)/);
+  assert.match(frontend.slice(show, stop), /setCallActionVisible\(callSwitchCamera,localMediaReady&&video&&localVideoReady\)/);
   assert.match(frontend.slice(stop, stop + 1400), /delete callPanel\.dataset\.callMedia;callMedia\.hidden=true/);
 });
 
+
+
+
+test("outgoing call controls remain available while ringing or connecting after local media is ready", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const start = frontend.indexOf("const showCallPanel=");
+  const end = frontend.indexOf("const stopVoiceCall=", start);
+  const panel = frontend.slice(start, end);
+  assert.match(panel, /const localAudioReady=[\s\S]*?readyState==="live"/);
+  assert.match(panel, /const localVideoReady=[\s\S]*?readyState==="live"/);
+  assert.match(panel, /const localMediaReady=!!activeCall&&!waitingForAnswer&&localAudioReady/);
+  assert.match(panel, /setCallActionVisible\(callMute,localMediaReady\)/);
+  assert.match(panel, /setCallActionVisible\(callSpeaker,localMediaReady\)/);
+  assert.match(panel, /setCallActionVisible\(callCamera,localMediaReady&&video&&localVideoReady\)/);
+  assert.match(panel, /setCallActionVisible\(callEnd,!!activeCall&&!waitingForAnswer\)/);
+});
+
+test("Conference participant grid is styled by the responsive call component, not inline layout patches", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const authoritative = frontend.slice(frontend.indexOf('<style id="gomogie-call-ui-authoritative">'), frontend.indexOf("</style>", frontend.indexOf('<style id="gomogie-call-ui-authoritative">')));
+  assert.match(authoritative, /\.chat-group-call-grid\{position:absolute;inset:0;z-index:2;display:grid/);
+  assert.match(authoritative, /\.chat-group-call-grid\[hidden\]\{display:none!important\}/);
+  assert.match(authoritative, /\.chat-group-call-grid>\[data-group-peer\]\{[\s\S]*?aspect-ratio:16\/9/);
+  assert.doesNotMatch(frontend, /groupCallGrid\.style\.cssText/);
+});
 
 test("group-call signaling is delivered only to the addressed participant in the same conversation", async () => {
   const sender = socketMock(), target = socketMock(), other = socketMock(), foreign = socketMock();
@@ -979,15 +1006,18 @@ test("direct call connection timeout starts after both caller and callee exchang
   assert.ok(calleeAnswer >= 0, "callee must arm a media-connection deadline after sending answer");
 });
 
-test("desktop video calls render a visible full-height video stage instead of a collapsed call strip", async () => {
+test("desktop and iPad calls use one responsive call stage without a composer or legacy CSS overrides", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  assert.match(frontend, /@media\(min-width:701px\)\{\s*body\.connect-call-active \.connect-thread:not\(\[hidden\]\)/);
-  assert.doesNotMatch(frontend.slice(frontend.indexOf("/* Desktop video calls need a real stage height;"), frontend.indexOf("/* Composer: compact single-line entry")), /body\.connect-chat-open\.connect-call-active/);
-  assert.match(frontend, /body\.connect-call-active \.chat-history\{display:none!important\}/);
-  assert.match(frontend, /body\.connect-call-active \.chat-call-panel:not\(\[hidden\]\)[\s\S]*?min-height:0!important;max-height:none!important/);
-  assert.match(frontend, /body\.connect-call-active \.chat-call-media\{[\s\S]*?min-height:360px!important/);
-  assert.match(frontend, /body\.connect-call-active \.chat-call-media #chatRemoteVideo\{[\s\S]*?width:100%!important;height:100%!important/);
-  assert.match(frontend, /body\.connect-call-active \.chat-call-panel\[data-call-media="video"\]:not\(\[hidden\]\) ~ \.chat-composer\{display:none!important\}/);
-  assert.match(frontend, /body\.connect-call-active \.chat-call-panel\[data-call-media="video"\]:not\(\[hidden\]\) \.chat-call-media\{flex:1 1 0!important;min-height:0!important\}/);
+  const authoritative = frontend.slice(frontend.indexOf('<style id="gomogie-call-ui-authoritative">'), frontend.indexOf("</style>", frontend.indexOf('<style id="gomogie-call-ui-authoritative">')));
+  assert.match(authoritative, /@media\(min-width:701px\)\{[\s\S]*?body\.connect-call-active \.connect-thread:not\(\[hidden\]\)/);
+  assert.match(authoritative, /body\.connect-call-active \.chat-history,[\s\S]*?body\.connect-call-active \.chat-composer\{display:none!important\}/);
+  assert.match(authoritative, /body\.connect-call-active \.chat-call-panel:not\(\[hidden\]\)[\s\S]*?flex:1 1 0!important/);
+  assert.match(authoritative, /body\.connect-call-active \.chat-call-media #chatRemoteVideo\{[\s\S]*?object-fit:cover!important/);
+  assert.match(authoritative, /body\.connect-call-active \.chat-call-panel\[data-call-media="audio"\]\{[\s\S]*?justify-content:center!important/);
+  assert.match(authoritative, /\.chat-group-call-grid\[hidden\]\{display:none!important\}/);
+  assert.match(authoritative, /body\.connect-call-active \.chat-group-call-grid\{grid-template-columns:repeat\(auto-fit,minmax\(220px,1fr\)\)/);
+  assert.doesNotMatch(frontend, /Desktop video calls need a real stage height/);
+  assert.doesNotMatch(frontend, /Desktop video calls use the full thread viewport/);
+  assert.doesNotMatch(frontend, /groupCallGrid\.style\.cssText/);
 });

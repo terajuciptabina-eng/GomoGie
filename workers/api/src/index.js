@@ -75,9 +75,13 @@ async function signToken(user, env, lifetimeSeconds = 2592000) {
 async function authenticate(request, env, diagnostic = null) {
   const reject = (reason) => { if (diagnostic) diagnostic.reason = reason; return null; };
   const value = request.headers.get("Authorization") || "";
-  const match = value.match(/^Bearer\s+(.+)$/i);
+  const match = value.match(/^Bearer\\s+(.+)$/i);
   if (!match) return reject("missing_bearer");
+  // Missing signing configuration is an infrastructure fault, never evidence
+  // that a member's saved token is invalid.
   if (!env.JWT_SECRET || env.JWT_SECRET.length < 32) return reject("jwt_secret_unavailable");
+
+  let payload;
   try {
     const parts = match[1].split(".");
     if (parts.length !== 3 || parts.some(part => !part)) return reject("malformed_token");
@@ -87,18 +91,28 @@ async function authenticate(request, env, diagnostic = null) {
     const key = await crypto.subtle.importKey("raw", encoder.encode(env.JWT_SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["verify"]);
     const valid = await crypto.subtle.verify("HMAC", key, fromB64url(signature), encoder.encode(head + "." + body));
     if (!valid) return reject("signature_invalid");
-    const payload = JSON.parse(decoder.decode(fromB64url(body)));
+    payload = JSON.parse(decoder.decode(fromB64url(body)));
     const now = Math.floor(Date.now() / 1000);
     if (typeof payload.sub !== "string" || !payload.sub || !Number.isInteger(payload.exp) ||
         !Number.isInteger(payload.iat) || payload.iat > now + 60 ||
         payload.exp - payload.iat > 2592000) return reject("invalid_claims");
     if (payload.exp <= now) return reject("token_expired");
-    const account = await env.DB.prepare("SELECT status,session_version FROM users WHERE id = ?").bind(payload.sub).first();
-    if (!account) return reject("account_not_found");
-    if (account.status !== "active") return reject("account_inactive");
-    if (Number(payload.ver || 0) !== Number(account.session_version || 0)) return reject("session_revoked");
-    return payload;
-  } catch { return reject("token_parse_or_verification_error"); }
+  } catch {
+    return reject("token_parse_or_verification_error");
+  }
+
+  // Keep D1 failures separate from invalid JWTs. A transient database outage
+  // must not make the frontend erase a valid member session.
+  let account;
+  try {
+    account = await env.DB.prepare("SELECT status,session_version FROM users WHERE id = ?").bind(payload.sub).first();
+  } catch {
+    return reject("auth_service_unavailable");
+  }
+  if (!account) return reject("account_not_found");
+  if (account.status !== "active") return reject("account_inactive");
+  if (Number(payload.ver || 0) !== Number(account.session_version || 0)) return reject("session_revoked");
+  return payload;
 }
 async function readJson(request, maxBytes = 65536) {
   try {
@@ -973,7 +987,16 @@ async function route(request, env) {
   const needsAuth = globalSearchRequest || optionalProfileAuth || optionalCommentsAuth || (!publicRelationshipRead && !publicProfileRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || optionalFeedAuth || optionalNewsAuth || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
-  if (needsAuth && !auth) return json({ error: "unauthorized", code: authDiagnostic.reason || "authentication_failed", message: "Your session could not be verified. Please sign in again." }, 401);
+  if (needsAuth && !auth) {
+    const unavailable = authDiagnostic.reason === "jwt_secret_unavailable" || authDiagnostic.reason === "auth_service_unavailable";
+    return json({
+      error: unavailable ? "auth_service_unavailable" : "unauthorized",
+      code: authDiagnostic.reason || "authentication_failed",
+      message: unavailable
+        ? "Sign-in verification is temporarily unavailable. Your saved session has been preserved; please retry."
+        : "Your session could not be verified. Please sign in again."
+    }, unavailable ? 503 : 401);
+  }
   if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {
     const turnKeyId = env.REALTIME_TURN_TOKEN_ID || "";
     const turnApiToken = env.REALTIME_TURN_TOKEN_SECRET || "";

@@ -2808,11 +2808,6 @@ stage = "create_call_and_participants";
       "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count," +
       "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count " +
       "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id ";
-    const audienceSql = followingFeedRequest
-      ? "p.status='published' AND u.status='active' AND (p.user_id=? OR (p.visibility IN ('public','friends') AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id)))) OR (p.visibility IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted')))"
-      : auth
-        ? "p.status='published' AND u.status='active' AND (p.visibility='public' OR p.user_id=? OR (p.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted')) OR (p.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id)))))"
-        : "p.status='published' AND p.visibility='public' AND u.status='active'";
     const audienceSqlBase = followingFeedRequest
       ? "p.status='published' AND u.status='active' AND (p.user_id=? OR (p.visibility IN ('public','friends') AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=p.user_id) OR (fr.recipient_id=? AND fr.requester_id=p.user_id)))) OR (p.visibility IN ('public','followers') AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=p.user_id AND f.status='accepted')))"
       : auth

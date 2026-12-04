@@ -1053,8 +1053,6 @@ async function route(request, env) {
   const needsAuth = globalSearchRequest || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;
-  const authDiagnostic = {};
-  const auth = needsAuth ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) {
     const unavailable = authDiagnostic.reason === "jwt_secret_unavailable" || authDiagnostic.reason === "auth_service_unavailable";
     return json({

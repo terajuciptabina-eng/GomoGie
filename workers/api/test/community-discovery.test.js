@@ -7,6 +7,15 @@ const migration = await readFile(new URL("../sql/0053_community_discovery_catego
 const richMigration = await readFile(new URL("../sql/0056_community_rich_feed.sql", import.meta.url), "utf8");
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
+test("public community reads retain optional authenticated viewer membership context", () => {
+  assert.ok(worker.includes('const publicCommunityRead = method === "GET"'));
+  assert.ok(worker.includes('const optionalCommunityAuth = publicCommunityRead && !!request.headers.get("Authorization");'));
+  assert.ok(worker.includes('optionalNewsAuth || optionalCommunityAuth'));
+  assert.ok(worker.includes('const viewerId=auth?.sub||"";'));
+  assert.ok(worker.includes('membershipStatus:mine?.status||null'));
+  assert.ok(worker.includes('if(!isMember)return json({error:"membership_required",message:"Join this community before publishing a post."},403);'));
+});
+
 test("community discovery supports validated categories and stable sort modes", () => {
   assert.ok(migration.includes("ADD COLUMN category TEXT NOT NULL DEFAULT 'General'"));
   assert.ok(worker.includes('url.searchParams.get("category")'));

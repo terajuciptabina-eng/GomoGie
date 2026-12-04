@@ -1034,6 +1034,7 @@ async function route(request, env) {
   const followingFeedRequest = path === "/v1/feed" && url.searchParams.get("scope") === "following";
   const optionalFeedAuth = path === "/v1/feed" && !followingFeedRequest && !!request.headers.get("Authorization");
   const optionalNewsAuth = path === "/v1/news" && !!request.headers.get("Authorization");
+  const optionalCommunityAuth = publicCommunityRead && !!request.headers.get("Authorization");
   const newsPreferencesRequest = path === "/v1/news/preferences";
   async function communityPostAccess(postId,userId){
     const linked=await env.DB.prepare("SELECT c.visibility,c.owner_id,cm.status membership_status FROM community_posts cp JOIN communities c ON c.id=cp.community_id LEFT JOIN community_members cm ON cm.community_id=c.id AND cm.user_id=? WHERE cp.post_id=? LIMIT 1").bind(userId||"",postId).first();
@@ -1049,7 +1050,7 @@ async function route(request, env) {
   const optionalMarketplaceAuth = (publicMarketplaceListRead || publicMarketplaceDetailRead) && !!request.headers.get("Authorization");
   const optionalPostAuth = publicPostRead && !!request.headers.get("Authorization");
   // Public GET routes may inspect a supplied session for personalised fields, but an expired/invalid optional token must never turn public content into a login wall.
-  const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth;
+  const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth || optionalCommunityAuth;
   const needsAuth = globalSearchRequest || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;

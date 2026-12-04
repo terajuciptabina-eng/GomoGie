@@ -1088,6 +1088,57 @@ body.connect-chat-open.connect-call-active .chat-call-panel[data-call-media="aud
 }
 .connect-thread[hidden]{display:none!important}
 
+/* Desktop video calls need a real stage height; the mobile fullscreen rules do not apply above 700px. */
+@media(min-width:701px){
+ body.connect-chat-open.connect-call-active .connect-thread:not([hidden]){
+  display:flex!important;flex-direction:column!important;
+  height:min(76dvh,820px)!important;min-height:560px!important;max-height:calc(100dvh - 150px)!important;
+  overflow:hidden!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-head{flex:0 0 auto!important}
+ body.connect-chat-open.connect-call-active .chat-history{display:none!important}
+ body.connect-chat-open.connect-call-active .chat-call-panel:not([hidden]){
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;
+  overflow:hidden!important;background:#07141b!important;border:0!important;
+  padding:14px 18px 18px!important;gap:10px!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-state{
+  position:relative!important;z-index:3!important;flex:0 0 auto!important;
+  color:#f3fffd!important;padding:4px 2px!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media{
+  position:relative!important;display:block!important;flex:1 1 auto!important;
+  width:100%!important;height:auto!important;min-height:360px!important;max-height:none!important;
+  aspect-ratio:auto!important;border-radius:16px!important;background:#07141b!important;overflow:hidden!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media #chatRemoteVideo{
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  object-fit:contain!important;object-position:center!important;background:#07141b!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:not(:has(#chatRemoteVideo:not([hidden]))) #chatLocalPreviewFrame{
+  position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;
+  max-width:none!important;max-height:none!important;border-radius:16px!important;overflow:hidden!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-media:has(#chatRemoteVideo:not([hidden])) #chatLocalPreviewFrame{
+  top:18px!important;right:18px!important;left:auto!important;bottom:auto!important;
+  width:clamp(120px,16vw,190px)!important;height:auto!important;aspect-ratio:3/4!important;
+  z-index:3!important;border-radius:14px!important;overflow:hidden!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-actions{
+  position:absolute!important;z-index:5!important;left:18px!important;right:18px!important;
+  bottom:18px!important;width:auto!important;display:flex!important;justify-content:center!important;
+  gap:16px!important;padding:22px 16px 8px!important;background:linear-gradient(180deg,transparent,rgba(5,19,25,.78))!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-actions button{
+  flex:0 1 92px!important;min-width:72px!important;min-height:76px!important;
+  align-items:center!important;justify-content:flex-start!important;color:#fff!important;
+ }
+ body.connect-chat-open.connect-call-active .chat-call-actions .call-action-icon{
+  width:54px!important;height:54px!important;
+ }
+}
+ 
 /* Composer: compact single-line entry, responsive action grid and truly hidden inactive previews. */
 .composer .composer-row{gap:14px;align-items:center;min-width:0}
 .composer .composer-row .avatar{width:44px;height:44px;flex:0 0 44px}

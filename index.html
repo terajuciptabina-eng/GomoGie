@@ -7633,6 +7633,47 @@ function refreshPublicFeedInBackground(){
 }
 let sessionRestoreComplete=false;
 let appStartupStage="startup_not_started";
+async function openSharedPostDeepLink(){
+ const match=String(location.hash||"").match(/^#post-([0-9a-f-]{36})$/i);
+ if(!match)return false;
+ const postId=match[1];
+ try{
+  const result=await apiRequest("/v1/posts/"+encodeURIComponent(postId));
+  const item=result?.post;
+  if(!item?.id)throw new Error("This post is unavailable.");
+  const author=item.author||{},authorId=item.userId||author.id||"";
+  if(authorId){
+   const profile={id:authorId,handle:author.username||"member",username:author.username||"member",displayName:author.displayName||author.username||"GomoGie member",avatarUrl:author.avatarUrl||"",coverUrl:author.coverUrl||"",bio:"",location:"",website:"",joined:"GomoGie",followers:0,following:0,isSynthetic:false};
+   const existing=accounts.findIndex(account=>String(account.id)===String(authorId));
+   if(existing>=0)accounts[existing]={...accounts[existing],...profile};
+   else accounts.push(profile);
+  }
+  const normalized={
+   id:item.id,serverVerified:true,authorId,visibility:["public","followers","friends","private"].includes(item.visibility)?item.visibility:"public",
+   type:item.mediaType==="video"?"video":item.mediaType==="image"?"image":"text",text:item.content||"",
+   hashtags:[],mediaUrl:item.mediaUrl||"",mediaItems:Array.isArray(item.mediaItems)?item.mediaItems:[],
+   music:item.music||null,mentionComments:[],likes:0,comments:0,shares:0,createdAt:item.createdAt,isSynthetic:false
+  };
+  const existingPost=posts.findIndex(post=>String(post.id)===String(postId));
+  if(existingPost>=0)posts[existingPost]={...posts[existingPost],...normalized};
+  else posts.unshift(normalized);
+  active="home";
+  render();
+  requestAnimationFrame(()=>{
+   const card=document.getElementById("post-"+postId);
+   if(!card)return;
+   card.scrollIntoView({behavior:"smooth",block:"center"});
+   card.classList.add("discovery-deep-link-target");
+   setTimeout(()=>card.classList.remove("discovery-deep-link-target"),2600);
+  });
+  return true;
+ }catch(error){
+  console.warn("GomoGie shared-post deep link could not be opened:",{postId,error});
+  active="home";render();
+  showGomoToast(error?.status===404?"This post is unavailable or you do not have permission to view it.":"Unable to open this post. Please try again.","error");
+  return false;
+ }
+}
 async function loadGomoGieData(){
  appStartupStage="reset_state";
  accounts=[];posts=[];localPendingPosts=[];
@@ -7679,6 +7720,7 @@ async function loadGomoGieData(){
   // If auth restoration completed after the first feed request began, refresh once with
   // the restored account context so relationship posts are present without a tab switch.
   await initialHomeFeedTask;
+  if(!notificationHandled&&!sharedCommunity)await openSharedPostDeepLink();
  });
  appStartupStage="start_background_services";
  void loadViralNews();

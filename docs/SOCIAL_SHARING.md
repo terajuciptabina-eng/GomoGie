@@ -11,9 +11,9 @@ Links shared outside GomoGie must return server-rendered metadata to social craw
 Private, approval-only, unpublished, inactive or missing content returns a generic 404 and does not reveal its title, description, image or membership details.
 
 ## Metadata and navigation
-The Worker returns server-rendered Open Graph and Twitter large-image metadata. The `og:url` is the unique crawler-facing share URL so each object has a distinct preview identity. The canonical URL and browser redirect lead to the existing GomoGie deep link:
+The Worker returns server-rendered Open Graph and Twitter large-image metadata. The `og:url` is the unique crawler-facing share URL so each object has a distinct preview identity. The landing page's **Open in GomoGie** action opens the corresponding app deep link:
 - Community: `https://hellogomogie.com/?community={slug}`
-- Post: `https://hellogomogie.com/#post-{id}`
+- Post: `https://hellogomogie.com/#post-{id}` — the app fetches that exact post by ID after session restoration, inserts it into the Home feed if it is not already loaded, and scrolls directly to its post card.
 - Profile: `https://hellogomogie.com/#profile-{username}`
 
 If an object has no suitable image, the branded GomoGie 1200×630 fallback is used.

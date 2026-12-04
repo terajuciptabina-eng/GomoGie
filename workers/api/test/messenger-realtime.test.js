@@ -1075,6 +1075,10 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "the deterministic offerer must explicitly create and send an SDP offer for every joined peer");
   assert.match(frontend, /pc\.onnegotiationneeded=\(\)=>\{void startPeerOffer\(peer\)\}/,
     "renegotiation events must use the same guarded offer path");
+  assert.match(frontend, /function restartPeerConnection\(peer,reason\)[\s\S]*?peer\.pc\.close\(\)[\s\S]*?state\.peers\.delete\(remoteId\)[\s\S]*?makePeer\(remoteId\)[\s\S]*?startPeerOffer\(next\)/,
+    "a failed peer connection must be replaced rather than reusing a stale signaling state");
+  assert.match(frontend, /async function reconnect\(\)[\s\S]*?for\(const \[id,peer\] of state\.peers\)[\s\S]*?peer\.pc\.close\(\)[\s\S]*?state\.peers\.clear\(\)[\s\S]*?connectRealtime\(\)/,
+    "a realtime reconnect must rebuild peer connections so an abandoned SDP offer cannot block media recovery");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");

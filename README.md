@@ -28,6 +28,7 @@ GomoGie is its own social network. It is not an aggregator for Facebook, YouTube
 4. **Communities** — public/private communities, membership and moderation.
 5. **Connect** — direct and group messaging.
 6. **Studio** — creator tools, publishing workflow and analytics.
+7. **Conference** — dedicated online meetings with audio/video, screen presentation, meeting chat and invitation links. Messenger calls remain separate.
 
 ## Documentation
 

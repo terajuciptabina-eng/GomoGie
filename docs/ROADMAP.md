@@ -155,3 +155,17 @@ Implementation is in PR #176. The branch adds:
 - [ ] Complete real-device browser QA for desktop, iPad Safari and iPhone.
 
 Automated Worker, Messenger and Marketplace checks passed on the latest PR revision. Deployment and device verification remain open until the merge and post-merge workflows finish.
+
+## Creator Studio foundation — 4 December 2026
+
+- [x] Replace the placeholder Studio screen with a responsive creator dashboard.
+- [x] Load the signed-in creator's own posts from the existing profile API.
+- [x] Load live friends, followers and following counts from the existing relationships API.
+- [x] Reuse the existing profile and post composer flows for profile viewing and publishing.
+- [x] Show clear loading, empty and recoverable error states.
+- [x] Explicitly disclose that reach, impressions, views and engagement analytics are not yet supplied by the API; do not display estimates or synthetic metrics.
+- [x] Add regression tests for live data sourcing, unavailable analytics, creator actions and responsive layout.
+- [ ] Pass GitHub Actions validation, merge PR #239 and verify the deployed Studio on desktop Safari, iPad Safari and iPhone Safari.
+
+This is the first Studio foundation increment. Audience analytics, per-post performance, creator/channel settings, moderation status and any optional monetisation controls remain unimplemented until their data contracts, permissions and product behaviour are defined and verified.
+

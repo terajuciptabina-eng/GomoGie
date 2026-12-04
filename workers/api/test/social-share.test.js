@@ -87,7 +87,7 @@ test("shared post deep links fetch the exact post and scroll it into view after 
   assert.ok(frontend.includes('posts.unshift(normalized)'));
   assert.ok(frontend.includes('document.getElementById("post-"+postId)'));
   assert.ok(frontend.includes('card.scrollIntoView({behavior:"smooth",block:"center"})'));
-  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity)await openSharedPostDeepLink()'));
+  assert.ok(frontend.includes('if(!notificationHandled&&!sharedCommunity&&!sharedMarketplaceListing)await openSharedPostDeepLink()'));
 });
 
 test("share subdomain link previews resolve directly from public D1-backed share metadata", () => {
@@ -160,4 +160,14 @@ test("Marketplace share metadata converts stored relative media paths to absolut
  assert.ok(worker.includes('new URL(String(row.image_url||""),url.origin)'));
  assert.ok(worker.includes('if(["https:","http:"].includes(listingImage.protocol))image=listingImage.href'));
  assert.equal(worker.includes('image=row.image_url||""'),false);
+});
+
+
+test("Marketplace share pages link to the exact listing and expose its real listing image metadata", () => {
+ const route=worker.slice(worker.indexOf('}else if(kind==="marketplace"){'),worker.indexOf('}else if(kind==="profile"){',worker.indexOf('}else if(kind==="marketplace"){')));
+ assert.ok(route.includes("l.id,l.title,l.description,l.listing_type,l.price_sen,l.image_url"));
+ assert.ok(route.includes("l.status='active' AND u.status='active'"));
+ assert.ok(route.includes('new URL(String(row.image_url||""),url.origin)'));
+ assert.ok(route.includes('target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id)'));
+ assert.ok(route.includes('image=listingImage.href'));
 });

@@ -7,7 +7,7 @@ const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf
 
 test("social share routes return crawler-readable branded Open Graph and Twitter metadata", () => {
   assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path)'));
-  assert.ok(worker.includes("(post|community|profile)"));
+  assert.ok(worker.includes("(post|community|profile|marketplace)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
   assert.ok(worker.includes("max-image-preview:large"));
@@ -136,4 +136,28 @@ test("premium Facebook share artwork uses the official logo path geometry and 12
   assert.ok(artwork.includes("M 1632,297"));
   assert.ok(official.includes("M 1202,290"));
   assert.ok(artwork.includes("Your people. Your moments."));
+});
+
+test("Marketplace share pages expose only active listings and exact listing metadata", () => {
+ assert.ok(worker.includes("(post|community|profile|marketplace)"));
+ assert.ok(worker.includes('kind==="marketplace"'));
+ assert.ok(worker.includes("l.status='active' AND u.status='active'"));
+ assert.ok(worker.includes("gomogie_marketplace_bids WHERE listing_id=?"));
+ assert.ok(worker.includes('target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id)'));
+ assert.equal(worker.includes('image=row.image_url||""'),false);
+ assert.ok(worker.includes("sharePath && /^\\/share\\/(post|community|profile|marketplace)"));
+});
+test("Marketplace share links offer WhatsApp, Facebook, copy and native share", () => {
+ assert.ok(frontend.includes('SHARE_BASE+"/share/marketplace/"+encodeURIComponent(item.id)'));
+ assert.ok(frontend.includes("https://wa.me/?text="));
+ assert.ok(frontend.includes("https://www.facebook.com/sharer/sharer.php?u="));
+ assert.ok(frontend.includes("data-copy-marketplace-link"));
+ assert.ok(frontend.includes('navigator.share({title:item.title||"Marketplace item"'));
+ assert.ok(frontend.includes("data-dialog-share"));
+});
+
+test("Marketplace share metadata converts stored relative media paths to absolute crawler-readable URLs", () => {
+ assert.ok(worker.includes('new URL(String(row.image_url||""),url.origin)'));
+ assert.ok(worker.includes('if(["https:","http:"].includes(listingImage.protocol))image=listingImage.href'));
+ assert.equal(worker.includes('image=row.image_url||""'),false);
 });

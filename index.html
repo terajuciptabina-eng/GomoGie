@@ -3821,6 +3821,20 @@ async function openConversation(id,title,conversationType="direct",conversationP
    if(localPreviewFrame)localPreviewFrame.hidden=true;
    callPanel.hidden=true;delete callPanel.dataset.callMedia;callMedia.hidden=true;document.body.classList.remove("connect-call-active");callButton.disabled=false;videoCallButton.disabled=false;callMute.querySelector(".call-action-label").textContent="Mute mic";callMute.setAttribute("aria-label","Mute mic");callMute.classList.remove("is-muted");callCamera.querySelector(".call-action-label").textContent="Camera";callCamera.setAttribute("aria-label","Turn camera off");callCamera.classList.remove("is-camera-off");
   };
+  const clearCallTransportTimers=()=>{
+   if(callConnectionTimer){clearTimeout(callConnectionTimer);callConnectionTimer=null}
+   if(callDisconnectTimer){clearTimeout(callDisconnectTimer);callDisconnectTimer=null}
+  };
+  const armCallConnectionTimeout=call=>{
+   if(!call)return;
+   if(callConnectionTimer)clearTimeout(callConnectionTimer);
+   callConnectionTimer=setTimeout(()=>{
+    callConnectionTimer=null;
+    if(activeCall!==call||call.status==="connected")return;
+    showGomoToast("Call could not establish a media connection. Please try again.","error");
+    stopVoiceCall(false);
+   },25000);
+  };
   let callIceServersCache=null,callIceServersExpiresAt=0;
   const getCallIceServers=async()=>{
    if(callIceServersCache&&Date.now()<callIceServersExpiresAt)return callIceServersCache;
@@ -3868,19 +3882,6 @@ async function openConversation(id,title,conversationType="direct",conversationP
      remoteVideo.onloadeddata=()=>remoteVideo.play().catch(error=>console.warn("Remote video playback deferred",error));
      if(remoteVideo.readyState>=2)remoteVideo.play().catch(error=>console.warn("Remote video playback deferred",error));
     }
-   };
-   const clearCallTransportTimers=()=>{
-    if(callConnectionTimer){clearTimeout(callConnectionTimer);callConnectionTimer=null}
-    if(callDisconnectTimer){clearTimeout(callDisconnectTimer);callDisconnectTimer=null}
-   };
-   const armCallConnectionTimeout=()=>{
-    if(callConnectionTimer)clearTimeout(callConnectionTimer);
-    callConnectionTimer=setTimeout(()=>{
-     callConnectionTimer=null;
-     if(activeCall!==call||call.status==="connected")return;
-     showGomoToast("Call could not establish a media connection. Please try again.","error");
-     stopVoiceCall(false);
-    },25000);
    };
    const handleCallTransportState=()=>{
     if(activeCall!==call)return;
@@ -3966,7 +3967,7 @@ async function openConversation(id,title,conversationType="direct",conversationP
     await peer.setRemoteDescription(new RTCSessionDescription({type:"offer",sdp:call.remoteSdp}));await addPendingCallCandidates(call);
     const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
     sendRealtimeEvent("call.answer",{callId:call.callId,sdp:peer.localDescription.sdp});flushLocalCallCandidates(call);
-    armCallConnectionTimeout();
+    armCallConnectionTimeout(call);
     void recordCallEvent(call,"answered");
     clearCallInvitation(call.callId);stopCallRingtone();
     showCallPanel("Connecting…");callEnd.hidden=false;

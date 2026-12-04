@@ -2859,10 +2859,13 @@ stage = "create_call_and_participants";
   const postReadMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)$/i);
   if (postReadMatch && method === "GET") {
     const post = await env.DB.prepare(
-      "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,u.status AS user_status,pr.display_name,pr.avatar_url,pr.cover_url " +
+      "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,u.status AS user_status,pr.display_name,pr.avatar_url,pr.cover_url,"+
+      "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count,"+
+      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count,"+
+      "(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) AS my_reaction "+
       "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
       "WHERE p.id=? AND p.status='published'"
-    ).bind(postReadMatch[1]).first();
+    ).bind(viewerId,postReadMatch[1]).first();
     if (!post || post.user_status !== "active") return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
     const communityAccess=await communityPostAccess(post.id,viewerId);
     if(communityAccess===false)return json({error:"post_not_found",message:"Post ini tidak lagi tersedia."},404);
@@ -2889,6 +2892,7 @@ stage = "create_call_and_participants";
       id:post.id,userId:post.user_id,content:post.content,visibility:post.visibility,status:"published",
       mediaType:mediaItems[0]?.type || "text",mediaUrl:mediaItems[0]?.url || "",mediaItems,
       commentsEnabled:Boolean(post.comments_enabled),createdAt:post.created_at,
+      reactionCount:Number(post.reaction_count||0),commentCount:Number(post.comment_count||0),myReaction:post.my_reaction||null,
       author:{id:post.user_id,username:post.username,displayName:post.display_name || post.username,avatarUrl:post.avatar_url || "",coverUrl:post.cover_url || ""}
     }});
   }
@@ -3139,11 +3143,11 @@ stage = "create_call_and_participants";
     for (const recipientId of recipients) {
       await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)")
         .bind(uuid(), recipientId, auth.sub, "comment", id, now).run();
-      await notifyPushDevices(env,recipientId,{id:commentMatch[1],actorId:auth.sub,type:"comment",isReply:parent?.user_id===recipientId,preview:input.content.trim().slice(0,120)});
+      await notifyPushDevices(env,recipientId,{id,postId:commentMatch[1],commentId:id,actorId:auth.sub,type:"comment",isReply:parent?.user_id===recipientId,preview:input.content.trim().slice(0,120)});
     }
     for(const recipient of mentionRecipients){
       await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),recipient.id,auth.sub,"mention",id,now).run();
-      await notifyPushDevices(env,recipient.id,{id:commentMatch[1],actorId:auth.sub,type:"mention",preview:input.content.trim().slice(0,120)});
+      await notifyPushDevices(env,recipient.id,{id,postId:commentMatch[1],commentId:id,actorId:auth.sub,type:"mention",preview:input.content.trim().slice(0,120)});
     }
     return json({ comment: { id, postId: commentMatch[1], userId: auth.sub, parentId: parent?.id || null, content: input.content.trim(), createdAt: now } }, 201);
   }
@@ -3928,7 +3932,7 @@ async function sendWebPush(subscription,payload,env){
 function notificationDeepLink(notification){
  const params=new URLSearchParams();params.set("gomogieNotification",notification.type||"");
  if(["message","message_request_accepted","call","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
- else if(["new_post","reaction","comment","mention"].includes(notification.type))params.set("post",notification.postId||notification.entityId||notification.id||"");
+ else if(["new_post","reaction","comment","mention"].includes(notification.type)){params.set("post",notification.postId||notification.entityId||notification.id||"");if(notification.commentId)params.set("comment",notification.commentId);}
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
  else if(String(notification.type||"").startsWith("marketplace_order")){params.set("marketplace","orders");params.set("order",notification.orderId||notification.entityId||"");}
  else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}

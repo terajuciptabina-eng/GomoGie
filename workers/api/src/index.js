@@ -1195,7 +1195,7 @@ async function route(request, env) {
       ]);dm={id:dmId};}
       await env.DB.prepare("INSERT INTO gomogie_group_call_participants (call_id,user_id,status,invited_at,joined_at,left_at) VALUES (?,?,'invited',?,NULL,NULL)").bind(conferenceId,person.id,now).run();
       try{await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) VALUES (?,?,?,?,?,0,?)").bind(uuid(),person.id,auth.sub,"call",dm.id,now).run()}catch(error){console.warn("Conference inbox notification deferred",person.id,error)}
-      try{await notifyPushDevices(env,person.id,{id:"conference-"+conferenceId+"-"+person.id,type:"call",actorId:auth.sub,mediaType:session.media_type,groupCallId:conferenceId,preview:"Conference",ttl:60,urgency:"high",url:"./?gomogieNotification=message&entity="+encodeURIComponent(dm.id)+"&gomogieConference="+encodeURIComponent(conferenceId)})}catch(error){console.warn("Conference push deferred",person.id,error)}
+      try{await notifyPushDevices(env,person.id,{id:"conference-"+conferenceId+"-"+person.id,type:"call",actorId:auth.sub,mediaType:session.media_type,groupCallId:conferenceId,preview:"Conference",ttl:60,urgency:"high",url:"https://hellogomogie.com/conference.html?meeting="+encodeURIComponent(conferenceId)})}catch(error){console.warn("Conference push deferred",person.id,error)}
       added.push({userId:person.id,username:person.username,displayName:person.displayName,avatarUrl:person.avatarUrl,status:"invited"});
     }
     return json({added,conferenceId});

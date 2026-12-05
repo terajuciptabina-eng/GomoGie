@@ -32,3 +32,20 @@ test("Settings navigation preserves the existing account forms and call-sound ha
   assert.match(navigation, /syncDeveloperSettingsEntry\(\)/);
   assert.match(navigation, /window\.closeAccountSettings=close/);
 });
+
+test("Settings icons reuse the canonical SVG registry with semantic parity", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
+  const registry = frontend.slice(frontend.indexOf("const NAV_ICON_PATHS="), frontend.indexOf("function navIcon("));
+  for (const key of ["user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
+    assert.ok(registry.includes(key + ":"), "Missing canonical icon: " + key);
+  }
+  for (const key of ["profile","user","lock","devices","bell","volume","mail","shield","pause","trash"]) {
+    assert.ok(frontend.includes('data-gomogie-icon="' + key + '"'), "Settings UI does not use canonical icon: " + key);
+  }
+  assert.match(navigation, /window\.navIcon\(key,"settings-icon-svg"\)/);
+  assert.match(styles, /\.settings-icon-svg/);
+  const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-account-fields"'));
+  assert.doesNotMatch(home, /[◉@⌑⇄♧♫✉◈−⌫›]/, "Settings category icons must not use Unicode glyph substitutes");
+});

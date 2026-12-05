@@ -39,7 +39,7 @@ test("Settings icons reuse the canonical SVG registry with semantic parity", asy
   const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
   const registry = frontend.slice(frontend.indexOf("const NAV_ICON_PATHS="), frontend.indexOf("function navIcon("));
   for (const key of ["user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
-    assert.ok(registry.includes(key + ":"), "Missing canonical icon: " + key);
+    assert.ok(registry.includes(key + ":") || registry.includes("\'" + key + "\':"), "Missing canonical icon: " + key);
   }
   for (const key of ["profile","user","lock","devices","bell","volume","mail","shield","pause","trash"]) {
     assert.ok(frontend.includes('data-gomogie-icon="' + key + '"'), "Settings UI does not use canonical icon: " + key);

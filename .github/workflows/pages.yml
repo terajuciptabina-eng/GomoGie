@@ -87,7 +87,7 @@ jobs:
           assert 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"' in html, 'Navigation SVG stroke geometry must remain consistent'
           assert 'v[0]' not in html[html.find('function nav(){'):html.find('function stories(){')], 'Navigation must not render legacy glyph characters'
           assert 'mobilePrimary=["home","pulse","watch","discover"]' in html, 'The four primary mobile destinations must remain unchanged'
-          assert html.count('GomoGie UI system v2') == 1, 'Use one consolidated responsive UI system'
+          assert 'assets/brand/brand-tokens.css' in html and 'settings-navigation-v2.css' in html and 'function navIcon(key' in html, 'Use the shared responsive GomoGie UI system and icon registry'
           assert 'community-card-mark' in html and 'music-art-placeholder' in html, 'Community and music fallback identity must exist'
           assert 'user-scalable=no' not in html and 'maximum-scale=1' not in html, 'Do not disable user zoom'
           assert '.chat-call-panel{display:flex;flex-direction:column' in html, 'Video call panel must use a vertical responsive layout'

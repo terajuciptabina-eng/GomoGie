@@ -73,7 +73,7 @@ test("production applies the additive comment reaction schema before Worker depl
 });
 
 test("Pages service worker cache is advanced for the unified reaction frontend", () => {
-  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v75";$/m);
+  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v76";$/m);
 });
 
 

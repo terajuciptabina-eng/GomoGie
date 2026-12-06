@@ -65,7 +65,7 @@ body:not(.meeting-active) .lobby{height:auto;min-height:0;max-height:none;margin
 <script>
 (()=>{
 "use strict";
-const API="https://gomogie-api.terajucibina.workers.dev",TOKEN_KEY="gomogie-access-token",ACTIVE_CONFERENCE_KEY="gomogie-active-conference";
+const API="https://gomogie-api.terajuciptabina.workers.dev",TOKEN_KEY="gomogie-access-token",ACTIVE_CONFERENCE_KEY="gomogie-active-conference";
 const $=id=>document.getElementById(id);
 const state={id:null,token:null,user:null,session:null,participants:[],socket:null,stream:null,screen:null,peers:new Map(),remoteStreams:new Map(),chatSeen:new Set(),host:false,joined:false,reconnect:0,closed:false,iceServers:null,turnStatus:"checking",pingTimer:null,rosterTimer:null,speakerMuted:false,audioUnlocked:false};
 const ua=navigator.userAgent||"",iosDevice=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),mobile=iosDevice||/Android/i.test(ua),screenSupported=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!iosDevice;

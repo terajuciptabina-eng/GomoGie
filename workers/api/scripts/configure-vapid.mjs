@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { spawnSync } from "node:child_process";
 
-const apiUrl = "https://gomogie-api.terajucibina.workers.dev/v1/push/public-key";
+const apiUrl = "https://gomogie-api.terajuciptabina.workers.dev/v1/push/public-key";
 const subject = "mailto:terajuciptabina@gmail.com";
 
 if (!process.env.CLOUDFLARE_API_TOKEN || !process.env.CLOUDFLARE_ACCOUNT_ID) {

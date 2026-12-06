@@ -94,8 +94,8 @@ The existing JWT_SECRET Worker secret is not changed by this deployment. The con
 
 After deployment, check:
 
-- GET https://gomogie-api.terajucibina.workers.dev/health/live
-- GET https://gomogie-api.terajucibina.workers.dev/health/ready
+- GET https://gomogie-api.terajuciptabina.workers.dev/health/live
+- GET https://gomogie-api.terajuciptabina.workers.dev/health/ready
 
 These health checks confirm Worker liveness and D1 connectivity. They do not by themselves prove R2 upload functionality.
 
@@ -116,7 +116,7 @@ Response (201):
   "media": {
     "id": "media-uuid",
     "purpose": "post",
-    "url": "https://gomogie-api.terajucibina.workers.dev/v1/media/media-uuid",
+    "url": "https://gomogie-api.terajuciptabina.workers.dev/v1/media/media-uuid",
     "mimeType": "image/jpeg",
     "size": 123456,
     "createdAt": "ISO-8601 timestamp"

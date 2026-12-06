@@ -45,16 +45,17 @@ test("playlist library follows the approved GomoGie navy and teal visual directi
 test("playlist cards use shared GomoGie icon registry and visible privacy badges", () => {
   assert.match(renderer, /navIcon\("play"\)/);
   assert.match(renderer, /navIcon\("more"\)/);
+  assert.match(renderer, /navIcon\("copy"\)/);
   assert.match(renderer, /navIcon\(isPublic\?"globe":"lock"\)/);
   assert.match(renderer, /music-playlist-badge is-public/);
   assert.match(renderer, /music-playlist-badge '\+\(isPublic\?'is-public':'is-private'\)/);
-  assert.doesNotMatch(renderer, /▶|•••/);
+  assert.doesNotMatch(renderer, /▶|♫|⌄|×|＋|•••/);
 });
 
 test("secondary playlist actions are accessible, dismissible and owner-scoped", () => {
   assert.match(renderer, /data-toggle-playlist-menu=/);
   assert.match(renderer, /aria-expanded="false"/);
-  assert.match(renderer, /music-playlist-menu" hidden/);
+  assert.match(renderer, /music-playlist-menu" role="group" aria-label="Playlist actions" hidden/);
   assert.match(renderer, /event\.key!=="Escape"/);
   assert.match(renderer, /root\.querySelectorAll\("\[data-toggle-playlist-menu\]"\)/);
   assert.match(renderer, /isMusicPlaylistOwner\(p\)/);

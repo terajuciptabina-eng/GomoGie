@@ -7231,15 +7231,40 @@ async function shareMusicPlaylistToPost(id){
  const p=musicPlaylists.find(item=>item.id===id);
  if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can share this playlist.");return}
  if(p.visibility!=="public"||!p.shareToken){musicPlayerMessage("Only Public playlists can be shared. Change this playlist to Public first.");return}
- try{
+ const draft="♫ "+p.name+"\n"+musicPlaylistShareUrl(p);
+ active="home";
+ render();
+ requestAnimationFrame(()=>{
   const field=document.getElementById("composerText");
-  if(!field)throw new Error("Post composer is unavailable.");
-  const url=musicPlaylistShareUrl(p);
-  field.value="♫ "+p.name+"\n"+url;
+  if(!field){showGomoToast("The post composer could not be opened. Please try again.","error");return}
+  field.value=draft;
   field.dispatchEvent(new Event("input",{bubbles:true}));
-  field.click();field.focus();
-  musicPlayerMessage("Public playlist link added to your new post. Add a caption, then publish.");
- }catch(error){console.warn("Share playlist to post failed:",error);musicPlayerMessage(error.message||"Playlist could not be shared to a post.")}
+  field.focus();
+  field.scrollIntoView({behavior:"smooth",block:"center"});
+  showGomoToast("Playlist link added to your post draft. Add a caption, then publish.");
+ });
+}
+async function copyMusicPlaylistLink(id){
+ const p=musicPlaylists.find(item=>item.id===id);
+ if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can copy this playlist link.");return}
+ if(p.visibility!=="public"||!p.shareToken){musicPlayerMessage("Only Public playlists have a shareable link.");return}
+ const url=musicPlaylistShareUrl(p);
+ try{
+  if(navigator.clipboard?.writeText){
+   await navigator.clipboard.writeText(url);
+  }else{
+   const field=document.createElement("textarea");
+   field.value=url;field.setAttribute("readonly","");
+   field.style.position="fixed";field.style.opacity="0";field.style.pointerEvents="none";
+   document.body.appendChild(field);field.select();field.setSelectionRange(0,field.value.length);
+   const copied=document.execCommand("copy");field.remove();
+   if(!copied)throw new Error("Clipboard access is unavailable on this device.");
+  }
+  showGomoToast("Public playlist link copied.");
+ }catch(error){
+  console.warn("Copy playlist link failed:",error);
+  showGomoToast("Unable to copy the playlist link. Please try again or copy it from the address bar.","error");
+ }
 }
 async function openSharedMusicPlaylist(token){
  const root=document.getElementById("musicPlaylists");if(!root)return;
@@ -7291,6 +7316,7 @@ function renderMusicPlaylists(){
  root.querySelectorAll("[data-play-playlist]").forEach(b=>b.onclick=()=>playMusicPlaylist(b.dataset.playPlaylist));
  root.querySelectorAll("[data-toggle-playlist-menu]").forEach(b=>b.onclick=()=>{const card=b.closest(".music-playlist-card"),menu=card?.querySelector(".music-playlist-menu");if(!menu)return;menu.hidden=!menu.hidden;b.setAttribute("aria-expanded",String(!menu.hidden))});
  root.querySelectorAll("[data-share-playlist]").forEach(b=>b.onclick=()=>shareMusicPlaylistToPost(b.dataset.sharePlaylist));
+ root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=()=>copyMusicPlaylistLink(b.dataset.copyPlaylist));
  root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.deletePlaylist,p=musicPlaylists.find(item=>item.id===id);if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the playlist owner can delete this playlist.");return}musicPlaylists=musicPlaylists.filter(p=>p.id!==id);if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;saveMusicPlaylists();renderMusicPlaylists()});
  if(!root.dataset.privacyHandlerBound){
   root.dataset.privacyHandlerBound="1";
@@ -8580,6 +8606,17 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 @media(max-width:700px){.music-playlist-library{margin:24px 0 16px}.music-playlist-heading{margin-bottom:18px}.music-playlist-toolbar{gap:8px;margin-bottom:14px}.music-playlist-search{min-height:52px;padding:0 13px;gap:9px}.music-playlist-search svg{width:21px;height:21px;flex-basis:21px}.music-playlist-create-button{min-height:52px;padding:0 14px;gap:7px;font-size:14px}.music-playlist-card{padding:11px 12px;border-radius:19px}.music-playlist-summary{grid-template-columns:68px minmax(0,1fr) auto;gap:11px}.music-playlist-cover{width:68px;height:68px;border-radius:13px}.music-playlist-meta{gap:6px}.music-playlist-meta strong{font-size:16px}.music-playlist-meta small{gap:6px;font-size:12px}.music-playlist-actions{gap:6px}.music-playlist-actions button,.music-playlist-actions .music-playlist-more{width:42px;min-width:42px;height:42px;flex-basis:42px}.music-playlist-public-card .music-playlist-summary,.music-public-playlist-card .music-playlist-summary{grid-template-columns:68px minmax(0,1fr) 42px}}
 @media(max-width:390px){.music-playlist-toolbar{gap:7px}.music-playlist-create-button{padding:0 11px;font-size:13px}.music-playlist-summary{grid-template-columns:60px minmax(0,1fr) auto;gap:9px}.music-playlist-cover{width:60px;height:60px}.music-playlist-meta strong{font-size:15px}.music-playlist-actions button,.music-playlist-actions .music-playlist-more{width:38px;min-width:38px;height:38px;flex-basis:38px}}
 @media(prefers-reduced-motion:reduce){.music-playlist-actions button,.music-playlist-menu button{transition:none}}
+
+/* Music owns its mobile canvas and navigation surface while this page is active. */
+@media(max-width:700px){
+ body:has(.music-page){background:#07131a!important;color:#f4fbfc}
+ .layout:has(.music-page){margin:0 auto!important;padding:0 0 calc(76px + env(safe-area-inset-bottom))!important;background:#07131a}
+ .main:has(.music-page),#view:has(.music-page){width:100%;max-width:100%;min-width:0}
+ .music-page{min-height:100dvh;border-left:0;border-right:0;border-radius:0!important;padding:14px 12px 18px}
+ body:has(.music-page) .mobile-nav{background:rgba(10,24,33,.96)!important;border:1px solid #344550!important;box-shadow:0 10px 32px rgba(0,0,0,.42),0 2px 8px rgba(0,0,0,.24)!important}
+ body:has(.music-page) .mobile-nav button{color:#a7b6c1!important}
+ body:has(.music-page) .mobile-nav button.active{color:#35e1d0!important}
+}
 </style>
 
 

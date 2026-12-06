@@ -8511,7 +8511,21 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 </style>
 <style id="music-playlists-premium-dark">
 /* GomoGie Music — Premium Dark playlist component */
-.music-page{color:#f4fbfc}
+.music-page{--surface:#111e28;--bg:#0b151d;--ink:#f4fbfc;--muted:#a7b6c1;--line:#2b3945;--teal:#13d5c2;box-sizing:border-box;max-width:100%;padding:18px;border:1px solid #253541;border-radius:24px;background:radial-gradient(ellipse at 82% 4%,rgba(0,190,175,.12),transparent 34%),linear-gradient(155deg,#07131a,#0b1720 58%,#07131a);color:#f4fbfc}
+.music-page .music-section-title{color:#f5fbfc}
+.music-page .pulse-page-description,.music-page #musicStatus{color:#a7b6c1}
+.music-page .music-filter-row,.music-page .music-language-label,.music-page .music-sort-row{color:#a7b6c1}
+.music-page .music-chip{border-color:#30414c;background:#14232d;color:#cbd6dc}
+.music-page .music-chip.active{border-color:#0fcbb8;background:rgba(12,191,174,.18);color:#46e6d5}
+.music-page .music-search input,.music-page .music-sort-row select{border-color:#344550;background:#111e28;color:#f4fbfc}
+.music-page .music-search button{background:#12cdbb;color:#06272a}
+.music-page .music-track,.music-page .music-end-of-results{border-color:#2b3945;background:#111e28;color:#f4fbfc}
+.music-page .music-track-copy small,.music-page .music-end-of-results span{color:#a7b6c1}
+.music-page .music-load-more{border-color:#344550;background:#14232d;color:#eaf6f7}
+.music-page .music-empty{border-color:#344550;color:#a7b6c1;background:#101c25}
+.music-page .music-official-links a{border-color:#2e3d48;background:#121f29;color:#f4fbfc}
+@media(max-width:700px){.music-page{padding:14px 12px 18px;border-radius:18px}}
+
 .music-playlist-library{margin:28px 0 18px;color:#f4fbfc}
 .music-playlist-heading{display:flex;align-items:flex-end;gap:14px;margin:0 0 22px}
 .music-playlist-heading h2{margin:0;color:#f7fbfc;font-size:clamp(24px,4vw,30px);font-weight:850;letter-spacing:-.035em;line-height:1.12}
@@ -8548,7 +8562,7 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .music-playlist-actions .music-playlist-more{font-size:19px;font-weight:800;letter-spacing:1px}
 .music-playlist-menu{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid #2b3945}
 .music-playlist-menu[hidden]{display:none!important}
-.music-playlist-menu button{min-height:36px;padding:0 12px;border:1px solid #354450;border-radius:11px;background:#17232d;color:#e9f3f5;font:700 12px/1.2 inherit}
+.music-playlist-menu button{min-height:36px;padding:0 12px;border:1px solid #354450;border-radius:11px;background:#17232d;color:#e9f3f5;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2}
 .music-playlist-menu button[data-share-playlist],.music-playlist-menu button[data-copy-playlist]{background:#192b34;color:#d8f8f3}
 .music-playlist-menu button.music-playlist-share-action.is-public{border-color:#087e72;background:#10332f;color:#39e5d1}
 .music-playlist-menu button.music-playlist-share-action.is-private{background:#202b35;color:#c3cdd5}

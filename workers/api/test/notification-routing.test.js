@@ -99,16 +99,39 @@ test("Comment notifications preserve the exact comment target for in-app and pus
   assert.equal(url.searchParams.get("comment"), "comment-9");
 });
 
-test("Notification post navigation fetches posts absent from the current feed before opening comments", () => {
+test("Notification post clicks open the Conversation dialog directly, without Home feed rendering", async () => {
   const opener = extract(frontend, "async function openNotificationPost(destination){", "function openNotificationDestination(destination){");
   assert.match(opener, /apiRequest\("\/v1\/posts\/"\+encodeURIComponent\(postId\)\)/);
   assert.match(opener, /normalizeApiFeedItems\(\[result\.post\]\)/);
-  assert.match(opener, /if\(!posts\.some\(item=>String\(item\.id\)===postId\)\)/, "posts found in Following or profile caches must also be inserted into the Home feed");
-  assert.match(opener, /requestAnimationFrame\(\(\)=>requestAnimationFrame\(resolve\)\)/);
-  assert.match(opener, /await openThread\(postId,destination\.commentId\)/);
+  assert.match(opener, /posts=\[post,\.\.\.posts\.filter\(item=>String\(item\.id\)!==postId\)\]/, "Fetched posts must be available to the conversation renderer without a Home feed render");
+  assert.ok(opener.includes('await openThread(postId,String(destination.commentId||""));' ), "The exact comment target must be passed to the Conversation dialog");
+  assert.doesNotMatch(opener, /active="home"|render\(\)|post-"\+postId|scrollIntoView/, "Notification navigation must not depend on a Home feed DOM element");
+  const liveToast = extract(frontend, "function showLiveNotificationToast(item){", "async function refreshLiveNotifications()");
+  assert.match(liveToast, /openNotificationDestination\(resolveNotificationDestination\(notification\)\)/, "Live notification toasts must open the same exact destination");
+  assert.doesNotMatch(liveToast, /openNotificationCenter\(\)/, "A live notification toast must not make users search the notification centre again");
   const thread = extract(frontend, "async function openThread(postId,focusCommentId=\"\"){", "function bindMentionAutocomplete");
+  assert.match(thread, /role="dialog" aria-modal="true" aria-label="Post conversation"/);
   assert.match(thread, /data-thread-comment-id/);
   assert.match(thread, /target\.scrollIntoView\(\{behavior:"smooth",block:"center"\}\)/);
+
+  const state = { opened: [], notices: [], fetches: 0 };
+  const context = {
+    posts: [],
+    findPostById(id) { return context.posts.find(item => String(item.id) === String(id)) || null; },
+    apiRequest: async path => { state.fetches++; assert.equal(path, "/v1/posts/post-42"); return { post: { id: "post-42", content: "Exact post", author: { id: "author-1" }, createdAt: "2026-12-06T00:00:00Z" } }; },
+    normalizeApiFeedItems: items => items.map(item => ({ id: item.id, text: item.content, authorId: item.author?.id, createdAt: item.createdAt })),
+    showGomoNotice: message => state.notices.push(message),
+    openThread: async (...args) => state.opened.push(args),
+    encodeURIComponent,
+    Date
+  };
+  const openNotificationPost = vm.runInNewContext("(" + opener + ")", context);
+  const opened = await openNotificationPost({ postId: "post-42", commentId: "comment-9" });
+  assert.equal(opened, true);
+  assert.equal(state.fetches, 1);
+  assert.equal(context.posts[0].id, "post-42");
+  assert.deepEqual(state.opened, [["post-42", "comment-9"]]);
+  assert.deepEqual(state.notices, []);
 });
 
 test("Request notifications and post interactions resolve to their intended destinations", () => {

@@ -1186,7 +1186,7 @@ test("Conference remote media keeps one stable stream per participant and retrie
     .map(([, , source]) => source)
     .filter(source => source.trim());
   for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");
-  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)stream\.addTrack\(e\.track\)/,
+  assert.match(frontend, /function syncRemoteTracks\(remoteId\)\{[\s\S]*?state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?stream\.addTrack\(selected\)/,
     "audio and video tracks from the same participant must be merged into one stable remote stream");
   assert.doesNotMatch(frontend, /if\(e\.streams\[0\]\)\{stream=e\.streams\[0\];state\.remoteStreams\.set\(remoteId,stream\)\}/,
     "a later track event must not replace an existing remote stream and drop the earlier media track");
@@ -1222,8 +1222,8 @@ test("Conference remote media rendering preserves video elements and uses a dedi
     "remote video must remain muted while remote audio is played through its own controllable audio element");
   assert.match(frontend, /document\.querySelectorAll\("\.tile audio"\)/,
     "the explicit Enable audio control must unlock remote audio elements rather than unmuting video elements");
-  assert.match(frontend, /e\.track\.onmute=\(\)=>console\.warn\("Conference remote media track muted"/,
-    "remote track mute transitions must be observable for diagnosing intermittent media");
+  assert.match(frontend, /e\.track\.onmute=\(\)=>\{console\.warn\("Conference remote media track muted"[\s\S]*?syncRemoteTracks\(remoteId\)\}/,
+    "remote track mute transitions must be observable and trigger remote track reselection");
   assert.doesNotMatch(frontend, /tile\.innerHTML='<div class="avatar">'.*?if\(stream\)\{const video=document\.createElement\("video"\)/,
     "remote track events must not destroy and recreate the participant video element");
   assert.match(frontend, /state\.remoteStreams\.delete\(remoteId\);const participant=state\.participants\.find\(item=>item\.userId===remoteId\);addTile\(remoteId,participant\?\.displayName\|\|participant\?\.username\|\|"Participant",null\);const next=makePeer\(remoteId\)/,

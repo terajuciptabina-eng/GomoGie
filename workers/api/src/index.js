@@ -794,9 +794,12 @@ async function route(request, env) {
     const session=await env.DB.prepare("SELECT status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
     if(!participant||!["invited","joined"].includes(participant.status)||session?.status!=="active"||session.expires_at<=now)return json({error:"conference_forbidden"},403);
     if(!env.MESSAGE_ROOMS)return json({error:"realtime_unavailable"},503);
-    const roomKey="conference-"+conferenceId,headers=new Headers(request.headers);
-    headers.set("x-gomogie-user-id",row.user_id);headers.set("x-gomogie-conversation-id",roomKey);headers.set("x-gomogie-conference-id",conferenceId);
-    return env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName(roomKey)).fetch(new Request(new URL("/conference",request.url),request,{headers}));
+    const roomKey="conference-"+conferenceId,headers=new Headers(request.headers),requestId=crypto.randomUUID();
+    headers.set("x-gomogie-user-id",row.user_id);headers.set("x-gomogie-conversation-id",roomKey);headers.set("x-gomogie-conference-id",conferenceId);headers.set("x-gomogie-request-id",requestId);
+    try{const response=await env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName(roomKey)).fetch(new Request(new URL("/conference",request.url),request,{headers}));
+      console.info("Conference WebSocket handshake",JSON.stringify({requestId,conferenceId,origin:request.headers.get("Origin")||null,status:response.status,upgraded:!!response.webSocket}));
+      return response;
+    }catch(error){console.error("Conference WebSocket handshake failed",JSON.stringify({requestId,conferenceId,origin:request.headers.get("Origin")||null,error:String(error?.message||error)}));throw error}
   }
 
   const realtimeSocketMatch = path.match(/^\/v1\/realtime\/conversations\/([0-9a-f-]+)$/i);
@@ -1084,6 +1087,15 @@ async function route(request, env) {
         ? "Sign-in verification is temporarily unavailable. Your saved session has been preserved; please retry."
         : "Your session could not be verified. Please sign in again."
     }, unavailable ? 503 : 401);
+  }
+  const conferenceRealtimeDiagnosticsMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/realtime-diagnostics$/i);
+  if(conferenceRealtimeDiagnosticsMatch&&method==="POST"&&auth){
+    const conferenceId=conferenceRealtimeDiagnosticsMatch[1],input=await readJson(request,2048),ticket=typeof input?.ticket==="string"?input.ticket:"",now=new Date().toISOString();
+    const ticketRow=text(ticket,160)?await env.DB.prepare("SELECT user_id,expires_at FROM gomogie_conference_tickets WHERE token_hash=? AND conference_id=? AND expires_at>?").bind(await oauthSha256(ticket),conferenceId,now).first():null;
+    const participant=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,auth.sub).first();
+    const session=await env.DB.prepare("SELECT status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    const origin=request.headers.get("Origin")||"";
+    return json({origin:origin||null,originAllowed:!!corsHeaders(request,env)["access-control-allow-origin"],messageRoomsAvailable:!!env.MESSAGE_ROOMS,ticketValid:!!ticketRow&&ticketRow.user_id===auth.sub,participantStatus:participant?.status||"missing",sessionStatus:session?.status||"missing",sessionActive:!!session&&session.status==="active"&&session.expires_at>now,ticketExpiresAt:ticketRow?.expires_at||null});
   }
   const viewerId=auth?.sub||"";
   if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {

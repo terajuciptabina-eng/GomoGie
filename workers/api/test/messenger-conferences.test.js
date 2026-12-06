@@ -156,3 +156,17 @@ test("Conference diagnostics capture realtime WebSocket lifecycle and presence e
   assert.match(page, /state\.realtimeDiagnostics\.error="websocket_error"/);
   assert.match(page, /messageCounts:state\.realtimeDiagnostics\.messageCounts/);
 });
+
+
+test("Conference realtime diagnostics verify ticket, participant, session, origin and Durable Object prerequisites", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(worker, /realtime-diagnostics/);
+  assert.match(worker, /originAllowed/);
+  assert.match(worker, /messageRoomsAvailable/);
+  assert.match(worker, /ticketValid/);
+  assert.match(worker, /Conference WebSocket handshake/);
+  assert.match(page, /origin:location\.origin/);
+  assert.match(page, /realtime-diagnostics/);
+  assert.match(page, /preflightError/);
+});

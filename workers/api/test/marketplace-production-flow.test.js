@@ -50,7 +50,7 @@ test("Marketplace notifications use the shared resolver for exact order and auct
 
 test("Marketplace auction closure runs every minute without increasing news ingestion frequency", () => {
   assert.match(config, /crons = \["\* \* \* \* \*", "\*\/15 \* \* \* \*", "0 \* \* \* \*"\]/);
-  assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)return;try\{const sync=await syncNewsFeeds\(env\)/);
+  assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)\{try\{const autoPosts=await runAdminAutoPost\(env\)[\s\S]*?return\}try\{const sync=await syncNewsFeeds\(env\)/);
   assert.match(worker, /async function processMarketplaceAuctionClosures\(env\)/);
 });
 

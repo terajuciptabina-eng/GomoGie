@@ -7180,6 +7180,7 @@ function openMusicPlaylistPicker(track){
 }
 function closeMusicPlaylistPicker(){const modal=document.getElementById("musicPlaylistPicker");if(modal)modal.hidden=true;musicPendingPlaylistTrack=null}
 let musicExpandedPlaylistId=null,musicExpandedPublicPlaylistId="",musicPlaylistFilter="";
+let musicSharedLinkPlaylist=null;
 let musicPublicPlaylists=[],musicPublicPlaylistsLoadPromise=null,musicPublicPlaylistsSnapshot="",musicPublicPlaylistsGeneration=0,musicPublicPlaylistSocket=null,musicPublicPlaylistSocketRetryTimer=null,musicPublicPlaylistSocketRetryDelay=1500;
 async function loadPublicMusicPlaylists(){
  if(musicPublicPlaylistsLoadPromise)return musicPublicPlaylistsLoadPromise;
@@ -7193,7 +7194,7 @@ async function loadPublicMusicPlaylists(){
    if(snapshot!==musicPublicPlaylistsSnapshot){
     musicPublicPlaylists=items;
     musicPublicPlaylistsSnapshot=snapshot;
-    if(active==="music"&&!new URLSearchParams(location.search).has("playlist"))renderMusicPlaylists();
+    if(active==="music")renderMusicPlaylists();
    }
   }catch(error){console.warn("Public music playlists unavailable:",error)}
   finally{musicPublicPlaylistsLoadPromise=null}
@@ -7259,29 +7260,39 @@ async function copyMusicPlaylistLink(id){
 }
 async function openSharedMusicPlaylist(token){
  const root=document.getElementById("musicPlaylists");if(!root)return;
- root.innerHTML='<p class="music-empty">Loading shared playlist…</p>';
  try{
   const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
   const p=data.playlist;if(!p)throw new Error("Playlist unavailable");
-  if(root.dataset.sharedUpdatedAt&&root.dataset.sharedUpdatedAt===String(data.updatedAt||""))return;
-  root.dataset.sharedUpdatedAt=String(data.updatedAt||"");
-  const tracks=Array.isArray(p.tracks)?p.tracks:[];
-  root.innerHTML='<article class="music-playlist-card is-expanded"><div class="music-playlist-summary">'+(p.cover?'<img class="music-playlist-cover" src="'+esc(p.cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder">♫</div>')+'<div class="music-playlist-meta"><strong>'+esc(p.name)+'</strong><small>'+tracks.length+' tracks · Public playlist</small></div><div class="music-playlist-actions"><button type="button" data-public-play-all>▶</button></div></div><div class="music-playlist-track-list">'+(tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'<small>'+esc(t.artist||"")+'</small></span><button type="button" data-public-play-track="'+i+'">▶</button></div>').join(""):'<p class="music-empty">This playlist is empty.</p>')+'</div></article>';
-  const playAt=index=>{if(!tracks.length)return;musicQueue=tracks.slice();musicQueueMode="playlist";musicQueueIndex=index;musicPlaybackIntent=true;musicUserPaused=false;playMusic(index)};
-  root.querySelector("[data-public-play-all]")?.addEventListener("click",()=>playAt(0));
-  root.querySelectorAll("[data-public-play-track]").forEach(b=>b.addEventListener("click",()=>playAt(Number(b.dataset.publicPlayTrack))));
+  musicSharedLinkPlaylist={...p,visibility:"public",shareToken:p.shareToken||token};
+  const ownedPlaylist=musicPlaylists.find(item=>item.id===p.id&&isMusicPlaylistOwner(item));
+  if(ownedPlaylist){musicExpandedPlaylistId=p.id;musicExpandedPublicPlaylistId=""}
+  else{musicExpandedPlaylistId=null;musicExpandedPublicPlaylistId=token}
+  renderMusicPlaylists();
   requestAnimationFrame(()=>root.closest(".music-playlist-library")?.scrollIntoView({behavior:"smooth",block:"start"}));
- }catch(error){root.dataset.sharedUpdatedAt="unavailable";root.innerHTML='<p class="music-empty">This playlist is unavailable or is no longer public.</p>'}
+ }catch(error){
+  console.warn("Shared music playlist unavailable:",error);
+  root.insertAdjacentHTML("afterbegin",'<p class="music-playlist-empty" role="status">This shared playlist is unavailable or is no longer public.</p>');
+ }
 }
 function renderMusicPlaylists(){
  const root=document.getElementById("musicPlaylists");if(!root)return;
  const sharedToken=new URLSearchParams(location.search).get("playlist");
- if(sharedToken){if(root.dataset.sharedToken!==sharedToken){root.dataset.sharedToken=sharedToken;void openSharedMusicPlaylist(sharedToken)}return}
- delete root.dataset.sharedToken;
+ if(sharedToken){
+  if(root.dataset.sharedToken!==sharedToken){
+   root.dataset.sharedToken=sharedToken;
+   musicSharedLinkPlaylist=null;
+   void openSharedMusicPlaylist(sharedToken);
+  }
+ }else{
+  delete root.dataset.sharedToken;
+  musicSharedLinkPlaylist=null;
+ }
  const filter=String(musicPlaylistFilter||"").trim().toLowerCase();
  const matchesPlaylist=p=>!filter||[p?.name,...(Array.isArray(p?.tracks)?p.tracks.flatMap(t=>[t?.title,t?.artist]):[])].some(value=>String(value||"").toLowerCase().includes(filter));
  const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id&&matchesPlaylist(p)):[];
- const visiblePublicPlaylists=musicPublicPlaylists.filter(matchesPlaylist);
+ const publicPlaylistByToken=new Map(musicPublicPlaylists.filter(matchesPlaylist).map(p=>[p.shareToken,p]));
+ if(musicSharedLinkPlaylist?.shareToken&&matchesPlaylist(musicSharedLinkPlaylist))publicPlaylistByToken.set(musicSharedLinkPlaylist.shareToken,musicSharedLinkPlaylist);
+ const visiblePublicPlaylists=[...publicPlaylistByToken.values()].filter(p=>!ownedPlaylists.some(owned=>owned.id===p.id));
  if(musicExpandedPlaylistId&&!ownedPlaylists.some(p=>p.id===musicExpandedPlaylistId))musicExpandedPlaylistId=null;
  root.innerHTML=ownedPlaylists.length?ownedPlaylists.map(p=>{
   const tracks=p.tracks||[],cover=tracks.find(t=>t.art)?.art,expanded=musicExpandedPlaylistId===p.id,isPublic=p.visibility==="public"&&!!p.shareToken;
@@ -7297,7 +7308,7 @@ function renderMusicPlaylists(){
  if(visiblePublicPlaylists.length){
   root.insertAdjacentHTML("beforeend",visiblePublicPlaylists.map(p=>{
    const token=esc(p.shareToken),tracks=Array.isArray(p.tracks)?p.tracks:[],expanded=musicExpandedPublicPlaylistId===p.shareToken,cover=tracks.find(t=>t.art)?.art||"";
-   return '<article class="music-playlist-card music-public-playlist-card"><div class="music-playlist-summary">'+(cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+'<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-public-playlist="'+token+'" aria-expanded="'+expanded+'"><strong>'+esc(p.name)+'</strong><small><span class="music-playlist-track-count">'+tracks.length+' tracks</span><span class="music-playlist-visibility is-public">Public</span><span class="music-playlist-owner">@'+esc(p.owner?.username||"member")+'</span><span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button><div class="music-playlist-actions"><button type="button" data-public-playlist-play="'+token+'" aria-label="Play '+esc(p.name)+'">▶</button></div></div><div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+(tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button type="button" data-public-playlist-track="'+token+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button></div>').join(""):'<p class="music-empty">This playlist is empty.</p>')+'</div></article>';
+   return '<article class="music-playlist-card music-public-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+(cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+'<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-public-playlist="'+token+'" aria-expanded="'+expanded+'"><strong>'+esc(p.name)+'</strong><small><span class="music-playlist-track-count">'+tracks.length+' tracks</span><span class="music-playlist-visibility is-public">Public</span><span class="music-playlist-owner">@'+esc(p.owner?.username||"member")+'</span><span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button><div class="music-playlist-actions"><button type="button" data-public-playlist-play="'+token+'" aria-label="Play '+esc(p.name)+'">▶</button></div></div><div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+(tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button type="button" data-public-playlist-track="'+token+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button></div>').join(""):'<p class="music-empty">This playlist is empty.</p>')+'</div></article>';
   }).join(""));
  }
  root.querySelectorAll("[data-toggle-public-playlist]").forEach(b=>b.onclick=()=>{musicExpandedPublicPlaylistId=musicExpandedPublicPlaylistId===b.dataset.togglePublicPlaylist?"":b.dataset.togglePublicPlaylist;renderMusicPlaylists()});

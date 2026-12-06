@@ -1,6 +1,6 @@
 // Production deployment aligned with frontend baseline 81c69cff4fc736508e931416755258756eeb1aeb.
 const normalizeMediaOrigin = value => {
-  if (typeof value === "string") return value.replaceAll("https://share.hellogomogie.com/v1/", "https://gomogie-api.terajuciptabina.workers.dev/v1/");
+  if (typeof value === "string") return value.replaceAll("https://share.hellogomogie.com/v1/", "https://gomogie-api.terajucibina.workers.dev/v1/");
   if (Array.isArray(value)) return value.map(normalizeMediaOrigin);
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeMediaOrigin(item)]));
   return value;
@@ -135,10 +135,10 @@ function detectImageType(bytes) {
   if (bytes.length >= 6 && ["GIF87a","GIF89a"].includes(String.fromCharCode(...bytes.slice(0,6)))) return "image/gif";
   return null;
 }
-function mediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/media/" + encodeURIComponent(id); }
-function storyMediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
-function storyVideoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
-function videoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/videos/" + encodeURIComponent(id); }
+function mediaUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/media/" + encodeURIComponent(id); }
+function storyMediaUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
+function storyVideoUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
+function videoUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/videos/" + encodeURIComponent(id); }
 function isMp4(bytes) { return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp"; }
 const VIDEO_LIMIT = 50 * 1024 * 1024;
 

@@ -188,7 +188,7 @@ This is the first measurement increment only. It does not yet measure guest reac
 
 ## Unified post and comment reactions
 
-Post reactions remain in the existing `reactions` table. Per-comment and per-reply reactions use the additive `comment_reactions` table from `sql/0059_comment_reactions.sql`; each authenticated user has at most one reaction per comment. The production Worker deployment workflow applies this migration idempotently before deploying the Worker.
+Post reactions remain in the existing `reactions` table. Per-comment and per-reply reactions use the additive `comment_reactions` table from `sql/0059_comment_reactions.sql`; each authenticated user has at most one reaction per comment. Both production Worker deployment workflows apply this migration idempotently before deploying the Worker.
 
 - Read comment reaction state from `GET /v1/posts/:postId/comments` (`reactionCount` and `myReaction`).
 - Toggle a comment or reply with `POST` / `DELETE` `/v1/posts/:postId/comments/:commentId/reactions`.

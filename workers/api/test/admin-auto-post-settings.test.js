@@ -29,6 +29,7 @@ test("publisher retains native Pulse/Watch shares and duplicate protection", () 
   assert.match(worker, /sectionMode!=="pulse"&&latestWatch/);
   assert.match(worker, /instr\(content,\?\)>0/);
   assert.match(worker, /\[\[gomogie-discovery:/);
+  assert.match(worker, /async function publishAdminDiscoveryPosts\\(env,\\{maxPosts=2,sectionMode="both"\\}=\\{\\}\\) \\{[\\s\\S]*?bind\\("GomoGie"\\)/, "Discovery posts must always be authored by the dedicated GomoGie account.");
 });
 
 test("D1 migration seeds existing hourly both-sections behaviour", () => {

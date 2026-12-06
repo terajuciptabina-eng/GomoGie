@@ -78,7 +78,7 @@ test("Settings chevrons use the shared SVG registry on every detail row", async 
   }
   assert.ok(frontend.includes('class="settings-home-arrow" data-gomogie-icon="chevron"'), "The Developer Console row must use the canonical chevron");
   assert.ok(!frontend.includes('class="settings-chevron"'), "Legacy text chevron markup must not remain");
-  assert.ok(!/\\.settings-detail(?:\\[open\\])? summary:(?:before|after)\\{[^}]*content:"(?:＋|−|›|@|⌑|⇄|✉|◈)"/.test(frontend), "Settings icons must not be drawn with Unicode pseudo-elements");
+  assert.ok(!frontend.includes(".settings-detail summary:before") && !frontend.includes(".settings-detail summary:after") && !frontend.includes(".settings-detail[open] summary:after"), "Settings icons must not be drawn with CSS pseudo-elements");
   assert.ok(!styles.includes("summary:after"), "Settings expansion icons must not be CSS pseudo-elements");
   assert.ok(styles.includes(".settings-detail-chevron .settings-icon-svg"), "Canonical chevron SVG must receive the shared icon styling");
   assert.ok(styles.includes(".settings-detail[open] summary .settings-detail-chevron .settings-icon-svg"), "Expanded details must rotate the same SVG artwork");

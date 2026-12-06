@@ -1186,7 +1186,7 @@ test("Conference remote media keeps one stable stream per participant and retrie
     .map(([, , source]) => source)
     .filter(source => source.trim());
   for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");
-  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)stream\.addTrack\(e\.track\)/,
+  assert.match(frontend, /function syncRemoteTracks\(remoteId\)\{[\s\S]*?state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?stream\.addTrack\(selected\)/,
     "audio and video tracks from the same participant must be merged into one stable remote stream");
   assert.doesNotMatch(frontend, /if\(e\.streams\[0\]\)\{stream=e\.streams\[0\];state\.remoteStreams\.set\(remoteId,stream\)\}/,
     "a later track event must not replace an existing remote stream and drop the earlier media track");

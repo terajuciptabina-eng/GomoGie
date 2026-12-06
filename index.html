@@ -7264,9 +7264,9 @@ async function openSharedMusicPlaylist(token){
   const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
   const p=data.playlist;if(!p)throw new Error("Playlist unavailable");
   musicSharedLinkPlaylist={...p,visibility:"public",shareToken:p.shareToken||token};
-  const isOwnPlaylist=p.owner?.id===currentUser?.id||musicPlaylists.some(item=>item.id===p.id&&isMusicPlaylistOwner(item));
-  if(isOwnPlaylist){musicExpandedPlaylistId=p.id;musicExpandedPublicPlaylistId=""}
-  else{musicExpandedPublicPlaylistId=token}
+  const ownedPlaylist=musicPlaylists.find(item=>item.id===p.id&&isMusicPlaylistOwner(item));
+  if(ownedPlaylist){musicExpandedPlaylistId=p.id;musicExpandedPublicPlaylistId=""}
+  else{musicExpandedPlaylistId=null;musicExpandedPublicPlaylistId=token}
   renderMusicPlaylists();
   requestAnimationFrame(()=>root.closest(".music-playlist-library")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }catch(error){
@@ -7292,7 +7292,7 @@ function renderMusicPlaylists(){
  const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id&&matchesPlaylist(p)):[];
  const publicPlaylistByToken=new Map(musicPublicPlaylists.filter(matchesPlaylist).map(p=>[p.shareToken,p]));
  if(musicSharedLinkPlaylist?.shareToken&&matchesPlaylist(musicSharedLinkPlaylist))publicPlaylistByToken.set(musicSharedLinkPlaylist.shareToken,musicSharedLinkPlaylist);
- const visiblePublicPlaylists=[...publicPlaylistByToken.values()].filter(p=>p.owner?.id!==currentUser?.id);
+ const visiblePublicPlaylists=[...publicPlaylistByToken.values()].filter(p=>!ownedPlaylists.some(owned=>owned.id===p.id));
  if(musicExpandedPlaylistId&&!ownedPlaylists.some(p=>p.id===musicExpandedPlaylistId))musicExpandedPlaylistId=null;
  root.innerHTML=ownedPlaylists.length?ownedPlaylists.map(p=>{
   const tracks=p.tracks||[],cover=tracks.find(t=>t.art)?.art,expanded=musicExpandedPlaylistId===p.id,isPublic=p.visibility==="public"&&!!p.shareToken;

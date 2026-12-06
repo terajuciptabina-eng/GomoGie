@@ -46,7 +46,7 @@ test("Settings icons reuse the canonical SVG registry with semantic parity", asy
   }
   assert.match(navigation, /window\.navIcon\(key,"settings-icon-svg"\)/);
   assert.match(styles, /\.settings-icon-svg/);
-  const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-account-fields"'));
+  const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-detail-panels"'));
   assert.doesNotMatch(home, /[◉@⌑⇄♧♫✉◈−⌫›]/, "Settings category icons must not use Unicode glyph substitutes");
 });
 

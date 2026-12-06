@@ -48,21 +48,15 @@ test("Existing music playback modes remain in the source", () => {
 });
 
 
-test("Playlist Share to post expands the selected playlist and keeps Music underneath the composer", () => {
-  const share = html.match(/async function shareMusicPlaylistToPost\(id\)\{([\s\S]*?)\n\}/)?.[1] || "";
-  assert.match(share, /musicExpandedPlaylistId=id/);
-  assert.match(share, /renderMusicPlaylists\(\)/);
-  assert.match(share, /const musicViewContent=document\.createDocumentFragment\(\)/);
-  assert.match(share, /active="home";[\s\S]*?render\(\)/);
-  assert.match(share, /homeViewCache\.prepend\(composerRoot\)/);
-  assert.match(share, /view\.appendChild\(musicViewContent\)/);
-  assert.match(share, /active=previousActive;lastRenderedPage=previousLastRenderedPage/);
-  assert.match(share, /composerRoot\.classList\.add\("is-expanded"\)/);
-  assert.match(share, /field\.value=draft/);
-  assert.doesNotMatch(share, /registerAndCreateMusicPlaylist|active="home";\s*render\(\);\s*requestAnimationFrame/);
-  assert.match(html, /function returnMusicShareComposerToCache\(\)[\s\S]*?homeViewCache\.prepend\(composerRoot\)/);
-  assert.match(html, /const returnToMusic=returnMusicShareComposerToCache\(\);\s*render\(\);[\s\S]*?window\.scrollTo\(0,musicShareComposerScrollY\)/);
-  assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)[\s\S]*?shareMusicPlaylistToPost/);
+test("Playlist Share navigates to the public Music deep link, which expands the shared playlist", () => {
+  assert.match(html, /function shareMusicPlaylist\(id\)\{[\s\S]*?const url=musicPlaylistShareUrl\(p\);[\s\S]*?location\.assign\(url\)/);
+  assert.match(html, /data-share-playlist="[^"]+">Share<\/button>/);
+  assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)\.forEach\(b=>b\.onclick=\(\)=>shareMusicPlaylist\(b\.dataset\.sharePlaylist\)\)/);
+  assert.doesNotMatch(html, /shareMusicPlaylistToPost|musicShareComposerScrollY|returnMusicShareComposerToCache|musicShareOverlay/);
+  assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
+  assert.match(html, /if\(sharedToken\)\{if\(root\.dataset\.sharedToken!==sharedToken\)\{root\.dataset\.sharedToken=sharedToken;void openSharedMusicPlaylist\(sharedToken\)\}return\}/);
+  assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?class="music-playlist-card is-expanded"/);
+  assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
 });
 
 test("Copy playlist link remains wired with public ownership checks", () => {

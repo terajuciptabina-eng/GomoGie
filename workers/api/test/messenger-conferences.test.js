@@ -143,3 +143,16 @@ test("Conference exports privacy-safe WebRTC connection diagnostics for remote p
   const diagnosticsBlock = page.slice(page.indexOf("async function collectConferenceDiagnostics"), page.indexOf("async function copyConferenceDiagnostics"));
   assert.doesNotMatch(diagnosticsBlock, /candidate\.address|candidate\.ip|sdp/i);
 });
+
+
+test("Conference diagnostics capture realtime WebSocket lifecycle and presence events", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /realtimeDiagnostics:\{openedAt:null,closedAt:null,closeCode:null,closeReason:null,error:null/);
+  assert.match(page, /readyState:state\.socket\?\.readyState/);
+  assert.match(page, /diag\.readyReceived=true/);
+  assert.match(page, /diag\.onlineEvents\+\+/);
+  assert.match(page, /diag\.offlineEvents\+\+/);
+  assert.match(page, /state\.realtimeDiagnostics\.closeCode=event\.code/);
+  assert.match(page, /state\.realtimeDiagnostics\.error="websocket_error"/);
+  assert.match(page, /messageCounts:state\.realtimeDiagnostics\.messageCounts/);
+});

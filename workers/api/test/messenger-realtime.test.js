@@ -1118,7 +1118,7 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "a realtime connection failure must leave the meeting active and enter reconnect handling");
   assert.match(frontend, /if\(m\.type==="group\.call\.join"\)\{const participant=/,
     "joined participants must receive a visible waiting tile before remote media arrives");
-  assert.match(frontend, /const socket=new WebSocket\(url\);state\.socket=socket;let opened=false;socket\.onmessage=/,
+  assert.match(frontend, /const socket=new WebSocket\(url\);state\.socket=socket;[\s\S]{0,700}let opened=false;socket\.onmessage=/,
     "Conference signaling handlers must be attached before waiting for WebSocket open so early SDP offers cannot be dropped");
   assert.match(frontend, /flushLocalCandidates\(peer\);scheduleUnansweredOfferRecovery\(peer,7000\)/,
     "every initial SDP offer must have an independent recovery watchdog even if the peer-join event was missed");

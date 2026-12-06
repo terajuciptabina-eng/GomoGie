@@ -242,6 +242,8 @@ jobs:
           assert 'generation!==musicPlaylistLoadGeneration' in html, "Stale requests from previous accounts must not overwrite current playlist state."
           print('Validated PWA registration, manifest and iOS/Android icons.')
           PY
+      - name: Run Music Playlist UI regression tests
+        run: node --test tests/music-playlists-source.test.mjs
       - name: Run YouTube player regression tests
         run: node --test tests/youtube-player-source.test.mjs
       - name: Run iOS call audio routing regression tests

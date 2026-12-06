@@ -30,3 +30,8 @@ This keeps the app shell and dynamic social-preview routes on their appropriate 
 
 ## Cache and refresh
 The Worker response uses a short public cache lifetime. Social platforms may retain their own preview cache; after publishing or changing content, use the platform's link-preview debugger/rescrape action to request fresh metadata. The app's existing `/v1/link-preview` endpoint is separate from crawler-facing social sharing.
+
+
+## Compact public post links
+
+Public post and Reel links can also use the compact `/r/{22-character-code}` route on `share.hellogomogie.com`. The code is a reversible Base64URL encoding of the post UUID, so it requires no additional D1 table or lookup. The Worker resolves it to the existing public-only post metadata handler; private, unpublished, removed or unavailable posts continue to return the same generic 404. The original `/share/post/{post-id}` URLs remain supported. Short links retain crawler-readable Open Graph/Twitter metadata and open the exact post in the canonical GomoGie app. The Share dialog displays the compact URL and copies/shares that same URL.

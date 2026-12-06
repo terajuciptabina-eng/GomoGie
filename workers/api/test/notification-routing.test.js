@@ -101,7 +101,7 @@ test("Comment notifications preserve the exact comment target for in-app and pus
 
 test("Notification post clicks open the Conversation dialog directly, without Home feed rendering", async () => {
   const opener = extract(frontend, "async function openNotificationPost(destination){", "function openNotificationDestination(destination){");
-  assert.match(opener, /apiRequest\("\/v1\/posts\/\/"+encodeURIComponent\(postId\)\)/);
+  assert.match(opener, /apiRequest\("\/v1\/posts\/"\+encodeURIComponent\(postId\)\)/);
   assert.match(opener, /normalizeApiFeedItems\(\[result\.post\]\)/);
   assert.match(opener, /posts=\[post,\.\.\.posts\.filter\(item=>String\(item\.id\)!==postId\)\]/, "Fetched posts must be available to the conversation renderer without a Home feed render");
   assert.match(opener, /await openThread\(postId,String\(destination\.commentId\|\|"\)\)/);

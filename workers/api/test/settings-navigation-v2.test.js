@@ -71,7 +71,7 @@ test("Settings chevrons use the shared SVG registry on every detail row", async 
   const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
   const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
   const accountFields = frontend.slice(frontend.indexOf('class="settings-account-fields"'), frontend.indexOf('id="settingsLogout"'));
-  const summaries = [...accountFields.matchAll(/<summary>([\\s\\S]*?)<\\/summary>/g)];
+  const summaries = [...accountFields.matchAll(/<summary>([\s\S]*?)<\/summary>/g)];
   assert.equal(summaries.length, 10, "All Settings detail rows must be represented");
   for (const summary of summaries) {
     assert.ok(summary[1].includes('class="settings-detail-chevron" data-gomogie-icon="chevron"'), "Each Settings detail row must use the canonical chevron icon");

@@ -523,7 +523,7 @@ body.pull-releasing .top,body.pull-releasing .layout{transform:translate3d(0,0,0
 .gm-dialog-cancel{border:1px solid #e1eae8;background:#fff;color:#62757b}
 .gm-dialog-primary{border:1px solid #079b8b;background:#079b8b;color:#fff}
 .gm-dialog-danger{border:1px solid #c74747;background:#c74747;color:#fff}
-.gm-share-link{padding:11px 12px;margin-top:10px;border:1px solid #e1ece9;border-radius:12px;background:#f7faf9;color:#51656b;font-size:12px;overflow-wrap:anywhere}
+.gm-share-link{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:11px 12px;margin-top:10px;border:1px solid #e1ece9;border-radius:12px;background:#f7faf9;color:#51656b;font-size:12px}.gm-share-link-url{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#425a61;font-size:13px;font-weight:700}.gm-share-link-label{flex:0 0 auto;color:#078b7c;font-size:9px;font-weight:850;letter-spacing:.08em}
 .gm-share-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}
 .gm-share-actions button{min-height:46px;border-radius:12px;font-weight:800}
 .gm-share-copy{border:1px solid #d9e9e5;background:#eef8f5;color:#087f73}
@@ -5585,14 +5585,31 @@ function showGomoDialog({title,message="",input=false,placeholder="",value="",co
   if(field){field.focus();field.setSelectionRange(field.value.length,field.value.length)}
  });
 }
+function encodeSharePostId(value){
+ const hex=String(value||"").replace(/-/g,"").toLowerCase();
+ if(!/^[0-9a-f]{32}$/.test(hex))return "";
+ let binary="";for(let i=0;i<hex.length;i+=2)binary+=String.fromCharCode(parseInt(hex.slice(i,i+2),16));
+ return btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function shortenShareUrl(value){
+ try{
+  const parsed=new URL(String(value||""));
+  let postId=parsed.pathname.match(/^\/share\/post\/([0-9a-f-]{36})\/?$/i)?.[1]||"";
+  if(!postId)postId=parsed.hash.match(/^#post-([0-9a-f-]{36})$/i)?.[1]||"";
+  const code=encodeSharePostId(postId);if(!code)return "";
+  const shortUrl=new URL("/r/"+code,SHARE_BASE);shortUrl.search=parsed.search;return shortUrl.href;
+ }catch{return ""}
+}
 async function showGomoShare(url,postId=""){
+ const shareUrl=shortenShareUrl(url)||String(url||"");
+ const displayUrl=(()=>{try{const parsed=new URL(shareUrl);return parsed.host+parsed.pathname}catch{return shareUrl}})();
  const layer=document.createElement("div");layer.className="gm-dialog-layer";
- layer.innerHTML='<section class="gm-dialog" role="dialog" aria-modal="true" aria-label="Share this Reel"><div class="gm-dialog-head">Share this Reel</div><div class="gm-dialog-body">Add your message before sharing. The original creator will remain credited.<textarea id="gmShareCaption" maxlength="1800" placeholder="Write something about this Reel…"></textarea><div class="gm-share-link">'+esc(url)+'</div><div class="gm-share-actions">'+(postId?'<button class="gm-share-copy" type="button" data-gm-post>Share to GomoGie Post</button>':'')+'<button class="gm-share-copy" type="button" data-gm-copy>Copy link</button><button class="gm-share-native" type="button" data-gm-native>More options</button></div></div><div class="gm-dialog-actions"><button class="gm-dialog-cancel" type="button" data-gm-close>Close</button></div></section>';
+ layer.innerHTML='<section class="gm-dialog" role="dialog" aria-modal="true" aria-label="Share this Reel"><div class="gm-dialog-head">Share this Reel</div><div class="gm-dialog-body">Add your message before sharing. The original creator will remain credited.<textarea id="gmShareCaption" maxlength="1800" placeholder="Write something about this Reel…"></textarea><div class="gm-share-link"><span class="gm-share-link-url">'+esc(displayUrl)+'</span><span class="gm-share-link-label">SHORT LINK</span></div><div class="gm-share-actions">'+(postId?'<button class="gm-share-copy" type="button" data-gm-post>Share to GomoGie Post</button>':'')+'<button class="gm-share-copy" type="button" data-gm-copy>Copy link</button><button class="gm-share-native" type="button" data-gm-native>More options</button></div></div><div class="gm-dialog-actions"><button class="gm-dialog-cancel" type="button" data-gm-close>Close</button></div></section>';
  document.body.appendChild(layer);
  const close=()=>layer.remove();
  layer.querySelector("[data-gm-close]").onclick=close;
  layer.addEventListener("click",e=>{if(e.target===layer)close()});
- const copyLink=async()=>{try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(url);else{const field=document.createElement("textarea");field.value=url;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Copy is unavailable on this device.")}showGomoToast("Link copied");close()}catch(error){showGomoToast(error.message||"Unable to copy link.","error")}};
+ const copyLink=async()=>{try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(shareUrl);else{const field=document.createElement("textarea");field.value=shareUrl;field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Copy is unavailable on this device.")}showGomoToast("Link copied");close()}catch(error){showGomoToast(error.message||"Unable to copy link.","error")}};
  layer.querySelector("[data-gm-copy]").onclick=copyLink;
  const postButton=layer.querySelector("[data-gm-post]");
  if(postButton)postButton.onclick=async()=>{
@@ -5631,7 +5648,7 @@ async function showGomoShare(url,postId=""){
    }else showGomoToast(friendlyGomoError(error),"error");
   }
  };
- layer.querySelector("[data-gm-native]").onclick=async()=>{try{if(navigator.share)await navigator.share({title:"GomoGie Reel",url});else await copyLink()}catch(error){if(error.name!=="AbortError")showGomoToast("Unable to open sharing options.","error")}};
+ layer.querySelector("[data-gm-native]").onclick=async()=>{try{if(navigator.share)await navigator.share({title:"GomoGie Reel",url:shareUrl});else await copyLink()}catch(error){if(error.name!=="AbortError")showGomoToast("Unable to open sharing options.","error")}};
 }
 function findPostById(postId){
  const id=String(postId||"");

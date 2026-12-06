@@ -120,3 +120,21 @@ Regression tests cover desktop/iPad call layout, composer visibility, Conference
 - Do not delete responsive or state-specific rules based only on repeated selector names.
 - Do not claim visual completion without target-device verification.
 - No new product features should be layered on top of these unresolved cleanup areas.
+
+
+## 8. Conversation thread responsive layout
+
+**Finding:** The Conversation renderer recursively emitted each reply article inside its parent article. Every nested level therefore inherited the ancestor's reduced content width. The CSS also added reply indentation at each nested level, compounding the width loss on narrow screens. This produced one-character-per-line wrapping and multiple displaced connector lines on iPhone.
+
+**Correction on `fix/conversation-thread-responsive-layout`:**
+- Preserve the API's `parentId` relationships and existing reply/edit/delete interactions.
+- Build a parent-to-children index and flatten the comment tree into ordered sibling rows.
+- Store a capped visual depth (0–2) on each row; do not nest reply article elements.
+- Make each row shrink-safe and calculate indentation from the bounded depth, not from cumulative DOM nesting.
+- Keep the existing GomoGie avatar, typography, reply controls and connector styling.
+- Keep notification routing opening the exact Conversation and targeting the related comment.
+- Bump the service-worker shell cache from v73 to v74 and update the matching Pages workflow assertion in the same change.
+
+**Regression coverage:** Pages validation now asserts flat sibling rendering, capped depth, absence of recursive article rendering, width-safe rows, bounded indentation and exact notification comment routing.
+
+**Status:** Source changes and regression assertions committed to the feature branch. Automated workflow results and actual iPhone Safari, iPad Safari and desktop verification remain pending; do not describe the visual issue as fully verified until those checks pass.

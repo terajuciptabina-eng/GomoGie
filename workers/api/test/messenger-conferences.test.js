@@ -125,7 +125,7 @@ test("Conference realtime publishes participant online/offline presence and clie
   assert.match(page, /setParticipantOnline\(message\.userId,true(?:,message\.connectionId\|\|null)?\)/);
   assert.match(page, /setParticipantOnline\(message\.userId,false(?:,message\.connectionId\|\|null)?\)/);
   assert.match(page, /Waiting for participant to connect:/);
-  assert.match(page, /Negotiating media:/);
+  assert.match(page, /Waiting for media:/);
   assert.match(page, /if\(!state\.onlineParticipants\.has\(id\)\)\{offline\.push\(name\);continue\}/);
 });
 
@@ -193,7 +193,7 @@ test("Conference presence events identify individual sockets and client ignores 
 });
 
 
-test("Conference media capture failures are explicit and never create empty sendrecv senders", async () => {
+test("Conference media capture failures are explicit and cannot be mistaken for connected media", async () => {
   const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
   assert.match(page, /mediaDiagnostics:\{mode:"checking",errors:\[\]\}/);
   assert.match(page, /mode:"audio-video",constraints:\{audio:true,video:true\}/);

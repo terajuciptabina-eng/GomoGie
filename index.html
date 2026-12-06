@@ -1784,7 +1784,7 @@ function navIcon(key,extraClass=""){
 let newsRefreshError="",viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVideoItems=[],newsContentFilter="all",newsPreferences={region:"MY",interests:["national","politics","business","technology","sports","entertainment","world","lifestyle"]},newsMode="for-you",pulseVisibleCount=12,pulseLoadBusy=false,pulseHasMore=true,watchNewsVisibleCount=8,watchPostVisibleCount=8,watchLoadBusy=false,watchHasMore=true,watchNewsHasMore=true,watchPostsHasMore=true,watchSectionMode="discovery";
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":(()=>{try{const saved=sessionStorage.getItem("gomogie-current-page");return ["home","pulse","watch","discover","music","communities","marketplace","connect","conference","studio","profile","search","developer"].includes(saved)?saved:"home"}catch{return "home"}})()),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),reactionRequests=new Set(),commentReactionRequests=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,searchQuery="";
 const view=document.getElementById("view");
-const API_BASE="https://gomogie-api.terajuciptabina.workers.dev";
+const API_BASE="https://gomogie-api.terajucibina.workers.dev";
 function profileAvatarSource(value){
  const raw=String(value||"").trim();
  if(!raw)return "";
@@ -7992,7 +7992,7 @@ async function handleOAuthReturn(){
 function beginOAuth(provider){
  const button=document.getElementById(provider+"SignIn");
  if(button){button.disabled=true;button.querySelector("span:last-child").textContent="Connecting…"}
- location.assign(API_BASE+"/v1/auth/oauth/"+provider+"/start");
+ location.assign(SHARE_BASE+"/v1/auth/oauth/"+provider+"/start");
 }
 document.getElementById("googleSignIn")?.addEventListener("click",()=>beginOAuth("google"));
 document.getElementById("facebookSignIn")?.addEventListener("click",()=>beginOAuth("facebook"));

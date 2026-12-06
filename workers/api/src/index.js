@@ -1108,9 +1108,10 @@ async function route(request, env) {
         if (!urls.length) return null;
         return { urls, ...(server.username ? { username: server.username } : {}), ...(server.credential ? { credential: server.credential } : {}) };
       }).filter(Boolean) : [];
-      const hasTurn = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("turn:")));
-      const hasStun = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("stun:")));
-      if (!hasTurn || !hasStun) return json({ error: "turn_response_invalid" }, 502);
+      // TURN is the required relay capability; STUN is optional. Accept both
+      // TURN and secure TURNS URLs, case-insensitively, from Cloudflare's ICE response.
+      const hasTurn = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && /^turns?:/i.test(value)));
+      if (!hasTurn) return json({ error: "turn_response_invalid" }, 502);
       return json({ iceServers, expiresIn: 14400 });
     } catch (error) {
       console.warn("Cloudflare TURN credentials request failed", error?.name || "unknown");
@@ -4355,6 +4356,27 @@ export class GomoGieMessageRoom {
         this.broadcast({ type: "presence.online", conversationId, userId, at: new Date().toISOString() }, server);
       }
       server.send(JSON.stringify({ type: "realtime.ready", at: new Date().toISOString() }));
+      // Group-call SDP/ICE can arrive while a participant is opening the conversation.
+      // Drain the short-lived mailbox on normal conversation sockets too, so accepted
+      // calls do not lose their first negotiation messages during navigation/reconnect.
+      const pendingKey = "conference-signals:" + userId;
+      try {
+        const pending = await this.state.storage.transaction(async () => {
+          const queued = await this.state.storage.get(pendingKey);
+          await this.state.storage.delete(pendingKey);
+          return Array.isArray(queued) ? queued : [];
+        });
+        const now = Date.now();
+        for (const item of pending) {
+          const event = item?.event;
+          if (!event || !Number.isFinite(item.queuedAt) || now - item.queuedAt > 20000) continue;
+          if (event.conversationId !== conversationId || event.targetUserId !== userId) continue;
+          try { server.send(JSON.stringify(event)); }
+          catch (error) { console.warn("Group-call queued signal delivery failed", conversationId, userId, event.callId, event.type, error?.name || "send_failed"); }
+        }
+      } catch (error) {
+        console.warn("Group-call signal mailbox read failed", conversationId, userId, error?.name || "storage_failed");
+      }
       return new Response(null, { status: 101, webSocket: client });
     }
     if (url.pathname === "/broadcast" && request.method === "POST") {
@@ -4397,6 +4419,8 @@ export class GomoGieMessageRoom {
       if (attachment?.conferenceId && !String(payload?.type || "").startsWith("group.call.")) { socket.close(1008, "conference_signal_required"); return; }
       if (!["call.offer", "call.answer", "call.ice", "call.end", "call.reject", "call.busy", "group.call.invite", "group.call.offer", "group.call.answer", "group.call.ice", "group.call.join", "group.call.leave", "group.call.end"].includes(payload?.type)) { socket.close(1008, "client_messages_not_supported"); return; }
       if (!attachment?.userId || !attachment?.conversationId) { socket.close(1008, "unauthenticated_socket"); return; }
+      // A Conference socket is bound to exactly one conference; reject cross-session signals.
+      if (attachment.conferenceId && payload?.callId !== attachment.conferenceId) { socket.close(1008, "conference_call_mismatch"); return; }
       const callId = typeof payload?.callId === "string" && /^[a-z0-9-]{16,64}$/i.test(payload.callId);
       const validSdp = value => typeof value === "string" && value.length <= 12000 && value.includes("v=0");
       const validOffer = payload?.type === "call.offer" && callId && ["audio", "video"].includes(payload.mediaType) && validSdp(payload.sdp);

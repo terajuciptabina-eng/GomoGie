@@ -71,6 +71,8 @@ test("Creator Studio video watch schema stores authenticated sessions and bounde
   assert.ok(videoMigration.includes("CREATE TABLE IF NOT EXISTS gomogie_creator_video_sessions"));
   assert.ok(videoMigration.includes("watched_seconds INTEGER NOT NULL DEFAULT 0"));
   assert.ok(videoMigration.includes("UNIQUE") === false);
+  assert.ok(workflow.includes("sql/0060_creator_video_watch_analytics.sql"));
+  assert.ok(workerCheckWorkflow.includes("sql/0060_creator_video_watch_analytics.sql"));
   assert.ok(worker.includes('path === "/v1/analytics/video-watch" && method === "POST"'));
   assert.ok(worker.includes("Math.min(15,Math.floor((Date.parse(now)-Date.parse(existing.last_heartbeat_at))/1000))"));
   assert.ok(worker.includes("total>=3?1:0"));

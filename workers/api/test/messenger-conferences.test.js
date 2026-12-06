@@ -140,5 +140,6 @@ test("Conference exports privacy-safe WebRTC connection diagnostics for remote p
   assert.match(page, /bytesReceived/);
   assert.match(page, /framesDecoded/);
   assert.match(page, /copyConferenceDiagnostics/);
-  assert.doesNotMatch(page, /candidate\.address|candidate\.ip|\.sdp\s*[,}]/);
+  const diagnosticsBlock = page.slice(page.indexOf("async function collectConferenceDiagnostics"), page.indexOf("async function copyConferenceDiagnostics"));
+  assert.doesNotMatch(diagnosticsBlock, /candidate\.address|candidate\.ip|sdp/i);
 });

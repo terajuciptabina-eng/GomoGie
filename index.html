@@ -7992,7 +7992,7 @@ async function handleOAuthReturn(){
 function beginOAuth(provider){
  const button=document.getElementById(provider+"SignIn");
  if(button){button.disabled=true;button.querySelector("span:last-child").textContent="Connecting…"}
- location.assign(API_BASE+"/v1/auth/oauth/"+provider+"/start");
+ location.assign(SHARE_BASE+"/v1/auth/oauth/"+provider+"/start");
 }
 document.getElementById("googleSignIn")?.addEventListener("click",()=>beginOAuth("google"));
 document.getElementById("facebookSignIn")?.addEventListener("click",()=>beginOAuth("facebook"));

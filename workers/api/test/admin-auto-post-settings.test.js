@@ -8,7 +8,7 @@ const migration = await readFile(new URL("../sql/0058_admin_auto_post_scheduler.
 const workflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
 const deployWorkflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
 
-test("auto-post settings are owner-authorized and validated server-side", () => {
+test("auto-post settings are Super Admin-authorized and validated server-side", () => {
   assert.match(worker, /path === "\/v1\/developer\/settings" && method === "PATCH"/);
   assert.match(worker, /admin\.role !== "super_admin"/);
   assert.match(worker, /\[15,30,60,180,360,720,1440\]/);
@@ -39,7 +39,7 @@ test("D1 migration seeds existing hourly both-sections behaviour", () => {
 });
 
 test("Developer Console exposes all Auto Posting controls", () => {
-  for (const value of ["developerAutoPostForm","developerAutoPostFrequency","developerAutoPostMax","developerAutoPostSection","developerAutoPostEnabled","developerAutoPostNow","/v1/developer/auto-post/publish-now"]) assert.ok(page.includes(value), "Missing UI control: "+value);
+  for (const value of ["developerAutoPostForm","developerAutoPostFrequency","developerAutoPostMax","developerAutoPostSection","developerAutoPostEnabled","developerAutoPostNow","/v1/developer/auto-post/publish-now","Super Admin only"]) assert.ok(page.includes(value), "Missing UI control/access label: "+value);
 });
 
 test("Worker workflow applies the auto-post settings migration", () => {

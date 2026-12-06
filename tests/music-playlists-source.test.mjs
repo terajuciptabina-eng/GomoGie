@@ -68,7 +68,7 @@ test("private playlists cannot be shared and public playlists retain copy/share 
   assert.match(renderer, /isPublic\?'<button type="button" data-share-playlist=/);
   assert.match(renderer, /data-copy-playlist=/);
   assert.doesNotMatch(share, /ensurePublicMusicPlaylist/);
-  assert.match(html, /apiRequest\("\/v1\/music\/playlists\/public\/"+encodeURIComponent\(token\)\)/);
+  assert.ok(html.includes('apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token)'), "Public playlist deep-link route must remain available");
 });
 
 test("delete action requires an in-app confirmation before removing the playlist", () => {

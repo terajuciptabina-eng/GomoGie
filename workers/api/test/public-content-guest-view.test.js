@@ -76,3 +76,14 @@ test("guest profile avatar rendering resolves legacy relative media URLs and avo
   assert.ok(frontend.includes("avatarSrc?"));
   assert.ok(frontend.includes("parsed.protocol!==\"https:\"&&parsed.protocol!==\"http:\""));
 });
+
+test("guest header uses a branded avatar fallback and logged-in header normalizes avatar URLs", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.ok(frontend.includes('id="topAvatarFallback" aria-hidden="true">G</span>'));
+  assert.ok(frontend.includes('id="topAvatar" alt="" hidden'));
+  assert.ok(frontend.includes(".account-avatar-fallback{display:grid"));
+  assert.ok(frontend.includes("topAvatarSrc=profileAvatarSource("));
+  assert.ok(frontend.includes("topAvatar.onerror=()=>{topAvatar.hidden=true"));
+  assert.ok(frontend.includes("topAvatarFallback.hidden=false"));
+  assert.ok(frontend.includes('topAvatar.removeAttribute("src")'));
+});

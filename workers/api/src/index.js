@@ -657,7 +657,7 @@ async function handleSocialShareMediaRoute(env,method,path) {
   if(method!=="GET"&&method!=="HEAD")return null;
   const match=path.match(/^\/share\/media\/([0-9a-f-]{36})$/i);
   if(!match)return null;
-  if(!env.MEDIA_BUCKET||!env.IMAGES)return new Response("Media optimization unavailable.",{status:503,headers:{"cache-control":"no-store"}});
+  if(!env.MEDIA_BUCKET)return new Response("Media storage unavailable.",{status:503,headers:{"cache-control":"no-store"}});
   const mediaId=match[1];
   const asset=await env.DB.prepare(
     "SELECT m.object_key,m.mime_type,m.size_bytes FROM gomogie_media_assets m " +
@@ -670,9 +670,11 @@ async function handleSocialShareMediaRoute(env,method,path) {
     ")"
   ).bind(mediaId).first();
   if(!asset)return new Response("Media unavailable.",{status:404,headers:{"cache-control":"no-store","x-content-type-options":"nosniff"}});
-  const cacheKey=new Request("https://gomogie-share-image-cache.invalid/"+encodeURIComponent(mediaId)+"/whatsapp-1200x630-jpeg-q70");
+  const canOptimize=!!env.IMAGES;
+  const cacheVariant=canOptimize?"whatsapp-1200x630-jpeg-q70":"original-"+String(asset.mime_type||"application/octet-stream").replace(/[^a-z0-9-]/gi,"");
+  const cacheKey=new Request("https://gomogie-share-image-cache.invalid/"+encodeURIComponent(mediaId)+"/"+cacheVariant);
   const cached=await caches.default.match(cacheKey);
-  const headers={"content-type":"image/jpeg","cache-control":"public, max-age=31536000, immutable","content-disposition":"inline","cross-origin-resource-policy":"cross-origin","access-control-allow-origin":"*","x-content-type-options":"nosniff"};
+  const headers={"content-type":canOptimize?"image/jpeg":asset.mime_type||"application/octet-stream","content-length":String(asset.size_bytes),"cache-control":"public, max-age=31536000, immutable","content-disposition":"inline","cross-origin-resource-policy":"cross-origin","access-control-allow-origin":"*","x-content-type-options":"nosniff"};
   if(cached){
     if(method==="HEAD")return new Response(null,{status:cached.status,headers:cached.headers});
     return new Response(cached.body,{status:cached.status,headers:cached.headers});
@@ -684,10 +686,15 @@ async function handleSocialShareMediaRoute(env,method,path) {
   }
   const object=await env.MEDIA_BUCKET.get(asset.object_key);
   if(!object)return new Response("Media unavailable.",{status:404,headers:{"cache-control":"no-store"}});
-  const optimized=await env.IMAGES.input(object.body)
-    .transform({width:1200,height:630,fit:"scale-down"})
-    .output({format:"image/jpeg",quality:70,anim:false});
-  const response=optimized.response({headers});
+  let response;
+  if(canOptimize){
+    const optimized=await env.IMAGES.input(object.body)
+      .transform({width:1200,height:630,fit:"scale-down"})
+      .output({format:"image/jpeg",quality:70,anim:false});
+    response=optimized.response(headers);
+  }else{
+    response=new Response(object.body,{status:200,headers});
+  }
   await caches.default.put(cacheKey,response.clone());
   return response;
 }

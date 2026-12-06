@@ -7578,6 +7578,32 @@ function observePostImpressions(root){
  },{threshold:[0,0.5,1]});
  root.querySelectorAll('article.card[data-analytics-verified="true"]').forEach(card=>postImpressionObserver.observe(card));
 }
+// Creator Studio video analytics: authenticated, server-timed sessions for real post videos only.
+const creatorVideoWatchSessions=new WeakMap();
+function creatorVideoPostId(video){
+ const slide=video.closest("[data-video-id]"),card=video.closest("article[data-analytics-post-id]");
+ return String(slide?.dataset.videoId||card?.dataset.analyticsPostId||"");
+}
+function startCreatorVideoWatch(video){
+ if(!currentUser||!(video instanceof HTMLVideoElement))return;
+ const postId=creatorVideoPostId(video);if(!postId)return;
+ const card=video.closest("article[data-analytics-post-id]");
+ if(card&&(card.dataset.analyticsVerified!=="true"||card.dataset.analyticsAuthorId===String(currentUser.id)))return;
+ if(creatorVideoWatchSessions.has(video))return;
+ const sessionId=crypto.randomUUID(),session={postId,sessionId,timer:null};
+ creatorVideoWatchSessions.set(video,session);
+ const send=()=>{if(!video.isConnected||video.paused){clearInterval(session.timer);creatorVideoWatchSessions.delete(video);return}apiRequest("/v1/analytics/video-watch",{method:"POST",body:JSON.stringify({postId,sessionId})}).catch(error=>console.warn("Creator video analytics deferred:",error))};
+ send();
+ session.timer=setInterval(send,10000);
+}
+function stopCreatorVideoWatch(video){
+ const session=creatorVideoWatchSessions.get(video);if(!session)return;
+ clearInterval(session.timer);creatorVideoWatchSessions.delete(video);
+}
+document.addEventListener("playing",event=>startCreatorVideoWatch(event.target),true);
+document.addEventListener("pause",event=>stopCreatorVideoWatch(event.target),true);
+document.addEventListener("ended",event=>stopCreatorVideoWatch(event.target),true);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)document.querySelectorAll("video").forEach(stopCreatorVideoWatch)});
 let lastRenderedPage="",homeViewCache=null;function cacheHomeView(){if(!homeViewCache){homeViewCache=document.createElement("div");homeViewCache.id="homeViewCache";homeViewCache.setAttribute("aria-hidden","true");Object.assign(homeViewCache.style,{position:"fixed",left:"-200vw",top:"0",width:"100vw",height:"100dvh",overflow:"hidden",visibility:"hidden",pointerEvents:"none",contain:"strict",zIndex:"-1"});document.body.appendChild(homeViewCache)}document.querySelectorAll("#view video").forEach(video=>{if(!video.paused)video.pause()});while(view.firstChild)homeViewCache.appendChild(view.firstChild)}function restoreHomeView(){if(!homeViewCache||!homeViewCache.childNodes.length)return false;view.replaceChildren(...homeViewCache.childNodes);return true}function invalidateCachedHomeView(){if(homeViewCache&&homeViewCache.childNodes.length)homeViewCache.replaceChildren()}function render(){document.body.classList.toggle("watch-reels-fullscreen",active==="watch"&&watchSectionMode==="reels"&&window.innerWidth<=700);startLiveNotificationRefresh();nav();refreshDeveloperAccess();let restoredHome=false;if(lastRenderedPage==="home"&&active!=="home")cacheHomeView();if(active==="home"&&lastRenderedPage!=="home")restoredHome=restoreHomeView();if(!restoredHome)({home:feed,pulse,watch,discover:discoverPage,marketplace:marketplacePage,music:musicPage,communities,connect,studio,profile,search:globalSearchPage,developer:developerPage}[active]||feed)();lastRenderedPage=active;if(active==="home")void hydrateStoryMedia(view);mountPrivacyPicker("composerVisibility");mountPrivacyPicker("postEditVisibility");bind();observePostImpressions(view);hydratePostLinkPreviews(view);scheduleDiscoveryDeepLinkScroll();const postLayer=document.querySelector(".profile-post-layer");if(postLayer){const activePost=posts.find(p=>p.id===postLayer.dataset.postId);if(activePost){const dialog=postLayer.querySelector(".profile-post-dialog");if(dialog){dialog.innerHTML='<button type="button" class="profile-post-close" aria-label="Close">×</button>'+postCard(activePost);dialog.querySelector(".profile-post-close").onclick=()=>postLayer.remove();bind()}}else postLayer.remove()}document.getElementById("topAvatar").src=(currentUser&&accounts.find(a=>a.id===currentUser.id)?.avatarUrl)||"";document.getElementById("accountMenuButton").setAttribute("aria-label",currentUser?"Account settings for @"+(currentUser.username||"member"):"Log in or account settings")}
 function formatCompactCount(value){return new Intl.NumberFormat("en",{notation:"compact",maximumFractionDigits:1}).format(value)}
 function extras(){

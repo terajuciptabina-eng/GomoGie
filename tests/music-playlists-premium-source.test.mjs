@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+
+test("Music page uses the approved Premium Dark playlist layout", () => {
+  assert.match(html, /class="music-playlist-library"/);
+  assert.match(html, /id="musicPlaylistHeading">My Playlists/);
+  assert.match(html, /Manage your music playlists/);
+  assert.match(html, /id="musicPlaylistSearch"/);
+  assert.match(html, /id="musicCreatePlaylist"/);
+  assert.match(html, /id="musicPlaylistCreatePanel"/);
+  assert.match(html, /id="musicCreatePlaylistConfirm"/);
+  assert.match(html, /id="music-playlists-premium-dark"/);
+  assert.match(html, /radial-gradient\(ellipse at 82% 4%/);
+});
+
+test("Playlist cards stay compact, single-column and responsive", () => {
+  const css = html.match(/<style id="music-playlists-premium-dark">([\s\S]*?)<\/style>/)?.[1] || "";
+  assert.match(css, /\.music-playlists\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(css, /\.music-playlist-summary\{display:grid;grid-template-columns:76px minmax\(0,1fr\) auto/);
+  assert.match(css, /\.music-playlist-cover\{display:block;width:76px;height:76px/);
+  assert.match(css, /@media\(max-width:700px\)/);
+  assert.match(css, /@media\(max-width:390px\)/);
+  assert.match(css, /\.music-playlist-visibility\.is-private/);
+  assert.match(css, /\.music-playlist-visibility:before/);
+});
+
+test("Playlist search and creation are wired without changing ownership flow", () => {
+  assert.match(html, /musicPlaylistFilter=""/);
+  assert.match(html, /musicPublicPlaylists\.filter\(matchesPlaylist\)/);
+  assert.match(html, /playlistSearch\?\.addEventListener\("input"/);
+  assert.match(html, /registerAndCreateMusicPlaylist\(name\)/);
+  assert.match(html, /musicPlaylistCreatePanel/);
+  assert.match(html, /data-playlist-public-tap/);
+  assert.match(html, /data-copy-playlist/);
+  assert.match(html, /data-share-playlist/);
+});
+
+test("Existing music playback modes remain in the source", () => {
+  assert.match(html, /music-player-dock\.video-mode/);
+  assert.match(html, /music-player-dock\.youtube-compact-mode/);
+  assert.match(html, /music-player-reopen/);
+  assert.match(html, /function playMusicPlaylist\(id\)/);
+  assert.match(html, /function playNextMusic\(/);
+});
+
+test("Inline JavaScript remains syntactically valid", () => {
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  let parsed = 0;
+  for (const [, attributes, source] of scripts) {
+    if (!source.trim() || /type=["']application\/(?:ld\+)?json["']/i.test(attributes)) continue;
+    new vm.Script(source, { filename: "index.html:inline-script" });
+    parsed++;
+  }
+  assert.ok(parsed > 0, "Expected at least one inline JavaScript block to validate.");
+});

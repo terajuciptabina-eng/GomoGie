@@ -128,3 +128,17 @@ test("Conference realtime publishes participant online/offline presence and clie
   assert.match(page, /Negotiating media:/);
   assert.match(page, /if\(!state\.onlineParticipants\.has\(id\)\)\{offline\.push\(name\);continue\}/);
 });
+
+
+test("Conference exports privacy-safe WebRTC connection diagnostics for remote peer troubleshooting", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /id="copyDiagnosticsBtn"/);
+  assert.match(page, /async function collectConferenceDiagnostics\(\)/);
+  assert.match(page, /pc\.getStats\(\)/);
+  assert.match(page, /localCandidateType/);
+  assert.match(page, /remoteCandidateType/);
+  assert.match(page, /bytesReceived/);
+  assert.match(page, /framesDecoded/);
+  assert.match(page, /copyConferenceDiagnostics/);
+  assert.doesNotMatch(page, /candidate\.address|candidate\.ip|\.sdp\s*[,}]/);
+});

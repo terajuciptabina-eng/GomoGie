@@ -45,3 +45,20 @@ test("Creator Studio has responsive desktop and mobile layouts", () => {
   assert.match(css, /\.studio-metrics\{display:grid;grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
   assert.match(css, /@media\(max-width:700px\)[\s\S]*?\.studio-metrics\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
 });
+
+test("Desktop sidebar includes Marketplace between Communities and Connect using the shared icon registry", () => {
+  const labels = frontend.slice(frontend.indexOf("const labels={"), frontend.indexOf("const NAV_ICON_PATHS="));
+  assert.ok(labels.indexOf('communities:["♧","Communities"]') < labels.indexOf('marketplace:["","Marketplace"]'));
+  assert.ok(labels.indexOf('marketplace:["","Marketplace"]') < labels.indexOf('connect:["✉","Connect"]'));
+  assert.ok(frontend.includes('marketplace:\'<path d="M3 9h18l-1.5-5h-15z"'));
+  assert.ok(frontend.includes('const html=Object.entries(navLabels).map'));
+  assert.ok(frontend.includes('data-page="\'+k+\'"'));
+});
+
+test("Creator Studio supports API-backed 7, 30 and 90 day analytics ranges", () => {
+  assert.ok(frontend.includes("let studioAnalyticsDays=30"));
+  assert.ok(frontend.includes("/analytics?days=\"+days"));
+  assert.ok(frontend.includes("[7,30,90].includes(days)"));
+  assert.ok(frontend.includes('data-studio-analytics-days'));
+  assert.ok(frontend.includes('aria-label="Analytics date range"'));
+});

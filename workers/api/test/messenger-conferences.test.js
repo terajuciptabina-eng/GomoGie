@@ -222,7 +222,7 @@ test("Conference integrated remote track selection and camera recovery preserve 
   assert.ok(page.includes('if(!(kind==="video"&&state.screen))'));
   assert.ok(page.includes('const camera=state.stream?.getVideoTracks().find(track=>track.readyState==="live")'));
   assert.ok(page.includes("state.remoteTrackCandidates.delete(remoteId)"));
-  const script = page.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+  const scriptStart = page.indexOf("<script>") + "<script>".length;\n  const scriptEnd = page.indexOf("</script>", scriptStart);\n  const script = scriptEnd >= 0 ? page.slice(scriptStart, scriptEnd) : "";
   assert.ok(script);
   assert.doesNotThrow(() => new Function(script));
 });

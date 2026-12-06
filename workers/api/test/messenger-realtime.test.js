@@ -1248,3 +1248,12 @@ test("Conference realtime sockets reject signaling for a different conference ca
   assert.match(worker, /attachment\.conferenceId && payload\?\.callId !== attachment\.conferenceId/);
   assert.match(worker, /conference_call_mismatch/);
 });
+
+
+test("TURN credential validation accepts TURN and TURNS relays without requiring STUN", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /\^turns\?:\/i\.test\(value\)/);
+  assert.doesNotMatch(worker, /if\s*\(!hasTurn\s*\|\|\s*!hasStun\)/);
+  assert.match(worker, /if\s*\(!hasTurn\)\s*return json\(\{ error: "turn_response_invalid" \}, 502\)/);
+});

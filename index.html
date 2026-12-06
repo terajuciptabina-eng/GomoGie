@@ -5526,7 +5526,7 @@ function loadProfileData(profileAccount){
   }
   const items=normalizeApiFeedItems(payload.items).map(item=>({...item,authorId:id}));
   profilePostsByUser.set(id,items);profileDataErrors.delete(id);profileDataLoaded.add(id);
- })().catch(error=>{profileDataErrors.set(id,error.message||"Unable to load posts.");profilePostsByUser.set(id,[]);profileDataLoaded.add(id);console.warn("Profile data load failed:",error)}).finally(()=>{profileDataRequests.delete(id);if((active==="profile"&&String(selectedProfileId)===id)||(active==="studio"&&currentUser&&String(currentUser.id)===id))render()});
+ })().catch(error=>{profileDataErrors.set(id,error.message||"Unable to load posts.");profilePostsByUser.set(id,[]);profileDataLoaded.add(id);console.warn("Profile data load failed:",error)}).finally(()=>{profileDataRequests.delete(id);if((active==="profile"&&String(selectedProfileId??currentUser?.id??"")===id)||(active==="studio"&&currentUser&&String(currentUser.id)===id))render()});
  profileDataRequests.set(id,task);return task;
 }
 function loadProfileMentions(profileAccount){

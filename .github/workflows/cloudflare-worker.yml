@@ -113,6 +113,11 @@ jobs:
           assert "https://terajuciptabina-eng.github.io" in worker and "LEGACY_FRONTEND_ORIGINS" in worker, "Legacy frontend origins must be explicitly excluded from the CORS allowlist."
           assert "https://share.hellogomogie.com/v1/auth/oauth/google/callback" in operations
           assert "https://share.hellogomogie.com/v1/auth/oauth/facebook/callback" in operations
+          assert 'const OAUTH_CALLBACK_ORIGIN = "https://share.hellogomogie.com"' in worker, "OAuth callback origin must be pinned to the canonical share Worker domain."
+          assert 'if (url.origin !== OAUTH_CALLBACK_ORIGIN)' in worker, "OAuth starts from legacy/API hostnames must be redirected before state-cookie creation."
+          assert 'new URL("/v1/auth/oauth/" + provider + "/callback", OAUTH_CALLBACK_ORIGIN)' in worker, "Provider callback must use the same canonical host as OAuth start."
+          assert 'location.assign(SHARE_BASE+"/v1/auth/oauth/"+provider+"/start")' in frontend, "Google/Facebook OAuth must start on the canonical share Worker domain."
+          assert "canonical production frontend URL `https://hellogomogie.com/`" in operations
           for marker in ["verifyGoogleIdToken", "code_challenge_method", "oauth_state_invalid", "gomogie_oauth_identities", "/v1/auth/oauth/exchange", "env.ALLOW_REGISTRATION !== \"true\""]:
               assert marker in worker, f"OAuth security or route marker missing: {marker}"
           for table in ["gomogie_oauth_identities", "gomogie_oauth_states", "gomogie_oauth_handoffs"]:

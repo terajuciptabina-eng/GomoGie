@@ -59,7 +59,7 @@ test("Settings scroll stays inside the dialog and locks/restores the background 
   assert.match(frontend, /\.settings-dialog\\{[^}]*overflow-y:auto[^}]*overscroll-behavior-y:contain/);
   assert.match(frontend, /-webkit-overflow-scrolling:touch/);
   assert.match(navigation, /function lockBackgroundScroll\\(\\)/);
-  assert.match(navigation, /document\\.body\\.style\\.position="fixed"/);
+  assert.match(navigation, /body\\.style\\.position="fixed"/);
   assert.match(navigation, /window\\.scrollTo\\(0,backgroundScrollY\\)/);
   assert.match(navigation, /lockBackgroundScroll\\(\\);layer\\.hidden=false/);
   assert.match(navigation, /layer\\.hidden=true;unlockBackgroundScroll\\(\\)/);

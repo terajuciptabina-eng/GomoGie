@@ -204,7 +204,6 @@ test("Conference media capture failures are explicit and cannot be mistaken for 
   assert.match(page, /receiver\.track\?\.readyState==="live"&&!receiver\.track\.muted/,
     "muted placeholder receiver tracks must not be treated as received media");
   assert.match(page, /mediaCapture:state\.mediaDiagnostics/);
-  assert.match(page, /direction:track\?"sendrecv":"recvonly"/,
-    "a missing local track must receive remote media without advertising an empty sender");
-  assert.doesNotMatch(page, /addTransceiver\(track\|\|kind,\{direction:"sendrecv"/);
+  assert.match(page, /pc\.addTransceiver\(track\|\|kind,\{direction:"sendrecv"/,
+    "keep bidirectional media sections so remote media and later screen-share/camera recovery remain possible");
 });

@@ -66,3 +66,16 @@ test("Creator Studio supports API-backed 7, 30 and 90 day analytics ranges", () 
   assert.ok(frontend.includes('data-studio-analytics-days'));
   assert.ok(frontend.includes('aria-label="Analytics date range"'));
 });
+
+test("Creator Studio renders animated, accessible daily analytics charts from API time series", () => {
+  assert.ok(frontend.includes("function studioChartMarkup(title,subtitle,daily,series)"));
+  assert.ok(frontend.includes('studioChartMarkup("Audience growth"'));
+  assert.ok(frontend.includes('studioChartMarkup("Video views"'));
+  assert.ok(frontend.includes('studioChartMarkup("Watch time"'));
+  assert.ok(frontend.includes('studioChartMarkup("Engagement"'));
+  assert.ok(frontend.includes("analytics?.data?.daily"));
+  assert.ok(frontend.includes("studio-line-draw"));
+  assert.ok(frontend.includes("prefers-reduced-motion:reduce"));
+  assert.ok(frontend.includes("tabindex=\"0\" aria-label=\"'+esc(item.label"));
+  assert.ok(frontend.includes("No activity recorded in this period yet."));
+});

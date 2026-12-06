@@ -177,6 +177,8 @@ Automated Worker, Messenger and Marketplace checks passed on the latest PR revis
 - [x] Add authenticated server-timed video watch sessions, counting a view after three seconds and bounding each heartbeat interval.
 - [x] Extend private 7/30/90-day Studio analytics with video views, measured watch time, post likes and published comments.
 - [ ] Validate analytics counts against real signed-in accounts and deployed D1 data; browser playback tracking still requires real-device QA.
+- [x] Return complete daily analytics time series for reach, impressions, video views, watch time, likes and comments.
+- [x] Add responsive animated SVG trend charts with accessible data-point tooltips, empty states and reduced-motion support.
 
 This is the first Studio foundation increment. Audience analytics, per-post performance, creator/channel settings, moderation status and any optional monetisation controls remain unimplemented until their data contracts, permissions and product behaviour are defined and verified.
 

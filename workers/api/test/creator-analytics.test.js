@@ -52,7 +52,9 @@ test("Frontend records only verified posts after sustained visibility and skips 
 });
 
 test("Studio displays reach and impressions from the private analytics API, never sample estimates", () => {
-  assert.ok(frontend.includes('/analytics?days=30'));
+  assert.ok(frontend.includes('/analytics?days="+days'));
+  assert.ok(frontend.includes("let studioAnalyticsDays=30"));
+  assert.ok(frontend.includes("[7,30,90].includes(days)"));
   assert.ok(frontend.includes('"Reach"'));
   assert.ok(frontend.includes('"Impressions"'));
   assert.ok(frontend.includes("analytics.data.reach"));
@@ -61,5 +63,5 @@ test("Studio displays reach and impressions from the private analytics API, neve
 });
 
 test("Signing out clears cached Creator Studio analytics and audience data", () => {
-  assert.ok(frontend.includes('currentUser=null;studioAnalytics={id:"",data:null,loading:false,error:""};studioAudience={id:"",data:null,loading:false,error:""};'));
+  assert.ok(frontend.includes('currentUser=null;studioAnalytics={id:"",days:studioAnalyticsDays,data:null,loading:false,error:""};studioAudience={id:"",data:null,loading:false,error:""};'));
 });

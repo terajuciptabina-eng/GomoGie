@@ -64,3 +64,23 @@ test("Settings scroll stays inside the dialog and locks/restores the background 
   assert.ok(navigation.includes("layer.hidden=true;unlockBackgroundScroll()"));
   assert.doesNotThrow(() => new Function(navigation), "Settings scroll-lock script must parse");
 });
+
+
+test("Settings chevrons use the shared SVG registry on every detail row", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
+  const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
+  const accountFields = frontend.slice(frontend.indexOf('class="settings-account-fields"'), frontend.indexOf('id="settingsLogout"'));
+  const summaries = [...accountFields.matchAll(/<summary>([\\s\\S]*?)<\\/summary>/g)];
+  assert.equal(summaries.length, 10, "All Settings detail rows must be represented");
+  for (const summary of summaries) {
+    assert.ok(summary[1].includes('class="settings-detail-chevron" data-gomogie-icon="chevron"'), "Each Settings detail row must use the canonical chevron icon");
+  }
+  assert.ok(frontend.includes('class="settings-home-arrow" data-gomogie-icon="chevron"'), "The Developer Console row must use the canonical chevron");
+  assert.ok(!frontend.includes('class="settings-chevron"'), "Legacy text chevron markup must not remain");
+  assert.ok(!/\\.settings-detail(?:\\[open\\])? summary:(?:before|after)\\{[^}]*content:"(?:＋|−|›|@|⌑|⇄|✉|◈)"/.test(frontend), "Settings icons must not be drawn with Unicode pseudo-elements");
+  assert.ok(!styles.includes("summary:after"), "Settings expansion icons must not be CSS pseudo-elements");
+  assert.ok(styles.includes(".settings-detail-chevron .settings-icon-svg"), "Canonical chevron SVG must receive the shared icon styling");
+  assert.ok(styles.includes(".settings-detail[open] summary .settings-detail-chevron .settings-icon-svg"), "Expanded details must rotate the same SVG artwork");
+  assert.ok(navigation.includes('window.navIcon(key,"settings-icon-svg")'), "Settings icons must be rendered by the shared registry");
+});

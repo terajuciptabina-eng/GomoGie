@@ -58,6 +58,8 @@ test("Playlist Share navigates to the public Music deep link, which expands the 
   assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?musicSharedLinkPlaylist=\{\.\.\.p,visibility:"public",shareToken:p\.shareToken\|\|token\}[\s\S]*?renderMusicPlaylists\(\)/);
   assert.match(html, /const publicPlaylistByToken=new Map\(musicPublicPlaylists\.filter\(matchesPlaylist\)\.map\(p=>\[p\.shareToken,p\]\)\)/);
   assert.match(html, /publicPlaylistByToken\.set\(musicSharedLinkPlaylist\.shareToken,musicSharedLinkPlaylist\)/);
+  assert.match(html, /const ownedPlaylist=musicPlaylists\.find\(item=>item\.id===p\.id&&isMusicPlaylistOwner\(item\)\)/);
+  assert.match(html, /filter\(p=>!ownedPlaylists\.some\(owned=>owned\.id===p\.id\)\)/);
   assert.match(html, /if\(active==="music"\)renderMusicPlaylists\(\)/);
   assert.doesNotMatch(html, /root\.innerHTML='<article class="music-playlist-card is-expanded"/);
   assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);

@@ -1088,7 +1088,7 @@ async function route(request, env) {
         : "Your session could not be verified. Please sign in again."
     }, unavailable ? 503 : 401);
   }
-  const conferenceRealtimeDiagnosticsMatch=path.match(/^\\/v1\\/conferences\\/([0-9a-f-]+)\\/realtime-diagnostics$/i);
+  const conferenceRealtimeDiagnosticsMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/realtime-diagnostics$/i);
   if(conferenceRealtimeDiagnosticsMatch&&method==="POST"&&auth){
     const conferenceId=conferenceRealtimeDiagnosticsMatch[1],input=await readJson(request,2048),ticket=typeof input?.ticket==="string"?input.ticket:"",now=new Date().toISOString();
     const ticketRow=text(ticket,160)?await env.DB.prepare("SELECT user_id,expires_at FROM gomogie_conference_tickets WHERE token_hash=? AND conference_id=? AND expires_at>?").bind(await oauthSha256(ticket),conferenceId,now).first():null;

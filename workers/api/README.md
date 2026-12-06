@@ -65,21 +65,21 @@ Implemented image routes:
 
 The authenticated Developer Console exposes role-gated operations:
 
-- `GET /v1/developer/system` — Owner-only D1 and R2 dependency checks.
-- `GET /v1/developer/news/sources` — Admin/Moderator/Owner read-only Pulse source monitor, including feed URL, active state, last attempt/success, HTTP status, ingestion counts, published count and last error.
+- `GET /v1/developer/system` — Super Admin-only D1 and R2 dependency checks.
+- `GET /v1/developer/news/sources` — Admin/Moderator/Super Admin read-only Pulse source monitor, including feed URL, active state, last attempt/success, HTTP status, ingestion counts, published count and last error.
 - `POST /v1/developer/news/sources/:id/action` — Test a feed without ingestion, activate/deactivate it, or retire it while preserving historical articles. Three consecutive HTTP 404/410 responses automatically deactivate a source; other failures remain visible for review.
-- `GET /v1/developer/settings` — Owner-only safe runtime configuration summary and persisted Auto Posting schedule; secrets are never returned.
-- `PATCH /v1/developer/settings` — Owner-only validation and audit-logged Auto Posting configuration update.
-- `POST /v1/developer/auto-post/publish-now` — Owner-only manual Pulse/Watch discovery publishing with duplicate protection and the scheduler run lock.
-- `GET /v1/developer/users?q=&status=&limit=&offset=` — Admin/Support/Owner account directory; returns public operational fields only, never email or credential hashes.
-- `PATCH /v1/developer/users/:id/status` — Admin/Owner activate or deactivate a member account, revoking existing sessions and writing an audit record. Self-status changes and changes to another Developer account by non-Owner roles are blocked; accounts pending deletion cannot be changed.
-- `GET /v1/developer/reports?status=open|reviewed|dismissed|actioned|all` — Admin/Moderator/Owner community-report queue.
-- `PATCH /v1/developer/reports/:id` — Admin/Moderator/Owner report workflow status update, recorded in the developer audit log.
-- `GET /v1/developer/analytics` — Admin/Analyst/Owner aggregate totals and 14-day user/post activity.
-- `GET /v1/developer/audit?q=&action=&limit=&offset=` — Admin/Analyst/Owner searchable, paginated audit history.
-- `GET/POST /v1/developer/admins`, role update and revoke — Owner-only access governance.
+- `GET /v1/developer/settings` — Super Admin-only safe runtime configuration summary and persisted Auto Posting schedule; secrets are never returned.
+- `PATCH /v1/developer/settings` — Super Admin-only validation and audit-logged Auto Posting configuration update.
+- `POST /v1/developer/auto-post/publish-now` — Super Admin-only manual Pulse/Watch discovery publishing with duplicate protection and the scheduler run lock.
+- `GET /v1/developer/users?q=&status=&limit=&offset=` — Admin/Support/Super Admin account directory; returns public operational fields only, never email or credential hashes.
+- `PATCH /v1/developer/users/:id/status` — Admin/Super Admin activate or deactivate a member account, revoking existing sessions and writing an audit record. Self-status changes and changes to another Developer account by non-Super-Admin roles are blocked; accounts pending deletion cannot be changed.
+- `GET /v1/developer/reports?status=open|reviewed|dismissed|actioned|all` — Admin/Moderator/Super Admin community-report queue.
+- `PATCH /v1/developer/reports/:id` — Admin/Moderator/Super Admin report workflow status update, recorded in the developer audit log.
+- `GET /v1/developer/analytics` — Admin/Analyst/Super Admin aggregate totals and 14-day user/post activity.
+- `GET /v1/developer/audit?q=&action=&limit=&offset=` — Admin/Analyst/Super Admin searchable, paginated audit history.
+- `GET/POST /v1/developer/admins`, role update and revoke — Super Admin-only access governance.
 
-The frontend surfaces User Management, Community Reports, Platform Analytics, System Health and a safe runtime Platform Settings view according to the server-returned role capabilities. Auto Posting defaults to the existing hourly cadence and both Pulse/Watch sections, and is evaluated by the every-minute Worker Cron against D1's persisted due time; an atomic lock prevents overlapping scheduled/manual runs. User Management supports account search and controlled activate/deactivate actions for Admin/Owner; it does not expose email, password hashes, permanent deletion or self-deactivation. The community report queue updates report workflow status only; it does not itself remove content or ban accounts. The system check is a dependency probe, not full observability or an uptime guarantee.
+The frontend surfaces User Management, Community Reports, Platform Analytics, System Health and a safe runtime Platform Settings view according to the server-returned role capabilities. Auto Posting is configurable by Super Admin. The configuration controls when and which eligible discoveries are shared, but every generated post is published only by the dedicated active `GomoGie` platform account; the signed-in Super Admin never becomes the post author. The scheduler defaults to the existing hourly cadence and both Pulse/Watch sections, and is evaluated by the every-minute Worker Cron against D1's persisted due time; an atomic lock prevents overlapping scheduled/manual runs. User Management supports account search and controlled activate/deactivate actions for Admin/Super Admin; it does not expose email, password hashes, permanent deletion or self-deactivation. The community report queue updates report workflow status only; it does not itself remove content or ban accounts. The system check is a dependency probe, not full observability or an uptime guarantee.
 
 ## Configure and deploy
 

@@ -84,3 +84,14 @@ test("frontend API and Worker media URLs use the same production origin", async 
   assert.ok(frontendOrigin, "Frontend API_BASE must be configured");
   assert.ok(worker.includes('function mediaUrl(id) { return "' + frontendOrigin + '/v1/media/'), "Worker media URL must use the frontend API origin");
 });
+
+test("guest header uses a branded avatar fallback and logged-in header normalizes avatar URLs", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.ok(frontend.includes('id="topAvatarFallback" aria-hidden="true">G</span>'));
+  assert.ok(frontend.includes('id="topAvatar" alt="" hidden'));
+  assert.ok(frontend.includes(".account-avatar-fallback{display:grid"));
+  assert.ok(frontend.includes("topAvatarSrc=profileAvatarSource("));
+  assert.ok(frontend.includes("topAvatar.onerror=()=>{topAvatar.hidden=true"));
+  assert.ok(frontend.includes("topAvatarFallback.hidden=false"));
+  assert.ok(frontend.includes('topAvatar.removeAttribute("src")'));
+});

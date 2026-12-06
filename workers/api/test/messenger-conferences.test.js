@@ -201,6 +201,7 @@ test("Conference media capture failures are explicit and never create empty send
   assert.match(page, /mode:"video-only",constraints:\{audio:false,video:true\}/);
   assert.match(page, /state\.mediaDiagnostics=\{mode:"unavailable",errors\}/);
   assert.match(page, /Joined without camera or microphone/);
+  assert.match(page, /receiver\.track\?\.readyState==="live"&&!receiver\.track\.muted/,\n    "muted placeholder receiver tracks must not be treated as received media");
   assert.match(page, /mediaCapture:state\.mediaDiagnostics/);
   assert.match(page, /direction:track\?"sendrecv":"recvonly"/,
     "a missing local track must receive remote media without advertising an empty sender");

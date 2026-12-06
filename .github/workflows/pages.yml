@@ -93,7 +93,7 @@ jobs:
           assert '.hashtag-link{border:0;background:transparent;color:#008f80;font:inherit;font-weight:650;padding:0;cursor:pointer;vertical-align:baseline}' in html, 'Post hashtags must use the established GomoGie teal text treatment'
           assert 'const tags=[...new Set((Array.isArray(p.hashtags)?p.hashtags:[]).map(tag=>String(tag??"").replace(/^#/,"").trim()).filter(Boolean))];' in html, 'Only server metadata hashtags absent from the actual post text may be appended'
           assert "postTextHtml(quoteBody)" in html, 'Hashtags in quoted posts must remain clickable'
-          assert "postTextHtml(comment.content||\\"\\")" in html, 'Hashtags in community comments must remain clickable'
+          assert 'postTextHtml(comment.content||"")' in html, 'Hashtags in community comments must remain clickable'
           assert "postTextHtml(p.text)" in html, 'Hashtags in Watch and Reels captions must remain clickable'
           assert r'#([\p{L}\p{N}_]{2,40})' in html and ')/giu;' in html, 'Hashtag parser must support Unicode letters and numbers'
           assert r'replace(/[^\p{L}\p{N}_]/gu,"")' in html, 'Hashtag search must preserve Unicode tags'

@@ -109,6 +109,17 @@ test("share preview pages keep crawler metadata and auto-open the exact app dest
   assert.ok(worker.includes('href="${safeTarget}"'), "Keep an explicit Open in GomoGie fallback link");
 });
 
+test("short post links resolve to the existing public post preview without a database mapping", () => {
+  assert.ok(worker.includes("function decodeShortSharePostId(value)"));
+  assert.ok(worker.includes("const socialSharePath=shortPostId?"));
+  assert.ok(worker.includes('if(shortPostId)sharePath="/share/post/"+shortPostId'));
+  assert.ok(frontend.includes("function encodeSharePostId(value)"));
+  assert.ok(frontend.includes("function shortenShareUrl(value)"));
+  assert.ok(frontend.includes('shareUrl=shortenShareUrl(url)||String(url||"")'));
+  assert.ok(frontend.includes('class="gm-share-link-url"'));
+  assert.ok(frontend.includes('navigator.share({title:"GomoGie Reel",url:shareUrl})'));
+});
+
 test("share artwork uses the exact official GomoGie wordmark paths", async () => {
   assert.ok(worker.includes("GomoGie-wordmark-transparent.svg"));
   assert.ok(frontend.includes("gomogie-facebook-share-v3.jpg"));

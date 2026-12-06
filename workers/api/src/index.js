@@ -1108,9 +1108,10 @@ async function route(request, env) {
         if (!urls.length) return null;
         return { urls, ...(server.username ? { username: server.username } : {}), ...(server.credential ? { credential: server.credential } : {}) };
       }).filter(Boolean) : [];
-      const hasTurn = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("turn:")));
-      const hasStun = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && value.startsWith("stun:")));
-      if (!hasTurn || !hasStun) return json({ error: "turn_response_invalid" }, 502);
+      // TURN is the required relay capability; STUN is optional. Accept both
+      // TURN and secure TURNS URLs, case-insensitively, from Cloudflare's ICE response.
+      const hasTurn = iceServers.some(server => (Array.isArray(server.urls) ? server.urls : [server.urls]).some(value => typeof value === "string" && /^turns?:/i.test(value)));
+      if (!hasTurn) return json({ error: "turn_response_invalid" }, 502);
       return json({ iceServers, expiresIn: 14400 });
     } catch (error) {
       console.warn("Cloudflare TURN credentials request failed", error?.name || "unknown");

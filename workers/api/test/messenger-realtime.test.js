@@ -1095,7 +1095,7 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "initial SDP negotiation must wait until the remote Conference WebSocket is confirmed online");
   assert.match(frontend, /Negotiating media: |Waiting for participant to connect: /,
     "the meeting status must distinguish roster presence from an established remote media path");
-  assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
+  assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?syncRemoteTracks\(remoteId\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");
   assert.match(frontend, /pendingRemoteCandidates\.push\(m\.candidate\)/, "remote ICE must wait until the remote SDP description is installed");

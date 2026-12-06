@@ -112,3 +112,19 @@ test("Conference realtime queues short-lived SDP/ICE when a target socket is off
   assert.match(worker, /queued signal delivery failed/i);
   assert.match(worker, /roster\/state events are[\s\S]*?not queued/);
 });
+
+
+test("Conference realtime publishes participant online/offline presence and client waits for an active peer", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(worker, /conference\.participant\.online/);
+  assert.match(worker, /conference\.participant\.offline/);
+  assert.match(worker, /alreadyConnected/);
+  assert.match(worker, /sameUserStillConnected/);
+  assert.match(page, /onlineParticipants:new Set\(\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,true\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,false\)/);
+  assert.match(page, /Waiting for participant to connect:/);
+  assert.match(page, /Negotiating media:/);
+  assert.match(page, /if\(!state\.onlineParticipants\.has\(id\)\)\{offline\.push\(name\);continue\}/);
+});

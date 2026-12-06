@@ -4314,9 +4314,14 @@ export class GomoGieMessageRoom {
     if(url.pathname==="/conference"&&request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
       const userId=request.headers.get("x-gomogie-user-id")||"",conversationId=request.headers.get("x-gomogie-conversation-id")||"",conferenceId=request.headers.get("x-gomogie-conference-id")||"";
       if(!text(userId,64)||!text(conversationId,64)||!text(conferenceId,64)||conversationId!=="conference-"+conferenceId)return new Response("Invalid Conference identity",{status:401});
+      const existingSockets=this.state.getWebSockets();
+      const onlineBefore=new Set(existingSockets.map(peer=>peer.deserializeAttachment()).filter(item=>item?.conferenceId===conferenceId&&item.userId!==userId).map(item=>item.userId));
+      const alreadyConnected=existingSockets.some(peer=>peer.deserializeAttachment()?.conferenceId===conferenceId&&peer.deserializeAttachment()?.userId===userId);
       const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.state.acceptWebSocket(server);
       server.serializeAttachment({userId,conversationId,conferenceId});
       server.send(JSON.stringify({type:"realtime.ready",channel:"conference",conferenceId,at:new Date().toISOString()}));
+      for(const onlineUserId of onlineBefore)server.send(JSON.stringify({type:"conference.participant.online",conferenceId,userId:onlineUserId,at:new Date().toISOString()}));
+      if(!alreadyConnected)this.broadcast({type:"conference.participant.online",conferenceId,userId,at:new Date().toISOString()},server);
       // Drain short-lived SDP/ICE signals that arrived before this participant's socket.
       // Delete atomically before delivery so concurrent signals are not lost or replayed twice.
       const pendingKey="conference-signals:"+userId;
@@ -4517,7 +4522,15 @@ export class GomoGieMessageRoom {
     const attachment = socket.deserializeAttachment();
     if (!attachment?.userId || !attachment?.conversationId) return;
     const peers = this.state.getWebSockets().filter(peer => peer !== socket);
-    if (!peers.some(peer => peer.deserializeAttachment()?.userId === attachment.userId)) {
+    const sameUserStillConnected=peers.some(peer=>{
+      const other=peer.deserializeAttachment();
+      return other?.userId===attachment.userId&&other?.conversationId===attachment.conversationId;
+    });
+    if(attachment.conferenceId){
+      if(!sameUserStillConnected)this.broadcast({type:"conference.participant.offline",conferenceId:attachment.conferenceId,userId:attachment.userId,at:new Date().toISOString()});
+      return;
+    }
+    if (!sameUserStillConnected) {
       this.broadcast({ type: "presence.offline", conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() });
       this.broadcast({ type: "typing.stop", conversationId: attachment.conversationId, userId: attachment.userId, at: new Date().toISOString() });
     }

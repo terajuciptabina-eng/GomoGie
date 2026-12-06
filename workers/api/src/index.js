@@ -1,6 +1,6 @@
 // Production deployment aligned with frontend baseline 81c69cff4fc736508e931416755258756eeb1aeb.
 const normalizeMediaOrigin = value => {
-  if (typeof value === "string") return value.replaceAll("https://share.hellogomogie.com/v1/", "https://gomogie-api.terajuciptabina.workers.dev/v1/");
+  if (typeof value === "string") return value.replaceAll("https://share.hellogomogie.com/v1/", "https://gomogie-api.terajucibina.workers.dev/v1/");
   if (Array.isArray(value)) return value.map(normalizeMediaOrigin);
   if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, normalizeMediaOrigin(item)]));
   return value;
@@ -22,6 +22,7 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 const PRIMARY_FRONTEND_ORIGIN = "https://hellogomogie.com";
+const OAUTH_CALLBACK_ORIGIN = "https://share.hellogomogie.com";
 const LEGACY_FRONTEND_ORIGINS = new Set(["https://terajuciptabina-eng.github.io", "http://hellogomogie.com"]);
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin");
@@ -134,10 +135,10 @@ function detectImageType(bytes) {
   if (bytes.length >= 6 && ["GIF87a","GIF89a"].includes(String.fromCharCode(...bytes.slice(0,6)))) return "image/gif";
   return null;
 }
-function mediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/media/" + encodeURIComponent(id); }
-function storyMediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
-function storyVideoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
-function videoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/videos/" + encodeURIComponent(id); }
+function mediaUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/media/" + encodeURIComponent(id); }
+function storyMediaUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
+function storyVideoUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
+function videoUrl(id) { return "https://gomogie-api.terajucibina.workers.dev/v1/videos/" + encodeURIComponent(id); }
 function isMp4(bytes) { return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp"; }
 const VIDEO_LIMIT = 50 * 1024 * 1024;
 
@@ -488,6 +489,10 @@ async function oauthResolveUser(env, provider, identity) {
 async function handleOAuthRoute(request, env, url, method, path) {
   const match = path.match(/^\/v1\/auth\/oauth\/(google|facebook)\/(start|callback)$/);
   if (match && method === "GET" && match[2] === "start") {
+    // Keep OAuth state cookies and provider callbacks on the same canonical host.
+    if (url.origin !== OAUTH_CALLBACK_ORIGIN) {
+      return Response.redirect(new URL(url.pathname + url.search, OAUTH_CALLBACK_ORIGIN).toString(), 302);
+    }
     const provider = match[1];
     const clientId = provider === "google" ? env.GOOGLE_CLIENT_ID : env.FACEBOOK_APP_ID;
     const clientSecret = provider === "google" ? env.GOOGLE_CLIENT_SECRET : env.FACEBOOK_APP_SECRET;
@@ -498,7 +503,7 @@ async function handleOAuthRoute(request, env, url, method, path) {
     await env.DB.prepare("DELETE FROM gomogie_oauth_states WHERE expires_at < ?").bind(now).run();
     await env.DB.prepare("INSERT INTO gomogie_oauth_states(state_hash,provider,code_verifier,nonce,expires_at,created_at) VALUES(?,?,?,?,?,?)")
       .bind(stateHash, provider, verifier, nonce, new Date(Date.now() + 10 * 60 * 1000).toISOString(), now).run();
-    const callback = new URL("/v1/auth/oauth/" + provider + "/callback", url.origin).toString();
+    const callback = new URL("/v1/auth/oauth/" + provider + "/callback", OAUTH_CALLBACK_ORIGIN).toString();
     const authorize = provider === "google"
       ? new URL("https://accounts.google.com/o/oauth2/v2/auth")
       : new URL("https://www.facebook.com/v23.0/dialog/oauth");
@@ -542,7 +547,7 @@ async function handleOAuthRoute(request, env, url, method, path) {
     if (!saved || saved.provider !== provider || saved.expires_at <= new Date().toISOString()) return fail("oauth_state_expired");
     try {
       if (!clientSecret) throw new Error(provider + "_secret_not_configured");
-      const callback = new URL("/v1/auth/oauth/" + provider + "/callback", url.origin).toString();
+      const callback = new URL("/v1/auth/oauth/" + provider + "/callback", OAUTH_CALLBACK_ORIGIN).toString();
       let identity;
       if (provider === "google") {
         const body = new URLSearchParams({

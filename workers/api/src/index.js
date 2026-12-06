@@ -2873,6 +2873,7 @@ stage = "create_call_and_participants";
       syncCursor = Number(cursorRow?.cursor || 0);
     }
     const select = "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,pr.cover_url," +
+      "(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) AS my_reaction," +
       "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count," +
       "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count " +
       "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id ";
@@ -2887,11 +2888,11 @@ stage = "create_call_and_participants";
     if (incremental) {
       if (changedIds.length) {
         const marks = changedIds.map(()=>"?").join(",");
-        const rows = await env.DB.prepare(select+"WHERE "+audienceSql+" AND p.id IN ("+marks+") ORDER BY p.created_at DESC").bind(...audienceBinds,...changedIds).all();
+        const rows = await env.DB.prepare(select+"WHERE "+audienceSql+" AND p.id IN ("+marks+") ORDER BY p.created_at DESC").bind(viewerId,...audienceBinds,...changedIds).all();
         feedRows = rows.results || [];
       }
     } else {
-      const rows = await env.DB.prepare(select+"WHERE "+audienceSql+" ORDER BY p.created_at DESC LIMIT ? OFFSET ?").bind(...audienceBinds,limit,offset).all();
+      const rows = await env.DB.prepare(select+"WHERE "+audienceSql+" ORDER BY p.created_at DESC LIMIT ? OFFSET ?").bind(viewerId,...audienceBinds,limit,offset).all();
       feedRows = rows.results || [];
     }
     const postIds = feedRows.map(row => row.id);
@@ -2926,8 +2927,9 @@ stage = "create_call_and_participants";
         mediaUrl: mediaItems[0]?.url || "",
         mediaItems,
         music: postMusicPayload(musicByPost.get(row.id) || null),
-        reactionCount: row.reaction_count,
-        commentCount: row.comment_count
+        reactionCount: Number(row.reaction_count||0),
+        myReaction: row.my_reaction || null,
+        commentCount: Number(row.comment_count||0)
       };
     });
     const visibleIds = new Set(items.map(item=>item.id));
@@ -2983,16 +2985,17 @@ stage = "create_call_and_participants";
     const rows=await env.DB.prepare(
       "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,pr.cover_url,"+
       "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count,"+
-      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count,ma.id AS media_id,va.id AS video_id "+
+      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count,"+
+      "(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) AS my_reaction,ma.id AS media_id,va.id AS video_id "+
       "FROM gomogie_saved_posts sp JOIN posts p ON p.id=sp.post_id JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id "+
       "LEFT JOIN gomogie_post_media pm ON pm.post_id=p.id LEFT JOIN gomogie_media_assets ma ON ma.id=pm.media_id AND ma.status='ready' "+
       "LEFT JOIN gomogie_post_videos pv ON pv.post_id=p.id LEFT JOIN gomogie_video_assets va ON va.id=pv.video_id AND va.status='ready' "+
       "WHERE sp.user_id=? AND p.status='published' AND u.status='active' ORDER BY sp.saved_at DESC LIMIT 200"
-    ).bind(auth.sub).all();
+    ).bind(auth.sub,auth.sub).all();
     const items=await Promise.all((rows.results||[]).map(async row=>{
       const attachments=await env.DB.prepare("SELECT media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id=? ORDER BY position ASC").bind(row.id).all();
       const mediaItems=(attachments.results||[]).map(item=>({type:item.media_type,id:item.media_type==="image"?item.media_id:item.video_id,url:item.media_type==="image"?mediaUrl(item.media_id):videoUrl(item.video_id),position:item.position}));
-      return {id:row.id,content:row.content,visibility:row.visibility,createdAt:row.created_at,commentsEnabled:Boolean(row.comments_enabled),author:{id:row.user_id,username:row.username,displayName:row.display_name,avatarUrl:row.avatar_url,coverUrl:row.cover_url},mediaType:mediaItems[0]?.type||"text",mediaUrl:mediaItems[0]?.url||"",mediaItems,reactionCount:row.reaction_count,commentCount:row.comment_count};
+      return {id:row.id,content:row.content,visibility:row.visibility,createdAt:row.created_at,commentsEnabled:Boolean(row.comments_enabled),author:{id:row.user_id,username:row.username,displayName:row.display_name,avatarUrl:row.avatar_url,coverUrl:row.cover_url},mediaType:mediaItems[0]?.type||"text",mediaUrl:mediaItems[0]?.url||"",mediaItems,reactionCount:Number(row.reaction_count||0),myReaction:row.my_reaction||null,commentCount:Number(row.comment_count||0)};
     }));
     return json({items});
   }
@@ -3164,12 +3167,46 @@ stage = "create_call_and_participants";
         .bind(uuid(), post.user_id, auth.sub, "reaction", reactionMatch[1], new Date().toISOString()).run();
       await notifyPushDevices(env,post.user_id,{id:reactionMatch[1],actorId:auth.sub,type:"reaction"});
     }
-    return json({ reaction: { postId: reactionMatch[1], type } });
+    const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM reactions WHERE post_id=?").bind(reactionMatch[1]).first();
+    return json({ reaction: { postId: reactionMatch[1], type }, myReaction:type, reactionCount:Number(count?.count||0) });
   }
   if (reactionMatch && method === "DELETE") {
     if(await communityPostAccess(reactionMatch[1],auth.sub)===false)return json({error:"post_not_found"},404);
     await env.DB.prepare("DELETE FROM reactions WHERE user_id=? AND post_id=?").bind(auth.sub, reactionMatch[1]).run();
-    return new Response(null, { status: 204 });
+    const count = await env.DB.prepare("SELECT COUNT(*) AS count FROM reactions WHERE post_id=?").bind(reactionMatch[1]).first();
+    return json({ reaction:null, myReaction:null, reactionCount:Number(count?.count||0) });
+  }
+
+  const commentReactionMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)\/comments\/([0-9a-f-]+)\/reactions$/i);
+  if (commentReactionMatch && (method === "POST" || method === "DELETE")) {
+    const postId=commentReactionMatch[1], commentId=commentReactionMatch[2];
+    const comment=await env.DB.prepare(
+      "SELECT c.id,c.status AS comment_status,p.user_id AS post_user_id,p.visibility,p.status AS post_status FROM comments c JOIN posts p ON p.id=c.post_id WHERE c.id=? AND c.post_id=?"
+    ).bind(commentId,postId).first();
+    if(!comment||comment.comment_status!=="published"||comment.post_status!=="published")return json({error:"comment_not_found"},404);
+    const communityAccess=await communityPostAccess(postId,auth.sub);
+    if(communityAccess===false)return json({error:"comment_not_found"},404);
+    let canView=communityAccess===true||comment.post_user_id===auth.sub||comment.visibility==="public";
+    if(!canView&&comment.visibility==="followers"){
+      const relation=await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,comment.post_user_id).first();
+      canView=!!relation;
+    }
+    if(!canView&&comment.visibility==="friends"){
+      const relation=await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(auth.sub,comment.post_user_id,comment.post_user_id,auth.sub).first();
+      canView=!!relation;
+    }
+    if(!canView)return json({error:"comment_not_found"},404);
+    if(method==="POST"){
+      const input=await readJson(request)||{},type=input.type||"like";
+      if(!["like","love","haha","wow","sad","angry"].includes(type))return json({error:"invalid_reaction"},400);
+      await env.DB.prepare("INSERT INTO comment_reactions (comment_id,user_id,reaction_type,created_at) VALUES (?,?,?,?) ON CONFLICT(comment_id,user_id) DO UPDATE SET reaction_type=excluded.reaction_type,created_at=excluded.created_at")
+        .bind(commentId,auth.sub,type,new Date().toISOString()).run();
+      const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM comment_reactions WHERE comment_id=?").bind(commentId).first();
+      return json({reaction:{commentId,type},myReaction:type,reactionCount:Number(count?.count||0)});
+    }
+    await env.DB.prepare("DELETE FROM comment_reactions WHERE comment_id=? AND user_id=?").bind(commentId,auth.sub).run();
+    const count=await env.DB.prepare("SELECT COUNT(*) AS count FROM comment_reactions WHERE comment_id=?").bind(commentId).first();
+    return json({reaction:null,myReaction:null,reactionCount:Number(count?.count||0)});
   }
 
   const commentMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)\/comments$/i);
@@ -3180,9 +3217,12 @@ stage = "create_call_and_participants";
     if(communityAccess===false||(!communityAccess&&post.visibility!=="public"))return json({error:"post_not_found"},404);
     const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") || 50)));
     const rows = await env.DB.prepare(
-      "SELECT c.id,c.post_id,c.user_id,c.parent_id,CASE WHEN c.status='deleted' THEN '' ELSE c.content END AS content,c.status,c.created_at,u.username,p.display_name,p.avatar_url FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN profiles p ON p.user_id=c.user_id WHERE c.post_id=? AND c.status IN ('published','deleted') ORDER BY c.created_at ASC LIMIT ?"
-    ).bind(commentMatch[1], limit).all();
-    return json({ items: (rows.results || []).map(row => ({ id: row.id, postId: row.post_id, userId: row.user_id, parentId: row.parent_id, content: row.content, createdAt: row.created_at, deleted: row.status === "deleted", author: { username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url } })) });
+      "SELECT c.id,c.post_id,c.user_id,c.parent_id,CASE WHEN c.status='deleted' THEN '' ELSE c.content END AS content,c.status,c.created_at,u.username,p.display_name,p.avatar_url,"+
+      "(SELECT COUNT(*) FROM comment_reactions cr WHERE cr.comment_id=c.id) AS reaction_count,"+
+      "(SELECT reaction_type FROM comment_reactions mine WHERE mine.comment_id=c.id AND mine.user_id=?) AS my_reaction "+
+      "FROM comments c JOIN users u ON u.id=c.user_id LEFT JOIN profiles p ON p.user_id=c.user_id WHERE c.post_id=? AND c.status IN ('published','deleted') ORDER BY c.created_at ASC LIMIT ?"
+    ).bind(viewerId,commentMatch[1], limit).all();
+    return json({ items: (rows.results || []).map(row => ({ id: row.id, postId: row.post_id, userId: row.user_id, parentId: row.parent_id, content: row.content, createdAt: row.created_at, deleted: row.status === "deleted", reactionCount:Number(row.reaction_count||0), myReaction:row.my_reaction||null, author: { username: row.username, displayName: row.display_name, avatarUrl: row.avatar_url } })) });
   }
   if (commentMatch && method === "POST") {
     const input = await readJson(request);
@@ -3284,14 +3324,14 @@ stage = "create_call_and_participants";
     const pattern="%"+q.replace(/[!%_]/g,"!$&")+"%";
     const [peopleRows,postRows,newsRows]=await Promise.all([
       env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND (u.username LIKE ? ESCAPE '!' OR p.display_name LIKE ? ESCAPE '!') ORDER BY CASE WHEN u.username=? COLLATE NOCASE THEN 0 ELSE 1 END,u.username LIMIT 12").bind(pattern,pattern,q.replace(/^@/,"")).all(),
-      env.DB.prepare("SELECT po.id,po.user_id,po.content,po.visibility,po.created_at,u.username,p.display_name,p.avatar_url FROM posts po JOIN users u ON u.id=po.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE po.status='published' AND po.content LIKE ? ESCAPE '!' AND (po.visibility='public' OR po.user_id=? OR (po.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=po.user_id AND f.status='accepted')) OR (po.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=po.user_id) OR (fr.recipient_id=? AND fr.requester_id=po.user_id))))) ORDER BY po.created_at DESC LIMIT 20").bind(pattern,auth.sub,auth.sub,auth.sub,auth.sub).all(),
+      env.DB.prepare("SELECT po.id,po.user_id,po.content,po.visibility,po.created_at,u.username,p.display_name,p.avatar_url,(SELECT COUNT(*) FROM reactions r WHERE r.post_id=po.id) AS reaction_count,(SELECT reaction_type FROM reactions mine WHERE mine.post_id=po.id AND mine.user_id=?) AS my_reaction FROM posts po JOIN users u ON u.id=po.user_id LEFT JOIN profiles p ON p.user_id=u.id WHERE po.status='published' AND po.content LIKE ? ESCAPE '!' AND (po.visibility='public' OR po.user_id=? OR (po.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=po.user_id AND f.status='accepted')) OR (po.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=po.user_id) OR (fr.recipient_id=? AND fr.requester_id=po.user_id))))) ORDER BY po.created_at DESC LIMIT 20").bind(auth.sub,pattern,auth.sub,auth.sub,auth.sub,auth.sub).all(),
       env.DB.prepare("SELECT id,title,summary,canonical_url,image_url,category,published_at,content_type,embed_url FROM gomogie_news_items WHERE status='published' AND (title LIKE ? ESCAPE '!' OR summary LIKE ? ESCAPE '!') ORDER BY published_at DESC LIMIT 40").bind(pattern,pattern).all()
     ]);
     const news=(newsRows.results||[]);
     return json({
       query:q,
       people:(peopleRows.results||[]).map(x=>({id:x.id,username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""})),
-      posts:(postRows.results||[]).map(x=>({id:x.id,authorId:x.user_id,text:x.content,visibility:x.visibility,createdAt:x.created_at,author:{username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""}})),
+      posts:(postRows.results||[]).map(x=>({id:x.id,authorId:x.user_id,text:x.content,visibility:x.visibility,createdAt:x.created_at,reactionCount:Number(x.reaction_count||0),myReaction:x.my_reaction||null,author:{username:x.username,displayName:x.display_name||x.username,avatarUrl:x.avatar_url||""}})),
       pulse:news.filter(x=>(x.content_type||"article")==="article"&&!x.embed_url).slice(0,20).map(x=>({id:x.id,title:x.title,summary:x.summary,url:x.canonical_url,imageUrl:x.image_url,category:x.category,publishedAt:x.published_at})),
       watch:news.filter(x=>(x.content_type||"article")!=="article"||x.embed_url).slice(0,20).map(x=>({id:x.id,title:x.title,summary:x.summary,url:x.canonical_url,imageUrl:x.image_url,contentType:x.content_type,embedUrl:x.embed_url,publishedAt:x.published_at}))
     });
@@ -3472,12 +3512,13 @@ stage = "create_call_and_participants";
     const rows = await env.DB.prepare(
       "SELECT p.id,p.user_id,p.content,p.visibility,p.created_at,p.comments_enabled,u.username,pr.display_name,pr.avatar_url,pr.cover_url," +
       "(SELECT COUNT(*) FROM reactions r WHERE r.post_id=p.id) AS reaction_count," +
-      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count " +
+      "(SELECT COUNT(*) FROM comments c WHERE c.post_id=p.id AND c.status='published') AS comment_count,"+
+      "(SELECT reaction_type FROM reactions mine WHERE mine.post_id=p.id AND mine.user_id=?) AS my_reaction "+
       "FROM posts p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=p.user_id " +
       "WHERE p.user_id=? AND p.status='published' AND u.status='active' AND " +
       "(p.visibility='public' OR (?=1 AND p.visibility='followers') OR (?=1 AND p.visibility='friends') OR (?=1 AND p.visibility='private')) " +
       "ORDER BY p.created_at DESC LIMIT 100"
-    ).bind(target.id,isFollower?1:0,isFriend?1:0,isSelf?1:0).all();
+    ).bind(viewerId,target.id,isFollower?1:0,isFriend?1:0,isSelf?1:0).all();
     const postRows = rows.results || [];
     const postIds = postRows.map(row=>row.id);
     const marks = postIds.map(()=>"?").join(",");
@@ -3504,7 +3545,7 @@ stage = "create_call_and_participants";
         author:{id:row.user_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||"",coverUrl:row.cover_url||""},
         mediaType:mediaItems[0]?.type||"text",mediaUrl:mediaItems[0]?.url||"",mediaItems,
         music:postMusicPayload(musicByPost.get(row.id)||null),
-        reactionCount:Number(row.reaction_count||0),commentCount:Number(row.comment_count||0)
+        reactionCount:Number(row.reaction_count||0),myReaction:row.my_reaction||null,commentCount:Number(row.comment_count||0)
       };
     });
     return json({

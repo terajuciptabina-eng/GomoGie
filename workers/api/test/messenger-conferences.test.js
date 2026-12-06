@@ -170,3 +170,12 @@ test("Conference realtime diagnostics verify ticket, participant, session, origi
   assert.match(page, /realtime-diagnostics/);
   assert.match(page, /preflightError/);
 });
+
+
+test("Conference WebSocket forwarding preserves authenticated identity headers for the Durable Object", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /new Request\(new URL\("\/conference",request\.url\),\{method:request\.method,headers\}\)/);
+  assert.doesNotMatch(worker, /new Request\(new URL\("\/conference",request\.url\),request,\{headers\}\)/);
+  assert.match(worker, /headers\.set\("x-gomogie-user-id",row\.user_id\)/);
+  assert.match(worker, /headers\.set\("x-gomogie-conference-id",conferenceId\)/);
+});

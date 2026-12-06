@@ -796,7 +796,7 @@ async function route(request, env) {
     if(!env.MESSAGE_ROOMS)return json({error:"realtime_unavailable"},503);
     const roomKey="conference-"+conferenceId,headers=new Headers(request.headers),requestId=crypto.randomUUID();
     headers.set("x-gomogie-user-id",row.user_id);headers.set("x-gomogie-conversation-id",roomKey);headers.set("x-gomogie-conference-id",conferenceId);headers.set("x-gomogie-request-id",requestId);
-    try{const response=await env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName(roomKey)).fetch(new Request(new URL("/conference",request.url),request,{headers}));
+    try{const response=await env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName(roomKey)).fetch(new Request(new URL("/conference",request.url),{method:request.method,headers}));
       console.info("Conference WebSocket handshake",JSON.stringify({requestId,conferenceId,origin:request.headers.get("Origin")||null,status:response.status,upgraded:!!response.webSocket}));
       return response;
     }catch(error){console.error("Conference WebSocket handshake failed",JSON.stringify({requestId,conferenceId,origin:request.headers.get("Origin")||null,error:String(error?.message||error)}));throw error}

@@ -204,6 +204,11 @@ test("Conference media capture failures are explicit and cannot be mistaken for 
   assert.match(page, /receiver\.track\?\.readyState==="live"&&!receiver\.track\.muted/,
     "muted placeholder receiver tracks must not be treated as received media");
   assert.match(page, /mediaCapture:state\.mediaDiagnostics/);
+  assert.match(page, /async function recoverMediaTrack\(kind\)/, "users can retry camera or microphone capture after changing browser permissions");
+  assert.match(page, /transceiver\.sender\.replaceTrack\(track\)/, "recovered local media must be attached to already-negotiated peer connections");
+  assert.match(page, /mediaRecovery:new Set\(\)/, "duplicate recovery requests for the same media kind must be prevented");
+  assert.match(page, /recoverMediaTrack\("video"\)/, "camera control must retry capture when no live camera track exists");
+  assert.match(page, /recoverMediaTrack\("audio"\)/, "microphone control must retry capture when no live microphone track exists");
   assert.match(page, /pc\.addTransceiver\(track\|\|kind,\{direction:"sendrecv"/,
     "keep bidirectional media sections so remote media and later screen-share/camera recovery remain possible");
 });

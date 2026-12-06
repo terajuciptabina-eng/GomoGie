@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
@@ -35,6 +36,26 @@ test("post reaction UI uses one guarded handler across Home, Watch and Community
   assert.ok(frontend.includes('p.myReaction!==undefined?Boolean(p.myReaction):liked.has(String(p.id))'));
   assert.ok(frontend.includes("p.serverVerified?0:(isLiked?1:0)"));
   assert.ok(frontend.includes("p.serverVerified?0:(liked.has(p.id)?1:0)"));
+});
+
+test("server-backed post Like uses the API regardless of ID format; only synthetic posts stay local", () => {
+  const helper = frontend.match(/function isLocalOnlyPost\(post\)\{[^}]+\}/)?.[0];
+  assert.ok(helper, "The local-only decision must be an explicit, testable rule.");
+  const sandbox = {};
+  vm.runInNewContext(helper + "; this.isLocalOnlyPost = isLocalOnlyPost;", sandbox);
+  assert.equal(sandbox.isLocalOnlyPost({ id: "legacy-post-id", serverVerified: true, isSynthetic: false }), false);
+  assert.equal(sandbox.isLocalOnlyPost({ id: "not-a-uuid", isSynthetic: false }), false);
+  assert.equal(sandbox.isLocalOnlyPost({ id: "demo-post-1", isSynthetic: true }), true);
+  assert.ok(frontend.includes("if(isLocalOnlyPost(post))"));
+  assert.ok(frontend.includes("await togglePostReaction(id,button,post?[post]:[])"));
+  assert.ok(!frontend.includes("isLive=post&&/^[0-9a-f]{8}"));
+});
+
+test("confirmed Like state synchronizes Home, Following, Profile posts and mentions", () => {
+  assert.ok(frontend.includes("Array.from(profilePostsByUser.values())"));
+  assert.ok(frontend.includes("Array.from(profileMentionsByUser.values())"));
+  assert.ok(frontend.includes("const post=findPostById(id)||additionalPosts.find(item=>String(item?.id)===id)||null;"));
+  assert.ok(frontend.includes('aria-pressed="'+(isLiked?"true":"false")+'"'));
 });
 
 test("comments API returns per-comment and per-reply reaction state", () => {
@@ -73,7 +94,7 @@ test("production applies the additive comment reaction schema before Worker depl
 });
 
 test("Pages service worker cache is advanced for the unified reaction frontend", () => {
-  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v76";$/m);
+  assert.match(serviceWorker, /^const CACHE_NAME=CACHE_PREFIX\+"v77";$/m);
 });
 
 

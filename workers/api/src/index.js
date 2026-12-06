@@ -1770,6 +1770,7 @@ stage = "create_call_and_participants";
       if (admin.role !== "super_admin") return json({error:"insufficient_permissions"},403);
       const origins=(env.ALLOWED_ORIGINS||"").split(",").map(value=>value.trim()).filter(Boolean);
       const autoPosting=await getAdminAutoPostSettings(env);
+      autoPosting.history=(await env.DB.prepare("SELECT action,details_json,created_at FROM developer_audit_logs WHERE action LIKE 'developer.auto_post.%' ORDER BY created_at DESC LIMIT 10").all()).results||[];
       return json({settings:{environment:env.APP_ENV||"unknown",publicRegistrationEnabled:env.ALLOW_REGISTRATION==="true",allowedOrigins:origins,mediaStorageConfigured:Boolean(env.MEDIA_BUCKET),databaseConfigured:Boolean(env.DB),developerBootstrapConfigured:Boolean(env.DEVELOPER_BOOTSTRAP_SECRET),scheduledJobsDeclared:true,scheduledJobsRuntimeVerified:false,autoPosting},checkedAt:new Date().toISOString()});
     }
     if (path === "/v1/developer/settings" && method === "PATCH") {
@@ -3917,7 +3918,7 @@ async function runAdminAutoPost(env,{manual=false}={}) {
     : await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET lock_until_ms=?,next_run_at_ms=? WHERE id=1 AND enabled=1 AND next_run_at_ms<=? AND lock_until_ms<=?").bind(now+300000,now+settings.intervalMinutes*60000,now,now).run();
   if(!Number(claim?.meta?.changes||0))return {skipped:"not_due_or_already_running",shared:0};
   const startedAt=new Date(now).toISOString();
-  try{const result=await publishAdminDiscoveryPosts(env,{maxPosts:settings.maxPosts,sectionMode:settings.sectionMode});const completedAt=new Date().toISOString();await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET last_run_at=?,last_success_at=?,last_error=NULL,last_shared_count=?,lock_until_ms=0 WHERE id=1").bind(completedAt,completedAt,Number(result.shared||0)).run();return {...result,startedAt,completedAt,manual}}
+  try{const result=await publishAdminDiscoveryPosts(env,{maxPosts:settings.maxPosts,sectionMode:settings.sectionMode});const completedAt=new Date().toISOString();if(!manual){try{const admin=await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("GomoGie").first();if(admin)await env.DB.prepare("INSERT INTO developer_audit_logs(id,actor_user_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),admin.id,"developer.auto_post.scheduled_publish","admin_auto_post","1",JSON.stringify({shared:Number(result.shared||0),checked:Number(result.checked||0)}),completedAt).run()}catch(auditError){console.warn("Auto-post audit event could not be recorded",auditError)}}await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET last_run_at=?,last_success_at=?,last_error=NULL,last_shared_count=?,lock_until_ms=0 WHERE id=1").bind(completedAt,completedAt,Number(result.shared||0)).run();return {...result,startedAt,completedAt,manual}}
   catch(error){await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET last_run_at=?,last_error=?,lock_until_ms=0 WHERE id=1").bind(new Date().toISOString(),String(error?.message||"publish_failed").slice(0,240)).run();throw error}
 }
 async function publishAdminDiscoveryPosts(env,{maxPosts=2,sectionMode="both"}={}) {

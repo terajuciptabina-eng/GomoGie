@@ -179,3 +179,15 @@ test("Conference WebSocket forwarding preserves authenticated identity headers f
   assert.match(worker, /headers\.set\("x-gomogie-user-id",row\.user_id\)/);
   assert.match(worker, /headers\.set\("x-gomogie-conference-id",conferenceId\)/);
 });
+
+test("Conference presence events identify individual sockets and client ignores stale offline events during reconnect", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(worker, /const connectionId=uuid\(\);server\.serializeAttachment\(\{userId,conversationId,conferenceId,connectionId\}\)/);
+  assert.match(worker, /type:"conference\.participant\.online",conferenceId,userId,connectionId/);
+  assert.match(worker, /type:"conference\.participant\.offline",conferenceId:attachment\.conferenceId,userId:attachment\.userId,connectionId:attachment\.connectionId/);
+  assert.match(page, /onlineConnectionIds:new Map\(\),offlineGraceTimers:new Map\(\)/);
+  assert.match(page, /connectionId!==currentConnectionId\)return/);
+  assert.match(page, /},7000\);state\.offlineGraceTimers\.set\(userId,timer\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,false,message\.connectionId\|\|null\)/);
+});

@@ -75,7 +75,7 @@ test("Settings icons reuse canonical SVG artwork in the single category navigati
     assert.ok(registry.includes(key + ":") || registry.includes("'" + key + "':"), "Missing canonical icon: " + key);
   }
   const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-detail-panels"'));
-  const homeItems = [...home.matchAll(/<button class="settings-home-item"[^>]*>([\\s\\S]*?)<\\/button>/g)];
+  const homeItems = [...home.matchAll(/<button class="settings-home-item"[^>]*>([\s\S]*?)<\/button>/g)];
   assert.equal(homeItems.length, 10, "Every destination must have one home navigation item");
   for (const item of homeItems) {
     assert.match(item[1], /data-gomogie-icon="[^"]+"/, "Each destination must use a canonical icon");
@@ -84,7 +84,7 @@ test("Settings icons reuse canonical SVG artwork in the single category navigati
   assert.match(navigation, /window\.navIcon\(key,"settings-icon-svg"\)/);
   assert.match(styles, /\.settings-icon-svg/);
   assert.doesNotMatch(home, /[◉@⌑⇄♧♫✉◈−⌫›]/, "Settings category icons must not use Unicode glyph substitutes");
-  assert.doesNotMatch(styles, /settings-detail-chevron|settings-home-arrow\\{[^}]*font-size/, "Obsolete text/disclosure icon styles must not remain");
+  assert.doesNotMatch(styles, /settings-detail-chevron|settings-home-arrow\{[^}]*font-size/, "Obsolete text/disclosure icon styles must not remain");
 });
 
 test("Settings uses one category navigation and one set of semantic content panels", async () => {
@@ -101,9 +101,9 @@ test("Settings uses one category navigation and one set of semantic content pane
   for (const id of ["settingsNotifications","settingsCallSounds","usernameSettingsForm","passwordSettingsForm","revokeSessionsForm","settingsEmail","privacySettingsForm","deactivateSettingsForm","deleteSettingsForm"]) {
     assert.ok(panels.includes('id="' + id + '"'), "Existing Settings functionality was removed: " + id);
   }
-  assert.match(navigation, /const findDetail=selector=>\\{const node=dialog\\.querySelector\\(selector\\);return node\\?\\.closest\\("\\.settings-detail"\\)\\|\\|null\\}/);
-  assert.doesNotMatch(navigation, /(?:item|detail)\\.open\\s*=/, "Content panels must not depend on native disclosure state");
-  assert.match(styles, /settings-dialog\\.is-settings-home \\.settings-detail-panels\\{display:none!important\\}/);
-  assert.match(styles, /settings-dialog\\.is-settings-detail \\.settings-detail-panels \\.settings-detail:not\\(\\.is-current\\)\\{display:none!important\\}/);
-  assert.match(styles, /settings-danger-detail\\.is-current/);
+  assert.match(navigation, /const findDetail=selector=>\{const node=dialog\.querySelector\(selector\);return node\?\.closest\("\.settings-detail"\)\|\|null\}/);
+  assert.doesNotMatch(navigation, /(?:item|detail)\.open\s*=/, "Content panels must not depend on native disclosure state");
+  assert.match(styles, /settings-dialog\.is-settings-home \.settings-detail-panels\{display:none!important\}/);
+  assert.match(styles, /settings-dialog\.is-settings-detail \.settings-detail-panels \.settings-detail:not\(\.is-current\)\{display:none!important\}/);
+  assert.match(styles, /settings-danger-detail\.is-current/);
 });

@@ -1,6 +1,12 @@
 name: Validate and deploy GomoGie Cloudflare Worker
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "workers/api/**"
+      - "index.html"
+      - ".github/workflows/cloudflare-worker.yml"
   push:
     branches: [main]
     paths:
@@ -161,7 +167,8 @@ jobs:
           assert 'crons = ["* * * * *", "*/15 * * * *", "0 * * * *"]' in config
           assert 'bind("GomoGie")' in worker, "Registration and publisher must target the designated admin account."
           assert 'INSERT INTO follows (follower_id,following_id,status,created_at)' in worker, "New registrations must follow the admin."
-          assert 'publishAdminDiscoveryPosts(env)' in worker and 'controller.cron==="0 * * * *"' in worker, "Admin discovery publishing must run hourly only."
+          assert 'publishAdminDiscoveryPosts(env)' in worker and 'runAdminAutoPost(env)' in worker, "Admin discovery publishing must use the persisted configurable scheduler."
+          assert 'controller.cron==="* * * * *"' in worker and 'next_run_at_ms<=? AND lock_until_ms<=?' in worker, "Auto-post schedule must use an atomic due-time lock on the minute Cron."
           assert 'const marker = "[[gomogie-discovery:" + encoded + "]]";' in worker, "Admin must use the exact native Share only discovery attachment marker."
           assert 'section: entry.section' in worker and 'entry.section === "watch" ? "video" : "article"' in worker, "Admin shared posts must retain Pulse/Watch routing and content type."
           assert "instr(content,?)>0" in worker and "bind(admin.id, marker)" in worker, "Hourly publisher must avoid reposting the same native discovery share."
@@ -591,6 +598,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0057_creator_post_impressions.sql
+      - name: Apply admin auto-post scheduler settings
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler d1 execute gomogie-db --remote --file=sql/0058_admin_auto_post_scheduler.sql
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

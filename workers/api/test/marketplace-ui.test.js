@@ -402,7 +402,7 @@ test("Marketplace auction expiry is checked every minute without accelerating ne
  const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
  assert.match(config, /crons = \["\* \* \* \* \*", "\*\/15 \* \* \* \*", "0 \* \* \* \*"\]/);
  assert.match(worker, /processMarketplaceAuctionClosures\(env\)/);
- assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)return;try\{const sync=await syncNewsFeeds\(env\)/);
+ assert.match(worker, /if\(controller\.cron==="\* \* \* \* \*"\)\{try\{const autoPosts=await runAdminAutoPost\(env\)[\s\S]*?return\}try\{const sync=await syncNewsFeeds\(env\)/);
 });
 
 

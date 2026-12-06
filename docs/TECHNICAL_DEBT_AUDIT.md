@@ -66,7 +66,7 @@ Important variants include:
 - header, playlist, minimize and close controls;
 - the minimized/reopen handle, edge-tuck behaviour and reduced-motion handling.
 
-No Music Player CSS was deleted in this phase. Consolidating these rules without a real iPhone/iPad Safari check could regress media sizing, playback controls, touch gestures or safe-area placement. The next step is to map each rule to the runtime state that activates it, then consolidate only after representative state tests exist.
+The playlist-library subset has now been consolidated into the dedicated `music-public-playlist-sharing` stylesheet: playlist cards, playlist actions, playlist visibility badges, the add-to-playlist picker and official-platform links have one component-owned style section. The obsolete duplicate playlist selectors were removed from the base music stylesheet. A source regression test now guards the single-source cascade, responsive variants, shared icons, Public-only sharing, menu dismissal and delete confirmation. The broader Music Player dock remains separate and is still deferred: its video, YouTube compact, minimized/reopen and safe-area states must be mapped and verified on iPhone/iPad Safari before any dock CSS consolidation.
 
 ## 4. Notification routing
 

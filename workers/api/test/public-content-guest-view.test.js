@@ -52,7 +52,7 @@ test("public feed and exact public-post endpoints retain server-side audience fi
 test("signed-out Home renders a deliberate sign-in card instead of a disabled post editor", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const start = frontend.indexOf("function composer(){");
-  const end = frontend.indexOf("\\nfunction discoveryHeader(", start);
+  const end = frontend.indexOf("\nfunction discoveryHeader(", start);
   assert.ok(start >= 0 && end > start);
   const composer = frontend.slice(start, end);
   assert.ok(composer.includes('if(!currentUser){'));
@@ -61,7 +61,7 @@ test("signed-out Home renders a deliberate sign-in card instead of a disabled po
   assert.ok(!composer.slice(0, composer.indexOf(" const me=currentUser")).includes("textarea"));
   assert.ok(!composer.slice(0, composer.indexOf(" const me=currentUser")).includes("composerImageInput"));
   const bindStart = frontend.indexOf("function bindComposer(){");
-  const bindEnd = frontend.indexOf("\\nfunction ", bindStart + 10);
+  const bindEnd = frontend.indexOf("\nfunction ", bindStart + 10);
   const bind = frontend.slice(bindStart, bindEnd);
   assert.ok(bind.indexOf('guestSignIn?.addEventListener("click",()=>openAuth())') < bind.indexOf("if(!imageInput||!videoInput||!preview)return"));
   assert.ok(frontend.includes(".guest-composer-signin:focus-visible"));

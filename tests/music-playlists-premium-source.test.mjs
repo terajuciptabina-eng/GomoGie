@@ -49,7 +49,7 @@ test("Existing music playback modes remain in the source", () => {
 
 
 test("Playlist Share to post opens Home and seeds a draft; Copy link has a click handler", () => {
-  assert.match(html, /function shareMusicPlaylistToPost\(id\)[\s\S]*?active="home";[\s\S]*?render\(\);[\s\S]*?requestAnimationFrame\(\)/);
+  assert.match(html, /function shareMusicPlaylistToPost\(id\)[\s\S]*?active="home";[\s\S]*?render\(\);[\s\S]*?requestAnimationFrame\(/);
   assert.match(html, /field\.value=draft/);
   assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)[\s\S]*?shareMusicPlaylistToPost/);
   assert.match(html, /function copyMusicPlaylistLink\(id\)[\s\S]*?navigator\.clipboard\?\.writeText/);

@@ -54,8 +54,12 @@ test("Playlist Share navigates to the public Music deep link, which expands the 
   assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)\.forEach\(b=>b\.onclick=\(\)=>shareMusicPlaylist\(b\.dataset\.sharePlaylist\)\)/);
   assert.doesNotMatch(html, /shareMusicPlaylistToPost|musicShareComposerScrollY|returnMusicShareComposerToCache|musicShareOverlay/);
   assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
-  assert.match(html, /if\(sharedToken\)\{if\(root\.dataset\.sharedToken!==sharedToken\)\{root\.dataset\.sharedToken=sharedToken;void openSharedMusicPlaylist\(sharedToken\)\}return\}/);
-  assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?class="music-playlist-card is-expanded"/);
+  assert.match(html, /if\(sharedToken\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);
+  assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?musicSharedLinkPlaylist=\{\.\.\.p,visibility:"public",shareToken:p\.shareToken\|\|token\}[\s\S]*?renderMusicPlaylists\(\)/);
+  assert.match(html, /const publicPlaylistByToken=new Map\(musicPublicPlaylists\.filter\(matchesPlaylist\)\.map\(p=>\[p\.shareToken,p\]\)\)/);
+  assert.match(html, /publicPlaylistByToken\.set\(musicSharedLinkPlaylist\.shareToken,musicSharedLinkPlaylist\)/);
+  assert.match(html, /if\(active==="music"\)renderMusicPlaylists\(\)/);
+  assert.doesNotMatch(html, /root\.innerHTML='<article class="music-playlist-card is-expanded"/);
   assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
 });
 

@@ -7231,7 +7231,7 @@ async function shareMusicPlaylistToPost(id){
  const p=musicPlaylists.find(item=>item.id===id);
  if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can share this playlist.");return}
  if(p.visibility!=="public"||!p.shareToken){musicPlayerMessage("Only Public playlists can be shared. Change this playlist to Public first.");return}
- const draft="♫ "+p.name+"\\n"+musicPlaylistShareUrl(p);
+ const draft="♫ "+p.name+"\n"+musicPlaylistShareUrl(p);
  active="home";
  render();
  requestAnimationFrame(()=>{

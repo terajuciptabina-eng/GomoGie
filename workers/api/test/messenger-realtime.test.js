@@ -1095,7 +1095,7 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "initial SDP negotiation must wait until the remote Conference WebSocket is confirmed online");
   assert.match(frontend, /Negotiating media: |Waiting for participant to connect: /,
     "the meeting status must distinguish roster presence from an established remote media path");
-  assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
+  assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?syncRemoteTracks\(remoteId\)/,
     "remote media tracks must be attached to a visible participant tile");
   assert.match(frontend, /pendingLocalCandidates\.push\(candidate\)/, "local ICE must wait until its SDP offer or answer has been sent");
   assert.match(frontend, /pendingRemoteCandidates\.push\(m\.candidate\)/, "remote ICE must wait until the remote SDP description is installed");
@@ -1186,7 +1186,7 @@ test("Conference remote media keeps one stable stream per participant and retrie
     .map(([, , source]) => source)
     .filter(source => source.trim());
   for (const source of script) assert.doesNotThrow(() => new Function(source), "Conference script must parse");
-  assert.match(frontend, /stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?if\(!stream\.getTracks\(\)\.some\(track=>track\.id===e\.track\.id\)\)stream\.addTrack\(e\.track\)/,
+  assert.match(frontend, /function syncRemoteTracks\(remoteId\)[\s\S]*?stream=new MediaStream\(\);state\.remoteStreams\.set\(remoteId,stream\)[\s\S]*?stream\.addTrack\(selected\)/,
     "audio and video tracks from the same participant must be merged into one stable remote stream");
   assert.doesNotMatch(frontend, /if\(e\.streams\[0\]\)\{stream=e\.streams\[0\];state\.remoteStreams\.set\(remoteId,stream\)\}/,
     "a later track event must not replace an existing remote stream and drop the earlier media track");
@@ -1222,11 +1222,11 @@ test("Conference remote media rendering preserves video elements and uses a dedi
     "remote video must remain muted while remote audio is played through its own controllable audio element");
   assert.match(frontend, /document\.querySelectorAll\("\.tile audio"\)/,
     "the explicit Enable audio control must unlock remote audio elements rather than unmuting video elements");
-  assert.match(frontend, /e\.track\.onmute=\(\)=>console\.warn\("Conference remote media track muted"/,
+  assert.match(frontend, /e\.track\.onmute=\(\)=>\{console\.warn\("Conference remote media track muted"/,
     "remote track mute transitions must be observable for diagnosing intermittent media");
   assert.doesNotMatch(frontend, /tile\.innerHTML='<div class="avatar">'.*?if\(stream\)\{const video=document\.createElement\("video"\)/,
     "remote track events must not destroy and recreate the participant video element");
-  assert.match(frontend, /state\.remoteStreams\.delete\(remoteId\);const participant=state\.participants\.find\(item=>item\.userId===remoteId\);addTile\(remoteId,participant\?\.displayName\|\|participant\?\.username\|\|"Participant",null\);const next=makePeer\(remoteId\)/,
+  assert.match(frontend, /state\.remoteStreams\.delete\(remoteId\);state\.remoteTrackCandidates\.delete\(remoteId\);const participant=state\.participants\.find\(item=>item\.userId===remoteId\);addTile\(remoteId,participant\?\.displayName\|\|participant\?\.username\|\|"Participant",null\);const next=makePeer\(remoteId\)/,
     "rebuilding a failed peer must keep its participant tile visible as a waiting avatar until fresh remote tracks arrive");
 });
 

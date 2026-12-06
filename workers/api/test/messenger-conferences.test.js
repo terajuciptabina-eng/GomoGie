@@ -180,6 +180,17 @@ test("Conference WebSocket forwarding preserves authenticated identity headers f
   assert.match(worker, /headers\.set\("x-gomogie-conference-id",conferenceId\)/);
 });
 
+test("Conference remote video rendering selects one live unmuted track per media kind", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /remoteTrackCandidates:new Map\(\)/);
+  assert.match(page, /function syncRemoteTracks\(remoteId\)/);
+  assert.match(page, /available\.find\(track=>!track\.muted\)\|\|available\[0\]/);
+  assert.match(page, /stream\.getTracks\(\)\.filter\(track=>track\.kind===kind&&track!==selected\)/);
+  assert.match(page, /e\.track\.onunmute=\(\)=>\{[^}]*syncRemoteTracks\(remoteId\)/);
+  assert.match(page, /renderedTracks:/);
+  assert.match(page, /videoElement:video\?/);
+});
+
 test("Conference presence events identify individual sockets and client ignores stale offline events during reconnect", async () => {
   const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
   const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");

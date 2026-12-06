@@ -174,7 +174,9 @@ Automated Worker, Messenger and Marketplace checks passed on the latest PR revis
 - [x] Add private 7/30/90-day Creator analytics endpoint for unique reach and impressions.
 - [x] Add Studio controls for the API-supported 7/30/90-day analytics ranges; fetch each range from the authenticated owner-only endpoint.
 - [x] Instrument verified feed/profile posts after at least 50% visibility for one second; exclude creator self-views and unauthenticated guests.
-- [ ] Validate analytics counts against real signed-in accounts and deployed D1 data; video views, watch time and engagement breakdown remain future work.
+- [x] Add authenticated server-timed video watch sessions, counting a view after three seconds and bounding each heartbeat interval.
+- [x] Extend private 7/30/90-day Studio analytics with video views, measured watch time, post likes and published comments.
+- [ ] Validate analytics counts against real signed-in accounts and deployed D1 data; browser playback tracking still requires real-device QA.
 
 This is the first Studio foundation increment. Audience analytics, per-post performance, creator/channel settings, moderation status and any optional monetisation controls remain unimplemented until their data contracts, permissions and product behaviour are defined and verified.
 

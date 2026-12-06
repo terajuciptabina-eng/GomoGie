@@ -21,6 +21,10 @@ test("Creator Studio shows API-backed audience and first-stage performance metri
   assert.ok(studio.includes('metric(audience?.data?Number(audience.data.friends||0):"—","Friends"'));
   assert.ok(studio.includes('metric(analytics?.data?Number(analytics.data.reach||0):"—","Reach"'));
   assert.ok(studio.includes('metric(analytics?.data?Number(analytics.data.impressions||0):"—","Impressions"'));
+  assert.ok(studio.includes('"Video views"'));
+  assert.ok(studio.includes('"Watch time"'));
+  assert.ok(studio.includes('"Likes"'));
+  assert.ok(studio.includes('"Comments"'));
   assert.ok(studio.includes("Only signed-in members are counted"));
   assert.doesNotMatch(studio, /Math\.random|sampleViews|fakeReach|demoMetric|mockReach/i);
 });

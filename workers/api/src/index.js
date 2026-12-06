@@ -3586,10 +3586,38 @@ stage = "create_call_and_participants";
     const requestedDays = Number(url.searchParams.get("days") || 30);
     const rangeDays = [7,30,90].includes(requestedDays) ? requestedDays : 30;
     const since = new Date(Date.now() - rangeDays * 86400000).toISOString().slice(0,10);
-    const stats = await env.DB.prepare(
-      "SELECT COUNT(*) AS impressions,COUNT(DISTINCT viewer_id) AS reach FROM gomogie_creator_post_impressions WHERE creator_id=? AND event_day>=?"
-    ).bind(target.id,since).first();
-    return json({ rangeDays, impressions: Number(stats?.impressions || 0), reach: Number(stats?.reach || 0) });
+    const [stats,engagement,videoStats] = await Promise.all([
+      env.DB.prepare("SELECT COUNT(*) AS impressions,COUNT(DISTINCT viewer_id) AS reach FROM gomogie_creator_post_impressions WHERE creator_id=? AND event_day>=?").bind(target.id,since).first(),
+      env.DB.prepare("SELECT (SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id=r.post_id WHERE p.user_id=? AND p.status='published' AND date(r.created_at)>=?) AS likes,(SELECT COUNT(*) FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.user_id=? AND p.status='published' AND c.status='published' AND date(c.created_at)>=?) AS comments").bind(target.id,since,target.id,since).first(),
+      env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN is_view=1 THEN session_id END) AS video_views,COALESCE(SUM(watched_seconds),0) AS watch_seconds FROM gomogie_creator_video_sessions WHERE creator_id=? AND date(last_heartbeat_at)>=?").bind(target.id,since).first()
+    ]);
+    return json({ rangeDays, impressions: Number(stats?.impressions || 0), reach: Number(stats?.reach || 0), videoViews:Number(videoStats?.video_views||0),watchTimeSeconds:Number(videoStats?.watch_seconds||0),engagement:{likes:Number(engagement?.likes||0),comments:Number(engagement?.comments||0)} });
+  }
+
+  if (path === "/v1/analytics/video-watch" && method === "POST") {
+    const input=await readJson(request),postId=String(input?.postId||""),sessionId=String(input?.sessionId||"");
+    if(!/^[0-9a-f-]{36}$/i.test(postId)||!/^[0-9a-f-]{36}$/i.test(sessionId))return json({error:"invalid_video_watch_event"},400);
+    const post=await env.DB.prepare("SELECT p.id,p.user_id,p.visibility FROM posts p JOIN users u ON u.id=p.user_id WHERE p.id=? AND p.status='published' AND u.status='active'").bind(postId).first();
+    if(!post)return json({error:"post_not_found"},404);
+    if(post.user_id===auth.sub)return json({recorded:false,reason:"own_post"});
+    const video=await env.DB.prepare("SELECT 1 AS found FROM gomogie_post_attachments WHERE post_id=? AND media_type='video' LIMIT 1").bind(postId).first();
+    if(!video)return json({error:"video_not_found"},404);
+    const communityAccess=await communityPostAccess(post.id,auth.sub);
+    if(communityAccess===false)return json({error:"post_not_found"},404);
+    let canView=communityAccess===true||post.visibility==="public";
+    if(!canView&&post.visibility==="followers")canView=!!(await env.DB.prepare("SELECT 1 AS allowed FROM follows WHERE follower_id=? AND following_id=? AND status='accepted'").bind(auth.sub,post.user_id).first());
+    if(!canView&&post.visibility==="friends")canView=!!(await env.DB.prepare("SELECT 1 AS allowed FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?))").bind(auth.sub,post.user_id,post.user_id,auth.sub).first());
+    if(!canView)return json({error:"post_not_visible"},403);
+    const now=new Date().toISOString();
+    const existing=await env.DB.prepare("SELECT last_heartbeat_at,watched_seconds FROM gomogie_creator_video_sessions WHERE session_id=? AND viewer_id=?").bind(sessionId,auth.sub).first();
+    if(!existing){
+      await env.DB.prepare("INSERT OR IGNORE INTO gomogie_creator_video_sessions (session_id,post_id,creator_id,viewer_id,last_heartbeat_at,watched_seconds,is_view,created_at) VALUES (?,?,?,?,?,0,0,?)").bind(sessionId,post.id,post.user_id,auth.sub,now,now).run();
+      return json({recorded:true,watchSeconds:0});
+    }
+    const elapsed=Math.max(0,Math.min(15,Math.floor((Date.parse(now)-Date.parse(existing.last_heartbeat_at))/1000)));
+    const total=Math.min(3600,Number(existing.watched_seconds||0)+elapsed);
+    await env.DB.prepare("UPDATE gomogie_creator_video_sessions SET watched_seconds=?,is_view=?,last_heartbeat_at=? WHERE session_id=? AND viewer_id=? AND post_id=?").bind(total,total>=3?1:0,now,sessionId,auth.sub,post.id).run();
+    return json({recorded:true,watchSeconds:total,viewCounted:total>=3});
   }
 
   if (path === "/v1/analytics/impressions" && method === "POST") {

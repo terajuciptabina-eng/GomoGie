@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
 const migration = await readFile(new URL("../sql/0057_creator_post_impressions.sql", import.meta.url), "utf8");
+const videoMigration = await readFile(new URL("../sql/0060_creator_video_watch_analytics.sql", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
 const workerCheckWorkflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
 
@@ -64,4 +65,24 @@ test("Studio displays reach and impressions from the private analytics API, neve
 
 test("Signing out clears cached Creator Studio analytics and audience data", () => {
   assert.ok(frontend.includes('currentUser=null;studioAnalytics={id:"",days:studioAnalyticsDays,data:null,loading:false,error:""};studioAudience={id:"",data:null,loading:false,error:""};'));
+});
+
+test("Creator Studio video watch schema stores authenticated sessions and bounded playback duration", () => {
+  assert.ok(videoMigration.includes("CREATE TABLE IF NOT EXISTS gomogie_creator_video_sessions"));
+  assert.ok(videoMigration.includes("watched_seconds INTEGER NOT NULL DEFAULT 0"));
+  assert.ok(videoMigration.includes("UNIQUE") === false);
+  assert.ok(worker.includes('path === "/v1/analytics/video-watch" && method === "POST"'));
+  assert.ok(worker.includes("Math.min(15,Math.floor((Date.parse(now)-Date.parse(existing.last_heartbeat_at))/1000))"));
+  assert.ok(worker.includes("total>=3?1:0"));
+  assert.ok(worker.includes("COUNT(DISTINCT CASE WHEN is_view=1 THEN session_id END) AS video_views"));
+  assert.ok(worker.includes("SUM(watched_seconds)"));
+});
+
+test("Studio displays server-sourced video views, watch time and engagement breakdown", () => {
+  assert.ok(frontend.includes('"Video views"'));
+  assert.ok(frontend.includes('"Watch time"'));
+  assert.ok(frontend.includes('"Likes"'));
+  assert.ok(frontend.includes('"Comments"'));
+  assert.ok(frontend.includes('apiRequest("/v1/analytics/video-watch"'));
+  assert.ok(frontend.includes("setInterval(send,10000)"));
 });

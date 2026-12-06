@@ -47,6 +47,25 @@ test("Existing music playback modes remain in the source", () => {
   assert.match(html, /function playNextMusic\(/);
 });
 
+
+test("Playlist Share to post opens Home and seeds a draft; Copy link has a click handler", () => {
+  assert.match(html, /function shareMusicPlaylistToPost\(id\)[\s\S]*?active="home";[\s\S]*?render\(\);[\s\S]*?requestAnimationFrame\(\)/);
+  assert.match(html, /field\.value=draft/);
+  assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)[\s\S]*?shareMusicPlaylistToPost/);
+  assert.match(html, /function copyMusicPlaylistLink\(id\)[\s\S]*?navigator\.clipboard\?\.writeText/);
+  assert.match(html, /root\.querySelectorAll\("\[data-copy-playlist\]"\)[\s\S]*?copyMusicPlaylistLink/);
+  assert.match(html, /document\.execCommand\("copy"\)/);
+  assert.match(html, /Only Public playlists have a shareable link/);
+});
+
+test("Music mobile canvas and bottom navigation use the Premium Dark surface", () => {
+  const css = html.match(/<style id="music-playlists-premium-dark">([\s\S]*?)<\/style>/)?.[1] || "";
+  assert.match(css, /body:has\(\.music-page\)\{background:#07131a!important/);
+  assert.match(css, /\.layout:has\(\.music-page\)\{margin:0 auto!important;padding:0 0/);
+  assert.match(css, /body:has\(\.music-page\) \.mobile-nav\{background:rgba\(10,24,33,\.96\)!important/);
+  assert.match(css, /body:has\(\.music-page\) \.mobile-nav button\.active\{color:#35e1d0!important/);
+});
+
 test("Inline JavaScript remains syntactically valid", () => {
   const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
   let parsed = 0;

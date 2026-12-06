@@ -1769,16 +1769,28 @@ stage = "create_call_and_participants";
     if (path === "/v1/developer/settings" && method === "GET") {
       if (admin.role !== "super_admin") return json({error:"insufficient_permissions"},403);
       const origins=(env.ALLOWED_ORIGINS||"").split(",").map(value=>value.trim()).filter(Boolean);
-      return json({settings:{
-        environment:env.APP_ENV||"unknown",
-        publicRegistrationEnabled:env.ALLOW_REGISTRATION==="true",
-        allowedOrigins:origins,
-        mediaStorageConfigured:Boolean(env.MEDIA_BUCKET),
-        databaseConfigured:Boolean(env.DB),
-        developerBootstrapConfigured:Boolean(env.DEVELOPER_BOOTSTRAP_SECRET),
-        scheduledJobsDeclared:true,
-        scheduledJobsRuntimeVerified:false
-      },checkedAt:new Date().toISOString()});
+      const autoPosting=await getAdminAutoPostSettings(env);
+      return json({settings:{environment:env.APP_ENV||"unknown",publicRegistrationEnabled:env.ALLOW_REGISTRATION==="true",allowedOrigins:origins,mediaStorageConfigured:Boolean(env.MEDIA_BUCKET),databaseConfigured:Boolean(env.DB),developerBootstrapConfigured:Boolean(env.DEVELOPER_BOOTSTRAP_SECRET),scheduledJobsDeclared:true,scheduledJobsRuntimeVerified:false,autoPosting},checkedAt:new Date().toISOString()});
+    }
+    if (path === "/v1/developer/settings" && method === "PATCH") {
+      if (admin.role !== "super_admin") return json({error:"insufficient_permissions"},403);
+      const input=await readJson(request,4096),patch=input?.autoPosting;
+      if(!patch||typeof patch!=="object"||Array.isArray(patch))return json({error:"validation_error"},400);
+      const current=await getAdminAutoPostSettings(env);
+      const enabled=patch.enabled===undefined?current.enabled:patch.enabled;
+      const intervalMinutes=patch.intervalMinutes===undefined?current.intervalMinutes:Number(patch.intervalMinutes);
+      const maxPosts=patch.maxPosts===undefined?current.maxPosts:Number(patch.maxPosts);
+      const sectionMode=patch.sectionMode===undefined?current.sectionMode:patch.sectionMode;
+      if(typeof enabled!=="boolean"||![15,30,60,180,360,720,1440].includes(intervalMinutes)||![1,2].includes(maxPosts)||!["pulse","watch","both"].includes(sectionMode))return json({error:"validation_error",message:"Choose a supported frequency, post limit and content section."},400);
+      const now=Date.now(),updatedAt=new Date(now).toISOString();
+      await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET enabled=?,interval_minutes=?,max_posts=?,section_mode=?,next_run_at_ms=?,updated_at=? WHERE id=1").bind(enabled?1:0,intervalMinutes,maxPosts,sectionMode,enabled?now+intervalMinutes*60000:null,updatedAt).run();
+      await env.DB.prepare("INSERT INTO developer_audit_logs(id,actor_user_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),auth.sub,"developer.auto_post.settings_updated","admin_auto_post","1",JSON.stringify({enabled,intervalMinutes,maxPosts,sectionMode}),updatedAt).run();
+      return json({saved:true,autoPosting:await getAdminAutoPostSettings(env)});
+    }
+    if (path === "/v1/developer/auto-post/publish-now" && method === "POST") {
+      if (admin.role !== "super_admin") return json({error:"insufficient_permissions"},403);
+      try{const result=await runAdminAutoPost(env,{manual:true});await env.DB.prepare("INSERT INTO developer_audit_logs(id,actor_user_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),auth.sub,"developer.auto_post.manual_publish","admin_auto_post","1",JSON.stringify(result),new Date().toISOString()).run();return json({ok:true,result})}
+      catch(error){console.error("Manual admin auto-post failed:",error);return json({error:"auto_post_failed",message:"Unable to publish the scheduled discovery posts. Please try again."},500)}
     }
     if (path === "/v1/developer/system" && method === "GET") {
       if (admin.role !== "super_admin") return json({error:"insufficient_permissions"},403);
@@ -3893,7 +3905,22 @@ stage = "create_call_and_participants";
   return json({ error: "not_found" }, 404);
 }
 
-async function publishAdminDiscoveryPosts(env) {
+async function getAdminAutoPostSettings(env) {
+  const row=await env.DB.prepare("SELECT enabled,interval_minutes,max_posts,section_mode,next_run_at_ms,last_run_at,last_success_at,last_error,last_shared_count,updated_at FROM gomogie_admin_auto_post_settings WHERE id=1").first();
+  return {enabled:Boolean(row?.enabled),intervalMinutes:Number(row?.interval_minutes||60),maxPosts:Number(row?.max_posts||2),sectionMode:["pulse","watch","both"].includes(row?.section_mode)?row.section_mode:"both",nextRunAt:row?.next_run_at_ms?new Date(Number(row.next_run_at_ms)).toISOString():null,lastRunAt:row?.last_run_at||null,lastSuccessAt:row?.last_success_at||null,lastError:row?.last_error||null,lastSharedCount:Number(row?.last_shared_count||0),updatedAt:row?.updated_at||null};
+}
+async function runAdminAutoPost(env,{manual=false}={}) {
+  const settings=await getAdminAutoPostSettings(env),now=Date.now();
+  if(!manual&&!settings.enabled)return {skipped:"disabled",shared:0};
+  const claim=manual
+    ? await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET lock_until_ms=? WHERE id=1 AND lock_until_ms<=?").bind(now+300000,now).run()
+    : await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET lock_until_ms=?,next_run_at_ms=? WHERE id=1 AND enabled=1 AND next_run_at_ms<=? AND lock_until_ms<=?").bind(now+300000,now+settings.intervalMinutes*60000,now,now).run();
+  if(!Number(claim?.meta?.changes||0))return {skipped:"not_due_or_already_running",shared:0};
+  const startedAt=new Date(now).toISOString();
+  try{const result=await publishAdminDiscoveryPosts(env,{maxPosts:settings.maxPosts,sectionMode:settings.sectionMode});const completedAt=new Date().toISOString();await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET last_run_at=?,last_success_at=?,last_error=NULL,last_shared_count=?,lock_until_ms=0 WHERE id=1").bind(completedAt,completedAt,Number(result.shared||0)).run();return {...result,startedAt,completedAt,manual}}
+  catch(error){await env.DB.prepare("UPDATE gomogie_admin_auto_post_settings SET last_run_at=?,last_error=?,lock_until_ms=0 WHERE id=1").bind(new Date().toISOString(),String(error?.message||"publish_failed").slice(0,240)).run();throw error}
+}
+async function publishAdminDiscoveryPosts(env,{maxPosts=2,sectionMode="both"}={}) {
   const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("GomoGie").first();
   if (!admin) return { skipped: "admin_account_unavailable", shared: 0 };
   let shared = 0;
@@ -3904,9 +3931,9 @@ async function publishAdminDiscoveryPosts(env) {
   const latestArticle = rows.find(x => (x.content_type || "article") === "article" && !x.embed_url);
   const latestWatch = rows.find(x => (x.content_type || "article") !== "article" || x.embed_url);
   const items = [
-    latestArticle ? { item: latestArticle, section: "pulse" } : null,
-    latestWatch ? { item: latestWatch, section: "watch" } : null
-  ].filter(Boolean);
+    sectionMode!=="watch"&&latestArticle ? { item: latestArticle, section: "pulse" } : null,
+    sectionMode!=="pulse"&&latestWatch ? { item: latestWatch, section: "watch" } : null
+  ].filter(Boolean).sort((a,b)=>String(b.item.published_at||"").localeCompare(String(a.item.published_at||""))).slice(0,Math.max(1,Math.min(2,Number(maxPosts)||2)));
   for (const entry of items) {
     const item = entry.item;
     const snapshot = {
@@ -4444,7 +4471,7 @@ async function processMarketplaceAuctionPaymentReminders(env){
 }
 
 export default {
-  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const auctions=await processMarketplaceAuctionClosures(env);console.log("GomoGie marketplace auction closures",auctions)}catch(error){console.error("GomoGie marketplace auction closure failed",error)}try{const reminders=await processMarketplaceAuctionPaymentReminders(env);console.log("GomoGie marketplace auction payment reminders",reminders)}catch(error){console.error("GomoGie marketplace auction payment reminder processing failed",error)}if(controller.cron==="* * * * *")return;try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}if(controller.cron==="0 * * * *"){try{const posts=await publishAdminDiscoveryPosts(env);console.log("GomoGie admin hourly discovery posts",JSON.stringify(posts))}catch(error){console.error("GomoGie admin hourly discovery post failed",error)}}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!Number(row.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
+  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const auctions=await processMarketplaceAuctionClosures(env);console.log("GomoGie marketplace auction closures",auctions)}catch(error){console.error("GomoGie marketplace auction closure failed",error)}try{const reminders=await processMarketplaceAuctionPaymentReminders(env);console.log("GomoGie marketplace auction payment reminders",reminders)}catch(error){console.error("GomoGie marketplace auction payment reminder processing failed",error)}if(controller.cron==="* * * * *"){try{const autoPosts=await runAdminAutoPost(env);if(autoPosts.shared)console.log("GomoGie scheduled admin discovery posts",JSON.stringify(autoPosts))}catch(error){console.error("GomoGie scheduled admin discovery publishing failed",error)}return}try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!Number(row.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
     if (request.method === "OPTIONS") {

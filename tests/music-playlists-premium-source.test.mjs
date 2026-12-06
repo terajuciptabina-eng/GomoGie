@@ -68,14 +68,14 @@ test("Music mobile canvas and bottom navigation use the Premium Dark surface", (
 
 
 test("Music Add to playlist control uses the dark teal action style, not white", () => {
-  const css = html.match(/<style id="music-playlists-premium-dark">([\\s\\S]*?)<\\/style>/)?.[1] || "";
-  assert.match(css, /\\.music-page \\.music-add-track\\{[^}]*background:rgba\\(12,191,174,\\.16\\)[^}]*color:#46e6d5/);
-  assert.match(css, /\\.music-page \\.music-add-track:focus-visible/);
-  assert.doesNotMatch(html, /\\.music-playlist-track button,\\.music-add-track\\{[^}]*background:#fff/);
+  const css = html.match(/<style id="music-playlists-premium-dark">([\s\S]*?)<\/style>/)?.[1] || "";
+  assert.match(css, /\.music-page \.music-add-track\{[^}]*background:rgba\(12,191,174,\.16\)[^}]*color:#46e6d5/);
+  assert.match(css, /\.music-page \.music-add-track:focus-visible/);
+  assert.doesNotMatch(html, /\.music-playlist-track button,\.music-add-track\{[^}]*background:#fff/);
 });
 
 test("Music mobile content keeps a consistent 16px side gutter", () => {
-  assert.match(html, /\\.music-page\\{padding:2px 16px 150px\\}/);
+  assert.match(html, /\.music-page\{padding:2px 16px 150px\}/);
 });
 
 test("Inline JavaScript remains syntactically valid", () => {

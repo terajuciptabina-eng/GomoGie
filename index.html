@@ -229,8 +229,8 @@ body.pull-releasing .top,body.pull-releasing .layout{transform:translate3d(0,0,0
 .thread-original .post-footer{display:none!important}
 .thread-list{padding:8px 18px 20px;overflow:visible;overscroll-behavior:auto;min-height:0}
 .thread-list>.empty{margin:12px 0}
-.thread-item{position:relative;padding:12px 34px 12px 46px;border-bottom:1px solid #edf1f1;min-height:0}
-.thread-item.reply{margin-left:28px;padding-left:42px;border-left:2px solid #cfe9e3}
+.thread-item{position:relative;box-sizing:border-box;min-width:0;width:100%;padding:12px 34px 12px 46px;border-bottom:1px solid #edf1f1;min-height:0}
+.thread-item.reply{width:calc(100% - (var(--thread-depth,1) * 12px));margin-left:calc(var(--thread-depth,1) * 12px);padding-left:42px;border-left:2px solid #cfe9e3}
 .thread-avatar{position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;object-fit:cover;background:#edf3f2;border:1px solid #e5eceb}
 .thread-item.reply .thread-avatar{left:0;width:32px;height:32px}
 .thread-more{position:absolute;right:0;top:7px}.thread-more>summary{list-style:none;cursor:pointer;border:0;border-radius:8px;padding:4px 9px;color:#718087;font-size:19px;line-height:1}.thread-more>summary::-webkit-details-marker{display:none}.thread-more-panel{position:absolute;right:0;top:30px;z-index:5;min-width:118px;padding:5px;background:#fff;border:1px solid #e2e9e8;border-radius:11px;box-shadow:0 8px 24px #10202d1c}.thread-more-panel button{display:block;width:100%;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:7px;color:#33444a;font-size:13px}.thread-more-panel button:hover{background:#f1f7f6}.thread-more-panel button[data-thread-delete]{color:#c03939}.thread-deleted{color:#849197;font-style:italic}
@@ -242,7 +242,7 @@ body.pull-releasing .top,body.pull-releasing .layout{transform:translate3d(0,0,0
 .thread-compose button{justify-self:end;min-height:42px;padding:0 17px;border-radius:999px}.thread-replying{grid-column:1/-1;font-size:11px;color:var(--muted);padding-left:5px}
 .thread-compose .mention-suggestions{grid-column:1/-1;grid-row:1;align-self:end}
 @media(min-width:761px){.thread-layer{background:#edf2f1}.thread-dialog{border-left:1px solid #e6eded;border-right:1px solid #e6eded;box-shadow:0 0 45px rgba(16,32,45,.08)}}
-@media(max-width:700px){.thread-original{padding:12px 14px 6px}.thread-list{padding:6px 14px 16px}.thread-item{padding-right:28px}.thread-item.reply{margin-left:14px;padding-left:38px}.thread-item.reply .thread-avatar{width:29px;height:29px}.trend-topic{min-height:44px}.quoted-post{overflow-wrap:anywhere}}
+@media(max-width:700px){.thread-original{padding:12px 14px 6px}.thread-list{padding:6px 14px 16px}.thread-item{padding-right:28px}.thread-item.reply .thread-avatar{width:29px;height:29px}.trend-topic{min-height:44px}.quoted-post{overflow-wrap:anywhere}}
 
 
 .notification-layer{position:fixed;inset:0;z-index:90;background:rgba(13,24,29,.46);display:flex;justify-content:flex-end;align-items:stretch;padding:0}
@@ -5628,15 +5628,37 @@ async function openThread(postId,focusCommentId=""){
  layer.addEventListener("click",e=>{if(e.target===layer)close()});
  const list=layer.querySelector("#threadList"),form=layer.querySelector("#threadCompose"),input=layer.querySelector("#threadText"),replying=layer.querySelector("#threadReplying");
  bindMentionAutocomplete(input,layer.querySelector("#threadMentionSuggestions"));
- const renderComments=(parentId=null,depth=0)=>items.filter(c=>(c.parentId||null)===parentId).map(c=>{
-  const avatar=c.author?.avatarUrl||c.author?.avatar_url||"";
-  const created=Date.parse(c.createdAt||c.created_at||"");
-  const elapsed=Number.isFinite(created)?Math.max(0,Date.now()-created):NaN;
-  const timeUnit=elapsed<3600000?"minute":elapsed<86400000?"hour":"day";
-  const timeDivisor=timeUnit==="minute"?60000:timeUnit==="hour"?3600000:86400000;
-  const time=Number.isFinite(elapsed)?new Intl.RelativeTimeFormat("en",{numeric:"auto"}).format(-Math.max(1,Math.round(elapsed/timeDivisor)),timeUnit):"";
-  return '<article class="thread-item '+(depth?'reply':'')+'" data-thread-comment-id="'+esc(c.id)+'"><img class="thread-avatar" src="'+esc(avatar)+'" alt="" loading="lazy"><div class="thread-author-line"><span class="thread-author">'+esc(c.author?.displayName||c.author?.username||"Member")+'</span><span class="thread-handle">@'+esc(c.author?.username||"member")+'</span>'+(time?'<time class="thread-time">'+esc(time)+'</time>':'')+'</div><div class="thread-content '+(c.deleted?'thread-deleted':'')+'">'+(c.deleted?'This reply was deleted.':postTextHtml(c.content))+'</div>'+(!c.deleted&&currentUser&&c.userId===currentUser.id?'<details class="thread-more"><summary aria-label="Reply options">⋯</summary><div class="thread-more-panel"><button type="button" data-thread-edit="'+esc(c.id)+'">Edit</button><button type="button" data-thread-delete="'+esc(c.id)+'">Delete</button></div></details>':'')+(!c.deleted?'<button class="thread-reply" type="button" data-thread-reply="'+esc(c.id)+'">Reply</button>':'')+renderComments(c.id,depth+1)+'</article>';
- }).join("");
+ const renderComments=()=>{
+  // Render every comment as a sibling row. Nesting is represented by a bounded
+  // visual depth, never by recursively nested article elements.
+  const children=new Map(),knownIds=new Set(items.map(c=>String(c.id)));
+  for(const comment of items){
+   const parentId=comment.parentId?String(comment.parentId):"";
+   const key=parentId&&knownIds.has(parentId)?parentId:"";
+   if(!children.has(key))children.set(key,[]);
+   children.get(key).push(comment);
+  }
+  const ordered=[],visited=new Set();
+  const visit=(parentId,depth)=>{
+   for(const comment of children.get(parentId)||[]){
+    const id=String(comment.id);
+    if(visited.has(id))continue;
+    visited.add(id);ordered.push({comment,depth:Math.min(depth,2)});visit(id,depth+1);
+   }
+  };
+  visit("",0);
+  // Keep malformed/orphaned or cyclic records visible without recursive layout.
+  for(const comment of items){const id=String(comment.id);if(!visited.has(id)){visited.add(id);ordered.push({comment,depth:0});visit(id,1)}}
+  return ordered.map(({comment:c,depth})=>{
+   const avatar=c.author?.avatarUrl||c.author?.avatar_url||"";
+   const created=Date.parse(c.createdAt||c.created_at||"");
+   const elapsed=Number.isFinite(created)?Math.max(0,Date.now()-created):NaN;
+   const timeUnit=elapsed<3600000?"minute":elapsed<86400000?"hour":"day";
+   const timeDivisor=timeUnit==="minute"?60000:timeUnit==="hour"?3600000:86400000;
+   const time=Number.isFinite(elapsed)?new Intl.RelativeTimeFormat("en",{numeric:"auto"}).format(-Math.max(1,Math.round(elapsed/timeDivisor)),timeUnit):"";
+   return '<article class="thread-item '+(depth?'reply':'')+'" data-thread-depth="'+depth+'" style="--thread-depth:'+depth+'" data-thread-comment-id="'+esc(c.id)+'"><img class="thread-avatar" src="'+esc(avatar)+'" alt="" loading="lazy"><div class="thread-author-line"><span class="thread-author">'+esc(c.author?.displayName||c.author?.username||"Member")+'</span><span class="thread-handle">@'+esc(c.author?.username||"member")+'</span>'+(time?'<time class="thread-time">'+esc(time)+'</time>':'')+'</div><div class="thread-content '+(c.deleted?'thread-deleted':'')+'">'+(c.deleted?'This reply was deleted.':postTextHtml(c.content))+'</div>'+(!c.deleted&&currentUser&&c.userId===currentUser.id?'<details class="thread-more"><summary aria-label="Reply options">⋯</summary><div class="thread-more-panel"><button type="button" data-thread-edit="'+esc(c.id)+'">Edit</button><button type="button" data-thread-delete="'+esc(c.id)+'">Delete</button></div></details>':'')+(!c.deleted?'<button class="thread-reply" type="button" data-thread-reply="'+esc(c.id)+'">Reply</button>':'')+'</article>';
+  }).join("");
+ };
  const load=async()=>{const data=await apiRequest("/v1/posts/"+encodeURIComponent(postId)+"/comments?limit=50");items=data.items||[];list.innerHTML=items.length?renderComments():'<div class="empty">No replies yet. Start the conversation.</div>'};
  list.addEventListener("click",async e=>{
   const replyButton=e.target.closest("[data-thread-reply]");

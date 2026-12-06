@@ -191,3 +191,18 @@ test("Conference presence events identify individual sockets and client ignores 
   assert.match(page, /},7000\);state\.offlineGraceTimers\.set\(userId,timer\)/);
   assert.match(page, /setParticipantOnline\(message\.userId,false,message\.connectionId\|\|null\)/);
 });
+
+
+test("Conference media capture failures are explicit and never create empty sendrecv senders", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /mediaDiagnostics:\{mode:"checking",errors:\[\]\}/);
+  assert.match(page, /mode:"audio-video",constraints:\{audio:true,video:true\}/);
+  assert.match(page, /mode:"audio-only",constraints:\{audio:true,video:false\}/);
+  assert.match(page, /mode:"video-only",constraints:\{audio:false,video:true\}/);
+  assert.match(page, /state\.mediaDiagnostics=\{mode:"unavailable",errors\}/);
+  assert.match(page, /Joined without camera or microphone/);
+  assert.match(page, /mediaCapture:state\.mediaDiagnostics/);
+  assert.match(page, /direction:track\?"sendrecv":"recvonly"/,
+    "a missing local track must receive remote media without advertising an empty sender");
+  assert.doesNotMatch(page, /addTransceiver\(track\|\|kind,\{direction:"sendrecv"/);
+});

@@ -2017,7 +2017,7 @@ function normalizeApiFeedItems(items){
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function postTextHtml(value){
  const text=String(value??"");
- const pattern=/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|(?:^|[\s(])@([A-Za-z0-9_]{3,24})\b|(?:^|[\s(])#([\p{L}\p{N}_]{2,40})\b)/giu;
+ const pattern=/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|(?:^|[^\p{L}\p{N}_])@([A-Za-z0-9_]{3,24})(?![A-Za-z0-9_])|(?:^|[^\p{L}\p{N}_])#([\p{L}\p{N}_]{2,40})(?![\p{L}\p{N}_]))/giu;
  let html="",last=0,match;
  while((match=pattern.exec(text))){
   const raw=match[0],start=match.index;html+=esc(text.slice(last,start));
@@ -7646,7 +7646,7 @@ function extras(){
 // the profile. The profile view reads from accounts, not mentionProfiles.
 document.addEventListener("click",async e=>{
  const hashtag=e.target.closest("[data-open-hashtag]");
- if(hashtag){e.preventDefault();e.stopPropagation();const query="#"+String(hashtag.dataset.openHashtag||"").replace(/[^\\p{L}\\p{N}_]/gu,"");if(query.length>1){const search=document.getElementById("search");if(search)search.value=query;searchQuery=query;active="search";void runGlobalSearch(query)}return;}
+ if(hashtag){e.preventDefault();e.stopPropagation();const query="#"+String(hashtag.dataset.openHashtag||"").replace(/[^\p{L}\p{N}_]/gu,"");if(query.length>1){const search=document.getElementById("search");if(search)search.value=query;searchQuery=query;active="search";void runGlobalSearch(query)}return;}
  const button=e.target.closest("[data-open-profile-username]");
  if(!button)return;
  e.preventDefault();

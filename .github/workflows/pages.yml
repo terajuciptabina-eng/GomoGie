@@ -1,6 +1,13 @@
 name: Deploy GomoGie to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'workers/api/src/**'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
   workflow_dispatch:
@@ -223,6 +230,7 @@ jobs:
         run: node --test tests/ios-call-audio-routing.test.mjs
 
   deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     environment:

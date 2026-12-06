@@ -49,7 +49,11 @@ test("WhatsApp share images are served from the share host with public-only acce
   assert.match(config,/\[images\]\s+binding\s*=\s*"IMAGES"/);
   assert.ok(worker.includes('.transform({width:1200,height:630,fit:"scale-down"})'));
   assert.ok(worker.includes('.output({format:"image/jpeg",quality:70,anim:false})'));
-  assert.ok(worker.includes("await caches.default.put(cacheKey,response.clone())"), "Optimized thumbnail must be cached");
+  assert.ok(worker.includes("await caches.default.put(cacheKey,response.clone())"), "Share image responses must be cached");
+  assert.ok(worker.includes('const canOptimize=!!env.IMAGES;'), "Image transformation is an optimization, not a guest-preview prerequisite");
+  assert.ok(worker.includes('response=new Response(object.body,{status:200,headers});'), "Serve the original public image when Image Transformations are unavailable");
+  assert.ok(worker.includes('const cacheVariant=canOptimize?"whatsapp-1200x630-jpeg-q70":"original-"+String(asset.mime_type||"application/octet-stream")'), "Keep original and optimized cache variants separate");
+  assert.ok(worker.includes('"content-type":canOptimize?"image/jpeg":asset.mime_type||"application/octet-stream"'), "Preserve the original MIME type in the fallback response");
   assert.ok(worker.includes('"content-disposition":"inline"'));
   assert.ok(worker.includes('"cross-origin-resource-policy":"cross-origin"'));
   assert.ok(worker.includes('"access-control-allow-origin":"*"'));

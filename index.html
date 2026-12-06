@@ -6001,7 +6001,9 @@ const edited=new File([blob],"gomogie-edited.mp4",{type:"video/mp4",lastModified
    if(live){const fresh=normalizeApiFeedItems(live);const byId=new Map(fresh.map(p=>[p.id,p]));posts=posts.map(p=>byId.get(p.id)||p)}
    const input=document.getElementById("composerText");if(input){input.value="";input.style.height="";}
    composerDiscoveryAttachment=null;composerShareOnly=false;const discoveryPreview=document.getElementById("composerDiscoveryPreview");if(discoveryPreview){discoveryPreview.hidden=true;discoveryPreview.innerHTML=""}const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Post";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Post</span>'}clearPreview();if(imageInput)imageInput.value="";if(videoInput)videoInput.value="";
+   const returnToMusic=returnMusicShareComposerToCache();
    render();
+   if(returnToMusic)requestAnimationFrame(()=>window.scrollTo(0,musicShareComposerScrollY));
   }catch(error){const uploadStatus=document.getElementById("composerUploadStatus"),uploadLabel=document.getElementById("composerUploadLabel");if(uploadStatus){uploadStatus.hidden=false;if(uploadLabel)uploadLabel.textContent=error.message||"Media upload failed. Please try again."}showGomoNotice(error.message||"Post failed. Please try again.")}
   finally{submit.disabled=false;submit.innerHTML=original}
  };
@@ -7227,22 +7229,68 @@ function disconnectPublicMusicPlaylistRealtime(){
  if(musicPublicPlaylistSocket){const socket=musicPublicPlaylistSocket;musicPublicPlaylistSocket=null;socket.onclose=null;try{socket.close(1000,"music-page-left")}catch{}}
 }
 function musicPlaylistShareUrl(p){return location.origin+location.pathname+"?playlist="+encodeURIComponent(p.shareToken||"")}
+let musicShareComposerScrollY=0;
+function returnMusicShareComposerToCache(){
+ const composerRoot=document.getElementById("postComposer");
+ if(!composerRoot||composerRoot.dataset.musicShareOverlay!=="true")return false;
+ composerRoot.classList.remove("is-expanded");
+ composerRoot.removeAttribute("aria-modal");
+ composerRoot.removeAttribute("role");
+ document.body.classList.remove("post-composer-open");
+ document.documentElement.style.removeProperty("--post-composer-vh");
+ document.documentElement.style.removeProperty("--post-composer-top");
+ if(homeViewCache&&composerRoot.parentNode!==homeViewCache)homeViewCache.prepend(composerRoot);
+ delete composerRoot.dataset.musicShareOverlay;
+ return true;
+}
 async function shareMusicPlaylistToPost(id){
  const p=musicPlaylists.find(item=>item.id===id);
  if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can share this playlist.");return}
  if(p.visibility!=="public"||!p.shareToken){musicPlayerMessage("Only Public playlists can be shared. Change this playlist to Public first.");return}
  const draft="♫ "+p.name+"\n"+musicPlaylistShareUrl(p);
+ const previousActive=active,previousLastRenderedPage=lastRenderedPage,scrollY=window.scrollY||0,viewScrollTop=view.scrollTop||0;
+ musicExpandedPlaylistId=id;
+ renderMusicPlaylists();
+ const musicViewContent=document.createDocumentFragment();
+ while(view.firstChild)musicViewContent.appendChild(view.firstChild);
  active="home";
  render();
- requestAnimationFrame(()=>{
-  const field=document.getElementById("composerText");
-  if(!field){showGomoToast("The post composer could not be opened. Please try again.","error");return}
-  field.value=draft;
-  field.dispatchEvent(new Event("input",{bubbles:true}));
-  field.focus();
-  field.scrollIntoView({behavior:"smooth",block:"center"});
-  showGomoToast("Playlist link added to your post draft. Add a caption, then publish.");
- });
+ const composerRoot=document.getElementById("postComposer");
+ if(!composerRoot){
+  view.appendChild(musicViewContent);view.scrollTop=viewScrollTop;
+  active=previousActive;lastRenderedPage=previousLastRenderedPage;nav();
+  showGomoToast("The post composer could not be opened. Please try again.","error");
+  return;
+ }
+ composerRoot.remove();
+ cacheHomeView();
+ homeViewCache.prepend(composerRoot);
+ view.appendChild(musicViewContent);
+ view.scrollTop=viewScrollTop;
+ active=previousActive;lastRenderedPage=previousLastRenderedPage;
+ try{sessionStorage.setItem("gomogie-current-page",active)}catch(error){console.warn("Current page could not be persisted:",error)}
+ nav();
+ musicShareComposerScrollY=scrollY;
+ document.body.appendChild(composerRoot);
+ composerRoot.dataset.musicShareOverlay="true";
+ if(composerRoot.dataset.musicShareReturnBound!=="true"){
+  composerRoot.dataset.musicShareReturnBound="true";
+  composerRoot.querySelector("#cancelPostComposer")?.addEventListener("click",()=>{
+   requestAnimationFrame(()=>{if(!composerRoot.classList.contains("is-expanded"))returnMusicShareComposerToCache()});
+  });
+ }
+ composerRoot.classList.add("is-expanded");
+ document.body.classList.add("post-composer-open");
+ composerRoot.setAttribute("role","dialog");
+ composerRoot.setAttribute("aria-modal","true");
+ composerRoot.setAttribute("aria-label","New post");
+ const field=composerRoot.querySelector("#composerText");
+ if(!field){returnMusicShareComposerToCache();showGomoToast("The post composer could not be opened. Please try again.","error");return}
+ field.value=draft;
+ field.dispatchEvent(new Event("input",{bubbles:true}));
+ try{field.focus({preventScroll:true})}catch{field.focus()}
+ window.scrollTo(0,scrollY);
+ showGomoToast("Playlist link added to your post draft. Add a caption, then publish.");
 }
 async function copyMusicPlaylistLink(id){
  const p=musicPlaylists.find(item=>item.id===id);

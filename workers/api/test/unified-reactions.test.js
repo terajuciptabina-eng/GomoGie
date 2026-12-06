@@ -7,6 +7,7 @@ const migration = await readFile(new URL("../sql/0059_comment_reactions.sql", im
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 const serviceWorker = await readFile(new URL("../../../sw.js", import.meta.url), "utf8");
 const deployment = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
+const workerCheck = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
 
 test("Home and Following feed return the authenticated user's canonical post reaction", () => {
   assert.match(worker, /const select = "SELECT p\.id[\s\S]*?SELECT reaction_type FROM reactions mine WHERE mine\.post_id=p\.id AND mine\.user_id=\?\) AS my_reaction/);
@@ -67,6 +68,8 @@ test("production applies the additive comment reaction schema before Worker depl
   assert.ok(deployment.includes("name='comment_reactions'"));
   assert.ok(deployment.includes('schema_state" = "4,2,1"'));
   assert.ok(deployment.indexOf("Apply per-comment reaction schema") < deployment.indexOf("Deploy Worker before checking existing Push keys"));
+  assert.ok(workerCheck.includes("sql/0059_comment_reactions.sql"));
+  assert.ok(workerCheck.indexOf("Apply per-comment reaction schema") < workerCheck.indexOf("Deploy Worker to Cloudflare"));
 });
 
 test("Pages service worker cache is advanced for the unified reaction frontend", () => {

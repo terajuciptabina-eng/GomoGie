@@ -4332,8 +4332,9 @@ export class GomoGieMessageRoom {
       const pair=new WebSocketPair(),client=pair[0],server=pair[1];this.state.acceptWebSocket(server);
       server.serializeAttachment({userId,conversationId,conferenceId});
       server.send(JSON.stringify({type:"realtime.ready",channel:"conference",conferenceId,at:new Date().toISOString()}));
-      for(const onlineUserId of onlineBefore)server.send(JSON.stringify({type:"conference.participant.online",conferenceId,userId:onlineUserId,at:new Date().toISOString()}));
-      if(!alreadyConnected)this.broadcast({type:"conference.participant.online",conferenceId,userId,at:new Date().toISOString()},server);
+      for(const peer of existingSockets){const attachment=peer.deserializeAttachment();if(attachment?.conferenceId===conferenceId&&attachment.userId!==userId)server.send(JSON.stringify({type:"conference.participant.online",conferenceId,userId:attachment.userId,connectionId:attachment.connectionId||null,at:new Date().toISOString()}));}
+      const connectionId=uuid();server.serializeAttachment({userId,conversationId,conferenceId,connectionId});
+      if(!alreadyConnected)this.broadcast({type:"conference.participant.online",conferenceId,userId,connectionId,at:new Date().toISOString()},server);
       // Drain short-lived SDP/ICE signals that arrived before this participant's socket.
       // Delete atomically before delivery so concurrent signals are not lost or replayed twice.
       const pendingKey="conference-signals:"+userId;
@@ -4539,7 +4540,7 @@ export class GomoGieMessageRoom {
       return other?.userId===attachment.userId&&other?.conversationId===attachment.conversationId;
     });
     if(attachment.conferenceId){
-      if(!sameUserStillConnected)this.broadcast({type:"conference.participant.offline",conferenceId:attachment.conferenceId,userId:attachment.userId,at:new Date().toISOString()});
+      if(!sameUserStillConnected)this.broadcast({type:"conference.participant.offline",conferenceId:attachment.conferenceId,userId:attachment.userId,connectionId:attachment.connectionId||null,at:new Date().toISOString()});
       return;
     }
     if (!sameUserStillConnected) {

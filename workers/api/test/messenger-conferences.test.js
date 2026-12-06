@@ -122,8 +122,8 @@ test("Conference realtime publishes participant online/offline presence and clie
   assert.match(worker, /alreadyConnected/);
   assert.match(worker, /sameUserStillConnected/);
   assert.match(page, /onlineParticipants:new Set\(\)/);
-  assert.match(page, /setParticipantOnline\(message\.userId,true\)/);
-  assert.match(page, /setParticipantOnline\(message\.userId,false\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,true(?:,message\.connectionId\|\|null)?\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,false(?:,message\.connectionId\|\|null)?\)/);
   assert.match(page, /Waiting for participant to connect:/);
   assert.match(page, /Negotiating media:/);
   assert.match(page, /if\(!state\.onlineParticipants\.has\(id\)\)\{offline\.push\(name\);continue\}/);
@@ -178,4 +178,16 @@ test("Conference WebSocket forwarding preserves authenticated identity headers f
   assert.doesNotMatch(worker, /new Request\(new URL\("\/conference",request\.url\),request,\{headers\}\)/);
   assert.match(worker, /headers\.set\("x-gomogie-user-id",row\.user_id\)/);
   assert.match(worker, /headers\.set\("x-gomogie-conference-id",conferenceId\)/);
+});
+
+test("Conference presence events identify individual sockets and client ignores stale offline events during reconnect", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(worker, /const connectionId=uuid\(\);server\.serializeAttachment\(\{userId,conversationId,conferenceId,connectionId\}\)/);
+  assert.match(worker, /type:"conference\.participant\.online",conferenceId,userId,connectionId/);
+  assert.match(worker, /type:"conference\.participant\.offline",conferenceId:attachment\.conferenceId,userId:attachment\.userId,connectionId:attachment\.connectionId/);
+  assert.match(page, /onlineConnectionIds:new Map\(\),offlineGraceTimers:new Map\(\)/);
+  assert.match(page, /connectionId!==currentConnectionId\)return/);
+  assert.match(page, /},7000\);state\.offlineGraceTimers\.set\(userId,timer\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,false,message\.connectionId\|\|null\)/);
 });

@@ -1227,3 +1227,24 @@ test("Conference remote media rendering preserves video elements and uses a dedi
   assert.match(frontend, /state\.remoteStreams\.delete\(remoteId\);const participant=state\.participants\.find\(item=>item\.userId===remoteId\);addTile\(remoteId,participant\?\.displayName\|\|participant\?\.username\|\|"Participant",null\);const next=makePeer\(remoteId\)/,
     "rebuilding a failed peer must keep its participant tile visible as a waiting avatar until fresh remote tracks arrive");
 });
+
+
+test("group-call signaling mailbox is drained when a normal Messenger realtime socket reconnects", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const normalSocketStart = worker.indexOf('if (request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket")');
+  const normalSocketEnd = worker.indexOf('if (url.pathname === "/broadcast"', normalSocketStart);
+  assert.ok(normalSocketStart >= 0 && normalSocketEnd > normalSocketStart);
+  const normalSocket = worker.slice(normalSocketStart, normalSocketEnd);
+  assert.match(normalSocket, /conference-signals:\s*\+\s*userId/);
+  assert.match(normalSocket, /this\.state\.storage\.transaction/);
+  assert.match(normalSocket, /event\.conversationId !== conversationId \|\| event\.targetUserId !== userId/);
+  assert.match(normalSocket, /server\.send\(JSON\.stringify\(event\)\)/);
+});
+
+test("Conference realtime sockets reject signaling for a different conference call ID", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  assert.match(worker, /attachment\.conferenceId && payload\?\.callId !== attachment\.conferenceId/);
+  assert.match(worker, /conference_call_mismatch/);
+});

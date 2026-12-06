@@ -233,7 +233,7 @@ jobs:
           assert 'visibility:"public",shareToken:row.share_token' in worker, "Public discovery must expose only privacy-table-approved playlists."
           assert "WHERE pp.visibility='public' AND pp.share_token=?" in worker
           import re
-          assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v74";', sw), "Service-worker cache validation must accept any explicit version."
+          assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v75";', sw), "Service-worker cache validation must accept any explicit version."
           assert 'LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id' in worker
           assert 'path==="/v1/stories/video"&&method==="POST"' in worker
           assert "appRegistration.update()" in page
@@ -604,6 +604,27 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0058_admin_auto_post_scheduler.sql
+      - name: Apply per-comment reaction schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          table_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM sqlite_master WHERE type='table' AND name='comment_reactions';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$table_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0059_comment_reactions.sql
+          elif [ "$table_count" = "1" ]; then
+            schema_state="$(wrangler d1 execute gomogie-db --remote --command="SELECT (SELECT COUNT(*) FROM pragma_table_info('comment_reactions')) AS columns,(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND tbl_name='comment_reactions' AND name IN ('idx_comment_reactions_comment','idx_comment_reactions_user')) AS indexes,(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='trg_comment_reactions_cleanup') AS triggers;" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.columns!==undefined);if(!r)process.exit(2);process.stdout.write([r.columns,r.indexes,r.triggers].join(","));});')"
+            if [ "$schema_state" = "4,2,1" ]; then
+              echo "Per-comment reaction schema is already applied."
+            else
+              echo "Per-comment reaction schema is incomplete ($schema_state); refusing an unsafe retry."
+              exit 1
+            fi
+          else
+            echo "Per-comment reaction table state is unexpected ($table_count); refusing an unsafe migration."
+            exit 1
+          fi
       - name: Deploy Worker before checking existing Push keys
         working-directory: workers/api
         env:

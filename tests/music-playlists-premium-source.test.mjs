@@ -49,24 +49,25 @@ test("Existing music playback modes remain in the source", () => {
 
 
 test("Playlist Share to post expands the selected playlist and keeps Music underneath the composer", () => {
-  const share = html.match(/async function shareMusicPlaylistToPost\(id\)\{([\\s\\S]*?)\\n\\}/)?.[1] || "";
+  const share = html.match(/async function shareMusicPlaylistToPost\(id\)\{([\s\S]*?)\n\}/)?.[1] || "";
   assert.match(share, /musicExpandedPlaylistId=id/);
   assert.match(share, /renderMusicPlaylists\(\)/);
   assert.match(share, /const musicViewContent=document\.createDocumentFragment\(\)/);
-  assert.match(share, /active="home";[\\s\\S]*?render\(\)/);
+  assert.match(share, /active="home";[\s\S]*?render\(\)/);
   assert.match(share, /homeViewCache\.prepend\(composerRoot\)/);
   assert.match(share, /view\.appendChild\(musicViewContent\)/);
   assert.match(share, /active=previousActive;lastRenderedPage=previousLastRenderedPage/);
   assert.match(share, /composerRoot\.classList\.add\("is-expanded"\)/);
   assert.match(share, /field\.value=draft/);
-  assert.doesNotMatch(share, /registerAndCreateMusicPlaylist|active="home";\\s*render\(\);\\s*requestAnimationFrame/);
-  assert.match(html, /const returnToMusic=returnMusicShareComposerToCache\(\);\\s*render\(\);[\\s\\S]*?window\.scrollTo\(0,musicShareComposerScrollY\)/);
-  assert.match(html, /root\.querySelectorAll\("\\[data-share-playlist\\]"\)[\\s\\S]*?shareMusicPlaylistToPost/);
+  assert.doesNotMatch(share, /registerAndCreateMusicPlaylist|active="home";\s*render\(\);\s*requestAnimationFrame/);
+  assert.match(html, /function returnMusicShareComposerToCache\(\)[\s\S]*?homeViewCache\.prepend\(composerRoot\)/);
+  assert.match(html, /const returnToMusic=returnMusicShareComposerToCache\(\);\s*render\(\);[\s\S]*?window\.scrollTo\(0,musicShareComposerScrollY\)/);
+  assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)[\s\S]*?shareMusicPlaylistToPost/);
 });
 
 test("Copy playlist link remains wired with public ownership checks", () => {
-  assert.match(html, /function copyMusicPlaylistLink\(id\)[\\s\\S]*?navigator\.clipboard\?\.writeText/);
-  assert.match(html, /root\.querySelectorAll\("\\[data-copy-playlist\\]"\)[\\s\\S]*?copyMusicPlaylistLink/);
+  assert.match(html, /function copyMusicPlaylistLink\(id\)[\s\S]*?navigator\.clipboard\?\.writeText/);
+  assert.match(html, /root\.querySelectorAll\("\[data-copy-playlist\]"\)[\s\S]*?copyMusicPlaylistLink/);
   assert.match(html, /document\.execCommand\("copy"\)/);
   assert.match(html, /Only Public playlists have a shareable link/);
 });

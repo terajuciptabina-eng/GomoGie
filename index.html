@@ -301,7 +301,7 @@ body.pull-releasing .top,body.pull-releasing .layout{transform:translate3d(0,0,0
 .settings-item:hover{background:#f7faf9}.settings-item-icon{width:38px;height:38px;border-radius:12px;background:#e8f7f3;color:#078879;display:grid;place-items:center;font-size:18px;flex:0 0 38px}
 .settings-item>span:nth-child(2){display:grid;gap:3px;flex:1}.settings-item strong{font-size:14px}.settings-item small{font-size:11px;color:var(--muted)}.settings-chevron{font-size:24px;color:#91a0a4}
 .settings-divider{height:1px;background:var(--line);margin:2px 20px}.settings-logout{width:calc(100% - 40px);margin:14px 20px 18px;padding:12px;border:1px solid #f0d4d4;border-radius:12px;background:#fff7f7;color:#c03939;font-weight:750}
-.settings-layer{overflow-y:auto}.settings-dialog{max-height:min(90dvh,850px);overflow-y:auto}.settings-account-fields{padding:0 20px}.settings-detail{border-bottom:1px solid var(--line);padding:12px 0}.settings-detail summary{font-size:14px;font-weight:750;color:var(--ink);cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}.settings-detail summary::-webkit-details-marker{display:none}
+.settings-layer{overflow:hidden;overscroll-behavior:none}.settings-dialog{max-height:min(90dvh,850px);min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}.settings-account-fields{padding:0 20px}.settings-detail{border-bottom:1px solid var(--line);padding:12px 0}.settings-detail summary{font-size:14px;font-weight:750;color:var(--ink);cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center}.settings-detail summary::-webkit-details-marker{display:none}
 .settings-detail-icon{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;border-radius:11px;background:#edf7f5;color:var(--set-accent);font-size:16px;font-weight:800}
 .settings-detail-copy{display:grid;gap:3px;min-width:0;flex:1}
 .settings-detail-copy strong{font-size:13px;font-weight:800;color:var(--set-ink)}
@@ -8276,8 +8276,8 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 
 <style id="gomogie-premium-account-settings">
 
-.settings-layer{background:rgba(13,35,39,.42);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);padding:18px}
-.settings-dialog{width:min(100%,500px);max-height:min(91dvh,900px);background:#f7fbfa;border:1px solid #dcece8;border-radius:28px;box-shadow:0 26px 80px rgba(12,49,49,.2);overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+.settings-layer{background:rgba(13,35,39,.42);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);padding:18px;overflow:hidden;overscroll-behavior:none}
+.settings-dialog{width:min(100%,500px);max-height:min(91dvh,900px);min-height:0;background:#f7fbfa;border:1px solid #dcece8;border-radius:28px;box-shadow:0 26px 80px rgba(12,49,49,.2);overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin}
 .settings-header{padding:24px 24px 18px;background:linear-gradient(125deg,#fff 0%,#f2fbf8 65%,#eaf8f5 100%);border-bottom:1px solid #e3efec}
 .settings-eyebrow{display:block;margin-bottom:7px;color:#0b9b8c;font-size:9px;font-weight:850;letter-spacing:.18em}
 .settings-header h2{font-size:23px;line-height:1.15;letter-spacing:-.045em;color:#142d36;font-weight:850}

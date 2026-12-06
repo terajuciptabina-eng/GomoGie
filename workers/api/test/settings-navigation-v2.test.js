@@ -49,3 +49,18 @@ test("Settings icons reuse the canonical SVG registry with semantic parity", asy
   const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-account-fields"'));
   assert.doesNotMatch(home, /[◉@⌑⇄♧♫✉◈−⌫›]/, "Settings category icons must not use Unicode glyph substitutes");
 });
+
+test("Settings scroll stays inside the dialog and locks/restores the background page", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
+  assert.ok(!frontend.includes(".settings-layer{overflow-y:auto}"), "The overlay must not be a second vertical scroll container");
+  assert.ok(frontend.includes(".settings-layer{overflow:hidden;overscroll-behavior:none}"), "The overlay must not scroll or chain gestures");
+  assert.ok(frontend.includes("overflow-y:auto;overscroll-behavior-y:contain"), "The dialog must own vertical scrolling and contain overscroll");
+  assert.ok(frontend.includes("-webkit-overflow-scrolling:touch"), "The dialog must retain iOS momentum scrolling");
+  assert.ok(navigation.includes("function lockBackgroundScroll()"));
+  assert.ok(navigation.includes('body.style.position="fixed"'));
+  assert.ok(navigation.includes("window.scrollTo(0,backgroundScrollY)"));
+  assert.ok(navigation.includes("lockBackgroundScroll();layer.hidden=false"));
+  assert.ok(navigation.includes("layer.hidden=true;unlockBackgroundScroll()"));
+  assert.doesNotThrow(() => new Function(navigation), "Settings scroll-lock script must parse");
+});

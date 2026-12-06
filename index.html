@@ -9389,39 +9389,36 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 
 .marketplace-order-tracking-label{display:grid;gap:6px;margin:10px 0;color:var(--muted,#667784);font-size:12px;font-weight:650}.marketplace-order-tracking{width:100%;min-height:42px;padding:10px 12px;border:1px solid var(--line,#e3eaed);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#10202d);font:inherit}.marketplace-order-tracking-value{display:block;margin-top:6px;color:var(--muted,#667784);font-size:11px;overflow-wrap:anywhere}.marketplace-order-next-step{line-height:1.5;overflow-wrap:anywhere}
 
-/* GomoGie playlist cards — compact, branded, mobile-first */
-#musicPlaylists{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
-#musicPlaylists .music-playlist-card{display:block;min-width:0;overflow:hidden;padding:13px 14px;border:1px solid var(--line,#e8edf0);border-radius:18px;background:var(--white,#fff);box-shadow:0 3px 14px #10202d08}
-#musicPlaylists .music-playlist-summary{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:11px;min-width:0}
-#musicPlaylists .music-playlist-cover{display:block;width:58px;height:58px;grid-column:1;grid-row:1;object-fit:cover;border-radius:12px;background:#e8f3f1}
-#musicPlaylists .music-playlist-meta{display:flex;grid-column:2;grid-row:1;align-items:flex-start;justify-content:center;gap:4px;width:100%;min-width:0;max-width:100%;padding:0;border:0;background:transparent;text-align:left;overflow:hidden}
-#musicPlaylists .music-playlist-meta strong{display:block;width:100%;min-width:0;color:var(--navy,#10202d);font-size:15px;font-weight:750;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
-#musicPlaylists .music-playlist-meta small{display:block;width:100%;min-width:0;color:var(--muted,#71808c);font-size:12px;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
-#musicPlaylists .music-playlist-chevron{display:inline-block;margin-left:3px;color:var(--teal,#00ae9c)}
-#musicPlaylists .music-playlist-actions{display:flex;grid-column:1/-1;grid-row:2;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:7px;width:100%;min-width:0;margin:11px 0 0;padding-top:10px;border-top:1px solid #edf1f3}
-#musicPlaylists .music-playlist-actions button{display:inline-flex;flex:0 0 36px;align-items:center;justify-content:center;width:36px;min-width:36px;height:36px;padding:0;border:1px solid #e4eaed;border-radius:11px;background:#fff;color:var(--navy,#10202d);font-size:16px;line-height:1;box-shadow:none}
-#musicPlaylists .music-playlist-actions button[data-play-playlist]{border-color:var(--teal,#00ae9c);background:var(--teal,#00ae9c);color:#fff}
-#musicPlaylists .music-playlist-actions button[data-share-playlist],
-#musicPlaylists .music-playlist-actions button[data-copy-playlist]{background:#f4f8f8;color:var(--navy,#10202d)}
-#musicPlaylists .music-playlist-actions button.music-playlist-share-action.is-public{border-color:#bfe9e2;background:#eaf8f5;color:#087f73}
+/* GomoGie playlist cards — compact original footprint */
+#musicPlaylists{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;min-width:0}
+#musicPlaylists .music-playlist-card{display:block;min-width:0;overflow:hidden;box-sizing:border-box;padding:10px 12px;border:1px solid var(--line,#e5eaed);border-radius:16px;background:var(--surface,#fff);box-shadow:none}
+#musicPlaylists .music-playlist-summary{display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:10px;row-gap:5px;min-width:0}
+#musicPlaylists .music-playlist-cover{display:block;grid-column:1;grid-row:1/3;width:56px;height:56px;object-fit:cover;border-radius:11px;background:#e8f3f1}
+#musicPlaylists .music-playlist-meta{display:flex;grid-column:2;grid-row:1;align-items:flex-start;justify-content:center;gap:3px;width:100%;min-width:0;max-width:100%;padding:0;border:0;background:transparent;text-align:left;overflow:hidden}
+#musicPlaylists .music-playlist-meta strong{display:block;width:100%;min-width:0;color:var(--ink,#17232d);font-size:15px;font-weight:700;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#musicPlaylists .music-playlist-meta small{display:block;width:100%;min-width:0;color:var(--muted,#71808c);font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#musicPlaylists .music-playlist-chevron{display:inline-block;margin-left:3px;color:var(--teal,#078f82)}
+#musicPlaylists .music-playlist-actions{display:flex;grid-column:2;grid-row:2;align-items:center;justify-content:flex-start;flex-wrap:nowrap;gap:6px;width:100%;min-width:0;margin:0;padding:0;border:0}
+#musicPlaylists .music-playlist-actions button{display:inline-flex;flex:0 0 32px;align-items:center;justify-content:center;width:32px;min-width:32px;height:32px;padding:0;border:1px solid #e3e9ec;border-radius:10px;background:#fff;color:var(--ink,#17232d);font-size:14px;line-height:1;box-shadow:none}
+#musicPlaylists .music-playlist-actions button[data-play-playlist]{border-color:var(--teal,#078f82);background:var(--teal,#078f82);color:#fff}
+#musicPlaylists .music-playlist-actions button[data-share-playlist],#musicPlaylists .music-playlist-actions button[data-copy-playlist]{background:#f5f8f8}
+#musicPlaylists .music-playlist-actions button.music-playlist-share-action.is-public{border-color:#bfe9e2;background:#eaf8f5;color:#078f82}
 #musicPlaylists .music-playlist-actions button.music-playlist-share-action.is-private{background:#f5f7f8;color:#71808c}
-#musicPlaylists .music-playlist-actions button[data-delete-playlist]{flex:0 0 auto;width:auto;min-width:68px;height:36px;padding:0 13px;border-radius:11px;background:#fff;color:#71808c;font-size:12px;font-weight:650}
-#musicPlaylists .music-playlist-track-list{grid-column:1/-1;min-width:0;margin-top:10px}
-#musicPlaylists .music-public-playlist-card .music-playlist-summary{grid-template-columns:58px minmax(0,1fr) 38px}
-#musicPlaylists .music-public-playlist-card .music-playlist-actions{grid-column:3;grid-row:1;margin:0;padding:0;border:0;justify-content:flex-end;flex-wrap:nowrap}
-#musicPlaylists .music-public-playlist-card .music-playlist-actions button{width:36px;min-width:36px;height:36px;border-radius:50%}
+#musicPlaylists .music-playlist-actions button[data-delete-playlist]{flex:0 0 auto;width:auto;min-width:58px;height:32px;padding:0 9px;border-radius:10px;background:#fff;color:#71808c;font-size:11px;font-weight:600}
+#musicPlaylists .music-playlist-track-list{grid-column:1/-1;min-width:0;margin-top:9px}
+#musicPlaylists .music-public-playlist-card .music-playlist-summary{grid-template-columns:56px minmax(0,1fr) 34px;grid-template-rows:auto;row-gap:0}
+#musicPlaylists .music-public-playlist-card .music-playlist-cover{grid-row:1;width:56px;height:56px}
+#musicPlaylists .music-public-playlist-card .music-playlist-meta{grid-column:2;grid-row:1}
+#musicPlaylists .music-public-playlist-card .music-playlist-actions{grid-column:3;grid-row:1;justify-content:flex-end;gap:0}
+#musicPlaylists .music-public-playlist-card .music-playlist-actions button{width:32px;min-width:32px;height:32px;border-radius:50%}
 #musicPlaylists .music-playlist-track{min-width:0}
-@media(min-width:700px){
- #musicPlaylists{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
- #musicPlaylists .music-playlist-card{padding:14px}
-}
 @media(max-width:380px){
- #musicPlaylists .music-playlist-summary{grid-template-columns:52px minmax(0,1fr) auto;gap:9px}
+ #musicPlaylists .music-playlist-summary{grid-template-columns:52px minmax(0,1fr);column-gap:8px}
  #musicPlaylists .music-playlist-cover{width:52px;height:52px}
- #musicPlaylists .music-playlist-actions{gap:6px}
- #musicPlaylists .music-playlist-actions button{width:34px;min-width:34px;height:34px;flex-basis:34px}
- #musicPlaylists .music-playlist-actions button[data-delete-playlist]{min-width:62px;height:34px}
- #musicPlaylists .music-public-playlist-card .music-playlist-summary{grid-template-columns:52px minmax(0,1fr) 36px}
-}
-</style><script src="settings-navigation-v2-final.js"></script>
+ #musicPlaylists .music-playlist-actions{gap:5px}
+ #musicPlaylists .music-playlist-actions button{width:30px;min-width:30px;height:30px;flex-basis:30px}
+ #musicPlaylists .music-playlist-actions button[data-delete-playlist]{min-width:54px;height:30px;padding:0 7px}
+ #musicPlaylists .music-public-playlist-card .music-playlist-summary{grid-template-columns:52px minmax(0,1fr) 32px}
+ #musicPlaylists .music-public-playlist-card .music-playlist-cover{width:52px;height:52px}
+}</style><script src="settings-navigation-v2-final.js"></script>
 </body></html>

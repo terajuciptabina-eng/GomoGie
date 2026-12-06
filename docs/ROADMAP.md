@@ -172,6 +172,7 @@ Automated Worker, Messenger and Marketplace checks passed on the latest PR revis
 - [ ] Verify the Studio content library in signed-in desktop Safari, iPad Safari and iPhone Safari.
 - [x] Add authenticated, privacy-checked post impression collection with one viewer/post event per day.
 - [x] Add private 7/30/90-day Creator analytics endpoint for unique reach and impressions.
+- [x] Add Studio controls for the API-supported 7/30/90-day analytics ranges; fetch each range from the authenticated owner-only endpoint.
 - [x] Instrument verified feed/profile posts after at least 50% visibility for one second; exclude creator self-views and unauthenticated guests.
 - [ ] Validate analytics counts against real signed-in accounts and deployed D1 data; video views, watch time and engagement breakdown remain future work.
 

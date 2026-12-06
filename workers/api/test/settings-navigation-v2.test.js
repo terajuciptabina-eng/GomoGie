@@ -86,3 +86,23 @@ test("Settings chevrons use the shared SVG registry on every detail row", async 
   assert.ok(styles.includes(".settings-detail[open] summary .settings-detail-chevron .settings-icon-svg"), "Expanded details must rotate the same SVG artwork");
   assert.ok(navigation.includes('window.navIcon(key,"settings-icon-svg")'), "Settings icons must be rendered by the shared registry");
 });
+
+
+test("Settings home and detail views never render both navigation systems together", async () => {
+  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
+  const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
+  assert.ok(
+    styles.includes(".settings-dialog.is-settings-home .settings-account-fields,.settings-dialog.is-settings-home .settings-account-danger{display:none!important}"),
+    "The category home must hide the legacy detail forms and account-danger section"
+  );
+  assert.ok(
+    styles.includes(".settings-dialog.is-settings-detail .settings-account-fields{display:grid;gap:0;padding:14px 16px 18px}"),
+    "The selected detail view must reveal the account fields"
+  );
+  assert.ok(
+    styles.includes(".settings-dialog.is-settings-detail .settings-profile-card,.settings-dialog.is-settings-detail .settings-home{display:none!important}"),
+    "The detail view must hide category navigation"
+  );
+  assert.match(navigation, /dialog\.classList\.add\("is-settings-home"\)/, "Opening and returning to Settings must restore the single category home");
+  assert.match(navigation, /dialog\.classList\.remove\("is-settings-home","is-settings-danger-detail"\)/, "Selecting a category must leave the home state before rendering its detail");
+});

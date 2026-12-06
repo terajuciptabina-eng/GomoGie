@@ -1,6 +1,12 @@
 name: Validate and deploy GomoGie Cloudflare Worker
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "workers/api/**"
+      - "index.html"
+      - ".github/workflows/cloudflare-worker.yml"
   push:
     branches: [main]
     paths:

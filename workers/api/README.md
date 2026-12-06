@@ -194,3 +194,7 @@ Post reactions remain in the existing `reactions` table. Per-comment and per-rep
 - Toggle a comment or reply with `POST` / `DELETE` `/v1/posts/:postId/comments/:commentId/reactions`.
 - Post reaction endpoints return the authoritative `reactionCount` and `myReaction` after each change.
 - The Pages client shares one in-flight guard and one server-confirmed state update path across Home, Following, Watch/Reels and Community.
+
+### Video watch analytics
+
+Migration `0060_creator_video_watch_analytics.sql` adds private creator video session records. Authenticated playback heartbeats are accepted only for published, visible video posts; each server-measured interval is capped at 15 seconds, watch duration is capped at one hour per session, and a video view is counted after three accumulated seconds. The owner-only Creator analytics endpoint includes video views, measured watch time, post likes and published comments for the selected 7/30/90-day range. Client-supplied watch duration is never trusted.

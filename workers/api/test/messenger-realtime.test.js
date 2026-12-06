@@ -1257,3 +1257,11 @@ test("TURN credential validation accepts TURN and TURNS relays without requiring
   assert.doesNotMatch(worker, /if\s*\(!hasTurn\s*\|\|\s*!hasStun\)/);
   assert.match(worker, /if\s*\(!hasTurn\)\s*return json\(\{ error: "turn_response_invalid" \}, 502\)/);
 });
+
+
+test("Conference client recognises both TURN and secure TURNS relay URLs", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(frontend, /\^turns\?:\/i\.test\(url\)/);
+  assert.doesNotMatch(frontend, /url\.toLowerCase\(\)\.startsWith\("turn:"\)/);
+});

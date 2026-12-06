@@ -66,3 +66,13 @@ test("signed-out Home renders a deliberate sign-in card instead of a disabled po
   assert.ok(bind.indexOf('guestSignIn?.addEventListener("click",()=>openAuth())') < bind.indexOf("if(!imageInput||!videoInput||!preview)return"));
   assert.ok(frontend.includes(".guest-composer-signin:focus-visible"));
 });
+
+test("guest profile avatar rendering resolves legacy relative media URLs and avoids invalid image sources", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.ok(frontend.includes("function profileAvatarSource(value)"));
+  assert.ok(frontend.includes("if(/^\\/v1\\/media\\/[0-9a-f-]+$/i.test(raw))return API_BASE+raw;"));
+  assert.ok(frontend.includes("avatarSrc=profileAvatarSource(avatar)"));
+  assert.ok(frontend.includes("profile-avatar-empty{display:block}"));
+  assert.ok(frontend.includes("avatarSrc?"));
+  assert.ok(frontend.includes("parsed.protocol!==\"https:\"&&parsed.protocol!==\"http:\""));
+});

@@ -6001,9 +6001,7 @@ const edited=new File([blob],"gomogie-edited.mp4",{type:"video/mp4",lastModified
    if(live){const fresh=normalizeApiFeedItems(live);const byId=new Map(fresh.map(p=>[p.id,p]));posts=posts.map(p=>byId.get(p.id)||p)}
    const input=document.getElementById("composerText");if(input){input.value="";input.style.height="";}
    composerDiscoveryAttachment=null;composerShareOnly=false;const discoveryPreview=document.getElementById("composerDiscoveryPreview");if(discoveryPreview){discoveryPreview.hidden=true;discoveryPreview.innerHTML=""}const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Post";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Post</span>'}clearPreview();if(imageInput)imageInput.value="";if(videoInput)videoInput.value="";
-   const returnToMusic=returnMusicShareComposerToCache();
    render();
-   if(returnToMusic)requestAnimationFrame(()=>window.scrollTo(0,musicShareComposerScrollY));
   }catch(error){const uploadStatus=document.getElementById("composerUploadStatus"),uploadLabel=document.getElementById("composerUploadLabel");if(uploadStatus){uploadStatus.hidden=false;if(uploadLabel)uploadLabel.textContent=error.message||"Media upload failed. Please try again."}showGomoNotice(error.message||"Post failed. Please try again.")}
   finally{submit.disabled=false;submit.innerHTML=original}
  };
@@ -7229,68 +7227,13 @@ function disconnectPublicMusicPlaylistRealtime(){
  if(musicPublicPlaylistSocket){const socket=musicPublicPlaylistSocket;musicPublicPlaylistSocket=null;socket.onclose=null;try{socket.close(1000,"music-page-left")}catch{}}
 }
 function musicPlaylistShareUrl(p){return location.origin+location.pathname+"?playlist="+encodeURIComponent(p.shareToken||"")}
-let musicShareComposerScrollY=0;
-function returnMusicShareComposerToCache(){
- const composerRoot=document.getElementById("postComposer");
- if(!composerRoot||composerRoot.dataset.musicShareOverlay!=="true")return false;
- composerRoot.classList.remove("is-expanded");
- composerRoot.removeAttribute("aria-modal");
- composerRoot.removeAttribute("role");
- document.body.classList.remove("post-composer-open");
- document.documentElement.style.removeProperty("--post-composer-vh");
- document.documentElement.style.removeProperty("--post-composer-top");
- if(homeViewCache&&composerRoot.parentNode!==homeViewCache)homeViewCache.prepend(composerRoot);
- delete composerRoot.dataset.musicShareOverlay;
- return true;
-}
-async function shareMusicPlaylistToPost(id){
+function shareMusicPlaylist(id){
  const p=musicPlaylists.find(item=>item.id===id);
  if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can share this playlist.");return}
  if(p.visibility!=="public"||!p.shareToken){musicPlayerMessage("Only Public playlists can be shared. Change this playlist to Public first.");return}
- const draft="♫ "+p.name+"\n"+musicPlaylistShareUrl(p);
- const previousActive=active,previousLastRenderedPage=lastRenderedPage,scrollY=window.scrollY||0,viewScrollTop=view.scrollTop||0;
- musicExpandedPlaylistId=id;
- renderMusicPlaylists();
- const musicViewContent=document.createDocumentFragment();
- while(view.firstChild)musicViewContent.appendChild(view.firstChild);
- active="home";
- render();
- const composerRoot=document.getElementById("postComposer");
- if(!composerRoot){
-  view.appendChild(musicViewContent);view.scrollTop=viewScrollTop;
-  active=previousActive;lastRenderedPage=previousLastRenderedPage;nav();
-  showGomoToast("The post composer could not be opened. Please try again.","error");
-  return;
- }
- composerRoot.remove();
- cacheHomeView();
- homeViewCache.prepend(composerRoot);
- view.appendChild(musicViewContent);
- view.scrollTop=viewScrollTop;
- active=previousActive;lastRenderedPage=previousLastRenderedPage;
- try{sessionStorage.setItem("gomogie-current-page",active)}catch(error){console.warn("Current page could not be persisted:",error)}
- nav();
- musicShareComposerScrollY=scrollY;
- document.body.appendChild(composerRoot);
- composerRoot.dataset.musicShareOverlay="true";
- if(composerRoot.dataset.musicShareReturnBound!=="true"){
-  composerRoot.dataset.musicShareReturnBound="true";
-  composerRoot.querySelector("#cancelPostComposer")?.addEventListener("click",()=>{
-   requestAnimationFrame(()=>{if(!composerRoot.classList.contains("is-expanded"))returnMusicShareComposerToCache()});
-  });
- }
- composerRoot.classList.add("is-expanded");
- document.body.classList.add("post-composer-open");
- composerRoot.setAttribute("role","dialog");
- composerRoot.setAttribute("aria-modal","true");
- composerRoot.setAttribute("aria-label","New post");
- const field=composerRoot.querySelector("#composerText");
- if(!field){returnMusicShareComposerToCache();showGomoToast("The post composer could not be opened. Please try again.","error");return}
- field.value=draft;
- field.dispatchEvent(new Event("input",{bubbles:true}));
- try{field.focus({preventScroll:true})}catch{field.focus()}
- window.scrollTo(0,scrollY);
- showGomoToast("Playlist link added to your post draft. Add a caption, then publish.");
+ const url=musicPlaylistShareUrl(p);
+ if(active!=="music")active="music";
+ location.assign(url);
 }
 async function copyMusicPlaylistLink(id){
  const p=musicPlaylists.find(item=>item.id===id);
@@ -7327,6 +7270,7 @@ async function openSharedMusicPlaylist(token){
   const playAt=index=>{if(!tracks.length)return;musicQueue=tracks.slice();musicQueueMode="playlist";musicQueueIndex=index;musicPlaybackIntent=true;musicUserPaused=false;playMusic(index)};
   root.querySelector("[data-public-play-all]")?.addEventListener("click",()=>playAt(0));
   root.querySelectorAll("[data-public-play-track]").forEach(b=>b.addEventListener("click",()=>playAt(Number(b.dataset.publicPlayTrack))));
+  requestAnimationFrame(()=>root.closest(".music-playlist-library")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }catch(error){root.dataset.sharedUpdatedAt="unavailable";root.innerHTML='<p class="music-empty">This playlist is unavailable or is no longer public.</p>'}
 }
 function renderMusicPlaylists(){
@@ -7345,7 +7289,7 @@ function renderMusicPlaylists(){
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+
    '<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-playlist="'+esc(p.id)+'" aria-expanded="'+expanded+'" aria-label="'+(expanded?'Hide':'Show')+' tracks in '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong><small><span class="music-playlist-track-count">'+tracks.length+' tracks</span><span class="music-playlist-visibility '+(isPublic?'is-public':'is-private')+'">'+(isPublic?'Public':'Private')+'</span>'+(isPublic&&currentUser?.username?'<span class="music-playlist-owner">@'+esc(currentUser.username)+'</span>':'')+'<span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button>'+
    '<div class="music-playlist-actions"><button type="button" data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button><button type="button" class="music-playlist-more" data-toggle-playlist-menu="'+esc(p.id)+'" aria-label="More actions for '+esc(p.name)+'" aria-expanded="false">•••</button></div></div>'+
-   (isMusicPlaylistOwner(p)?'<div class="music-playlist-menu" hidden>'+(isPublic?'<button type="button" data-share-playlist="'+esc(p.id)+'">Share to post</button><button type="button" data-copy-playlist="'+esc(p.id)+'">Copy link</button>':'')+'<button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'" title="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'">'+(isPublic?'<span aria-hidden="true">◎</span> Public · Make private':'<span aria-hidden="true">▣</span> Make public')+'</button><button type="button" data-delete-playlist="'+esc(p.id)+'">Delete playlist</button></div>':'')+
+   (isMusicPlaylistOwner(p)?'<div class="music-playlist-menu" hidden>'+(isPublic?'<button type="button" data-share-playlist="'+esc(p.id)+'">Share</button><button type="button" data-copy-playlist="'+esc(p.id)+'">Copy link</button>':'')+'<button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'" title="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'">'+(isPublic?'<span aria-hidden="true">◎</span> Public · Make private':'<span aria-hidden="true">▣</span> Make public')+'</button><button type="button" data-delete-playlist="'+esc(p.id)+'">Delete playlist</button></div>':'')+
    '<div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+
    (tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button data-play-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button><button data-remove-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Remove '+esc(t.title)+'">×</button></div>').join(""):'<p class="music-empty">This playlist is empty. Add tracks from Explore music.</p>')+
    '</div></article>';
@@ -7363,7 +7307,7 @@ function renderMusicPlaylists(){
  root.querySelectorAll("[data-toggle-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.togglePlaylist;musicExpandedPlaylistId=musicExpandedPlaylistId===id?null:id;renderMusicPlaylists()});
  root.querySelectorAll("[data-play-playlist]").forEach(b=>b.onclick=()=>playMusicPlaylist(b.dataset.playPlaylist));
  root.querySelectorAll("[data-toggle-playlist-menu]").forEach(b=>b.onclick=()=>{const card=b.closest(".music-playlist-card"),menu=card?.querySelector(".music-playlist-menu");if(!menu)return;menu.hidden=!menu.hidden;b.setAttribute("aria-expanded",String(!menu.hidden))});
- root.querySelectorAll("[data-share-playlist]").forEach(b=>b.onclick=()=>shareMusicPlaylistToPost(b.dataset.sharePlaylist));
+ root.querySelectorAll("[data-share-playlist]").forEach(b=>b.onclick=()=>shareMusicPlaylist(b.dataset.sharePlaylist));
  root.querySelectorAll("[data-copy-playlist]").forEach(b=>b.onclick=()=>copyMusicPlaylistLink(b.dataset.copyPlaylist));
  root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.deletePlaylist,p=musicPlaylists.find(item=>item.id===id);if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the playlist owner can delete this playlist.");return}musicPlaylists=musicPlaylists.filter(p=>p.id!==id);if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;saveMusicPlaylists();renderMusicPlaylists()});
  if(!root.dataset.privacyHandlerBound){

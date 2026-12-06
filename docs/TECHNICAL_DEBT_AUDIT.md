@@ -21,7 +21,8 @@ The Marketplace and Mobile Navigation cleanups have merged and deployed. Notific
 | Notification routing | Notification-centre clicks and startup push deep links previously duplicated destination decisions; Worker serializes push URL parameters. | **Frontend resolver consolidated in PR #164; CI passed; pending review, merge and device verification** |\n| Calls (voice/video/Conference) | Call-specific CSS had multiple desktop state blocks; outgoing media controls were hidden until ICE connected; Conference grid sizing was partly inline. | **Consolidated on feature branch; automated and device verification pending** |
 | Worker declarations | Static scan found 53 named function declarations and no repeated function names in the current Worker source. | **No duplicate named declarations detected** |
 | Documentation | CSS cascade cleanup rules added to Development Rules. | **Updated on cleanup branch** |
-| Settings & Privacy scrolling | The overlay and dialog both had vertical overflow; the page background was not locked while the sheet was open. | **Source fix and regression coverage on `fix/settings-scroll-containment`; iPhone/iPad Safari verification pending** |
+| Settings & Privacy icon consistency | Legacy Unicode chevrons, duplicate data-icon pseudo-elements and competing disclosure styles remained alongside the canonical SVG registry in Settings detail rows. | **Canonical SVG icons now cover all 10 detail rows and Developer Console; duplicate glyphs removed; regression coverage added; device verification pending** |
+| Settings & Privacy scrolling | The overlay and dialog both had vertical overflow; the page background was not locked while the sheet was open. | **Merged in PR #263; iPhone/iPad Safari verification pending** |
 
 ## 1. Marketplace CSS
 

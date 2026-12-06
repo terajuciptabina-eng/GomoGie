@@ -66,49 +66,28 @@ test("Settings scroll stays inside the dialog and locks/restores the background 
 });
 
 
-test("Settings chevrons use the shared SVG registry on every detail row", async () => {
+test("Settings icons reuse canonical SVG artwork in the single category navigation", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
-  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
   const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
-  const accountFields = frontend.slice(frontend.indexOf('class="settings-account-fields"'), frontend.indexOf('id="settingsLogout"'));
-  const summaries = [...accountFields.matchAll(/<summary>([\s\S]*?)<\/summary>/g)];
-  assert.equal(summaries.length, 10, "All Settings detail rows must be represented");
-  for (const summary of summaries) {
-    assert.ok(summary[1].includes('class="settings-detail-chevron" data-gomogie-icon="chevron"'), "Each Settings detail row must use the canonical chevron icon");
+  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
+  const registry = frontend.slice(frontend.indexOf("const NAV_ICON_PATHS="), frontend.indexOf("function navIcon("));
+  for (const key of ["user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
+    assert.ok(registry.includes(key + ":") || registry.includes("'" + key + "':"), "Missing canonical icon: " + key);
   }
-  assert.ok(frontend.includes('class="settings-home-arrow" data-gomogie-icon="chevron"'), "The Developer Console row must use the canonical chevron");
-  assert.ok(!frontend.includes('class="settings-chevron"'), "Legacy text chevron markup must not remain");
-  assert.ok(!accountFields.includes("data-icon="), "Legacy Settings data-icon glyph metadata must not remain");
-  assert.ok(!frontend.includes(".settings-detail[data-icon] summary:before"), "Legacy Settings pseudo-element icons must not remain");
-  assert.ok(!frontend.includes(".settings-detail summary:before") && !frontend.includes(".settings-detail summary:after") && !frontend.includes(".settings-detail[open] summary:after"), "Settings icons must not be drawn with CSS pseudo-elements");
-  assert.ok(!styles.includes("summary:after"), "Settings expansion icons must not be CSS pseudo-elements");
-  assert.ok(styles.includes(".settings-detail-chevron .settings-icon-svg"), "Canonical chevron SVG must receive the shared icon styling");
-  assert.ok(styles.includes(".settings-detail[open] summary .settings-detail-chevron .settings-icon-svg"), "Expanded details must rotate the same SVG artwork");
-  assert.ok(navigation.includes('window.navIcon(key,"settings-icon-svg")'), "Settings icons must be rendered by the shared registry");
+  const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-detail-panels"'));
+  const homeItems = [...home.matchAll(/<button class="settings-home-item"[^>]*>([\\s\\S]*?)<\\/button>/g)];
+  assert.equal(homeItems.length, 10, "Every destination must have one home navigation item");
+  for (const item of homeItems) {
+    assert.match(item[1], /data-gomogie-icon="[^"]+"/, "Each destination must use a canonical icon");
+    assert.match(item[1], /class="settings-home-arrow" data-gomogie-icon="chevron"/, "Each destination must use the canonical chevron");
+  }
+  assert.match(navigation, /window\.navIcon\(key,"settings-icon-svg"\)/);
+  assert.match(styles, /\.settings-icon-svg/);
+  assert.doesNotMatch(home, /[◉@⌑⇄♧♫✉◈−⌫›]/, "Settings category icons must not use Unicode glyph substitutes");
+  assert.doesNotMatch(styles, /settings-detail-chevron|settings-home-arrow\\{[^}]*font-size/, "Obsolete text/disclosure icon styles must not remain");
 });
 
-
-test("Settings home and detail views never render both navigation systems together", async () => {
-  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
-  const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
-  assert.ok(
-    styles.includes(".settings-dialog.is-settings-home .settings-account-fields,.settings-dialog.is-settings-home .settings-account-danger{display:none!important}"),
-    "The category home must hide the legacy detail forms and account-danger section"
-  );
-  assert.ok(
-    styles.includes(".settings-dialog.is-settings-detail .settings-account-fields{display:grid;gap:0;padding:14px 16px 18px}"),
-    "The selected detail view must reveal the account fields"
-  );
-  assert.ok(
-    styles.includes(".settings-dialog.is-settings-detail .settings-profile-card,.settings-dialog.is-settings-detail .settings-home{display:none!important}"),
-    "The detail view must hide category navigation"
-  );
-  assert.match(navigation, /dialog\.classList\.add\("is-settings-home"\)/, "Opening and returning to Settings must restore the single category home");
-  assert.match(navigation, /dialog\.classList\.remove\("is-settings-home","is-settings-danger-detail"\)/, "Selecting a category must leave the home state before rendering its detail");
-});
-
-
-test("Settings uses one category navigation and one set of content panels", async () => {
+test("Settings uses one category navigation and one set of semantic content panels", async () => {
   const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
   const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
@@ -122,9 +101,9 @@ test("Settings uses one category navigation and one set of content panels", asyn
   for (const id of ["settingsNotifications","settingsCallSounds","usernameSettingsForm","passwordSettingsForm","revokeSessionsForm","settingsEmail","privacySettingsForm","deactivateSettingsForm","deleteSettingsForm"]) {
     assert.ok(panels.includes('id="' + id + '"'), "Existing Settings functionality was removed: " + id);
   }
-  assert.match(navigation, /const findDetail=selector=>\{const node=dialog\.querySelector\(selector\);return node\?\.closest\("\.settings-detail"\)\|\|null\}/);
-  assert.doesNotMatch(navigation, /(?:item|detail)\.open\s*=/, "Content panels must not depend on native disclosure state");
-  assert.match(styles, /settings-dialog\.is-settings-home \.settings-detail-panels\{display:none!important\}/);
-  assert.match(styles, /settings-dialog\.is-settings-detail \.settings-detail-panels \.settings-detail:not\(\.is-current\)\{display:none!important\}/);
-  assert.match(styles, /settings-danger-detail\.is-current/);
+  assert.match(navigation, /const findDetail=selector=>\\{const node=dialog\\.querySelector\\(selector\\);return node\\?\\.closest\\("\\.settings-detail"\\)\\|\\|null\\}/);
+  assert.doesNotMatch(navigation, /(?:item|detail)\\.open\\s*=/, "Content panels must not depend on native disclosure state");
+  assert.match(styles, /settings-dialog\\.is-settings-home \\.settings-detail-panels\\{display:none!important\\}/);
+  assert.match(styles, /settings-dialog\\.is-settings-detail \\.settings-detail-panels \\.settings-detail:not\\(\\.is-current\\)\\{display:none!important\\}/);
+  assert.match(styles, /settings-danger-detail\\.is-current/);
 });

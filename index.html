@@ -7227,6 +7227,31 @@ function disconnectPublicMusicPlaylistRealtime(){
  if(musicPublicPlaylistSocket){const socket=musicPublicPlaylistSocket;musicPublicPlaylistSocket=null;socket.onclose=null;try{socket.close(1000,"music-page-left")}catch{}}
 }
 function musicPlaylistShareUrl(p){return location.origin+location.pathname+"?playlist="+encodeURIComponent(p.shareToken||"")}
+async function ensurePublicMusicPlaylist(p){
+ if(!isMusicPlaylistOwner(p))throw new Error("Only the original playlist owner can share this playlist.");
+ if(p.visibility==="public"&&p.shareToken)return p;
+ const result=await apiRequest("/v1/music/playlists/"+encodeURIComponent(p.id)+"/visibility",{method:"PATCH",body:JSON.stringify({visibility:"public"})});
+ if(!result?.saved||result.playlist?.id!==p.id||result.playlist.visibility!=="public"||!result.playlist.shareToken)throw new Error("The server did not confirm that the playlist is public.");
+ p.visibility="public";p.shareToken=result.playlist.shareToken;musicPlaylistLocalRevision++;musicPlaylistSyncUpdatedAt=result.updatedAt||musicPlaylistSyncUpdatedAt;
+ try{localStorage.setItem(musicPlaylistStorageKey(),JSON.stringify(musicPlaylists))}catch{}
+ musicPublicPlaylists=musicPublicPlaylists.filter(item=>item.id!==p.id);musicPublicPlaylistsSnapshot="";void loadPublicMusicPlaylists();
+ return p;
+}
+async function shareMusicPlaylistToPost(id){
+ const p=musicPlaylists.find(item=>item.id===id);
+ if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can share this playlist.");return}
+ try{
+  await ensurePublicMusicPlaylist(p);
+  const field=document.getElementById("composerText");
+  if(!field)throw new Error("Post composer is unavailable.");
+  const url=musicPlaylistShareUrl(p);
+  field.value="♫ "+p.name+"\n"+url;
+  field.dispatchEvent(new Event("input",{bubbles:true}));
+  field.click();field.focus();
+  musicPlayerMessage("Playlist link added to your new post. Add a caption, then publish.");
+  renderMusicPlaylists();
+ }catch(error){console.warn("Share playlist to post failed:",error);musicPlayerMessage(error.message||"Playlist could not be shared to a post.")}
+}
 async function openSharedMusicPlaylist(token){
  const root=document.getElementById("musicPlaylists");if(!root)return;
  root.innerHTML='<p class="music-empty">Loading shared playlist…</p>';
@@ -7254,7 +7279,7 @@ function renderMusicPlaylists(){
   return '<article class="music-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+
    '<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-playlist="'+esc(p.id)+'" aria-expanded="'+expanded+'" aria-label="'+(expanded?'Hide':'Show')+' tracks in '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong><small>'+tracks.length+' tracks <span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button>'+
-   '<div class="music-playlist-actions"><button data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button>'+(isMusicPlaylistOwner(p)?'<button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'" title="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+(isPublic?'<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path>':'<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path>')+'</svg></button>':'')+'<button data-delete-playlist="'+esc(p.id)+'" aria-label="Delete '+esc(p.name)+'">Delete</button></div></div>'+
+   '<div class="music-playlist-actions"><button data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button>'+(isMusicPlaylistOwner(p)?'<button type="button" data-share-playlist="'+esc(p.id)+'" aria-label="Share '+esc(p.name)+' to a post" title="Share to post">↗</button>'+(isPublic?'<button type="button" data-copy-playlist="'+esc(p.id)+'" aria-label="Copy '+esc(p.name)+' link" title="Copy playlist link">⧉</button>':'')+'<button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'" title="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+(isPublic?'<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"></path>':'<rect x="5" y="10" width="14" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path>')+'</svg></button>':'')+'<button data-delete-playlist="'+esc(p.id)+'" aria-label="Delete '+esc(p.name)+'">Delete</button></div></div>'+
    '<div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+
    (tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button data-play-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button><button data-remove-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Remove '+esc(t.title)+'">×</button></div>').join(""):'<p class="music-empty">This playlist is empty. Add tracks from Explore music.</p>')+
    '</div></article>';
@@ -7271,6 +7296,7 @@ function renderMusicPlaylists(){
  root.querySelectorAll("[data-public-playlist-track]").forEach(b=>b.onclick=()=>playPublicPlaylist(b.dataset.publicPlaylistTrack,Number(b.dataset.trackIndex)||0));
  root.querySelectorAll("[data-toggle-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.togglePlaylist;musicExpandedPlaylistId=musicExpandedPlaylistId===id?null:id;renderMusicPlaylists()});
  root.querySelectorAll("[data-play-playlist]").forEach(b=>b.onclick=()=>playMusicPlaylist(b.dataset.playPlaylist));
+ root.querySelectorAll("[data-share-playlist]").forEach(b=>b.onclick=()=>shareMusicPlaylistToPost(b.dataset.sharePlaylist));
  root.querySelectorAll("[data-delete-playlist]").forEach(b=>b.onclick=()=>{const id=b.dataset.deletePlaylist,p=musicPlaylists.find(item=>item.id===id);if(!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the playlist owner can delete this playlist.");return}musicPlaylists=musicPlaylists.filter(p=>p.id!==id);if(musicExpandedPlaylistId===id)musicExpandedPlaylistId=null;saveMusicPlaylists();renderMusicPlaylists()});
  if(!root.dataset.privacyHandlerBound){
   root.dataset.privacyHandlerBound="1";

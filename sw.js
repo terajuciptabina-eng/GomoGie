@@ -1,5 +1,5 @@
 const CACHE_PREFIX="gomogie-shell-";
-const CACHE_NAME=CACHE_PREFIX+"v75";
+const CACHE_NAME=CACHE_PREFIX+"v76";
 const APP_SHELL=["./","./index.html","./conference.html","./install.html","./manifest.webmanifest","./assets/brand/favicon.svg","./assets/brand/apple-touch-icon.png","./assets/brand/icon-192.png","./assets/brand/icon-512.png","./assets/brand/GomoGie-wordmark-transparent.svg","./assets/brand/brand-tokens.css"];
 const scopedURL=path=>new URL(path,self.registration.scope).href;
 const normalizedDataURL=value=>{const clean=new URL(value);clean.search="";clean.hash="";return clean.href};
@@ -22,7 +22,7 @@ self.addEventListener("fetch",event=>{
  if(request.method!=="GET")return;
  // GomoGie uploaded images use immutable UUID URLs on the API origin.
  // Cache successful CORS-readable image responses so they survive page refreshes.
- if(url.origin==="https://gomogie-api.terajuciptabina.workers.dev"&&/^\/v1\/media\/[0-9a-f-]+$/i.test(url.pathname)&&request.destination==="image"){
+ if(url.origin==="https://gomogie-api.terajucibina.workers.dev"&&/^\/v1\/media\/[0-9a-f-]+$/i.test(url.pathname)&&request.destination==="image"){
   event.respondWith(caches.open(CACHE_NAME).then(async cache=>{
    const cached=await cache.match(request);
    if(cached)return cached;

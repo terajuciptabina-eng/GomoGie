@@ -3585,13 +3585,25 @@ stage = "create_call_and_participants";
     if (target.id !== auth.sub) return json({ error: "analytics_forbidden", message: "Creator analytics are private to the account owner." }, 403);
     const requestedDays = Number(url.searchParams.get("days") || 30);
     const rangeDays = [7,30,90].includes(requestedDays) ? requestedDays : 30;
-    const since = new Date(Date.now() - rangeDays * 86400000).toISOString().slice(0,10);
-    const [stats,engagement,videoStats] = await Promise.all([
+    const since = new Date(Date.now() - (rangeDays - 1) * 86400000).toISOString().slice(0,10);
+    const [stats,engagement,videoStats,impressionDays,videoDays,likeDays,commentDays] = await Promise.all([
       env.DB.prepare("SELECT COUNT(*) AS impressions,COUNT(DISTINCT viewer_id) AS reach FROM gomogie_creator_post_impressions WHERE creator_id=? AND event_day>=?").bind(target.id,since).first(),
       env.DB.prepare("SELECT (SELECT COUNT(*) FROM reactions r JOIN posts p ON p.id=r.post_id WHERE p.user_id=? AND p.status='published' AND date(r.created_at)>=?) AS likes,(SELECT COUNT(*) FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.user_id=? AND p.status='published' AND c.status='published' AND date(c.created_at)>=?) AS comments").bind(target.id,since,target.id,since).first(),
-      env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN is_view=1 THEN session_id END) AS video_views,COALESCE(SUM(watched_seconds),0) AS watch_seconds FROM gomogie_creator_video_sessions WHERE creator_id=? AND date(last_heartbeat_at)>=?").bind(target.id,since).first()
+      env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN is_view=1 THEN session_id END) AS video_views,COALESCE(SUM(watched_seconds),0) AS watch_seconds FROM gomogie_creator_video_sessions WHERE creator_id=? AND date(last_heartbeat_at)>=?").bind(target.id,since).first(),
+      env.DB.prepare("SELECT event_day AS day,COUNT(*) AS impressions,COUNT(DISTINCT viewer_id) AS reach FROM gomogie_creator_post_impressions WHERE creator_id=? AND event_day>=? GROUP BY event_day ORDER BY event_day").bind(target.id,since).all(),
+      env.DB.prepare("SELECT date(last_heartbeat_at) AS day,COUNT(DISTINCT CASE WHEN is_view=1 THEN session_id END) AS video_views,COALESCE(SUM(watched_seconds),0) AS watch_seconds FROM gomogie_creator_video_sessions WHERE creator_id=? AND date(last_heartbeat_at)>=? GROUP BY date(last_heartbeat_at) ORDER BY day").bind(target.id,since).all(),
+      env.DB.prepare("SELECT date(r.created_at) AS day,COUNT(*) AS likes FROM reactions r JOIN posts p ON p.id=r.post_id WHERE p.user_id=? AND p.status='published' AND date(r.created_at)>=? GROUP BY date(r.created_at) ORDER BY day").bind(target.id,since).all(),
+      env.DB.prepare("SELECT date(c.created_at) AS day,COUNT(*) AS comments FROM comments c JOIN posts p ON p.id=c.post_id WHERE p.user_id=? AND p.status='published' AND c.status='published' AND date(c.created_at)>=? GROUP BY date(c.created_at) ORDER BY day").bind(target.id,since).all()
     ]);
-    return json({ rangeDays, impressions: Number(stats?.impressions || 0), reach: Number(stats?.reach || 0), videoViews:Number(videoStats?.video_views||0),watchTimeSeconds:Number(videoStats?.watch_seconds||0),engagement:{likes:Number(engagement?.likes||0),comments:Number(engagement?.comments||0)} });
+    const byDay = rows => new Map((rows?.results || []).map(row => [row.day,row]));
+    const impressionsByDay=byDay(impressionDays),videoByDay=byDay(videoDays),likesByDay=byDay(likeDays),commentsByDay=byDay(commentDays);
+    const today=new Date(),daily=[];
+    for(let offset=rangeDays-1;offset>=0;offset--){
+      const date=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth(),today.getUTCDate()-offset)).toISOString().slice(0,10);
+      const impression=impressionsByDay.get(date)||{},video=videoByDay.get(date)||{},like=likesByDay.get(date)||{},comment=commentsByDay.get(date)||{};
+      daily.push({date,reach:Number(impression.reach||0),impressions:Number(impression.impressions||0),videoViews:Number(video.video_views||0),watchTimeSeconds:Number(video.watch_seconds||0),likes:Number(like.likes||0),comments:Number(comment.comments||0)});
+    }
+    return json({ rangeDays, impressions: Number(stats?.impressions || 0), reach: Number(stats?.reach || 0), videoViews:Number(videoStats?.video_views||0),watchTimeSeconds:Number(videoStats?.watch_seconds||0),engagement:{likes:Number(engagement?.likes||0),comments:Number(engagement?.comments||0)},daily });
   }
 
   if (path === "/v1/analytics/video-watch" && method === "POST") {

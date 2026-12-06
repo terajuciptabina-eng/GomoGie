@@ -30,9 +30,9 @@ test("publisher retains native Pulse/Watch shares and duplicate protection", () 
   assert.match(worker, /instr\(content,\?\)>0/);
   assert.match(worker, /\[\[gomogie-discovery:/);
   const publisherStart=worker.indexOf("async function publishAdminDiscoveryPosts");
-  const publisherEnd=worker.indexOf("\\nasync function ",publisherStart+1);
+  const publisherEnd=worker.indexOf("\nasync function ",publisherStart+1);
   const publisherSource=worker.slice(publisherStart,publisherEnd<0?undefined:publisherEnd);
-  assert.ok(publisherStart>=0 && /bind\\("GomoGie"\\)/.test(publisherSource), "Discovery posts must always be authored by the dedicated GomoGie account.");
+  assert.ok(publisherStart>=0 && /bind\("GomoGie"\)/.test(publisherSource), "Discovery posts must always be authored by the dedicated GomoGie account.");
 });
 
 test("D1 migration seeds existing hourly both-sections behaviour", () => {

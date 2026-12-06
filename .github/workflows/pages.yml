@@ -99,7 +99,7 @@ jobs:
           assert 'async function openThread(postId,focusCommentId="")' in html, 'Threaded conversation UI missing'
           thread_renderer = html[html.index('const renderComments=()=>{'):html.index('const load=async()=>{', html.index('const renderComments=()=>{'))]
           assert 'const children=new Map()' in thread_renderer and 'ordered.map(({comment:c,depth})=>' in thread_renderer, 'Nested replies must render as a flat sibling list.'
-          assert 'Math.min(depth,2)' in thread_renderer and 'data-thread-depth="'+depth+'"' in thread_renderer, 'Thread indentation must be capped and explicit.'
+          assert 'Math.min(depth,2)' in thread_renderer and 'data-thread-depth="' in thread_renderer and 'style="--thread-depth:' in thread_renderer, 'Thread indentation must be capped and explicit.'
           assert 'renderComments(c.id,depth+1)' not in thread_renderer, 'Nested reply articles must not recursively constrain descendant width.'
           assert '.thread-item{position:relative;box-sizing:border-box;min-width:0;width:100%' in html, 'Thread rows must retain the available container width.'
           assert '.thread-item.reply{width:calc(100% - (var(--thread-depth,1) * 12px));margin-left:calc(var(--thread-depth,1) * 12px)' in html, 'Reply indentation must use bounded depth rather than cumulative nested margins.'

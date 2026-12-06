@@ -76,3 +76,13 @@ test("guest profile avatar rendering resolves legacy relative media URLs and avo
   assert.ok(frontend.includes("avatarSrc?"));
   assert.ok(frontend.includes("parsed.protocol!==\"https:\"&&parsed.protocol!==\"http:\""));
 });
+
+test("frontend API and Worker media URLs use the same production origin", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontendOrigin = frontend.match(/const API_BASE="(https:\\/\\/[^"]+)"/)?.[1];
+  const mediaOrigin = worker.match(/function mediaUrl\\(id\\) \\{ return "(https:\\/\\/[^"]+)\\/v1\\/media\\/"/)?.[1];
+  assert.ok(frontendOrigin, "Frontend API_BASE must be configured");
+  assert.ok(mediaOrigin, "Worker media origin must be configured");
+  assert.equal(frontendOrigin, mediaOrigin);
+});

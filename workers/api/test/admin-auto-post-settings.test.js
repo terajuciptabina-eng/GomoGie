@@ -6,6 +6,7 @@ const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8
 const page = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 const migration = await readFile(new URL("../sql/0058_admin_auto_post_scheduler.sql", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
+const deployWorkflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
 
 test("auto-post settings are owner-authorized and validated server-side", () => {
   assert.match(worker, /path === "\/v1\/developer\/settings" && method === "PATCH"/);

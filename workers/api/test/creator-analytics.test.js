@@ -88,3 +88,12 @@ test("Studio displays server-sourced video views, watch time and engagement brea
   assert.ok(frontend.includes('apiRequest("/v1/analytics/video-watch"'));
   assert.ok(frontend.includes("setInterval(send,10000)"));
 });
+
+test("Creator analytics API returns a complete daily series for the selected range", () => {
+  assert.ok(worker.includes("GROUP BY event_day ORDER BY event_day"));
+  assert.ok(worker.includes("GROUP BY date(last_heartbeat_at) ORDER BY day"));
+  assert.ok(worker.includes("GROUP BY date(r.created_at) ORDER BY day"));
+  assert.ok(worker.includes("GROUP BY date(c.created_at) ORDER BY day"));
+  assert.ok(worker.includes("daily.push({date,reach:"));
+  assert.ok(worker.includes("watchTimeSeconds:Number(video.watch_seconds||0)"));
+});

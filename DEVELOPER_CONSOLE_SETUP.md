@@ -22,7 +22,7 @@ The API only permits bootstrap when the developer-admin table is empty. The firs
 - Server-verified developer role and capability response.
 - First-owner bootstrap protected by a Cloudflare Worker secret.
 - Overview metrics: registered users, active users, posts, Pulse articles and developer administrators.
-- Owner-only Auto Posting controls for admin Pulse/Watch discovery shares: enable/disable, frequency, content scope, per-cycle limit, manual publish and last-run status.
+- Super Admin-only Auto Posting controls for Pulse/Watch discovery shares. Super Admin configures the schedule and publishing scope; the dedicated active `GomoGie` platform account is always the author of automated and manual discovery posts.
 - Recent developer audit activity.
 - D1 schema for developer roles and immutable-style audit history.
 

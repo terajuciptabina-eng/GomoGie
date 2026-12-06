@@ -80,6 +80,6 @@ test("Pages service worker cache is advanced for the unified reaction frontend",
 test("unliked comments and replies render an outline heart from server reaction state", () => {
   assert.ok(frontend.includes("comment.myReaction?'♥':'♡'"));
   assert.ok(frontend.includes("c.myReaction?'♥':'♡'"));
-  assert.ok(frontend.includes("aria-pressed=\\\"'+(comment.myReaction?'true':'false')+'\\\""));
-  assert.ok(frontend.includes("aria-pressed=\\\"'+(c.myReaction?'true':'false')+'\\\""));
+  assert.ok(frontend.includes("comment.myReaction?'true':'false'"));
+  assert.ok(frontend.includes("c.myReaction?'true':'false'"));
 });

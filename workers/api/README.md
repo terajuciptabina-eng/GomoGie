@@ -184,3 +184,13 @@ The analytics read endpoint is owner-only. Impression writes reject unavailable 
 
 This is the first measurement increment only. It does not yet measure guest reach, video plays, watch time, click-through, or a full engagement breakdown. Do not present these as available until their event collection and reporting are implemented.
 
+
+
+## Unified post and comment reactions
+
+Post reactions remain in the existing `reactions` table. Per-comment and per-reply reactions use the additive `comment_reactions` table from `sql/0059_comment_reactions.sql`; each authenticated user has at most one reaction per comment. Both production Worker deployment workflows apply this migration idempotently before deploying the Worker.
+
+- Read comment reaction state from `GET /v1/posts/:postId/comments` (`reactionCount` and `myReaction`).
+- Toggle a comment or reply with `POST` / `DELETE` `/v1/posts/:postId/comments/:commentId/reactions`.
+- Post reaction endpoints return the authoritative `reactionCount` and `myReaction` after each change.
+- The Pages client shares one in-flight guard and one server-confirmed state update path across Home, Following, Watch/Reels and Community.

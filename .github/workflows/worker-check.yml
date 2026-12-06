@@ -183,6 +183,25 @@ jobs:
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         run: npx wrangler d1 execute gomogie-db --remote --file=sql/0058_admin_auto_post_scheduler.sql
 
+      - name: Apply per-comment reaction schema
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          table_count="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM sqlite_master WHERE type='table' AND name='comment_reactions';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$table_count" = "0" ]; then
+            npx wrangler d1 execute gomogie-db --remote --file=sql/0059_comment_reactions.sql
+          elif [ "$table_count" = "1" ]; then
+            schema_state="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT (SELECT COUNT(*) FROM pragma_table_info('comment_reactions')) AS columns,(SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND tbl_name='comment_reactions' AND name IN ('idx_comment_reactions_comment','idx_comment_reactions_user')) AS indexes,(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='trg_comment_reactions_cleanup') AS triggers;" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.columns!==undefined);if(!r)process.exit(2);process.stdout.write([r.columns,r.indexes,r.triggers].join(","));});')"
+            if [ "$schema_state" = "4,2,1" ]; then
+              echo "Per-comment reaction schema is already applied."
+            else
+              echo "Per-comment reaction schema is incomplete ($schema_state); refusing an unsafe retry."
+              exit 1
+            fi
+          else
+            echo "Per-comment reaction table state is unexpected ($table_count); refusing an unsafe migration."
+            exit 1
+          fi
+
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3

@@ -1,6 +1,13 @@
 name: Deploy GomoGie to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'workers/api/src/**'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
   workflow_dispatch:
@@ -186,7 +193,7 @@ jobs:
           assert any(i['src'] == 'assets/brand/icon-512.png' for i in manifest['icons'])
           assert 'cache.put(request' in worker
           assert 'https://gomogie-api.terajuciptabina.workers.dev' in worker and 'request.destination==="image"' in worker, 'Uploaded GomoGie images must persist in the service-worker cache'
-          assert re.search(r'const CACHE_NAME=CACHE_PREFIX\+"v74";', worker), 'Service worker must use a versioned app-shell cache'
+          assert re.search(r'const CACHE_NAME=CACHE_PREFIX\+"v75";', worker), 'Service worker must use a versioned app-shell cache'
           assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Production canonical URL must use hellogomogie.com'
           assert '<meta property="og:url" content="https://hellogomogie.com/">' in html, 'Open Graph URL must use the production domain'
           assert '<link rel="canonical" href="https://hellogomogie.com/">' in html, 'Canonical metadata must be a real HTML link, not escaped text'
@@ -223,6 +230,7 @@ jobs:
         run: node --test tests/ios-call-audio-routing.test.mjs
 
   deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: validate
     runs-on: ubuntu-latest
     environment:

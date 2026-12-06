@@ -138,3 +138,12 @@ Regression tests cover desktop/iPad call layout, composer visibility, Conference
 **Regression coverage:** Pages validation now asserts flat sibling rendering, capped depth, absence of recursive article rendering, width-safe rows, bounded indentation and exact notification comment routing.
 
 **Status:** Source changes and regression assertions committed to the feature branch. Automated workflow results and actual iPhone Safari, iPad Safari and desktop verification remain pending; do not describe the visual issue as fully verified until those checks pass.
+
+
+## Unified Like and Unlike state (6 December 2026)
+
+- Feed API must return the authenticated viewer's `myReaction`; frontend must restore it rather than trust an empty in-memory Like set.
+- Home, Following, Watch/Reels and Community use the same server-confirmed post-reaction transition and prevent concurrent duplicate clicks.
+- Each comment and nested reply has its own unique user reaction in the additive `comment_reactions` D1 table.
+- Comment/reply reaction state is returned by the comments API and updated only after the Worker confirms the change.
+- Production schema rollout is idempotent and refuses a partially applied table/index/trigger state.

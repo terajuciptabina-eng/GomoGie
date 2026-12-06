@@ -122,8 +122,8 @@ test("Conference realtime publishes participant online/offline presence and clie
   assert.match(worker, /alreadyConnected/);
   assert.match(worker, /sameUserStillConnected/);
   assert.match(page, /onlineParticipants:new Set\(\)/);
-  assert.match(page, /setParticipantOnline\(message\.userId,true\)/);
-  assert.match(page, /setParticipantOnline\(message\.userId,false\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,true(?:,message\.connectionId\|\|null)?\)/);
+  assert.match(page, /setParticipantOnline\(message\.userId,false(?:,message\.connectionId\|\|null)?\)/);
   assert.match(page, /Waiting for participant to connect:/);
   assert.match(page, /Negotiating media:/);
   assert.match(page, /if\(!state\.onlineParticipants\.has\(id\)\)\{offline\.push\(name\);continue\}/);

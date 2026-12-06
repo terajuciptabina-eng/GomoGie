@@ -224,12 +224,12 @@ jobs:
           assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
           assert 'const musicPlaylistVisibilityRequest = method === "PATCH"' in api and 'communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest' in api, 'Playlist privacy PATCH endpoint must authenticate the original owner.'
           assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'
-          assert 'musicPublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Public playlists must render inside the existing My Playlists list with playback only.'
+          assert 'visiblePublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Filtered public playlists must render inside the existing My Playlists list with playback only.'
           assert 'p.owner?.id!==currentUser?.id' in html, 'Own public playlists must not be duplicated in the shared playlist list.'
           assert 'p.visibility==="public"' in html, 'Private playlists must be filtered from public discovery on the client.'
           assert '// The cloud is the sole authority for playlist ownership and contents.' in html and 'musicPlaylists=[];' in html, 'Never restore device-local playlist data as account-owned playlists.'
           assert 'localStorage.getItem(MUSIC_PLAYLIST_KEY+":"+userId)' not in html, 'Do not read per-account playlist caches; the server is authoritative.'
-          assert "const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id):[]" in html, "Do not render cached private playlists until the signed-in owner account has synced."
+          assert "const ownedPlaylists=currentUser?.id&&musicPlaylistSyncReady&&musicPlaylistSyncUserId===currentUser.id?musicPlaylists.filter(p=>p?.ownerId===currentUser.id&&matchesPlaylist(p)):[]" in html, "Do not render cached private playlists until the signed-in owner account has synced; apply the active playlist search filter."
           assert 'function resetMusicPlaylistAccount(userId="")' in html and 'musicPlaylistStateUserId===userId' in html, "Playlist state must be isolated by authenticated account."
           assert 'musicPlaylistLoadUserId===userId' in html and 'generation!==musicPlaylistLoadGeneration' in html, "A stale playlist request from a previous account must never overwrite the active account state."
           assert 'signOut(showMessage=true){await clearAccessToken();resetMusicPlaylistAccount("")' in html, "Signing out must clear playlist state before another account can sign in."

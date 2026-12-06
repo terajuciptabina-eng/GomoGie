@@ -106,3 +106,25 @@ test("Settings home and detail views never render both navigation systems togeth
   assert.match(navigation, /dialog\.classList\.add\("is-settings-home"\)/, "Opening and returning to Settings must restore the single category home");
   assert.match(navigation, /dialog\.classList\.remove\("is-settings-home","is-settings-danger-detail"\)/, "Selecting a category must leave the home state before rendering its detail");
 });
+
+
+test("Settings uses one category navigation and one set of content panels", async () => {
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
+  const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
+  const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-detail-panels"'));
+  const panels = frontend.slice(frontend.indexOf('class="settings-detail-panels"'), frontend.indexOf('id="settingsDeveloperConsole"'));
+  assert.equal((home.match(/data-settings-target=/g) || []).length, 10, "The home navigation must have exactly one entry per Settings destination");
+  assert.equal((panels.match(/<section class="settings-detail/g) || []).length, 10, "All ten destinations must map to one semantic content panel");
+  assert.doesNotMatch(panels, /<details|<summary|settings-detail-copy|settings-detail-chevron/, "Legacy duplicate disclosure rows must be removed from the content panels");
+  assert.doesNotMatch(frontend, /class="settings-account-danger"/, "Account management content must live in the same panel collection");
+  assert.match(panels, /id="settingsEditProfile"/);
+  for (const id of ["settingsNotifications","settingsCallSounds","usernameSettingsForm","passwordSettingsForm","revokeSessionsForm","settingsEmail","privacySettingsForm","deactivateSettingsForm","deleteSettingsForm"]) {
+    assert.ok(panels.includes('id="' + id + '"'), "Existing Settings functionality was removed: " + id);
+  }
+  assert.match(navigation, /const findDetail=selector=>\{const node=dialog\.querySelector\(selector\);return node\?\.closest\("\.settings-detail"\)\|\|null\}/);
+  assert.doesNotMatch(navigation, /(?:item|detail)\.open\s*=/, "Content panels must not depend on native disclosure state");
+  assert.match(styles, /settings-dialog\.is-settings-home \.settings-detail-panels\{display:none!important\}/);
+  assert.match(styles, /settings-dialog\.is-settings-detail \.settings-detail-panels \.settings-detail:not\(\.is-current\)\{display:none!important\}/);
+  assert.match(styles, /settings-danger-detail\.is-current/);
+});

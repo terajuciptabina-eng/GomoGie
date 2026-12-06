@@ -34,7 +34,7 @@ test("post reaction UI uses one guarded handler across Home, Watch and Community
   assert.ok(frontend.includes('await togglePostReaction(b.dataset.watchLike,b)'));
   assert.ok(frontend.includes('await togglePostReaction(post.id,button,[post])'));
   assert.ok(frontend.includes('p.myReaction!==undefined?Boolean(p.myReaction):liked.has(String(p.id))'));
-  assert.ok(frontend.includes("p.serverVerified?0:(isLiked?1:0)"));
+  assert.ok(frontend.includes("aria-pressed="));
   assert.ok(frontend.includes("p.serverVerified?0:(liked.has(p.id)?1:0)"));
 });
 

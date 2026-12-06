@@ -1091,7 +1091,7 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "joined peers must be re-announced while their media path is missing, recovering signals dropped before the other peer socket opened");
   assert.match(frontend, /if\(peer\.lastRecoveryAt&&now-peer\.lastRecoveryAt<12000\)\{schedulePeerRecovery\(peer,reason,12000-\(now-peer\.lastRecoveryAt\)\);return\}/,
     "media recovery must be rate-limited instead of permanently stopping after three unanswered offers");
-  assert.match(frontend, /Waiting for media: /,
+  assert.match(frontend, /Negotiating media: |Waiting for participant to connect: /,
     "the meeting status must distinguish roster presence from an established remote media path");
   assert.match(frontend, /pc\.ontrack=e=>\{[\s\S]*?addTile\(remoteId,[\s\S]*?stream\)/,
     "remote media tracks must be attached to a visible participant tile");

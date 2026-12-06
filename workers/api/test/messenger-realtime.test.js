@@ -1236,7 +1236,7 @@ test("group-call signaling mailbox is drained when a normal Messenger realtime s
   const normalSocketEnd = worker.indexOf('if (url.pathname === "/broadcast"', normalSocketStart);
   assert.ok(normalSocketStart >= 0 && normalSocketEnd > normalSocketStart);
   const normalSocket = worker.slice(normalSocketStart, normalSocketEnd);
-  assert.match(normalSocket, /conference-signals:\s*\+\s*userId/);
+  assert.match(normalSocket, /conference-signals:"\s*\+\s*userId/);
   assert.match(normalSocket, /this\.state\.storage\.transaction/);
   assert.match(normalSocket, /event\.conversationId !== conversationId \|\| event\.targetUserId !== userId/);
   assert.match(normalSocket, /server\.send\(JSON\.stringify\(event\)\)/);

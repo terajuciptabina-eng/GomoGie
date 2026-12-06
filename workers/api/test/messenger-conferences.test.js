@@ -212,3 +212,17 @@ test("Conference media capture failures are explicit and cannot be mistaken for 
   assert.match(page, /pc\.addTransceiver\(track\|\|kind,\{direction:"sendrecv"/,
     "keep bidirectional media sections so remote media and later screen-share/camera recovery remain possible");
 });
+
+
+test("Conference integrated remote track selection and camera recovery preserve active screen sharing", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /remoteTrackCandidates:new Map\\(\\)/);
+  assert.match(page, /function syncRemoteTracks\\(remoteId\\)/);
+  assert.match(page, /available\\.find\\(track=>!track\\.muted\\)\\|\\|available\\[0\\]/);
+  assert.match(page, /if\\(kind==="video"&&state\\.screen\\)/);
+  assert.match(page, /const camera=state\\.stream\\?\\.getVideoTracks\\(\\)\\.find\\(track=>track\\.readyState==="live"\\)/);
+  assert.match(page, /state\\.remoteTrackCandidates\\.delete\\(remoteId\\)/);
+  const script = page.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+  assert.ok(script);
+  assert.doesNotThrow(() => new Function(script));
+});

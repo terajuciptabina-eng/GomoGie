@@ -691,6 +691,16 @@ async function handleSocialShareMediaRoute(env,method,path) {
   await caches.default.put(cacheKey,response.clone());
   return response;
 }
+function decodeShortSharePostId(value){
+  const code=String(value||"");
+  if(!/^[A-Za-z0-9_-]{22}$/.test(code))return "";
+  try{
+    const binary=atob(code.replace(/-/g,"+").replace(/_/g,"/")+"==");
+    if(binary.length!==16)return "";
+    const hex=Array.from(binary,character=>character.charCodeAt(0).toString(16).padStart(2,"0")).join("");
+    return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
+  }catch{return ""}
+}
 async function handleSocialShareRoute(url,env,method,path) {
   if(method!=="GET"&&method!=="HEAD")return null;
   const match=path.match(/^\/share\/(post|community|profile|marketplace)\/([a-zA-Z0-9_-]{1,80})\/?$/);
@@ -749,7 +759,10 @@ async function route(request, env) {
   const path = url.pathname;
   const socialShareMediaResponse = await handleSocialShareMediaRoute(env,method,path);
   if (socialShareMediaResponse) return socialShareMediaResponse;
-  const socialShareResponse = await handleSocialShareRoute(url,env,method,path);
+  const shortPostMatch=path.match(/^\/r\/([A-Za-z0-9_-]{22})\/?$/);
+  const shortPostId=shortPostMatch?decodeShortSharePostId(shortPostMatch[1]):"";
+  const socialSharePath=shortPostId?"/share/post/"+shortPostId:path;
+  const socialShareResponse = await handleSocialShareRoute(url,env,method,socialSharePath);
   if (socialShareResponse) return socialShareResponse;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
   if (oauthResponse) return oauthResponse;
@@ -857,6 +870,9 @@ async function route(request, env) {
     const isShareHost=target.hostname.toLowerCase()==="share.hellogomogie.com";
     if (isShareHost || ["hellogomogie.com","www.hellogomogie.com"].includes(target.hostname.toLowerCase())) {
       let sharePath=isShareHost?target.pathname:"";
+      const shortPostMatch=sharePath.match(/^\/r\/([A-Za-z0-9_-]{22})\/?$/);
+      const shortPostId=shortPostMatch?decodeShortSharePostId(shortPostMatch[1]):"";
+      if(shortPostId)sharePath="/share/post/"+shortPostId;
       const communitySlug=target.searchParams.get("community")||"";
       const postMatch=requestedHash.match(/^#post-([0-9a-f-]{36})$/i);
       const profileMatch=requestedHash.match(/^#profile-([a-zA-Z0-9_]{3,24})$/);

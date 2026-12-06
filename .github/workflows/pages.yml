@@ -51,6 +51,9 @@ jobs:
           assert len(scripts) == 1, f'Expected one inline application script, found {len(scripts)}'
           Path('/tmp/gomogie-inline.js').write_text(scripts[0])
           assert 'https://share.hellogomogie.com' in html
+          assert 'function encodeSharePostId(value)' in html and 'function shortenShareUrl(value)' in html, 'Compact public post-link generation is required'
+          assert 'shareUrl=shortenShareUrl(url)||String(url||"")' in html, 'Share dialog must use the compact URL for copy and native sharing'
+          assert 'class="gm-share-link-url"' in html, 'Share dialog must display the compact link rather than the full URL'
           share_image = 'https://hellogomogie.com/assets/brand/gomogie-facebook-share-v3.jpg?v=20261204-2'
           assert f'<meta property="og:image" content="{share_image}">' in html, 'Facebook Open Graph image must use the 1200x630 landscape JPEG'
           assert f'<meta name="twitter:image" content="{share_image}">' in html, 'Twitter card image must match the Facebook share image'

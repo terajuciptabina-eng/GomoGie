@@ -222,7 +222,7 @@ jobs:
           assert 'window.location.reload()' not in pwa_lifecycle, 'Service worker controller changes must not force a reload loop'
           assert 'fetch(request,{cache:"no-store"})' in worker, 'Online navigation and static assets must be fetched network-first'
           assert 'new URL(event.notification.data?.url||"./",self.registration.scope)' in worker, 'Notification click must remain inside the GomoGie Pages project path.'
-          assert 'const musicPlaylistVisibilityRequest = method === "PATCH"' in api and 'communityRequest || musicPlaylistVisibilityRequest || newsPreferencesRequest' in api, 'Playlist privacy PATCH endpoint must authenticate the original owner.'
+          assert 'const musicPlaylistVisibilityRequest = method === "PATCH"' in api and 'communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest' in api, 'Playlist privacy PATCH endpoint must authenticate the original owner.'
           assert 'async function loadPublicMusicPlaylists()' in html and 'apiRequest("/v1/music/playlists/public")' in html, 'Music must discover public playlists from other accounts.'
           assert 'musicPublicPlaylists.map' in html and 'data-public-playlist-play' in html, 'Public playlists must render inside the existing My Playlists list with playback only.'
           assert 'p.owner?.id!==currentUser?.id' in html, 'Own public playlists must not be duplicated in the shared playlist list.'

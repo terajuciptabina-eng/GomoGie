@@ -6328,7 +6328,7 @@ function showLiveNotificationToast(item){
  const actor=item.actor||{},name=actor.displayName||actor.username||"Someone",action=notificationAction(item.type,item);
  const toast=document.createElement("div");toast.className="gomogie-live-toast";toast.setAttribute("role","status");
  toast.innerHTML='<span class="toast-icon">'+esc(action.icon)+'</span><span class="toast-copy"><strong>'+esc(name)+'</strong><span>'+esc(action.verb)+'</span></span><button type="button" aria-label="Dismiss">×</button>';
- const dismiss=()=>toast.remove();toast.querySelector("button").onclick=e=>{e.stopPropagation();dismiss()};toast.onclick=()=>{dismiss();openNotificationCenter()};
+ const dismiss=()=>toast.remove();toast.querySelector("button").onclick=e=>{e.stopPropagation();dismiss()};toast.onclick=()=>{dismiss();openNotificationDestination(resolveNotificationDestination(notification))};
  document.body.appendChild(toast);window.setTimeout(dismiss,6500);
 }
 async function refreshLiveNotifications(){
@@ -7641,17 +7641,12 @@ async function openNotificationPost(destination){
    return false;
   }
  }
+ // Keep the exact post available to the conversation renderer without forcing
+ // it into Home or relying on a feed DOM element that may not exist.
  if(!posts.some(item=>String(item.id)===postId)){
-  posts=[post,...posts.filter(item=>String(item.id)!==postId)].sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
+  posts=[post,...posts.filter(item=>String(item.id)!==postId)];
  }
- feedMode="for-you";
- active="home";
- render();
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- const target=document.getElementById("post-"+postId);
- if(!target){showGomoNotice("The post loaded, but could not be placed in the Home feed. Please try again.");return false}
- target.scrollIntoView({behavior:"smooth",block:"center"});
- if(destination.commentId)await openThread(postId,destination.commentId);
+ await openThread(postId,String(destination.commentId||""));
  return true;
 }
 function openNotificationDestination(destination){

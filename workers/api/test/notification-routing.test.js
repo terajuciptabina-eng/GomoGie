@@ -104,7 +104,7 @@ test("Notification post clicks open the Conversation dialog directly, without Ho
   assert.match(opener, /apiRequest\("\/v1\/posts\/"\+encodeURIComponent\(postId\)\)/);
   assert.match(opener, /normalizeApiFeedItems\(\[result\.post\]\)/);
   assert.match(opener, /posts=\[post,\.\.\.posts\.filter\(item=>String\(item\.id\)!==postId\)\]/, "Fetched posts must be available to the conversation renderer without a Home feed render");
-  assert.match(opener, /await openThread\(postId,String\(destination\.commentId\|\|"\)\)/);
+  assert.ok(opener.includes('await openThread(postId,String(destination.commentId||""));' ), "The exact comment target must be passed to the Conversation dialog");
   assert.doesNotMatch(opener, /active="home"|render\(\)|post-"\+postId|scrollIntoView/, "Notification navigation must not depend on a Home feed DOM element");
   const liveToast = extract(frontend, "function showLiveNotificationToast(notification){", "async function refreshLiveNotifications()");
   assert.match(liveToast, /openNotificationDestination\(resolveNotificationDestination\(notification\)\)/, "Live notification toasts must open the same exact destination");

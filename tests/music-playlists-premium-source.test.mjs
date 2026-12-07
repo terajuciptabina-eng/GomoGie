@@ -128,7 +128,7 @@ test("Shared post video can minimize and restore through the existing Mini Playe
   assert.match(html,/\.music-player-dock\.post-inline-mode\{position:fixed!important;/);
   assert.match(html,/data-post-playlist-minimize=/);
   assert.match(html,/musicMiniExpand/);
-  assert.match(html,/musicDockMinimized=true;musicDock\.hidden=true;if\(musicReopen\)musicReopen\.hidden=false/);
+  assert.match(controller,/musicDockMinimized=true;musicDock\.hidden=true;setVideoMountVisible\(activeId,false\)/);\n  assert.match(controller,/restoreInlineDock:\(\)=>\{[\s\S]*?setVideoMountVisible\(activeId,true\)/);
 });
 
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
@@ -232,4 +232,23 @@ test("Public playlist video tracks recover legacy YouTube IDs and never send You
   assert.match(controller, /if\(isYouTube\)return videoId\?\{\.\.\.track,source:"YouTube",videoId,stream:""\}:null/);
   assert.match(controller, /if\(track\.mediaType==="video"\)/);
   assert.match(controller, /source=String\(track\.source\|\|""\)/);
+});
+
+
+test("Shared-post minimize collapses the video anchor and restores the same Mini Player", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.ok(controller.includes('setVideoMountVisible(activeId,false)'));
+  assert.ok(controller.includes('setVideoMountVisible(id,!preserveMinimized)'));
+  assert.ok(controller.includes('restoreInlineDock:()=>'));
+  assert.ok(controller.includes('scheduleInlineDockPosition();startProgress()'));
+  assert.ok(html.includes('musicQueueMode==="shared-post"&&typeof postMusicAutoplayController?.restoreInlineDock==="function"'));
+});
+
+test("Shared-post progress follows YouTube IFrame current time and duration", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.ok(controller.includes('musicYouTubePlayer.getCurrentTime?.()'));
+  assert.ok(controller.includes('musicYouTubePlayer.getDuration?.()'));
+  assert.ok(controller.includes('const tickProgress=()=>'));
+  assert.ok(controller.includes('progressFrame=requestAnimationFrame(tickProgress)'));
+  assert.ok(controller.includes('if(bar)bar.style.width="0%";startProgress()'));
 });

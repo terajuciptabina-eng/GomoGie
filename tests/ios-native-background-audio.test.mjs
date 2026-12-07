@@ -40,6 +40,12 @@ test("native transport actions correspond to the production Music Engine Media S
   }
 });
 
+test("native remote dispatcher captures actual web Media Session handlers", () => {
+  assert.match(app, /nativeActionHandlers\\[action\\] = handler/);
+  assert.match(app, /nativeActionHandlers\\[name\\]/);
+  assert.doesNotMatch(app, /__gomogieMediaSessionHandlers/);
+});
+
 test("native controls fail closed for Listen Together listeners", () => {
   assert.match(app, /canControlPlayback/);
   assert.match(app, /guard hasActiveTrack, canControlPlayback/);

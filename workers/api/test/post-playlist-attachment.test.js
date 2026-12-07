@@ -26,4 +26,5 @@ test("Playlist attachment metadata is additive and preserves existing track rows
 test("Feed and post detail return the embedded playlist reference", () => {
   assert.ok(worker.includes("music: postMusicPayload(musicByPost.get(row.id) || null)"));
   assert.ok(worker.includes("music:postMusicPayload(musicRow)"));
+  assert.ok((worker.match(/music_type,playlist_share_token/g)||[]).length>=3,"Home, profile and mention feeds must select playlist metadata");
 });

@@ -22,6 +22,7 @@ test("AVAudioSession activates only after an actual playback event", () => {
 test("native Lock Screen actions enter the existing Music Engine bridge", () => {
   assert.ok(app.includes("window.__gomogieNativeRemoteCommand"));
 assert.ok(!app.includes('center.stopCommand.addTarget'), "Native Stop must not be exposed without a production Music Engine stop handler");
+  assert.ok(!app.includes("center.stopCommand.isEnabled"), "Native Stop must remain unavailable without a production Music Engine stop handler");
   assert.ok(!app.includes("stop: 'stop'"), "Native bridge must not dispatch an unsupported stop action");
   assert.ok(app.includes("navigator.mediaSession"));
   assert.ok(app.includes("setActionHandler"));

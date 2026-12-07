@@ -6764,11 +6764,12 @@ let listenTogetherRoom=null,listenTogetherRole="",listenTogetherSocket=null,list
 function ensureListenTogetherModal(){
  if(listenTogetherModal)return listenTogetherModal;
  listenTogetherModal=document.createElement("div");listenTogetherModal.id="listenTogetherModal";listenTogetherModal.className="listen-together-overlay";listenTogetherModal.hidden=true;
- listenTogetherModal.innerHTML='<section class="listen-together-dialog" role="dialog" aria-modal="true" aria-labelledby="listenTogetherHeading"><header><div><span class="listen-together-eyebrow">GOMOGIE MUSIC</span><h2 id="listenTogetherHeading">Listen Together</h2></div><button type="button" class="listen-together-close" aria-label="Close">×</button></header><div class="listen-together-body"><div class="listen-together-art">♫</div><div class="listen-together-copy"><strong id="listenTogetherStatus">Start a shared listening room</strong><span id="listenTogetherDetail">Listen in sync with your Friends</span></div></div><div class="listen-together-meta"><span id="listenTogetherRoleLabel">Friends only</span><span id="listenTogetherCount">No listeners yet</span></div><div class="listen-together-actions"><button type="button" class="listen-together-primary" id="listenTogetherStart">Start room</button><button type="button" class="listen-together-secondary" id="listenTogetherCopy" hidden>Copy invite link</button><button type="button" class="listen-together-danger" id="listenTogetherEnd" hidden>End room</button></div><p class="listen-together-footnote">Only accepted Friends can join. Playback controls belong to the host.</p></section>';
+ listenTogetherModal.innerHTML='<section class="listen-together-dialog" role="dialog" aria-modal="true" aria-labelledby="listenTogetherHeading"><header><div><span class="listen-together-eyebrow">GOMOGIE MUSIC</span><h2 id="listenTogetherHeading">Listen Together</h2></div><button type="button" class="listen-together-close" aria-label="Close">×</button></header><div class="listen-together-body"><div class="listen-together-art">♫</div><div class="listen-together-copy"><strong id="listenTogetherStatus">Start a shared listening room</strong><span id="listenTogetherDetail">Listen in sync with your Friends</span></div></div><div class="listen-together-meta"><span id="listenTogetherRoleLabel">Friends only</span><span id="listenTogetherCount">No listeners yet</span></div><div class="listen-together-actions"><button type="button" class="listen-together-primary" id="listenTogetherStart">Start room</button><button type="button" class="listen-together-secondary" id="listenTogetherInvite" hidden>Invite Friends</button><button type="button" class="listen-together-secondary" id="listenTogetherCopy" hidden>Copy invite link</button><button type="button" class="listen-together-danger" id="listenTogetherEnd" hidden>End room</button></div><p class="listen-together-footnote">Only accepted Friends can join. Playback controls belong to the host.</p></section>';
  document.body.append(listenTogetherModal);
  listenTogetherModal.querySelector(".listen-together-close").onclick=()=>listenTogetherModal.hidden=true;
  listenTogetherModal.addEventListener("click",event=>{if(event.target===listenTogetherModal)listenTogetherModal.hidden=true});
  listenTogetherModal.querySelector("#listenTogetherStart").onclick=()=>{const inviteRoom=new URLSearchParams(location.search).get("listenTogether");if(inviteRoom)listenTogetherJoin(inviteRoom);else listenTogetherStart()};
+ listenTogetherModal.querySelector("#listenTogetherInvite").onclick=()=>void listenTogetherOpenInvitations();
  listenTogetherModal.querySelector("#listenTogetherCopy").onclick=async()=>{if(!listenTogetherRoomId)return;const link=location.origin+location.pathname+"?listenTogether="+encodeURIComponent(listenTogetherRoomId);try{await navigator.clipboard.writeText(link);showGomoToast("Friends-only room link copied.","success")}catch{showGomoToast("Could not copy the room link on this device.","error")}};
  listenTogetherModal.querySelector("#listenTogetherEnd").onclick=listenTogetherEnd;
  return listenTogetherModal;
@@ -6779,7 +6780,28 @@ function listenTogetherSetStatus(title,detail,count){
  if(count!==undefined)modal.querySelector("#listenTogetherCount").textContent=count+" listening";
  modal.querySelector("#listenTogetherRoleLabel").textContent=listenTogetherRole==="host"?"Host controls":"Friends only · Host controls";
  const hostCanControl=listenTogetherRole!=="listener";musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek").forEach(button=>{button.disabled=!hostCanControl});musicReopen?.querySelectorAll("#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext").forEach(button=>{button.disabled=!hostCanControl});const localVideo=musicDock?.querySelector("#musicDockVideo");if(localVideo)localVideo.controls=hostCanControl;const youtubeHost=musicDock?.querySelector("#musicDockYoutube");if(youtubeHost)youtubeHost.style.pointerEvents=hostCanControl?"auto":"none";
- modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";
+ modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherInvite").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";
+}
+async function listenTogetherOpenInvitations(){
+ if(listenTogetherRole!=="host"||!listenTogetherRoomId){showGomoToast("Only the room host can invite Friends.","error");return}
+ ensureGomoDialogStyles();
+ let friends=[];
+ try{const result=await apiRequest("/v1/friends");friends=Array.isArray(result.items)?result.items:[]}
+ catch(error){showGomoToast(error.message||"Could not load Friends.","error");return}
+ if(!friends.length){showGomoToast("You do not have any accepted Friends to invite yet.","info");return}
+ return new Promise(resolve=>{
+  const overlay=document.createElement("div");overlay.className="gomogie-dialog-backdrop";
+  overlay.innerHTML='<section class="gomogie-dialog" role="dialog" aria-modal="true" aria-labelledby="listenTogetherInviteTitle"><h2 id="listenTogetherInviteTitle">Invite Friends</h2><p class="gomogie-dialog-copy">Choose Friends to invite to this listening room. Only accepted Friends can join.</p><input type="search" class="gomogie-conference-search" placeholder="Search Friends" aria-label="Search Friends" autocomplete="off"><div class="gomogie-conference-friends" role="group" aria-label="Accepted Friends"></div><p class="gomogie-dialog-error" aria-live="polite"></p><div class="gomogie-dialog-actions"><button type="button" class="gomogie-dialog-cancel">Cancel</button><button type="button" class="gomogie-dialog-primary" disabled>Send invitation</button></div></section>';
+  const list=overlay.querySelector(".gomogie-conference-friends"),search=overlay.querySelector("input"),error=overlay.querySelector(".gomogie-dialog-error"),send=overlay.querySelector(".gomogie-dialog-primary"),selected=new Set();
+  const render=()=>{const q=search.value.trim().toLowerCase(),items=friends.filter(person=>String(person.displayName||person.username||"").toLowerCase().includes(q)||String(person.username||"").toLowerCase().includes(q));list.innerHTML=items.map(person=>{const id=String(person.id),name=person.displayName||person.username||"GomoGie Friend",username=person.username||"",avatar=person.avatarUrl?'<img src="'+esc(person.avatarUrl)+'" alt="" loading="lazy">':'<span class="gomogie-member-avatar" aria-hidden="true">'+esc(name.trim().slice(0,1).toUpperCase())+'</span>';return '<label class="gomogie-friend-option">'+avatar+'<span class="gomogie-member-meta"><strong>'+esc(name)+'</strong><small>@'+esc(username)+'</small></span><input type="checkbox" value="'+esc(id)+'" '+(selected.has(id)?"checked":"")+' aria-label="Invite '+esc(name)+'"></label>'}).join("")||'<div class="gomogie-dialog-empty">No matching Friends.</div>';send.disabled=!selected.size;send.textContent=selected.size?"Send invitation ("+selected.size+")":"Send invitation"};
+  const finish=value=>{overlay.remove();resolve(value)};
+  list.addEventListener("change",event=>{const input=event.target.closest('input[type="checkbox"]');if(!input)return;const id=String(input.value);if(input.checked){if(selected.size>=50){input.checked=false;error.textContent="You can invite up to 50 Friends at a time.";return}selected.add(id)}else selected.delete(id);error.textContent="";render()});
+  search.addEventListener("input",render);
+  overlay.querySelector(".gomogie-dialog-cancel").onclick=()=>finish(false);
+  overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false)});
+  send.onclick=async()=>{if(!selected.size)return;send.disabled=true;send.textContent="Sending…";error.textContent="";try{const result=await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(listenTogetherRoomId)+"/invitations",{method:"POST",body:{userIds:[...selected]}});finish(true);showGomoToast(result.message||("Invitations sent to "+(result.sent||[]).length+" Friends."),"success")}catch(failure){error.textContent=failure.message||"Could not send invitations.";send.disabled=false;send.textContent="Try again"}};
+  document.body.appendChild(overlay);render();requestAnimationFrame(()=>search.focus());
+ });
 }
 function listenTogetherSetRoomUrl(roomId){const url=new URL(location.href);if(roomId)url.searchParams.set("listenTogether",roomId);else url.searchParams.delete("listenTogether");history.replaceState(history.state,"",url.toString())}
 function listenTogetherSend(type,payload={}){
@@ -8046,6 +8068,7 @@ function notificationAction(type,context={}){
  if(type==="message_request_accepted")return {verb:"accepted your message request",icon:"✓"};
  if(type==="message")return {verb:"sent you a message",icon:"✉"};
  if(type==="conference_invite")return {verb:"invited you to a GomoGie Conference",icon:"▣"};
+ if(type==="listen_together_invite")return {verb:"invited you to Listen Together",icon:"♫"};
  if(type==="call")return {verb:"is calling you",icon:"☎"};
  if(type==="call_answered")return {verb:"answered your call",icon:"☎"};
  if(type==="call_declined")return {verb:"declined your call",icon:"☎"};
@@ -8085,6 +8108,7 @@ function resolveNotificationDestination(notification={}){
  const auctionTypes=["marketplace_bid_received","marketplace_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_bid_received","marketplace_live_outbid","marketplace_live_auction_won","marketplace_live_auction_ended"];
  if(auctionTypes.includes(type))return {kind:"marketplace-listing",listingId:String(notification.listingId||entityId||""),marketplaceType:notification.marketplaceType==="live"||type.includes("_live_")?"live":"auction"};
  if(type==="conference_invite")return {kind:"conference",conferenceId:entityId};
+ if(type==="listen_together_invite")return {kind:"listen-together",roomId:entityId};
  if(type==="message"||type==="message_request_accepted"||type==="call"||["call_answered","call_declined","call_missed","call_ended"].includes(type))return {kind:"conversation",conversationId:String(notification.conversationId||entityId||notification.id||""),title:actorName};
  if(type==="message_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-message-requests"};
  if(type==="friend_request")return {kind:"requests",tab:"requests",scrollTarget:"connect-friend-requests"};
@@ -8119,6 +8143,7 @@ function openNotificationDestination(destination){
  if(destination.kind==="marketplace-order"){window.gomogiePendingMarketplaceOrderId=destination.orderId;active="marketplace";render();return true}
  if(destination.kind==="marketplace-listing"){window.gomogiePendingMarketplaceListingId=destination.listingId;window.gomogiePendingMarketplaceType=destination.marketplaceType;active="marketplace";render();return true}
  if(destination.kind==="conference"){window.location.href="./conference.html?meeting="+encodeURIComponent(destination.conferenceId);return true}
+ if(destination.kind==="listen-together"){active="music";render();setTimeout(()=>{listenTogetherShow();void listenTogetherJoin(destination.roomId)},350);return true}
  if(destination.kind==="conversation"){active="connect";nav();connect("messages",destination.conversationId,destination.title||"");bind();return true}
  if(destination.kind==="requests"){active="connect";nav();connect(destination.tab||"requests","","",destination.scrollTarget||"");bind();return true}
  if(destination.kind==="profile"){active="profile";selectedProfileId=destination.actorId;profileTab="posts";render();return true}

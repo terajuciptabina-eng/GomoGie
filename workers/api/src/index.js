@@ -1123,7 +1123,7 @@ async function route(request, env) {
     return json({origin:origin||null,originAllowed:!!corsHeaders(request,env)["access-control-allow-origin"],messageRoomsAvailable:!!env.MESSAGE_ROOMS,ticketValid:!!ticketRow&&ticketRow.user_id===auth.sub,participantStatus:participant?.status||"missing",sessionStatus:session?.status||"missing",sessionActive:!!session&&session.status==="active"&&session.expires_at>now,ticketExpiresAt:ticketRow?.expires_at||null});
   }
 
-  const listenTogetherRoomMatch=path.match(/^\/v1\/music\/listen-together\/rooms(?:\/([0-9a-f-]{36}))?(?:\/(join|ticket|end))?$/i);
+  const listenTogetherRoomMatch=path.match(/^\/v1\/music\/listen-together\/rooms(?:\/([0-9a-f-]{36}))?(?:\/(join|ticket|end|invitations))?$/i);
   if(listenTogetherRoomMatch){
     if(!auth)return json({error:"unauthorized"},401);
     const roomId=listenTogetherRoomMatch[1]||"",action=listenTogetherRoomMatch[2]||"";
@@ -1154,6 +1154,30 @@ async function route(request, env) {
       return json({created:true,room:{id:roomId,hostUserId:auth.sub,playlistId,playlistName:String(playlist.name||"Music playlist").slice(0,60),tracks,currentTrackId:tracks[currentTrackIndex].id,currentTrackIndex,playbackState,positionSeconds,serverUpdatedAt:nowMs,revision:1,status:"active",expiresAt},ticket:token,websocketUrl:"/v1/music/listen-together/realtime/"+roomId+"?ticket="+encodeURIComponent(token)},201);
     }
     if(!roomId)return json({error:"room_not_found"},404);
+    if(action==="invitations"&&method==="POST"){
+      const room=await env.DB.prepare("SELECT room_id,host_user_id,playlist_name,status,expires_at FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
+      if(!room)return json({error:"room_not_found"},404);
+      if(room.host_user_id!==auth.sub)return json({error:"listen_together_host_only",message:"Only the room host can invite Friends."},403);
+      if(room.status!=="active"||room.expires_at<=new Date().toISOString())return json({error:"room_ended"},410);
+      const input=await readJson(request,8192),requested=Array.isArray(input?.userIds)?input.userIds:[];
+      const userIds=[...new Set(requested.filter(id=>typeof id==="string"&&id.length<=80&&id!==auth.sub))].slice(0,50);
+      if(!userIds.length)return json({error:"invitees_required",message:"Select at least one Friend to invite."},400);
+      const placeholders=userIds.map(()=>"?").join(",");
+      const friends=await env.DB.prepare("SELECT u.id,u.username,COALESCE(p.display_name,u.username) AS display_name FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND u.id IN ("+placeholders+") AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=u.id) OR (fr.requester_id=u.id AND fr.recipient_id=?)))").bind(...userIds,auth.sub,auth.sub).all();
+      const invitees=friends.results||[];
+      if(!invitees.length)return json({error:"no_eligible_friends",message:"Only your accepted Friends can receive this invitation."},403);
+      const now=new Date().toISOString(),sent=[];
+      for(const person of invitees){
+        const notificationId=uuid();
+        const inserted=await env.DB.prepare("INSERT INTO notifications (id,recipient_id,actor_id,type,entity_id,is_read,created_at) SELECT ?,?,?, 'listen_together_invite',?,0,? WHERE NOT EXISTS (SELECT 1 FROM notifications WHERE recipient_id=? AND actor_id=? AND type='listen_together_invite' AND entity_id=? AND created_at>?)").bind(notificationId,person.id,auth.sub,roomId,now,person.id,auth.sub,roomId,new Date(Date.now()-10*60*1000).toISOString()).run();
+        if(Number(inserted.meta?.changes||0)>0){
+          try{await notifyPushDevices(env,person.id,{id:notificationId,type:"listen_together_invite",actorId:auth.sub,entityId:roomId,preview:"Join "+String(room.playlist_name||"a shared playlist").slice(0,60)+" on GomoGie Music.",ttl:21600,urgency:"high",url:"https://hellogomogie.com/?gomogieNotification=listen_together_invite&entity="+encodeURIComponent(roomId)})}
+          catch(error){console.warn("Listen Together invitation push deferred",person.id,error?.name||"push_failed")}
+          sent.push({userId:person.id,username:person.username,displayName:person.display_name});
+        }
+      }
+      return json({sent,skipped:invitees.length-sent.length,roomId,message:sent.length?"Invitations sent.":"These Friends have already received an invitation recently."},200);
+    }
     const room=await env.DB.prepare("SELECT * FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
     if(!room)return json({error:"room_not_found"},404);
     if(action==="end"&&method==="POST"){
@@ -4290,6 +4314,7 @@ function notificationDeepLink(notification){
  if(["message","message_request_accepted","call","call_answered","call_declined","call_missed","call_ended"].includes(notification.type))params.set("entity",notification.conversationId||notification.entityId||notification.id||"");
  else if(["new_post","reaction","comment","mention"].includes(notification.type)){params.set("post",notification.postId||notification.entityId||notification.id||"");if(notification.commentId)params.set("comment",notification.commentId);}
  else if(["follow","friend_accepted"].includes(notification.type))params.set("actor",notification.actorId||"");
+ else if(notification.type==="listen_together_invite")params.set("entity",notification.entityId||"");
  else if(String(notification.type||"").startsWith("marketplace_order")){params.set("marketplace","orders");params.set("order",notification.orderId||notification.entityId||"");}
  else if(["marketplace_bid_received","marketplace_outbid","marketplace_live_bid_received","marketplace_live_outbid","marketplace_auction_won","marketplace_auction_ended","marketplace_live_auction_won","marketplace_live_auction_ended"].includes(notification.type)){params.set("marketplace",notification.marketplaceType||"auction");params.set("listing",notification.entityId||"");}
  return "./?"+params.toString();
@@ -4312,6 +4337,7 @@ async function notifyPushDevices(env,userId,notification){
   message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."},
   call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie. Tap to open and answer."},
   conference_invite:{title:"GomoGie Conference invitation",body:name+" invited you to a meeting. Open GomoGie Conference to join."},
+  listen_together_invite:{title:"Listen Together invitation",body:name+" invited you to listen to a playlist together on GomoGie Music."},
   call_answered:{title:"Call answered",body:name+" answered your call."},
   call_declined:{title:"Call declined",body:name+" declined your call."},
   call_missed:{title:"Missed "+(notification.mediaType==="video"?"video":"voice")+" call",body:"You missed a call from "+name+"."},

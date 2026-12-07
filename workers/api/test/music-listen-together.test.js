@@ -30,3 +30,12 @@ test("Listen Together reuses the existing Durable Object binding", () => {
   assert.match(config, /class_name = "GomoGieMessageRoom"/);
   assert.doesNotMatch(config, /LISTEN_TOGETHER_ROOMS/);
 });
+
+test("Listen Together invitations are host-authorized and limited to accepted Friends", () => {
+  assert.ok(worker.includes("(join|ticket|end|invitations)"));
+  assert.match(worker, /action==="invitations"&&method==="POST"/);
+  assert.match(worker, /room\.host_user_id!==auth\.sub/);
+  assert.match(worker, /friend_requests fr WHERE fr\.status='accepted'/);
+  assert.match(worker, /listen_together_invite/);
+  assert.match(worker, /notifyPushDevices\(env,person\.id/);
+});

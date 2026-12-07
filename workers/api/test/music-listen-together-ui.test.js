@@ -33,3 +33,12 @@ test("Listener mode locks expanded and minimized playback controls while retaini
   assert.ok(frontend.includes("localVideo.controls=hostCanControl"));
   assert.ok(frontend.includes('youtubeHost.style.pointerEvents=hostCanControl?"auto":"none"'));
 });
+
+test("Listen Together host can invite Friends and invitees can open the room from notifications", () => {
+  assert.match(frontend, /listenTogetherInvite/);
+  assert.match(frontend, /listenTogetherOpenInvitations/);
+  assert.match(frontend, /\/v1\/music\/listen-together\/rooms\//);
+  assert.match(frontend, /listen_together_invite/);
+  assert.match(frontend, /kind:"listen-together",roomId:entityId/);
+  assert.match(frontend, /listenTogetherJoin\(destination\.roomId\)/);
+});

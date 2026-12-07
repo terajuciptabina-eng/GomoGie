@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const app = readFileSync(new URL("../native/ios/GomoGie/GomoGieApp.swift", import.meta.url), "utf8");
+const web = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const plist = readFileSync(new URL("../native/ios/GomoGie/Info.plist", import.meta.url), "utf8");
 const project = readFileSync(new URL("../native/ios/GomoGie.xcodeproj/project.pbxproj", import.meta.url), "utf8");
 
@@ -46,9 +47,13 @@ test("native bridge sends defined track metadata, artwork, progress and permissi
   assert.ok(app.includes("MPMediaItemArtwork"));
 });
 
-test("native transport actions use captured production Media Session handlers", () => {
+test("native transport actions call the actual production Media Session handlers", () => {
+  const setupStart = web.indexOf("function setupMusicMediaSession()");
+  const setupEnd = web.indexOf("function clearMusicMediaSession()", setupStart);
+  assert.ok(setupStart >= 0 && setupEnd > setupStart, "production Media Session setup must exist");
+  const setup = web.slice(setupStart, setupEnd);
   for (const action of ["play", "pause", "stop", "previoustrack", "nexttrack", "seekto"]) {
-    assert.ok(app.includes('bind("' + action + '"') || action === "stop" || action === "previoustrack" || action === "nexttrack" || action === "seekto");
+    assert.ok(setup.includes('bind("' + action + '"'), "Missing production Media Session action: " + action);
   }
   assert.ok(app.includes("nativeActionHandlers[action] = handler"));
   assert.ok(app.includes("nativeActionHandlers[name]"));

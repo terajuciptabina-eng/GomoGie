@@ -44,36 +44,87 @@ struct GomoGieWebView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {}
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    // Mirror the existing Music Engine state. Commands travel through its
+    // established Media Session handlers, never directly into a second player.
     static let audioBridge = """
     (function () {
       if (window.__gomogieNativeAudioBridge) return;
       window.__gomogieNativeAudioBridge = true;
       const send = (type, media) => {
         try {
-          const audio = media || document.querySelector('audio');
+          const current = window.musicCurrent || null;
+          const audio = media || (current && current.mediaType === 'video'
+            ? document.querySelector('#musicDockVideo')
+            : document.querySelector('audio'));
           const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
-          const title = metadata && metadata.title || document.querySelector('#musicDockTitle')?.textContent || document.title || 'GomoGie Music';
-          const artist = metadata && metadata.artist || document.querySelector('#musicDockArtist')?.textContent || 'GomoGie';
+          const title = metadata && metadata.title ||
+            current && current.title ||
+            document.querySelector('#musicDockTitle')?.textContent ||
+            document.title || 'GomoGie Music';
+          const artist = metadata && metadata.artist ||
+            current && current.artist ||
+            document.querySelector('#musicDockArtist')?.textContent || 'GomoGie';
+          const artwork = current && current.art ||
+            metadata && metadata.artwork && metadata.artwork[0] && metadata.artwork[0].src || '';
+          const duration = audio && Number.isFinite(audio.duration) ? Number(audio.duration) :
+            Number(current && current.duration || 0);
+          const currentTime = audio ? Number(audio.currentTime || 0) : 0;
+          const isPlaying = type === 'play' || type === 'time';
           window.webkit.messageHandlers.gomogieAudio.postMessage({
-            type, title, artist,
-            currentTime: audio ? Number(audio.currentTime || 0) : 0,
-            duration: audio && Number.isFinite(audio.duration) ? Number(audio.duration) : 0
+            type, title, artist, artwork,
+            currentTime, duration, isPlaying,
+            hasTrack: !!current,
+            mediaType: current && current.mediaType || 'audio',
+            source: current && current.source || ''
           });
         } catch (_) {}
       };
-      document.addEventListener('play', e => { if (e.target instanceof HTMLMediaElement) send('play', e.target); }, true);
-      document.addEventListener('playing', e => { if (e.target instanceof HTMLMediaElement) send('play', e.target); }, true);
-      document.addEventListener('pause', e => { if (e.target instanceof HTMLMediaElement) send('pause', e.target); }, true);
-      document.addEventListener('timeupdate', e => { if (e.target instanceof HTMLMediaElement) send('time', e.target); }, true);
-      document.addEventListener('ended', e => { if (e.target instanceof HTMLMediaElement) send('ended', e.target); }, true);
-      const observer = new MutationObserver(() => {
-        const audio = document.querySelector('audio');
-        if (audio && !audio.__gomogieNativeObserved) {
-          audio.__gomogieNativeObserved = true;
-          send(audio.paused ? 'pause' : 'play', audio);
+      const observeMedia = media => {
+        if (!media || media.__gomogieNativeObserved) return;
+        media.__gomogieNativeObserved = true;
+        ['play', 'playing', 'pause', 'timeupdate', 'durationchange', 'ended', 'emptied'].forEach(name => {
+          media.addEventListener(name, () => {
+            const type = name === 'pause' || name === 'ended' || name === 'emptied' ? 'pause' :
+              name === 'timeupdate' || name === 'durationchange' ? 'time' : 'play';
+            send(type, media);
+          });
+        });
+      };
+      const scan = () => {
+        document.querySelectorAll('audio, video').forEach(observeMedia);
+        send('state');
+      };
+      const observer = new MutationObserver(scan);
+      const start = () => {
+        scan();
+        observer.observe(document.documentElement, { childList: true, subtree: true });
+        if (navigator.mediaSession) {
+          ['playbackState', 'metadata'].forEach(key => {
+            try {
+              const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator.mediaSession), key);
+              if (!descriptor || !descriptor.set || !descriptor.get) return;
+              Object.defineProperty(navigator.mediaSession, key, {
+                configurable: true,
+                get() { return descriptor.get.call(this); },
+                set(value) { descriptor.set.call(this, value); send('state'); }
+              });
+            } catch (_) {}
+          });
         }
-      });
-      observer.observe(document.documentElement, { childList: true, subtree: true });
+        const original = window.MediaMetadata;
+        if (original && !original.__gomogieWrapped) {
+          const Wrapped = function (init) {
+            const value = new original(init);
+            queueMicrotask(() => send('state'));
+            return value;
+          };
+          Wrapped.prototype = original.prototype;
+          Wrapped.__gomogieWrapped = true;
+          window.MediaMetadata = Wrapped;
+        }
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+      else start();
     })();
     """
 }
@@ -85,12 +136,15 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
-        if url.scheme == "https", url.host == "hellogomogie.com" || url.host?.hasSuffix(".hellogomogie.com") == true {
+        let isTrustedHost = url.host == "hellogomogie.com" || url.host?.hasSuffix(".hellogomogie.com") == true
+        if url.scheme == "https", isTrustedHost {
             decisionHandler(.allow)
         } else if navigationAction.navigationType == .linkActivated {
             UIApplication.shared.open(url)
             decisionHandler(.cancel)
-        } else { decisionHandler(.allow) }
+        } else {
+            decisionHandler(.cancel)
+        }
     }
 }
 
@@ -99,33 +153,53 @@ final class NativeMusicControls {
     weak var webView: WKWebView?
     private var lastProgressUpdate = Date.distantPast
     private var isConfigured = false
+    private var hasActiveTrack = false
+    private var isPlaying = false
+    private var canControlPlayback = true
     private init() {}
 
     func configureRemoteCommands() {
         guard !isConfigured else { return }
         isConfigured = true
         let center = MPRemoteCommandCenter.shared()
-        center.playCommand.addTarget { [weak self] _ in self?.send("play"); return .success }
-        center.pauseCommand.addTarget { [weak self] _ in self?.send("pause"); return .success }
-        center.stopCommand.addTarget { [weak self] _ in self?.send("pause"); return .success }
-        center.nextTrackCommand.addTarget { [weak self] _ in self?.send("next"); return .success }
-        center.previousTrackCommand.addTarget { [weak self] _ in self?.send("previous"); return .success }
+        center.playCommand.addTarget { [weak self] _ in self?.send("play") ?? .commandFailed }
+        center.pauseCommand.addTarget { [weak self] _ in self?.send("pause") ?? .commandFailed }
+        center.stopCommand.addTarget { [weak self] _ in self?.send("stop") ?? .commandFailed }
+        center.nextTrackCommand.addTarget { [weak self] _ in self?.send("next") ?? .commandFailed }
+        center.previousTrackCommand.addTarget { [weak self] _ in self?.send("previous") ?? .commandFailed }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
             guard let position = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return .commandFailed }
-            self?.send("seek", value: position)
-            return .success
+            return self?.send("seek", value: position) ?? .commandFailed
         }
+        updateCommandAvailability()
     }
 
     func receive(_ payload: [String: Any]) {
-        let type = payload["type"] as? String ?? ""
-        if type == "play" {
+        let type = payload["type"] as? String ?? "state"
+        hasActiveTrack = payload["hasTrack"] as? Bool ?? hasActiveTrack
+        isPlaying = payload["isPlaying"] as? Bool ?? (type == "play" ? true : type == "pause" ? false : isPlaying)
+        // Listen Together's established listener state is reflected by the web
+        // Music Engine. Native transport controls must not bypass that lock.
+        canControlPlayback = payload["canControlPlayback"] as? Bool ?? true
+
+        if type == "play" || (type == "state" && isPlaying) {
             do {
                 let session = AVAudioSession.sharedInstance()
                 try session.setCategory(.playback, mode: .default, options: [])
                 try session.setActive(true)
-            } catch { NSLog("GomoGie audio session activation failed: %@", error.localizedDescription) }
+            } catch {
+                NSLog("GomoGie audio session activation failed: %@", error.localizedDescription)
+            }
         }
+
+        if type == "close" || !hasActiveTrack {
+            MPNowPlayingInfoCenter.default().nowPlayingInfo = nil
+            hasActiveTrack = false
+            isPlaying = false
+            updateCommandAvailability()
+            return
+        }
+
         let title = payload["title"] as? String ?? "GomoGie Music"
         let artist = payload["artist"] as? String ?? "GomoGie"
         let duration = payload["duration"] as? Double ?? 0
@@ -133,31 +207,56 @@ final class NativeMusicControls {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyArtist: artist,
+            MPMediaItemPropertyAlbumTitle: "GomoGie",
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
-            MPNowPlayingInfoPropertyPlaybackRate: type == "play" || type == "time" ? 1.0 : 0.0,
+            MPNowPlayingInfoPropertyPlaybackRate: isPlaying ? 1.0 : 0.0,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed
         ]
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
-        info[MPNowPlayingInfoPropertyPlaybackRate] = type == "play" || type == "time" ? 1.0 : 0.0
-        if type == "close" { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
+        if let artworkURL = payload["artwork"] as? String, let url = URL(string: artworkURL), url.scheme == "https" {
+            loadArtwork(url) { artwork in
+                var updated = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? info
+                updated[MPMediaItemPropertyArtwork] = artwork
+                MPNowPlayingInfoCenter.default().nowPlayingInfo = updated
+            }
+        }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if type == "time" {
             guard Date().timeIntervalSince(lastProgressUpdate) >= 1 else { return }
             lastProgressUpdate = Date()
-            MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         }
+        updateCommandAvailability()
     }
 
-    private func send(_ action: String, value: Double? = nil) {
-        let script: String
-        switch action {
-        case "play": script = "const a=document.querySelector('audio'); if(a && a.paused) a.play(); else if(!a) document.querySelector('#musicDockPlay')?.click()"
-        case "pause": script = "const a=document.querySelector('audio'); if(a && !a.paused) a.pause()"
-        case "next": script = "document.querySelector('#musicDockNext')?.click()"
-        case "previous": script = "document.querySelector('#musicDockPrev')?.click()"
-        case "seek": script = "const a=document.querySelector('audio'); if(a) a.currentTime=\(value ?? 0)"
-        default: return
-        }
+    private func loadArtwork(_ url: URL, completion: @escaping (MPMediaItemArtwork?) -> Void) {
+        URLSession.shared.dataTask(with: url) { data, _, _ in
+            let artwork = data.flatMap(UIImage.init(data:)).map {
+                MPMediaItemArtwork(boundsSize: $0.size) { _ in $0 }
+            }
+            DispatchQueue.main.async { completion(artwork) }
+        }.resume()
+    }
+
+    @discardableResult
+    private func send(_ action: String, value: Double? = nil) -> MPRemoteCommandHandlerStatus {
+        guard hasActiveTrack, canControlPlayback else { return .commandFailed }
+        let payload: [String: Any] = ["action": action, "value": value as Any? ?? NSNull()]
+        guard JSONSerialization.isValidJSONObject(payload),
+              let data = try? JSONSerialization.data(withJSONObject: payload),
+              let json = String(data: data, encoding: .utf8) else { return .commandFailed }
+        let script = "window.__gomogieNativeRemoteCommand && window.__gomogieNativeRemoteCommand(\(json));"
         DispatchQueue.main.async { self.webView?.evaluateJavaScript(script) }
+        return .success
+    }
+
+    private func updateCommandAvailability() {
+        let center = MPRemoteCommandCenter.shared()
+        let enabled = hasActiveTrack && canControlPlayback
+        center.playCommand.isEnabled = enabled
+        center.pauseCommand.isEnabled = enabled
+        center.stopCommand.isEnabled = enabled
+        center.nextTrackCommand.isEnabled = enabled
+        center.previousTrackCommand.isEnabled = enabled
+        center.changePlaybackPositionCommand.isEnabled = enabled
     }
 }

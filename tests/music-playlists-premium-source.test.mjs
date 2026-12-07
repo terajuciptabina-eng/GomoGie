@@ -124,6 +124,7 @@ test("Shared post video keeps the existing YouTube iframe in its stable Mini Pla
 });
 
 test("Shared post video can minimize and restore through the existing Mini Player controls", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
   assert.match(html,/\.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
   assert.match(html,/\.music-player-dock\.post-inline-mode\{position:fixed!important;/);
   assert.match(html,/data-post-playlist-minimize=/);

@@ -1794,12 +1794,12 @@ const GOMOGIE_ICON_PATHS={
  play:'<path d="m9 6 10 6-10 6z"/>',
  more:'<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>'
 };
-function gomogieIcon(key,extraClass=""){
+function gomogieIcon(key,extraClass="",size=20){
  const path=GOMOGIE_ICON_PATHS[key]||GOMOGIE_ICON_PATHS.discover;
- return '<svg class="gomogie-icon '+extraClass+'" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+ return '<svg class="gomogie-icon '+extraClass+'" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
 }
 function navIcon(key,extraClass=""){
- return gomogieIcon(key,"nav-icon "+extraClass);
+ return gomogieIcon(key,"nav-icon "+extraClass,22);
 };let developerAccess=false,developerRole="",developerCapabilities=[],developerAccessUserId="";
 let newsRefreshError="",viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVideoItems=[],newsContentFilter="all",newsPreferences={region:"MY",interests:["national","politics","business","technology","sports","entertainment","world","lifestyle"]},newsMode="for-you",pulseVisibleCount=12,pulseLoadBusy=false,pulseHasMore=true,watchNewsVisibleCount=8,watchPostVisibleCount=8,watchLoadBusy=false,watchHasMore=true,watchNewsHasMore=true,watchPostsHasMore=true,watchSectionMode="discovery";
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":(()=>{try{const saved=sessionStorage.getItem("gomogie-current-page");return ["home","pulse","watch","discover","music","communities","marketplace","connect","conference","studio","profile","search","developer"].includes(saved)?saved:"home"}catch{return "home"}})()),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),reactionRequests=new Set(),commentReactionRequests=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,composerMusicPlaylistAttachment=null,searchQuery="";

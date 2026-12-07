@@ -51,28 +51,40 @@ struct GomoGieWebView: UIViewRepresentable {
     (function () {
       if (window.__gomogieNativeAudioBridge) return;
       window.__gomogieNativeAudioBridge = true;
-      const send = (type, media) => {
+      const readMusicState = () => {
+        let current = null, role = '', position = null, audio = null, metadata = null;
+        try { current = typeof musicCurrent !== 'undefined' ? musicCurrent : null; } catch (_) {}
+        try { role = typeof listenTogetherRole !== 'undefined' ? listenTogetherRole : ''; } catch (_) {}
+        try { position = typeof getMusicSessionPosition === 'function' ? getMusicSessionPosition() : null; } catch (_) {}
+        try { audio = current && current.mediaType === 'video'
+          ? (typeof musicDock !== 'undefined' ? musicDock?.querySelector('#musicDockVideo') : null)
+          : (typeof musicAudio !== 'undefined' ? musicAudio : null); } catch (_) {}
+        try { metadata = navigator.mediaSession?.metadata || null; } catch (_) {}
+        const playbackState = navigator.mediaSession?.playbackState || 'none';
+        const currentTime = Number(position?.currentTime ?? audio?.currentTime ?? 0);
+        const duration = Number(position?.duration ?? audio?.duration ?? 0);
+        return {
+          current, role, audio, metadata, playbackState,
+          title: current?.title || metadata?.title || 'GomoGie Music',
+          artist: current?.artist || metadata?.artist || 'GomoGie',
+          artwork: current?.art || metadata?.artwork?.[0]?.src || '',
+          currentTime: Number.isFinite(currentTime) ? currentTime : 0,
+          duration: Number.isFinite(duration) ? duration : 0,
+          isPlaying: playbackState === 'playing' || !!(audio && !audio.paused && !audio.ended)
+        };
+      };
+      const send = (type) => {
         try {
-          const current = window.musicCurrent || null;
-          const audio = media || (current && current.mediaType === 'video'
-            ? document.querySelector('#musicDockVideo')
-            : document.querySelector('audio'));
-          const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
-          const role = window.listenTogetherRole || '';
-          const sessionLabel = (document.querySelector('#musicDockSession')?.textContent || '') + ' ' +
-            (document.querySelector('#musicMiniSession')?.textContent || '');
-          const listener = role === 'listener' || /\\bLISTENER\\b/i.test(sessionLabel);
-          const active = !!current;
-          const playback = navigator.mediaSession && navigator.mediaSession.playbackState;
-          const isPlaying = (type === 'play' || type === 'time') && !!(audio && !audio.paused) ||
-            (type === 'state' && playback === 'playing');
+          const state = readMusicState();
           window.webkit.messageHandlers.gomogieAudio.postMessage({
-            type, title, artist, artwork, currentTime, duration, isPlaying,
-            hasActiveTrack: active, canControlPlayback: !!current && !listener,
-            mediaType: current && current.mediaType || 'audio',
-            source: current && current.source || ''
+            type, title: state.title, artist: state.artist, artwork: state.artwork,
+            currentTime: state.currentTime, duration: state.duration, isPlaying: state.isPlaying,
+            hasActiveTrack: !!state.current, canControlPlayback: !!state.current && state.role !== 'listener',
+            mediaType: state.current?.mediaType || 'audio', source: state.current?.source || ''
           });
-        } catch (_) {}
+        } catch (error) {
+          console.error('GomoGie native audio bridge update failed', error);
+        }
       };
       const observeMedia = media => {
         if (!media || media.__gomogieNativeObserved) return;
@@ -81,35 +93,47 @@ struct GomoGieWebView: UIViewRepresentable {
           media.addEventListener(name, () => {
             const type = name === 'pause' || name === 'ended' || name === 'emptied' ? 'pause' :
               name === 'timeupdate' || name === 'durationchange' ? 'time' : 'play';
-            send(type, media);
+            send(type);
           });
         });
       };
-      const scan = () => {
-        document.querySelectorAll('audio, video').forEach(observeMedia);
-        send('state');
-      };
       const nativeActionHandlers = Object.create(null);
-      if (navigator.mediaSession && typeof navigator.mediaSession.setActionHandler === 'function') {
+      const installMediaSessionCapture = () => {
+        if (!navigator.mediaSession || navigator.mediaSession.__gomogieCaptureInstalled) return;
         const session = navigator.mediaSession;
-        const setHandler = session.setActionHandler.bind(session);
-        session.setActionHandler = (action, handler) => {
-          nativeActionHandlers[action] = handler;
-          return setHandler(action, handler);
-        };
-      }
+        const original = session.setActionHandler;
+        if (typeof original !== 'function') return;
+        try {
+          Object.defineProperty(session, 'setActionHandler', {
+            configurable: true,
+            value: function (action, handler) {
+              if (typeof handler === 'function') nativeActionHandlers[action] = handler;
+              else delete nativeActionHandlers[action];
+              return original.call(this, action, handler);
+            }
+          });
+          Object.defineProperty(session, '__gomogieCaptureInstalled', { value: true });
+        } catch (error) {
+          console.error('GomoGie Media Session handler capture unavailable', error);
+        }
+      };
       window.__gomogieNativeRemoteCommand = payload => {
         if (!payload || typeof payload.action !== 'string') return false;
-        if (window.listenTogetherRole === 'listener') return false;
-        const names = { play: 'play', pause: 'pause', stop: 'stop',
-          next: 'nexttrack', previous: 'previoustrack', seek: 'seekto' };
+        const state = readMusicState();
+        if (!state.current || state.role === 'listener') return false;
+        const names = { play: 'play', pause: 'pause', stop: 'stop', next: 'nexttrack', previous: 'previoustrack', seek: 'seekto' };
         const name = names[payload.action];
         const handler = name && nativeActionHandlers[name];
-        if (!handler) return false;
-        const event = name === 'seekto'
-          ? { seekTime: Number(payload.value), fastSeek: false }
-          : {};
-        try { handler(event); return true; } catch (_) { return false; }
+        if (typeof handler !== 'function') return false;
+        const event = name === 'seekto' ? { seekTime: Number(payload.value), fastSeek: false } : {};
+        if (name === 'seekto' && !Number.isFinite(event.seekTime)) return false;
+        try { handler(event); return true; }
+        catch (error) { console.error('GomoGie native remote command failed', error); return false; }
+      };
+      const scan = () => {
+        document.querySelectorAll('audio, video').forEach(observeMedia);
+        installMediaSessionCapture();
+        send('state');
       };
       const observer = new MutationObserver(scan);
       const start = () => {
@@ -131,6 +155,7 @@ struct GomoGieWebView: UIViewRepresentable {
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
       else start();
     })();
+
     """
 }
 
@@ -255,7 +280,7 @@ final class NativeMusicControls {
         guard JSONSerialization.isValidJSONObject(payload),
               let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return .commandFailed }
-        let script = "window.__gomogieNativeRemoteCommand && window.__gomogieNativeRemoteCommand(\\(json));"
+        let script = "window.__gomogieNativeRemoteCommand && window.__gomogieNativeRemoteCommand(\(json));";
         DispatchQueue.main.async { webView.evaluateJavaScript(script) }
         return .success
     }

@@ -6767,7 +6767,7 @@ function updateMusicTrackButtons(){document.querySelectorAll("[data-music-play]"
 function setMusicDockPlayIcon(playing){const button=musicDock?.querySelector("#musicDockPlay");if(button)button.innerHTML=playing?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7-11-7Z"/></svg>'}function musicTime(value){if(!Number.isFinite(value)||value<0)return "0:00";return Math.floor(value/60)+":"+String(Math.floor(value%60)).padStart(2,"0")}function updateMusicProgress(){if(!musicDock||!musicAudio)return;const seek=musicDock.querySelector("#musicDockSeek"),duration=Number.isFinite(musicAudio.duration)?musicAudio.duration:0,current=Number.isFinite(musicAudio.currentTime)?musicAudio.currentTime:0,progress=duration>0?Math.min(100,Math.max(0,current/duration*100)):0;if(seek){seek.value=duration?Math.round(progress*10):0;seek.style.setProperty("--music-progress",progress+"%");seek.setAttribute("aria-valuetext",musicTime(current)+" of "+musicTime(duration))}musicDock.querySelector("#musicDockCurrentTime").textContent=musicTime(current);musicDock.querySelector("#musicDockDuration").textContent=musicTime(duration)}function updateMusicDock(){if(!musicDock||!musicCurrent)return;musicDock.hidden=musicDockMinimized;/* Restore the dock from off-screen YouTube prewarm before showing any track. The media stage remains independently hidden for audio-only tracks. */musicDock.style.position="";musicDock.style.left="";musicDock.style.top="";musicDock.style.width="";musicDock.style.opacity="";musicDock.style.pointerEvents="";musicDock.querySelector("#musicDockArt").src=musicCurrent.art||"";musicDock.querySelector("#musicDockTitle").textContent=musicCurrent.title;updateMusicMiniInfo();const isVideo=musicCurrent.mediaType==="video",mediaStage=musicDock.querySelector("#musicDockMediaStage");if(mediaStage&&!isVideo)mediaStage.hidden=true;const inVideoMode=musicDock.classList.contains("video-mode")||musicDock.classList.contains("youtube-compact-mode"),isYouTubeVideo=isVideo&&musicCurrent.source==="YouTube",nativeVideo=musicDock.querySelector("#musicDockVideo"),videoIsPlaying=isYouTubeVideo?musicYoutubeIsPlaying:!!(nativeVideo&&!nativeVideo.paused&&!nativeVideo.ended),isPlaying=isVideo?(inVideoMode&&videoIsPlaying):!musicAudio.paused;musicDock.querySelector("#musicDockArtist").textContent=isVideo?(inVideoMode?(videoIsPlaying?"Watching video":"Video paused"):"Video ready"):(musicCurrent.artist+" · "+(isPlaying?"Now playing":"Paused"));setMusicDockPlayIcon(isPlaying);const miniIndicator=musicReopen?.querySelector("#musicMiniExpand");if(miniIndicator)miniIndicator.classList.toggle("is-playing",isPlaying);const miniPlay=musicReopen?.querySelector("#musicMiniPlay");if(miniPlay){miniPlay.innerHTML=isPlaying?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h4v14H7zM15 5h4v14h-4z"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7-11-7Z"/></svg>';miniPlay.setAttribute("aria-label",isPlaying?"Pause":"Play");miniPlay.title=isPlaying?"Pause":"Play"}const shuffle=musicDock.querySelector("#musicDockShuffle"),repeat=musicDock.querySelector("#musicDockRepeat");shuffle.classList.toggle("active",musicShuffle);shuffle.setAttribute("aria-pressed",String(musicShuffle));repeat.textContent=musicRepeat==="one"?"↻¹":"↻";repeat.classList.toggle("active",musicRepeat!=="off");repeat.title="Repeat "+musicRepeat;repeat.setAttribute("aria-label","Repeat "+musicRepeat);updateMusicProgress();updateMusicTrackButtons();updateMusicPlaylistButton();updateMusicMediaSession(isPlaying)}
 function musicPlayerMessage(message){const el=document.getElementById("musicStatus");if(el)el.textContent=message;const resume=musicDock?.querySelector("#musicDockResume");if(resume)resume.hidden=!musicResumeNeeded}
 
-let listenTogetherRoom=null,listenTogetherRole="",listenTogetherSocket=null,listenTogetherApplyingRemote=false,listenTogetherReconnectTimer=null,listenTogetherPingTimer=null,listenTogetherModal=null,listenTogetherRoomId="",listenTogetherPlaylistShareToken="";
+let listenTogetherRoom=null,listenTogetherRole="",listenTogetherSocket=null,listenTogetherApplyingRemote=false,listenTogetherReconnectTimer=null,listenTogetherPingTimer=null,listenTogetherModal=null,listenTogetherRoomId="",listenTogetherPlaylistShareToken="";let listenTogetherCurrentRoomCheck=null;
 function ensureListenTogetherModal(){
  if(listenTogetherModal)return listenTogetherModal;
  listenTogetherModal=document.createElement("div");listenTogetherModal.id="listenTogetherModal";listenTogetherModal.className="listen-together-overlay";listenTogetherModal.hidden=true;
@@ -6781,7 +6781,42 @@ function ensureListenTogetherModal(){
  listenTogetherModal.querySelector("#listenTogetherEnd").onclick=listenTogetherEnd;
  return listenTogetherModal;
 }
-function listenTogetherShow(){const modal=ensureListenTogetherModal();modal.hidden=false;const inviteRoom=new URLSearchParams(location.search).get("listenTogether");const start=modal.querySelector("#listenTogetherStart");if(!listenTogetherRoom&&!inviteRoom){start.hidden=false;start.textContent="Start room";modal.querySelector("#listenTogetherStatus").textContent="Start a shared listening room";modal.querySelector("#listenTogetherDetail").textContent="Listen in sync with your Friends";modal.querySelector("#listenTogetherRoleLabel").textContent="Friends only";modal.querySelector("#listenTogetherCount").textContent="Host controls playback";}else if(inviteRoom&&!listenTogetherRoom){start.hidden=false;start.textContent="Join room";modal.querySelector("#listenTogetherStatus").textContent="You have a Listen Together invite";modal.querySelector("#listenTogetherDetail").textContent="Join only if you are an accepted Friend of the host";}}
+function listenTogetherShow(){
+ const modal=ensureListenTogetherModal();modal.hidden=false;
+ const inviteRoom=new URLSearchParams(location.search).get("listenTogether"),start=modal.querySelector("#listenTogetherStart");
+ if(!listenTogetherRoom&&!inviteRoom){start.hidden=false;start.disabled=true;start.textContent="Checking room…";modal.querySelector("#listenTogetherStatus").textContent="Checking your current room";modal.querySelector("#listenTogetherDetail").textContent="Restoring an active Listen Together session";modal.querySelector("#listenTogetherRoleLabel").textContent="Friends only";modal.querySelector("#listenTogetherCount").textContent="Host controls playback";if(currentUser?.id)void listenTogetherRestoreCurrentRoom();}
+ else if(inviteRoom&&!listenTogetherRoom){start.hidden=false;start.disabled=false;start.textContent="Join room";modal.querySelector("#listenTogetherStatus").textContent="You have a Listen Together invite";modal.querySelector("#listenTogetherDetail").textContent="Join only if you are an accepted Friend of the host";}
+}
+async function listenTogetherRestoreCurrentRoom(){
+ if(listenTogetherRoom)return true;
+ if(listenTogetherCurrentRoomCheck)return listenTogetherCurrentRoomCheck;
+ listenTogetherCurrentRoomCheck=(async()=>{
+  const modal=ensureListenTogetherModal(),button=modal.querySelector("#listenTogetherStart");
+  button.disabled=true;button.textContent="Checking room…";
+  try{
+   const result=await apiRequest("/v1/music/listen-together/rooms/current");
+   if(result.room){
+    listenTogetherRoom=result.room;listenTogetherRoomId=result.room.id;listenTogetherRole="host";listenTogetherSetRoomUrl(result.room.id);
+    listenTogetherSetStatus(result.room.playlistName||"Listen Together","Your active room was restored · Friends only",1);
+    listenTogetherConnect(result.room.id,result.ticket,"host");
+   }else{
+    button.hidden=false;button.disabled=false;button.textContent="Start room";
+    modal.querySelector("#listenTogetherStatus").textContent="Start a shared listening room";
+    modal.querySelector("#listenTogetherDetail").textContent="Listen in sync with your Friends";
+    modal.querySelector("#listenTogetherRoleLabel").textContent="Friends only";
+    modal.querySelector("#listenTogetherCount").textContent="Host controls playback";
+   }
+   return true;
+  }catch(error){
+   button.hidden=false;button.disabled=false;button.textContent="Retry room check";
+   modal.querySelector("#listenTogetherStatus").textContent="Could not check your current room";
+   modal.querySelector("#listenTogetherDetail").textContent=error.message||"Retry before starting another room.";
+   showGomoToast("Could not verify your current Listen Together room. Retry the room check before starting another.","error");
+   return false;
+  }finally{listenTogetherCurrentRoomCheck=null}
+ })();
+ return listenTogetherCurrentRoomCheck;
+}
 function listenTogetherSetStatus(title,detail,count){
  const modal=ensureListenTogetherModal();modal.querySelector("#listenTogetherStatus").textContent=title||"Listen Together";modal.querySelector("#listenTogetherDetail").textContent=detail||"";
  if(count!==undefined)modal.querySelector("#listenTogetherCount").textContent=count+" listening";
@@ -6869,6 +6904,8 @@ function listenTogetherConnect(roomId,ticket,role){
 }
 async function listenTogetherStart(){
  listenTogetherShow();
+ if(listenTogetherRoom)return;
+ if(!await listenTogetherRestoreCurrentRoom())return;
  if(listenTogetherRoom)return;
  if(musicQueueMode!=="playlist"||(!musicQueuePlaylistId&&!listenTogetherPlaylistShareToken)||!musicQueue.length){showGomoToast("Play an owned or Public playlist first, then open Listen Together.","error");return}
  const button=listenTogetherModal.querySelector("#listenTogetherStart");button.disabled=true;button.textContent="Starting…";

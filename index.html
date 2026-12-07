@@ -7156,7 +7156,7 @@ function onYouTubePlayerStateChange(event){
   // replacing the previous item. Treating this transition as a real pause
   // flips the dock controls back to Play before the new video starts.
   if(musicYouTubeTrackSwitching)return;
-  musicYoutubeIsPlaying=false;if(musicUserPaused)listenTogetherSend("playback.pause",{positionSeconds:Number(musicYouTubePlayer?.getCurrentTime?.()||0)});updateMusicDock();updateMusicMediaSessionPosition();
+  musicYoutubeIsPlaying=false;updateMusicDock();updateMusicMediaSessionPosition();if(musicUserPaused)listenTogetherSend("playback.pause",{positionSeconds:Number(musicYouTubePlayer?.getCurrentTime?.()||0)});
   if(musicUserPaused){musicResumeNeeded=false}
   else{
    // Treat every non-user PAUSED event as a possible automatic YouTube ad pause,

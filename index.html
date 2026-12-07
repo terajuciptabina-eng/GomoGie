@@ -6681,7 +6681,7 @@ function setupMusicMediaSession(){
  const session=navigator.mediaSession;
  const bind=(action,handler)=>{try{session.setActionHandler(action,handler)}catch{}};
  bind("play",()=>{
-  if(!musicCurrent)return;
+  if(listenTogetherRole==="listener"||!musicCurrent)return;
   musicPlaybackIntent=true;musicUserPaused=false;
   if(musicCurrent.mediaType==="video"){
    if(musicCurrent.source==="YouTube"&&musicYouTubePlayer&&musicYouTubePlayerReady)musicYouTubePlayer.playVideo();
@@ -6690,6 +6690,7 @@ function setupMusicMediaSession(){
   updateMusicDock();
  });
  bind("pause",()=>{
+  if(listenTogetherRole==="listener")return;
   musicPlaybackIntent=false;musicUserPaused=true;
   if(musicCurrent?.mediaType==="video"){
    if(musicCurrent.source==="YouTube"&&musicYouTubePlayer)musicYouTubePlayer.pauseVideo();
@@ -6697,11 +6698,11 @@ function setupMusicMediaSession(){
   }else musicAudio?.pause();
   updateMusicDock();
  });
- bind("previoustrack",()=>playNextMusic(-1));
- bind("nexttrack",()=>playNextMusic(1));
- bind("seekbackward",details=>{const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime-(details.seekOffset||10))});
- bind("seekforward",details=>{const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime+(details.seekOffset||10))});
- bind("seekto",details=>{if(Number.isFinite(details.seekTime))seekMusicSession(details.seekTime)});
+ bind("previoustrack",()=>{if(listenTogetherRole!=="listener")playNextMusic(-1)});
+ bind("nexttrack",()=>{if(listenTogetherRole!=="listener")playNextMusic(1)});
+ bind("seekbackward",details=>{if(listenTogetherRole==="listener")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime-(details.seekOffset||10))});
+ bind("seekforward",details=>{if(listenTogetherRole==="listener")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime+(details.seekOffset||10))});
+ bind("seekto",details=>{if(listenTogetherRole==="listener")return;if(Number.isFinite(details.seekTime))seekMusicSession(details.seekTime)});
 }
 function updateMusicMediaSession(isPlaying){
  if(!("mediaSession" in navigator)||!musicCurrent)return;
@@ -6767,7 +6768,7 @@ function ensureListenTogetherModal(){
  document.body.append(listenTogetherModal);
  listenTogetherModal.querySelector(".listen-together-close").onclick=()=>listenTogetherModal.hidden=true;
  listenTogetherModal.addEventListener("click",event=>{if(event.target===listenTogetherModal)listenTogetherModal.hidden=true});
- listenTogetherModal.querySelector("#listenTogetherStart").onclick=listenTogetherStart;
+ listenTogetherModal.querySelector("#listenTogetherStart").onclick=()=>{const inviteRoom=new URLSearchParams(location.search).get("listenTogether");if(inviteRoom)listenTogetherJoin(inviteRoom);else listenTogetherStart()};
  listenTogetherModal.querySelector("#listenTogetherCopy").onclick=async()=>{if(!listenTogetherRoomId)return;const link=location.origin+location.pathname+"?listenTogether="+encodeURIComponent(listenTogetherRoomId);try{await navigator.clipboard.writeText(link);showGomoToast("Friends-only room link copied.","success")}catch{showGomoToast("Could not copy the room link on this device.","error")}};
  listenTogetherModal.querySelector("#listenTogetherEnd").onclick=listenTogetherEnd;
  return listenTogetherModal;
@@ -6862,7 +6863,7 @@ async function listenTogetherEnd(){
  catch(error){showGomoToast(error.message||"Could not end the room.","error")}
 }
 
-async function playMusic(index,preserveMinimized=false){postMusicAutoplayController.stop();ensureMusicPlayer();if(!preserveMinimized){musicDockMinimized=false;const musicReopenButton=document.querySelector(".music-player-reopen");if(musicReopenButton)musicReopenButton.hidden=true}const track=musicQueue[index];if(track&&listenTogetherRole==="host"&&!listenTogetherApplyingRemote)listenTogetherSend("playback.selectTrack",{trackId:track.id});if(track?.mediaType==="video"){musicQueueIndex=index;musicCurrent=track;musicAudio.pause();playMusicVideo(track,preserveMinimized);return}if(!track?.stream){musicPlayerMessage("This track has no playable stream.");return}clearYouTubeResumeRetries();if(musicYouTubePlayer&&typeof musicYouTubePlayer.pauseVideo==="function"){try{musicYouTubePlayer.pauseVideo()}catch{}}musicYouTubeCurrentTrackId=null;musicYoutubeIsPlaying=false;const ytFrame=musicDock?.querySelector("#musicDockYoutube");if(ytFrame){ytFrame.hidden=true;ytFrame.style.display="none";ytFrame.style.width="0";ytFrame.style.height="0";ytFrame.style.minHeight="0";ytFrame.style.maxHeight="0";ytFrame.style.opacity="0";ytFrame.style.pointerEvents="none";}const htmlVideo=musicDock?.querySelector("#musicDockVideo");if(htmlVideo){htmlVideo.pause();htmlVideo.hidden=true}musicDock?.classList.remove("video-mode","youtube-compact-mode");const resume=musicDock?.querySelector("#musicDockResume");if(resume)resume.hidden=true;const mediaStage=musicDock?.querySelector("#musicDockMediaStage");if(mediaStage)mediaStage.hidden=true;const bottom=musicDock?.querySelector(".music-dock-bottom");if(bottom)bottom.hidden=false;musicResumeNeeded=false;if(musicCurrent?.id===track.id&&musicAudio.src===track.stream){if(musicAudio.paused){try{await musicAudio.play();musicPlayerMessage("Playing "+track.title)}catch{musicPlayerMessage("Tap Play again to allow streaming on this device.")}}else{musicAudio.pause();musicPlayerMessage("Paused "+track.title)}updateMusicDock();return}musicQueueIndex=index;musicCurrent=track;musicAudio.pause();musicAudio.src=track.stream;musicAudio.load();updateMusicDock();musicPlayerMessage("Loading "+track.title+"…");try{await musicAudio.play();musicPlayerMessage("Playing "+track.title);updateMusicDock()}catch{musicResumeNeeded=true;musicPlayerMessage("Browser blocked autoplay. Tap Resume Playback to continue.");updateMusicDock()}}
+async function playMusic(index,preserveMinimized=false){postMusicAutoplayController.stop();ensureMusicPlayer();if(!preserveMinimized){musicDockMinimized=false;const musicReopenButton=document.querySelector(".music-player-reopen");if(musicReopenButton)musicReopenButton.hidden=true}const track=musicQueue[index];if(track&&listenTogetherRole==="host"&&!listenTogetherApplyingRemote&&listenTogetherRoom?.currentTrackId!==track.id){listenTogetherSend("playback.selectTrack",{trackId:track.id});if(listenTogetherRoom){listenTogetherRoom.currentTrackId=track.id;listenTogetherRoom.positionSeconds=0}}if(track?.mediaType==="video"){musicQueueIndex=index;musicCurrent=track;musicAudio.pause();playMusicVideo(track,preserveMinimized);return}if(!track?.stream){musicPlayerMessage("This track has no playable stream.");return}clearYouTubeResumeRetries();if(musicYouTubePlayer&&typeof musicYouTubePlayer.pauseVideo==="function"){try{musicYouTubePlayer.pauseVideo()}catch{}}musicYouTubeCurrentTrackId=null;musicYoutubeIsPlaying=false;const ytFrame=musicDock?.querySelector("#musicDockYoutube");if(ytFrame){ytFrame.hidden=true;ytFrame.style.display="none";ytFrame.style.width="0";ytFrame.style.height="0";ytFrame.style.minHeight="0";ytFrame.style.maxHeight="0";ytFrame.style.opacity="0";ytFrame.style.pointerEvents="none";}const htmlVideo=musicDock?.querySelector("#musicDockVideo");if(htmlVideo){htmlVideo.pause();htmlVideo.hidden=true}musicDock?.classList.remove("video-mode","youtube-compact-mode");const resume=musicDock?.querySelector("#musicDockResume");if(resume)resume.hidden=true;const mediaStage=musicDock?.querySelector("#musicDockMediaStage");if(mediaStage)mediaStage.hidden=true;const bottom=musicDock?.querySelector(".music-dock-bottom");if(bottom)bottom.hidden=false;musicResumeNeeded=false;if(musicCurrent?.id===track.id&&musicAudio.src===track.stream){if(musicAudio.paused){try{await musicAudio.play();musicPlayerMessage("Playing "+track.title)}catch{musicPlayerMessage("Tap Play again to allow streaming on this device.")}}else{musicAudio.pause();musicPlayerMessage("Paused "+track.title)}updateMusicDock();return}musicQueueIndex=index;musicCurrent=track;musicAudio.pause();musicAudio.src=track.stream;musicAudio.load();updateMusicDock();musicPlayerMessage("Loading "+track.title+"…");try{await musicAudio.play();musicPlayerMessage("Playing "+track.title);updateMusicDock()}catch{musicResumeNeeded=true;musicPlayerMessage("Browser blocked autoplay. Tap Resume Playback to continue.");updateMusicDock()}}
 function syncActiveMusicPlaylistQueue(){
  if(musicQueueMode!=="playlist"||!musicQueuePlaylistId)return false;
  const playlist=musicPlaylists.find(item=>item?.id===musicQueuePlaylistId&&isMusicPlaylistOwner(item));
@@ -6914,7 +6915,7 @@ function playNextMusic(step=1,automatic=false){
  if(!musicQueue[next]){musicPlayerMessage("The next track is unavailable.");return}
  musicQueueIndex=next;
  const nextTrack=musicQueue[next];
- if(listenTogetherRole==="host"&&!listenTogetherApplyingRemote)listenTogetherSend(step<0?"playback.previous":"playback.next");
+ if(listenTogetherRole==="host"&&!listenTogetherApplyingRemote){listenTogetherSend(step<0?"playback.previous":"playback.next");if(listenTogetherRoom){listenTogetherRoom.currentTrackId=nextTrack.id;listenTogetherRoom.positionSeconds=0}}
  musicPlayerMessage("Switching to "+(nextTrack.title||"next track")+"…");
  if(nextTrack.mediaType==="video")playMusicVideo(nextTrack,preserveMinimized);
  else playMusic(next,preserveMinimized);

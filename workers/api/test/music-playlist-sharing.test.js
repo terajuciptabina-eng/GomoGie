@@ -29,7 +29,7 @@ test("Owned and other users Public playlists expose Share and Copy actions with 
 test("Share and Copy resolve the token against the server Public-only endpoint", () => {
   assert.match(frontend, /async function resolveShareableMusicPlaylist\(idOrToken\)/);
   assert.match(frontend, /\^plshare-\[a-f0-9\]\{36\}\$/);
-  assert.match(frontend, /apiRequest\("\/v1\/music\/playlists\/public\/"+encodeURIComponent\(token\)\)/);
+  assert.match(frontend, /apiRequest\("\/v1\/music\/playlists\/public\/"\+encodeURIComponent\(token\)\)/);
   assert.match(frontend, /async function shareMusicPlaylist\(idOrToken\)[\s\S]*?resolveShareableMusicPlaylist\(idOrToken\)/);
   assert.match(frontend, /async function copyMusicPlaylistLink\(idOrToken\)[\s\S]*?resolveShareableMusicPlaylist\(idOrToken\)/);
   assert.match(frontend, /This playlist is unavailable or is no longer Public\./);

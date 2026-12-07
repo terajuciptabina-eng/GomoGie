@@ -146,3 +146,25 @@ test("Inline JavaScript remains syntactically valid", () => {
   }
   assert.ok(parsed > 0, "Expected at least one inline JavaScript block to validate.");
 });
+
+
+test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {
+  const inlineCss = html.match(/\.post-playlist-video \.music-player-dock\.post-inline-mode\{([^}]*)\}/)?.[1] || "";
+  assert.match(inlineCss, /transform:none!important/);
+  assert.match(inlineCss, /left:auto!important/);
+  assert.match(inlineCss, /bottom:auto!important/);
+  assert.match(inlineCss, /z-index:auto!important/);
+  assert.match(inlineCss, /width:100%!important/);
+  assert.match(html, /aspect-ratio:16\/9!important/);
+  assert.match(html, /ytHost\.style\.width="100%"/);
+  assert.match(html, /ytFrame\.style\.width="100%"/);
+});
+
+test("Shared post video shows playing only after media confirms playback and offers a user-gesture resume", () => {
+  assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)setPlaying\(id,playing\)\}/);
+  assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
+  assert.match(html, /event\.data===2\)\{[\s\S]*?postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\)/);
+  assert.match(html, /musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\);musicYouTubePlayer\.playVideo\(\)/);
+  assert.match(html, /Tap Play on the playlist to start this video with sound/);
+  assert.match(html, /if\(!isYouTube\)setPlaying\(id,true\);else setPlaying\(id,false\)/);
+});

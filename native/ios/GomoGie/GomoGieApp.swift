@@ -308,7 +308,6 @@ final class NativeMusicControls {
         let enabled = hasActiveTrack && canControlPlayback
         center.playCommand.isEnabled = enabled
         center.pauseCommand.isEnabled = enabled
-        center.stopCommand.isEnabled = enabled
         center.nextTrackCommand.isEnabled = enabled
         center.previousTrackCommand.isEnabled = enabled
         center.changePlaybackPositionCommand.isEnabled = enabled

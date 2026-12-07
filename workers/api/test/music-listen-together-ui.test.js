@@ -27,6 +27,13 @@ test("Owned playlist menu exposes Listen Together without changing public playli
   assert.match(frontend, /Only an owned playlist with tracks can start Listen Together/);
 });
 
+test("Public playlist cards expose Listen Together using the verified share token", () => {
+  assert.match(frontend, /data-listen-together-public-playlist=/);
+  assert.match(frontend, /listenTogetherPlaylistShareToken=token/);
+  assert.match(frontend, /shareToken:listenTogetherPlaylistShareToken/);
+  assert.match(frontend, /Play an owned or Public playlist first/);
+});
+
 test("Listener mode locks expanded and minimized playback controls while retaining autoplay recovery", () => {
   assert.match(frontend, /#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek/);
   assert.match(frontend, /#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext/);

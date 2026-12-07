@@ -56,7 +56,7 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - Durable Object owns the serialized realtime room state and WebSocket fan-out.
 - A room ID is opaque and not an authorization credential.
 - Verify accepted friendship again when issuing the join ticket and at the WebSocket handshake. If the friendship has been removed, reject new joins and disconnect/revoke the removed member's active socket on the next authoritative check.
-- Only the host can end the room or change its playlist.
+- Only the host can end the room or change its playlist. A host may select a verified Public playlist owned by another member without gaining edit/delete rights.
 - The server must validate track IDs against the stored playlist snapshot. Do not accept arbitrary stream URLs from clients.
 
 ## UI contract

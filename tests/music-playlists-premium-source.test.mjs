@@ -39,6 +39,19 @@ test("Playlist search and creation are wired without changing ownership flow", (
   assert.match(html, /data-share-playlist/);
 });
 
+
+test("Every Public playlist can be shared regardless of ownership; Private playlists cannot", () => {
+  assert.match(html, /function findShareableMusicPlaylist\\(idOrToken\\)/);
+  assert.match(html, /\\[\\.\\.\\.musicPlaylists,\\.\\.\\.musicPublicPlaylists/);
+  assert.match(html, /item\\?\\.visibility===\\"public\\"/);
+  assert.match(html, /async function shareMusicPlaylistToPost\\(idOrToken\\)/);
+  const shareFunction = html.slice(html.indexOf("async function shareMusicPlaylistToPost"), html.indexOf("async function openSharedMusicPlaylist"));
+  assert.doesNotMatch(shareFunction, /isMusicPlaylistOwner/);
+  assert.match(html, /data-toggle-public-playlist-menu/);
+  assert.match(html, /data-share-playlist=\\"\\'+token\\+/);
+  assert.match(html, /data-copy-playlist=\\"\\'+token\\+/);
+});
+
 test("Existing music playback modes remain in the source", () => {
   assert.match(html, /music-player-dock\.video-mode/);
   assert.match(html, /music-player-dock\.youtube-compact-mode/);

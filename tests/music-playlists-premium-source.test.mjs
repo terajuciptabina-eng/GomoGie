@@ -68,7 +68,7 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /postMusicAutoplayController/);
   assert.match(html, /apiRequest\("\/v1\/music\/playlists\/public\//);
   assert.match(html, /data-post-playlist-progress=/);
-  assert.match(html, /track\.mediaType==="video"&&\(track\?\.videoId\|\|track\?\.stream\)/);
+  assert.match(html, /track\?\.mediaType==="video"&&\(track\?\.videoId\|\|track\?\.stream\)/);
   assert.match(html, /youtube:\(\[a-zA-Z0-9_-\]\{11\}\)/);
   assert.match(html, /This Public playlist has no playable audio or video tracks/);
   assert.match(html, /activePlaylistTracks\.length&&Date\.now\(\)-activePlaylistVerifiedAt<5000/);

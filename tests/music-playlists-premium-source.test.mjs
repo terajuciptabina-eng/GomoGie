@@ -179,5 +179,5 @@ test("Public playlist video tracks recover legacy YouTube IDs and never send You
   assert.match(controller, /(?:embed\|shorts\|live\|v)/);
   assert.match(controller, /if\(isYouTube\)return videoId\?\{\.\.\.track,source:"YouTube",videoId,stream:""\}:null/);
   assert.match(controller, /if\(track\.mediaType==="video"\)/);
-  assert.match(controller, /track\.source==="YouTube"/);
+  assert.match(controller, /const source=String\(track\.source\|\|""\)/);
 });

@@ -166,6 +166,15 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     }
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
+
+        // Embedded players (including YouTube) navigate inside cross-origin
+        // HTTPS iframes. Keep those subframes available while continuing to
+        // restrict top-level navigation to GomoGie's trusted web origin.
+        if navigationAction.targetFrame?.isMainFrame == false {
+            decisionHandler(url.scheme == "https" ? .allow : .cancel)
+            return
+        }
+
         let isTrustedHost = url.host == "hellogomogie.com" || url.host?.hasSuffix(".hellogomogie.com") == true
         if url.scheme == "https", isTrustedHost {
             decisionHandler(.allow)

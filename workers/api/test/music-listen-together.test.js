@@ -54,3 +54,16 @@ test("Listen Together invitations are host-authorized and limited to accepted Fr
   assert.match(worker, /listen_together_invite/);
   assert.match(worker, /notifyPushDevices\(env,person\.id/);
 });
+
+test("Listen Together exposes host-only invitation history with accepted Friend identity", () => {
+  assert.match(worker, /action==="invitations"&&method==="GET"/);
+  assert.match(worker, /n\.type='listen_together_invite'/);
+  assert.match(worker, /Only the room host can view sent invitations/);
+});
+
+test("Listen Together Durable Object broadcasts named live participants and roster snapshots", () => {
+  assert.match(worker, /onlineCount,participants/);
+  assert.match(worker, /room\.listener\.joined[\s\S]*participant/);
+  assert.match(worker, /room\.listener\.left[\s\S]*participant/);
+  assert.match(worker, /displayName:participant\.displayName/);
+});

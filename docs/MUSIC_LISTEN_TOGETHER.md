@@ -112,3 +112,13 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - The frontend uses the existing Music player dock and audio/video sources. Audio is not relayed through the Worker.
 - Invite links are room-specific, not public playlist links. The Worker verifies accepted friendship when issuing and consuming tickets and on listener heartbeats.
 - The existing Friends-only admission, host-only playback authority, room expiry, and single-room-per-host constraints remain unchanged. Desktop/iPhone/iPad multi-device synchronization still requires live device validation.
+
+
+## Session clarity and participant visibility
+
+- The host room panel displays the live participant roster with profile image, display name and Host/Listening status.
+- The host can see invitation history separately from people currently listening. Each invitee is labelled "Invitation sent · Not joined yet" until their authenticated socket joins, then "Listening now".
+- Listener join/leave events update the roster in real time; the roster is also included in the initial room snapshot.
+- The host can reopen the invitation list from the active room panel and see the current invitation status.
+- Both expanded and minimized Music players display a persistent "LISTEN TOGETHER · HOST/LISTENING" indicator and participant count. Tapping the indicator reopens the session panel.
+- Closing the room panel returns to Music without ending the room. Only the host's explicit End room action ends the session.

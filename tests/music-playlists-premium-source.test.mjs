@@ -111,15 +111,21 @@ test("Shared playlist YouTube preparation fails closed and exposes the actual pl
   assert.match(html,/Safari blocked automatic playback/);
 });
 
-test("Shared post video track changes keep the same mounted Mini Player iframe", () => {
+test("Shared post video keeps the existing YouTube iframe in its stable Mini Player host", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  assert.match(controller,/if\(alreadyInline&&musicDock\.parentElement!==mount\)detachInlineDock\(\)/);
-  assert.match(controller,/if\(!musicDock\.classList\.contains\("post-inline-mode"\)\)\{musicDock\.classList\.add\("post-inline-mode"\);mount\.append\(musicDock\)\}/);
+  assert.match(controller,/const positionInlineDock=\(\)=>/);
+  assert.match(controller,/musicDock\.style\.setProperty\("position","fixed","important"\)/);
+  assert.match(controller,/window\.addEventListener\("scroll",scheduleInlineDockPosition/);
+  assert.match(controller,/if\(alreadyInline&&activeId&&activeId!==id\)/);
+  assert.doesNotMatch(controller,/mount\.append\(musicDock\)/);
+  assert.match(controller,/scheduleInlineDockPosition\(\);[\s\S]*?void playMusic\(index,true,true\)/);
+  assert.match(html,/if\(musicDock\.classList\.contains\("post-inline-mode"\)\)postMusicAutoplayController\.refreshInlinePosition\(\)/);
   assert.match(controller,/if\(alreadyInline\)detachInlineDock\(\);musicDockMinimized=true/);
 });
 
 test("Shared post video can minimize and restore through the existing Mini Player controls", () => {
-  assert.match(html,/\.post-playlist-video \.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
+  assert.match(html,/\.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
+  assert.match(html,/\.music-player-dock\.post-inline-mode\{position:fixed!important;/);
   assert.match(html,/data-post-playlist-minimize=/);
   assert.match(html,/musicMiniExpand/);
   assert.match(html,/musicDockMinimized=true;musicDock\.hidden=true;if\(musicReopen\)musicReopen\.hidden=false/);
@@ -186,21 +192,20 @@ test("Inline JavaScript remains syntactically valid", () => {
 
 
 test("Shared post inline media strictly respects the hidden state of inactive media elements", () => {
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
+  assert.match(html, /\.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
+  assert.match(html, /\.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
+  assert.match(html, /\.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
   assert.match(html, /void playMusic\(index,true,true\)/);
   assert.match(html, /musicDock\.hidden=musicDockMinimized;/);
 });
 
-test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {
-  const inlineCss = html.match(/\.post-playlist-video \.music-player-dock\.post-inline-mode\{([^}]*)\}/)?.[1] || "";
-  assert.match(inlineCss, /transform:none!important/);
-  assert.match(inlineCss, /left:auto!important/);
-  assert.match(inlineCss, /bottom:auto!important/);
-  assert.match(inlineCss, /z-index:auto!important/);
+test("Shared post video dock stays in the stable host and overlays the 16:9 post anchor", () => {
+  const inlineCss = html.match(/\.music-player-dock\.post-inline-mode\{([^}]*)\}/)?.[1] || "";
+  assert.match(inlineCss, /position:fixed!important/);
+  assert.match(inlineCss, /z-index:10020!important/);
   assert.match(inlineCss, /width:100%!important/);
-  assert.match(html, /aspect-ratio:16\/9!important/);
+  assert.match(html, /mount\.style\.aspectRatio="16 \/ 9"/);
+  assert.match(html, /musicDock\.style\.setProperty\("height",rect\.height\+"px","important"\)/);
   assert.match(html, /ytHost\.style\.width="100%"/);
   assert.match(html, /playerFrame\.style\.width="100%"/);
 });

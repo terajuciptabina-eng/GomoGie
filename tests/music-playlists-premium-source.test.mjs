@@ -80,9 +80,10 @@ test("Shared post playlists are prefetched before user activation and cached for
   assert.match(controller,/const playlistCache=new Map\(\)/);
   assert.match(controller,/const prefetch=id=>/);
   assert.match(controller,/rootMargin:"420px 0px"/);
-  assert.match(controller,/if\(tracks\)\{startTrack\(id,tracks\[0\],0,tracks,false,false\);return\}/);
+  assert.match(controller,/if\(tracks&&cached\?\.ready\)\{startTrack\(id,tracks\[0\],0,tracks,false,false\);return\}/);
   assert.doesNotMatch(controller,/await loadPlaylist\(getPost\(id\)\)/);
-  assert.match(controller,/button\.disabled=true;button\.setAttribute\("aria-busy","true"\)/);
+  assert.match(controller,/button\.disabled=loading/);
+  assert.match(controller,/return hasYouTube\?prepareYouTubePlayer\(\):null/);
 });
 
 test("Shared post playback delegates every track to the existing Mini Player lifecycle", () => {
@@ -174,6 +175,7 @@ test("Shared post inline media strictly respects the hidden state of inactive me
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
   assert.match(html, /void playMusic\(index,true,true\)/);
+  assert.match(html, /musicDock\.hidden=musicDockMinimized;/);
 });
 
 test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {

@@ -68,34 +68,48 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /postMusicAutoplayController/);
   assert.match(html, /apiRequest\("\/v1\/music\/playlists\/public\//);
   assert.match(html, /data-post-playlist-progress=/);
-  assert.match(html, /track\?\.mediaType==="video"&&\(track\?\.videoId\|\|track\?\.stream\)/);
+  assert.match(html, /if\(track\.mediaType==="video"\)/);
+  assert.match(html, /const videoId=String\(track\.videoId/);
   assert.match(html, /youtube:\(\[a-zA-Z0-9_-\]\{11\}\)/);
   assert.match(html, /This Public playlist has no playable audio or video tracks/);
-  assert.match(html, /activePlaylistTracks\.length&&Date\.now\(\)-activePlaylistVerifiedAt<5000/);
-  assert.match(html, /postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
+  assert.match(html, /playlistCache=new Map\(\)/);
+  assert.match(html, /if\(!fromSharedPost\)postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
 });
 
-test("Shared playlist playback reuses the existing Mini Player audio and video engines", () => {
+test("Shared post playlists are prefetched before user activation and cached for track changes", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  assert.match(controller,/const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\);audio\.addEventListener\("loadedmetadata",updateProgress\);audio\.addEventListener\("durationchange",updateProgress\);return audio\}/);
-  assert.match(controller,/musicCurrent=track;musicPlaybackIntent=true;musicUserPaused=false/);
-  assert.match(controller,/player\.src=track\.stream;player\.load\(\);updateMusicDock\(\)/);
+  assert.match(controller,/playlistCache=new Map\(\)/);
+  assert.match(controller,/const prefetch=id=>/);
+  assert.match(controller,/rootMargin:"420px 0px"/);
+  assert.match(controller,/if\(tracks&&cached\?\.ready\)\{startTrack\(id,tracks\[0\],0,tracks,false,false\);return\}/);
+  assert.doesNotMatch(controller,/await loadPlaylist\(getPost\(id\)\)/);
+  assert.match(controller,/button\.disabled=loading/);
+  assert.match(controller,/return hasYouTube\?prepareYouTubePlayer\(\):null/);
+});
+
+test("Shared post playback delegates every track to the existing Mini Player lifecycle", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/void playMusic\(index,true,true\)/);
+  assert.match(controller,/musicDock\?\.querySelector\("#musicDockPlay"\)\?\.click\(\)/);
+  assert.match(html,/async function playMusic\(index,preserveMinimized=false,fromSharedPost=false\)/);
+  assert.match(html,/if\(!fromSharedPost\)postMusicAutoplayController\.stop\(\)/);
   assert.match(html,/if\(musicQueueMode==="shared-post"\)\{void postMusicAutoplayController\.next\(step,automatic\);return\}/);
-  assert.match(html,/musicQueueMode==="shared-post"&&musicCurrent\?\.id\)postMusicAutoplayController\.syncPlayback/);
-  assert.match(controller,/const detachInlineDock=\(\)=>/);
-  assert.match(controller,/activePlaylistTracks\[activePlaylistIndex\]\?\.mediaType==="video"/);
-  assert.match(controller,/musicYouTubePlayer\.pauseVideo\(\)/);
-  assert.match(controller,/nativeVideo\?\.pause\(\)/);
+  assert.match(controller,/const step=\(id,direction,automatic=false,preserveMinimized=false\)=>/);
+  assert.doesNotMatch(controller,/await loadPlaylist/);
 });
 
-test("Shared post mounts the existing Mini Player before starting YouTube playback", () => {
+test("Shared post video track changes keep the same mounted Mini Player iframe", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  const videoStart=controller.indexOf("mount.append(musicDock)");
-  const playStart=controller.indexOf("await playMusicVideo(track,true)");
-  assert.ok(videoStart>=0&&playStart>videoStart,"The existing player must be mounted before loadVideoById starts");
-  assert.match(controller,/musicDock\.classList\.add\("post-inline-mode"\);musicDockMinimized=false;musicDock\.hidden=false/);
-  assert.match(controller,/await playMusicVideo\(track,true\)/);
-  assert.match(html,/\.post-playlist-video \.music-player-dock\.post-inline-mode/);
+  assert.match(controller,/if\(alreadyInline&&musicDock\.parentElement!==mount\)detachInlineDock\(\)/);
+  assert.match(controller,/if\(!musicDock\.classList\.contains\("post-inline-mode"\)\)\{musicDock\.classList\.add\("post-inline-mode"\);mount\.append\(musicDock\)\}/);
+  assert.match(controller,/if\(alreadyInline\)detachInlineDock\(\);musicDockMinimized=true/);
+});
+
+test("Shared post video can minimize and restore through the existing Mini Player controls", () => {
+  assert.match(html,/\.post-playlist-video \.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
+  assert.match(html,/data-post-playlist-minimize=/);
+  assert.match(html,/musicMiniExpand/);
+  assert.match(html,/musicDockMinimized=true;musicDock\.hidden=true;if\(musicReopen\)musicReopen\.hidden=false/);
 });
 
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
@@ -162,7 +176,8 @@ test("Shared post inline media strictly respects the hidden state of inactive me
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
-  assert.match(html, /const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\)/);
+  assert.match(html, /void playMusic\(index,true,true\)/);
+  assert.match(html, /musicDock\.hidden=musicDockMinimized;/);
 });
 
 test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {
@@ -174,16 +189,18 @@ test("Shared post video dock is fully reset from floating positioning and sized 
   assert.match(inlineCss, /width:100%!important/);
   assert.match(html, /aspect-ratio:16\/9!important/);
   assert.match(html, /ytHost\.style\.width="100%"/);
-  assert.match(html, /ytFrame\.style\.width="100%"/);
+  assert.match(html, /playerFrame\.style\.width="100%"/);
 });
 
 test("Shared post video shows playing only after media confirms playback and offers a user-gesture resume", () => {
   assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)setPlaying\(id,playing\)\}/);
   assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
   assert.match(html, /event\.data===2\)\{[\s\S]*?postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\)/);
-  assert.match(html, /musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\);musicYouTubePlayer\.playVideo\(\)/);
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/musicDock\?\.querySelector\("#musicDockPlay"\)\?\.click\(\)/);
+  assert.match(html,/musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\)/);
+  assert.match(html,/musicYouTubePlayer\.playVideo\(\)/);
   assert.match(html, /Tap Play on the playlist to start this video with sound/);
-  assert.match(html, /if\(!isYouTube\)setPlaying\(id,true\);else setPlaying\(id,false\)/);
 });
 
 
@@ -196,5 +213,5 @@ test("Public playlist video tracks recover legacy YouTube IDs and never send You
   assert.match(controller, /(?:embed\|shorts\|live\|v)/);
   assert.match(controller, /if\(isYouTube\)return videoId\?\{\.\.\.track,source:"YouTube",videoId,stream:""\}:null/);
   assert.match(controller, /if\(track\.mediaType==="video"\)/);
-  assert.match(controller, /const source=String\(track\.source\|\|""\)/);
+  assert.match(controller, /source=String\(track\.source\|\|""\)/);
 });

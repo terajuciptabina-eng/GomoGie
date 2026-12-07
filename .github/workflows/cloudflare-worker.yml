@@ -238,7 +238,7 @@ jobs:
           assert 'visibility:"public",shareToken:row.share_token' in worker, "Public discovery must expose only privacy-table-approved playlists."
           assert "WHERE pp.visibility='public' AND pp.share_token=?" in worker
           import re
-          assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v77";', sw), "Service-worker cache validation must accept any explicit version."
+          assert re.search(r'CACHE_NAME=CACHE_PREFIX\+"v78";', sw), "Service-worker cache validation must accept any explicit version."
           assert 'LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id' in worker
           assert 'path==="/v1/stories/video"&&method==="POST"' in worker
           assert "appRegistration.update()" in page

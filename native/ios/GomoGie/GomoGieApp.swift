@@ -56,6 +56,10 @@ struct GomoGieWebView: UIViewRepresentable {
           const audio = media || (current && current.mediaType === 'video'
             ? document.querySelector('#musicDockVideo')
             : document.querySelector('audio'));
+          const dockSession = document.querySelector('#musicDockSession')?.textContent || '';
+          const miniSession = document.querySelector('#musicMiniSession')?.textContent || '';
+          const role = window.listenTogetherRole || '';
+          const listener = role === 'listener' || /\\bLISTENER\\b/i.test(dockSession + ' ' + miniSession);
           const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
           const title = metadata && metadata.title || current && current.title ||
             document.querySelector('#musicDockTitle')?.textContent || document.title || 'GomoGie Music';
@@ -76,7 +80,7 @@ struct GomoGieWebView: UIViewRepresentable {
             (type === 'state' && playback === 'playing');
           window.webkit.messageHandlers.gomogieAudio.postMessage({
             type, title, artist, artwork, currentTime, duration, isPlaying,
-            hasActiveTrack: active, canControlPlayback: !listener,
+            hasActiveTrack: active, canControlPlayback: !!current && !listener,
             mediaType: current && current.mediaType || 'audio',
             source: current && current.source || ''
           });

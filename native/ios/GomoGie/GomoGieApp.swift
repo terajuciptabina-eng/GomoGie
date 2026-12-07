@@ -57,23 +57,22 @@ struct GomoGieWebView: UIViewRepresentable {
             ? document.querySelector('#musicDockVideo')
             : document.querySelector('audio'));
           const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
-          const title = metadata && metadata.title ||
-            current && current.title ||
-            document.querySelector('#musicDockTitle')?.textContent ||
-            document.title || 'GomoGie Music';
-          const artist = metadata && metadata.artist ||
-            current && current.artist ||
+          const title = metadata && metadata.title || current && current.title ||
+            document.querySelector('#musicDockTitle')?.textContent || document.title || 'GomoGie Music';
+          const artist = metadata && metadata.artist || current && current.artist ||
             document.querySelector('#musicDockArtist')?.textContent || 'GomoGie';
           const artwork = current && current.art ||
             metadata && metadata.artwork && metadata.artwork[0] && metadata.artwork[0].src || '';
           const duration = audio && Number.isFinite(audio.duration) ? Number(audio.duration) :
             Number(current && current.duration || 0);
           const currentTime = audio ? Number(audio.currentTime || 0) : 0;
-          const isPlaying = type === 'play' || type === 'time';
+          const listener = window.listenTogetherRole === 'listener';
+          const active = !!current;
+          const isPlaying = type === 'play' || type === 'time' ||
+            (type === 'state' && navigator.mediaSession && navigator.mediaSession.playbackState === 'playing');
           window.webkit.messageHandlers.gomogieAudio.postMessage({
-            type, title, artist, artwork,
-            currentTime, duration, isPlaying,
-            hasTrack: !!current,
+            type, title, artist, artwork, currentTime, duration, isPlaying,
+            hasActiveTrack: active, canControlPlayback: !listener,
             mediaType: current && current.mediaType || 'audio',
             source: current && current.source || ''
           });
@@ -99,28 +98,16 @@ struct GomoGieWebView: UIViewRepresentable {
         scan();
         observer.observe(document.documentElement, { childList: true, subtree: true });
         if (navigator.mediaSession) {
-          ['playbackState', 'metadata'].forEach(key => {
+          const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator.mediaSession), 'metadata');
+          if (descriptor && descriptor.set && descriptor.get) {
             try {
-              const descriptor = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator.mediaSession), key);
-              if (!descriptor || !descriptor.set || !descriptor.get) return;
-              Object.defineProperty(navigator.mediaSession, key, {
+              Object.defineProperty(navigator.mediaSession, 'metadata', {
                 configurable: true,
                 get() { return descriptor.get.call(this); },
                 set(value) { descriptor.set.call(this, value); send('state'); }
               });
             } catch (_) {}
-          });
-        }
-        const original = window.MediaMetadata;
-        if (original && !original.__gomogieWrapped) {
-          const Wrapped = function (init) {
-            const value = new original(init);
-            queueMicrotask(() => send('state'));
-            return value;
-          };
-          Wrapped.prototype = original.prototype;
-          Wrapped.__gomogieWrapped = true;
-          window.MediaMetadata = Wrapped;
+          }
         }
       };
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });

@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'tests/music-playlists-premium-source.test.mjs'
       - 'sw.js'
       - 'workers/api/src/**'
       - '.github/workflows/pages.yml'

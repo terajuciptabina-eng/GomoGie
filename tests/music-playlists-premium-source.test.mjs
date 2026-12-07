@@ -82,6 +82,9 @@ test("Shared playlist video playback stays inside the post and never opens the M
   assert.match(html, /const detachInlineDock=\(\)=>/);
   assert.match(html, /musicDockMinimized=true;[\s\S]*?await playMusicVideo\(track,true\)/);
   assert.match(html, /mount\.append\(musicDock\)/);
+  assert.match(html, /activePlaylistTracks\[activePlaylistIndex\]\?\.mediaType==="video"/);
+  assert.match(html, /musicYouTubePlayer\.pauseVideo\(\)/);
+  assert.match(html, /nativeVideo\?\.pause\(\)/);
   assert.match(html, /detachInlineDock\(\);stopMainMusic\(\);const player=ensureAudio\(\)/);
 });
 

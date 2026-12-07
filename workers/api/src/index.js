@@ -1128,16 +1128,26 @@ async function route(request, env) {
     if(!auth)return json({error:"unauthorized"},401);
     const roomId=listenTogetherRoomMatch[1]||"",action=listenTogetherRoomMatch[2]||"";
     if(method==="POST"&&!roomId&&!action){
-      const input=await readJson(request,4096),playlistId=typeof input?.playlistId==="string"?input.playlistId.trim():"";
-      if(!/^[a-zA-Z0-9_-]{1,80}$/.test(playlistId))return json({error:"playlist_required",message:"Choose one of your saved playlists to start Listen Together."},400);
-      const ownership=await env.DB.prepare("SELECT 1 AS ok FROM music_playlist_ownership po JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id WHERE po.playlist_id=? AND po.owner_user_id=? AND po.ownership_status='verified'").bind(playlistId,auth.sub).first();
-      if(!ownership)return json({error:"playlist_owner_mismatch"},403);
+      const input=await readJson(request,4096),requestedPlaylistId=typeof input?.playlistId==="string"?input.playlistId.trim():"",shareToken=typeof input?.shareToken==="string"?input.shareToken.trim():"";
+      if(shareToken&&!/^plshare-[a-f0-9]{36}$/.test(shareToken))return json({error:"invalid_playlist_share",message:"This public playlist link is invalid."},400);
+      if(!shareToken&&!/^[a-zA-Z0-9_-]{1,80}$/.test(requestedPlaylistId))return json({error:"playlist_required",message:"Choose a saved playlist to start Listen Together."},400);
+      let playlistId=requestedPlaylistId,playlist=null;
+      if(shareToken){
+        const shared=await env.DB.prepare("SELECT pp.user_id,pp.playlist_id,mp.playlists_json FROM music_playlist_privacy pp JOIN music_playlists mp ON mp.user_id=pp.user_id JOIN music_playlist_ownership po ON po.playlist_id=pp.playlist_id AND po.owner_user_id=pp.user_id AND po.ownership_status='verified' WHERE pp.visibility='public' AND pp.share_token=?").bind(shareToken).first();
+        if(!shared)return json({error:"public_playlist_unavailable",message:"This playlist is no longer Public or is unavailable."},403);
+        playlistId=shared.playlist_id;
+        let sharedPlaylists=[];try{sharedPlaylists=JSON.parse(shared.playlists_json||"[]")}catch{}
+        playlist=Array.isArray(sharedPlaylists)?sharedPlaylists.find(item=>item?.id===playlistId):null;
+      }else{
+        const ownership=await env.DB.prepare("SELECT 1 AS ok FROM music_playlist_ownership po JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id WHERE po.playlist_id=? AND po.owner_user_id=? AND po.ownership_status='verified'").bind(playlistId,auth.sub).first();
+        if(!ownership)return json({error:"playlist_owner_mismatch"},403);
+        const stored=await env.DB.prepare("SELECT playlists_json FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
+        let playlists=[];try{playlists=JSON.parse(stored?.playlists_json||"[]")}catch{}
+        playlist=Array.isArray(playlists)?playlists.find(item=>item?.id===playlistId):null;
+      }
       const activeRoom=await env.DB.prepare("SELECT room_id FROM gomogie_music_listen_rooms WHERE host_user_id=? AND status='active' AND expires_at>? LIMIT 1").bind(auth.sub,new Date().toISOString()).first();
       if(activeRoom)return json({error:"listen_together_room_already_active",message:"End your current Listen Together room before starting another."},409);
-      const stored=await env.DB.prepare("SELECT playlists_json FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
-      let playlists=[];try{playlists=JSON.parse(stored?.playlists_json||"[]")}catch{}
-      const playlist=Array.isArray(playlists)?playlists.find(item=>item?.id===playlistId):null;
-      if(!playlist||!Array.isArray(playlist.tracks)||!playlist.tracks.length)return json({error:"playlist_empty",message:"Add at least one track before starting a room."},400);
+      if(!playlist||!Array.isArray(playlist.tracks)||!playlist.tracks.length)return json({error:"playlist_empty",message:"This playlist has no playable tracks."},400);
       const tracks=playlist.tracks.slice(0,100).map(track=>({id:String(track.id||"").slice(0,200),title:String(track.title||"").slice(0,200),artist:String(track.artist||"").slice(0,160),stream:typeof track.stream==="string"?track.stream:"",videoId:typeof track.videoId==="string"?track.videoId:"",art:typeof track.art==="string"?track.art:"",source:typeof track.source==="string"?track.source:"",license:typeof track.license==="string"?track.license:"",duration:Number.isFinite(Number(track.duration))?Math.max(0,Math.min(86400,Number(track.duration))):0,mediaType:track.mediaType==="video"?"video":"audio"})).filter(track=>track.id&&track.title);
       if(!tracks.length)return json({error:"playlist_unplayable"},400);
       const requestedTrackId=typeof input.currentTrackId==="string"?input.currentTrackId:"";

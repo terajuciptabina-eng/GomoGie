@@ -66,7 +66,10 @@ struct GomoGieWebView: UIViewRepresentable {
           const duration = audio && Number.isFinite(audio.duration) ? Number(audio.duration) :
             Number(current && current.duration || 0);
           const currentTime = audio ? Number(audio.currentTime || 0) : 0;
-          const listener = window.listenTogetherRole === 'listener';
+          const role = window.listenTogetherRole;
+          const listener = role === 'listener' ||
+            document.querySelector('#musicDockSession')?.textContent?.includes('LISTENER') === true ||
+            document.querySelector('#musicMiniSession')?.textContent?.includes('LISTENER') === true;
           const active = !!current;
           const playback = navigator.mediaSession && navigator.mediaSession.playbackState;
           const isPlaying = (type === 'play' || type === 'time') && !!(audio && !audio.paused) ||

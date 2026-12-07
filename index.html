@@ -6785,7 +6785,7 @@ function listenTogetherShow(){
  const modal=ensureListenTogetherModal();modal.hidden=false;
  const inviteRoom=new URLSearchParams(location.search).get("listenTogether"),start=modal.querySelector("#listenTogetherStart");
  if(!listenTogetherRoom&&!inviteRoom){start.hidden=false;start.disabled=true;start.textContent="Checking room…";modal.querySelector("#listenTogetherStatus").textContent="Checking your current room";modal.querySelector("#listenTogetherDetail").textContent="Restoring an active Listen Together session";modal.querySelector("#listenTogetherRoleLabel").textContent="Friends only";modal.querySelector("#listenTogetherCount").textContent="Host controls playback";if(currentUser?.id)void listenTogetherRestoreCurrentRoom();}
- else if(inviteRoom&&!listenTogetherRoom){start.hidden=false;start.disabled=false;start.textContent="Join room";modal.querySelector("#listenTogetherStatus").textContent="You have a Listen Together invite";modal.querySelector("#listenTogetherDetail").textContent="Join only if you are an accepted Friend of the host";}
+ else if(inviteRoom&&!listenTogetherRoom){start.hidden=false;start.disabled=false;start.textContent="Join room";modal.querySelector("#listenTogetherStatus").textContent="You have a Listen Together invite";modal.querySelector("#listenTogetherDetail").textContent="Join only if you are an accepted Friend of the host";}else if(listenTogetherRoom){listenTogetherRenderRoster();if(listenTogetherRole==="host")void listenTogetherLoadInvitations();}
 }
 async function listenTogetherRestoreCurrentRoom(){
  if(listenTogetherRoom)return true;
@@ -6817,12 +6817,34 @@ async function listenTogetherRestoreCurrentRoom(){
  })();
  return listenTogetherCurrentRoomCheck;
 }
+function listenTogetherRenderRoster(){
+ const modal=ensureListenTogetherModal(),rosterSection=modal.querySelector("#listenTogetherRosterSection"),invitedSection=modal.querySelector("#listenTogetherInvitedSection"),roster=modal.querySelector("#listenTogetherRoster"),invited=modal.querySelector("#listenTogetherInvited");
+ const unique=[...new Map((listenTogetherParticipants||[]).filter(item=>item?.userId).map(item=>[String(item.userId),item])).values()];
+ const invitedUnique=[...new Map((listenTogetherInvitations||[]).filter(item=>item?.userId).map(item=>[String(item.userId),item])).values()];
+ const avatar=item=>item.avatarUrl?'<img src="'+esc(item.avatarUrl)+'" alt="" loading="lazy">':'<span class="listen-together-avatar-fallback">'+esc(String(item.displayName||"G").trim().slice(0,1).toUpperCase())+'</span>';
+ rosterSection.hidden=!listenTogetherRoom;
+ modal.querySelector("#listenTogetherRosterCount").textContent=unique.length+" online";
+ modal.querySelector("#listenTogetherCount").textContent=unique.length+" listening";
+ roster.innerHTML=unique.map(item=>'<div class="listen-together-person">'+avatar(item)+'<span><strong>'+esc(item.displayName||item.username||"Friend")+'</strong><small>'+(item.role==="host"?"Host":"Listening")+'</small></span><i aria-label="Online">●</i></div>').join("")||'<p class="listen-together-empty">Waiting for Friends to join…</p>';
+ invitedSection.hidden=listenTogetherRole!=="host"||!listenTogetherRoom;
+ modal.querySelector("#listenTogetherInvitedCount").textContent=invitedUnique.length+" sent";
+ invited.innerHTML=invitedUnique.map(item=>{const joined=unique.some(person=>String(person.userId)===String(item.userId));return '<div class="listen-together-person">'+avatar(item)+'<span><strong>'+esc(item.displayName||item.username||"Friend")+'</strong><small>'+(joined?"Listening now":"Invitation sent · Not joined yet")+'</small></span><i class="'+(joined?"is-listening":"is-invited")+'">'+(joined?"●":"·")+'</i></div>'}).join("")||'<p class="listen-together-empty">No invitations sent yet. Invite Friends to listen together.</p>';
+}
+async function listenTogetherLoadInvitations(){
+ if(listenTogetherRole!=="host"||!listenTogetherRoomId)return;
+ try{const result=await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(listenTogetherRoomId)+"/invitations");listenTogetherInvitations=Array.isArray(result.items)?result.items:[];listenTogetherRenderRoster()}catch(error){console.warn("Listen Together invitation status refresh failed",error)}
+}
+function updateListenTogetherPlayerIndicators(){
+ const active=!!listenTogetherRoom&&!!listenTogetherRole,role=listenTogetherRole==="host"?"HOST":"LISTENING",count=Math.max(1,(listenTogetherParticipants||[]).length),label="♫ LISTEN TOGETHER · "+role+" · "+count+" LISTENING";
+ const dock=musicDock?.querySelector("#musicDockSession"),mini=musicReopen?.querySelector("#musicMiniSession");
+ [dock,mini].forEach(node=>{if(!node)return;node.hidden=!active;if(active){node.textContent=label;node.title="Open Listen Together session";node.setAttribute("aria-label",label)}});
+}
 function listenTogetherSetStatus(title,detail,count){
  const modal=ensureListenTogetherModal();modal.querySelector("#listenTogetherStatus").textContent=title||"Listen Together";modal.querySelector("#listenTogetherDetail").textContent=detail||"";
  if(count!==undefined)modal.querySelector("#listenTogetherCount").textContent=count+" listening";
  modal.querySelector("#listenTogetherRoleLabel").textContent=listenTogetherRole==="host"?"Host controls":"Friends only · Host controls";
  const hostCanControl=listenTogetherRole!=="listener";musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek").forEach(button=>{button.disabled=!hostCanControl});musicReopen?.querySelectorAll("#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext").forEach(button=>{button.disabled=!hostCanControl});const localVideo=musicDock?.querySelector("#musicDockVideo");if(localVideo)localVideo.controls=hostCanControl;const youtubeHost=musicDock?.querySelector("#musicDockYoutube");if(youtubeHost)youtubeHost.style.pointerEvents=hostCanControl?"auto":"none";
- modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherInvite").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";
+ modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherInvite").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";listenTogetherRenderRoster();updateListenTogetherPlayerIndicators();
 }
 async function listenTogetherOpenInvitations(){
  if(listenTogetherRole!=="host"||!listenTogetherRoomId){showGomoToast("Only the room host can invite Friends.","error");return}
@@ -6841,7 +6863,7 @@ async function listenTogetherOpenInvitations(){
   search.addEventListener("input",render);
   overlay.querySelector(".gomogie-dialog-cancel").onclick=()=>finish(false);
   overlay.addEventListener("click",event=>{if(event.target===overlay)finish(false)});
-  send.onclick=async()=>{if(!selected.size)return;send.disabled=true;send.textContent="Sending…";error.textContent="";try{const result=await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(listenTogetherRoomId)+"/invitations",{method:"POST",body:{userIds:[...selected]}});finish(true);showGomoToast(result.message||("Invitations sent to "+(result.sent||[]).length+" Friends."),"success")}catch(failure){error.textContent=failure.message||"Could not send invitations.";send.disabled=false;send.textContent="Try again"}};
+  send.onclick=async()=>{if(!selected.size)return;send.disabled=true;send.textContent="Sending…";error.textContent="";try{const result=await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(listenTogetherRoomId)+"/invitations",{method:"POST",body:{userIds:[...selected]}});finish(true);await listenTogetherLoadInvitations();showGomoToast(result.message||("Invitations sent to "+(result.sent||[]).length+" Friends."),"success")}catch(failure){error.textContent=failure.message||"Could not send invitations.";send.disabled=false;send.textContent="Try again"}};
   document.body.appendChild(overlay);render();requestAnimationFrame(()=>search.focus());
  });
 }
@@ -6881,14 +6903,15 @@ function listenTogetherConnect(roomId,ticket,role){
  socket.addEventListener("message",event=>{
   let message;try{message=JSON.parse(event.data)}catch{return}
   if(message.type==="room.snapshot"||message.type==="room.state"){
-   listenTogetherRoom=message.room||listenTogetherRoom;
+   listenTogetherRoom=message.room||listenTogetherRoom;listenTogetherParticipants=Array.isArray(message.room?.participants)?message.room.participants:listenTogetherParticipants;listenTogetherRenderRoster();if(role==="host")void listenTogetherLoadInvitations();
    const track=listenTogetherRoom?.tracks?.find(item=>item.id===listenTogetherRoom.currentTrackId);
    listenTogetherSetStatus(track?.title||listenTogetherRoom?.playlistName||"Listen Together",track?.artist||"Synchronized playback",Number(message.room?.onlineCount||1));
    if(message.type==="room.snapshot"||message.type==="room.state"&&role==="listener")void listenTogetherApplyRoom(listenTogetherRoom);
   }else if(message.type==="room.listener.joined"||message.type==="room.listener.left"){
+   const participant=message.participant||{userId:message.userId};if(message.type==="room.listener.joined"&&participant.userId){listenTogetherParticipants=[...listenTogetherParticipants.filter(item=>String(item.userId)!==String(participant.userId)),{...participant,status:"listening"}]}else if(message.type==="room.listener.left"&&participant.userId){listenTogetherParticipants=listenTogetherParticipants.filter(item=>String(item.userId)!==String(participant.userId))}listenTogetherRenderRoster();
    listenTogetherSetStatus(listenTogetherRoom?.playlistName||"Listen Together","Friends listening together",Number(message.onlineCount||1));
   }else if(message.type==="room.ended"){
-   const endedRole=listenTogetherRole,endedPlaylistId=listenTogetherRoom?.playlistId||"";listenTogetherRoom=null;listenTogetherRole="";listenTogetherSetRoomUrl("");if(endedRole==="listener"){musicAudio?.pause();const video=musicDock?.querySelector("#musicDockVideo");video?.pause();if(musicYouTubePlayer)try{musicYouTubePlayer.pauseVideo()}catch{}musicQueueMode="catalog";musicQueuePlaylistId=""}else if(endedRole==="host"&&endedPlaylistId){musicQueueMode="playlist";musicQueuePlaylistId=endedPlaylistId}listenTogetherSetStatus("Room ended","The host ended this listening session.",0);listenTogetherModal.querySelector("#listenTogetherCopy").hidden=true;listenTogetherModal.querySelector("#listenTogetherEnd").hidden=true;
+   const endedRole=listenTogetherRole,endedPlaylistId=listenTogetherRoom?.playlistId||"";listenTogetherRoom=null;listenTogetherRole="";listenTogetherParticipants=[];listenTogetherInvitations=[];listenTogetherSetRoomUrl("");if(endedRole==="listener"){musicAudio?.pause();const video=musicDock?.querySelector("#musicDockVideo");video?.pause();if(musicYouTubePlayer)try{musicYouTubePlayer.pauseVideo()}catch{}musicQueueMode="catalog";musicQueuePlaylistId=""}else if(endedRole==="host"&&endedPlaylistId){musicQueueMode="playlist";musicQueuePlaylistId=endedPlaylistId}listenTogetherSetStatus("Room ended","The host ended this listening session.",0);listenTogetherModal.querySelector("#listenTogetherCopy").hidden=true;listenTogetherModal.querySelector("#listenTogetherEnd").hidden=true;
   }else if(message.type==="room.error"){showGomoToast(message.message||"Listen Together command rejected.","error")}
  });
  socket.addEventListener("close",()=>{

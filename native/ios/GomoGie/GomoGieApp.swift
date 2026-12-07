@@ -138,7 +138,9 @@ final class NativeMusicControls {
             MPNowPlayingInfoPropertyElapsedPlaybackTime: elapsed
         ]
         if duration > 0 { info[MPMediaItemPropertyPlaybackDuration] = duration }
-        MPNowPlayingInfoCenter.default().nowPlayingInfo = (type == "pause" || type == "ended") ? nil : info
+        info[MPNowPlayingInfoPropertyPlaybackRate] = type == "play" || type == "time" ? 1.0 : 0.0
+        if type == "close" { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = info
         if type == "time" {
             guard Date().timeIntervalSince(lastProgressUpdate) >= 1 else { return }
             lastProgressUpdate = Date()
@@ -149,7 +151,8 @@ final class NativeMusicControls {
     private func send(_ action: String, value: Double? = nil) {
         let script: String
         switch action {
-        case "play", "pause": script = "document.querySelector('#musicDockPlay')?.click()"
+        case "play": script = "const a=document.querySelector('audio'); if(a && a.paused) a.play(); else if(!a) document.querySelector('#musicDockPlay')?.click()"
+        case "pause": script = "const a=document.querySelector('audio'); if(a && !a.paused) a.pause()"
         case "next": script = "document.querySelector('#musicDockNext')?.click()"
         case "previous": script = "document.querySelector('#musicDockPrev')?.click()"
         case "seek": script = "const a=document.querySelector('audio'); if(a) a.currentTime=\(value ?? 0)"

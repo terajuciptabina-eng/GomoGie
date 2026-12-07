@@ -6797,7 +6797,7 @@ async function listenTogetherRestoreCurrentRoom(){
    const result=await apiRequest("/v1/music/listen-together/rooms/current");
    if(result.room){
     listenTogetherRoom=result.room;listenTogetherRoomId=result.room.id;listenTogetherRole="host";listenTogetherSetRoomUrl(result.room.id);
-    listenTogetherSetStatus(result.room.playlistName||"Listen Together","Your active room was restored · Friends only",1);
+    listenTogetherSetStatus(result.room.playlistName||"Listen Together","You are hosting · Friends only · Close this panel to return to Music",1);
     listenTogetherConnect(result.room.id,result.ticket,"host");
    }else{
     button.hidden=false;button.disabled=false;button.textContent="Start room";
@@ -6842,7 +6842,7 @@ function updateListenTogetherPlayerIndicators(){
 function listenTogetherSetStatus(title,detail,count){
  const modal=ensureListenTogetherModal();modal.querySelector("#listenTogetherStatus").textContent=title||"Listen Together";modal.querySelector("#listenTogetherDetail").textContent=detail||"";
  if(count!==undefined)modal.querySelector("#listenTogetherCount").textContent=count+" listening";
- modal.querySelector("#listenTogetherRoleLabel").textContent=listenTogetherRole==="host"?"Host controls":"Friends only · Host controls";
+ modal.querySelector("#listenTogetherRoleLabel").textContent=listenTogetherRole==="host"?"HOST · Controls the music":listenTogetherRole==="listener"?"LISTENER · Music follows host":"Friends only";
  const hostCanControl=listenTogetherRole!=="listener";musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek").forEach(button=>{button.disabled=!hostCanControl});musicReopen?.querySelectorAll("#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext").forEach(button=>{button.disabled=!hostCanControl});const localVideo=musicDock?.querySelector("#musicDockVideo");if(localVideo)localVideo.controls=hostCanControl;const youtubeHost=musicDock?.querySelector("#musicDockYoutube");if(youtubeHost)youtubeHost.style.pointerEvents=hostCanControl?"auto":"none";
  modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherInvite").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";listenTogetherRenderRoster();updateListenTogetherPlayerIndicators();
 }
@@ -6934,7 +6934,7 @@ async function listenTogetherStart(){
  const button=listenTogetherModal.querySelector("#listenTogetherStart");button.disabled=true;button.textContent="Starting…";
  try{
   const result=await apiRequest("/v1/music/listen-together/rooms",{method:"POST",body:{playlistId:musicQueuePlaylistId,shareToken:listenTogetherPlaylistShareToken,currentTrackId:musicCurrent?.id||musicQueue[musicQueueIndex]?.id||"",playbackState:(musicCurrent?.mediaType==="video"?(musicCurrent.source==="YouTube"?musicYoutubeIsPlaying:!!(musicDock?.querySelector("#musicDockVideo")&&!musicDock.querySelector("#musicDockVideo").paused)):!!(musicAudio&&!musicAudio.paused))?"playing":"paused",positionSeconds:musicCurrent?.mediaType==="video"?(musicCurrent.source==="YouTube"?Number(musicYouTubePlayer?.getCurrentTime?.()||0):Number(musicDock?.querySelector("#musicDockVideo")?.currentTime||0)):Number(musicAudio?.currentTime||0)}});
-  listenTogetherRoom=result.room;listenTogetherRoomId=result.room.id;listenTogetherRole="host";listenTogetherSetRoomUrl(result.room.id);listenTogetherSetStatus(result.room.playlistName,"You are hosting · Friends only",1);listenTogetherConnect(result.room.id,result.ticket,"host");
+  listenTogetherRoom=result.room;listenTogetherRoomId=result.room.id;listenTogetherRole="host";listenTogetherSetRoomUrl(result.room.id);listenTogetherSetStatus(result.room.playlistName,"You are hosting · Friends only · Close this panel to return to Music",1);listenTogetherConnect(result.room.id,result.ticket,"host");
  }catch(error){console.warn("Listen Together room creation failed",error);showGomoToast(error.message||"Could not start Listen Together.","error")}
  finally{button.disabled=false;button.textContent="Start room"}
 }

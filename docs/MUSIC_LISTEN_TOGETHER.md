@@ -63,8 +63,9 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 
 - Keep the existing Premium Dark GomoGie Music visual language, spacing and responsive behavior.
 - Reuse the existing player dock and track transition logic. Do not create a second audio element or independent player UI.
-- Add a compact Listen Together action to the existing Music/player context, plus a branded room surface showing Now Playing, DJ/host, listener avatars/count, queue and room status.
-- Host controls reuse the existing player controls. Listener controls show synchronized status but are disabled/absent, not misleadingly clickable.
+- Add a compact Listen Together action to the expanded Music player and an explicit `♫ Listen Together` action inside each owned playlist's existing More actions menu. Public playlists owned by other members remain playable/shareable but cannot be hosted by the current user.
+- The room surface shows the active playlist/track, host/listener role, connection status and listener count. Keep the existing Premium Dark visual language and avoid a second player surface.
+- Host controls reuse the existing player controls. Listener controls in the expanded and minimized player are disabled; local video/YouTube interaction controls are locked while in listener mode, while the explicit autoplay recovery action remains available.
 - Provide a copy-invite-link action for direct sharing. Do not expose public room discovery or allow non-Friends to join.
 - English is the default UI language. Use the existing GomoGie dialogs and toast system; never native alert/confirm/prompt.
 - Preserve current playlist sharing, embedded Feed playlist playback, private/public visibility, Music navigation and Media Session behavior.
@@ -106,6 +107,7 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 ## Implementation notes (PR #322)
 
 - Implemented on `feat/music-listen-together-phase-1`; production `main` remains unchanged.
+- Playlist entry point and listener control locking were added after the initial implementation review; these changes are included in the open PR.
 - Room state and playback authority reuse `GomoGieMessageRoom`; D1 migration `0062_music_listen_together.sql` stores room metadata and hashed, single-use five-minute WebSocket tickets.
 - The frontend uses the existing Music player dock and audio/video sources. Audio is not relayed through the Worker.
 - Invite links are room-specific, not public playlist links. The Worker verifies accepted friendship when issuing and consuming tickets and on listener heartbeats.

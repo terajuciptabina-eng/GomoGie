@@ -1131,11 +1131,11 @@ async function route(request, env) {
       const input=await readJson(request,4096),requestedPlaylistId=typeof input?.playlistId==="string"?input.playlistId.trim():"",shareToken=typeof input?.shareToken==="string"?input.shareToken.trim():"";
       if(shareToken&&!/^plshare-[a-f0-9]{36}$/.test(shareToken))return json({error:"invalid_playlist_share",message:"This public playlist link is invalid."},400);
       if(!shareToken&&!/^[a-zA-Z0-9_-]{1,80}$/.test(requestedPlaylistId))return json({error:"playlist_required",message:"Choose a saved playlist to start Listen Together."},400);
-      let playlistOwnerId=auth.sub,playlistId=requestedPlaylistId,playlist=null;
+      let playlistId=requestedPlaylistId,playlist=null;
       if(shareToken){
         const shared=await env.DB.prepare("SELECT pp.user_id,pp.playlist_id,mp.playlists_json FROM music_playlist_privacy pp JOIN music_playlists mp ON mp.user_id=pp.user_id JOIN music_playlist_ownership po ON po.playlist_id=pp.playlist_id AND po.owner_user_id=pp.user_id AND po.ownership_status='verified' WHERE pp.visibility='public' AND pp.share_token=?").bind(shareToken).first();
         if(!shared)return json({error:"public_playlist_unavailable",message:"This playlist is no longer Public or is unavailable."},403);
-        playlistOwnerId=shared.user_id;playlistId=shared.playlist_id;
+        playlistId=shared.playlist_id;
         let sharedPlaylists=[];try{sharedPlaylists=JSON.parse(shared.playlists_json||"[]")}catch{}
         playlist=Array.isArray(sharedPlaylists)?sharedPlaylists.find(item=>item?.id===playlistId):null;
       }else{

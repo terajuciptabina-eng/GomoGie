@@ -6101,7 +6101,7 @@ const edited=new File([blob],"gomogie-edited.mp4",{type:"video/mp4",lastModified
    const input=document.getElementById("composerText");if(input){input.value="";input.style.height="";}
    composerDiscoveryAttachment=null;composerShareOnly=false;const discoveryPreview=document.getElementById("composerDiscoveryPreview");if(discoveryPreview){discoveryPreview.hidden=true;discoveryPreview.innerHTML=""}const postButton=document.getElementById("createPost");if(postButton){const label=postButton.querySelector("span");if(label)label.textContent="Post";else postButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span>Post</span>'}clearPreview();if(imageInput)imageInput.value="";if(videoInput)videoInput.value="";
    render();
-  }catch(error){const uploadStatus=document.getElementById("composerUploadStatus"),uploadLabel=document.getElementById("composerUploadLabel");if(uploadStatus){uploadStatus.hidden=false;if(uploadLabel)uploadLabel.textContent=error.message||"Media upload failed. Please try again."}showGomoNotice(error.message||"Post failed. Please try again.")}
+  }catch(error){const message=(error?.message||"Post failed. Please try again.")+(error?.requestId?" Reference: "+error.requestId:"");console.error("Post Composer publish failed",{requestId:error?.requestId||"",code:error?.code||"",status:error?.status||0,message:error?.message||""});const uploadStatus=document.getElementById("composerUploadStatus"),uploadLabel=document.getElementById("composerUploadLabel");if(uploadStatus){uploadStatus.hidden=false;if(uploadLabel)uploadLabel.textContent=message}showGomoNotice(message)}
   finally{submit.disabled=false;submit.innerHTML=original}
  };
 }

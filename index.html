@@ -2586,10 +2586,10 @@ const postMusicAutoplayController=(()=>{
    const raw=String(value||"").trim(),idMatch=raw.match(/^youtube:([a-zA-Z0-9_-]{11})$/);
    if(idMatch)return idMatch[1];
    try{
-    const url=new URL(raw),host=url.hostname.toLowerCase().replace(/^www\\./,"");
+    const url=new URL(raw),host=url.hostname.toLowerCase().replace(/^www\./,"");
     if(host==="youtu.be")return url.pathname.split("/").filter(Boolean)[0]?.match(/^([a-zA-Z0-9_-]{11})$/)?.[1]||"";
     if(host==="youtube.com"||host.endsWith(".youtube.com")||host==="youtube-nocookie.com"||host.endsWith(".youtube-nocookie.com")){
-     const candidate=url.searchParams.get("v")||url.pathname.match(/^\\/(?:embed|shorts|live|v)\\/([a-zA-Z0-9_-]{11})(?:$|\\/)/)?.[1]||"";
+     const candidate=url.searchParams.get("v")||url.pathname.match(/^\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})(?:$|\/)/)?.[1]||"";
      return /^[a-zA-Z0-9_-]{11}$/.test(candidate)?candidate:"";
     }
    }catch{}

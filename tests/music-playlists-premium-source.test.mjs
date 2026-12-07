@@ -196,7 +196,10 @@ test("Shared post video shows playing only after media confirms playback and off
   assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)setPlaying\(id,playing\)\}/);
   assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
   assert.match(html, /event\.data===2\)\{[\s\S]*?postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\)/);
-  assert.match(html, /musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\);musicYouTubePlayer\.playVideo\(\)/);
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/musicDock\?\.querySelector\("#musicDockPlay"\)\?\.click\(\)/);
+  assert.match(html,/musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\)/);
+  assert.match(html,/musicYouTubePlayer\.playVideo\(\)/);
   assert.match(html, /Tap Play on the playlist to start this video with sound/);
   assert.match(html, /if\(!isYouTube\)setPlaying\(id,true\);else setPlaying\(id,false\)/);
 });

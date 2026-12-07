@@ -111,15 +111,21 @@ test("Shared playlist YouTube preparation fails closed and exposes the actual pl
   assert.match(html,/Safari blocked automatic playback/);
 });
 
-test("Shared post video track changes keep the same mounted Mini Player iframe", () => {
+test("Shared post video keeps the existing YouTube iframe in its stable Mini Player host", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  assert.match(controller,/if\(alreadyInline&&musicDock\.parentElement!==mount\)detachInlineDock\(\)/);
-  assert.match(controller,/if\(!musicDock\.classList\.contains\("post-inline-mode"\)\)\{musicDock\.classList\.add\("post-inline-mode"\);mount\.append\(musicDock\)\}/);
+  assert.match(controller,/const positionInlineDock=\(\)=>/);
+  assert.match(controller,/musicDock\.style\.setProperty\("position","fixed","important"\)/);
+  assert.match(controller,/window\.addEventListener\("scroll",scheduleInlineDockPosition/);
+  assert.match(controller,/if\(alreadyInline&&activeId&&activeId!==id\)/);
+  assert.doesNotMatch(controller,/mount\.append\(musicDock\)/);
+  assert.match(controller,/scheduleInlineDockPosition\(\);[\s\S]*?void playMusic\(index,true,true\)/);
+  assert.match(html,/if\(musicDock\.classList\.contains\("post-inline-mode"\)\)postMusicAutoplayController\.refreshInlinePosition\(\)/);
   assert.match(controller,/if\(alreadyInline\)detachInlineDock\(\);musicDockMinimized=true/);
 });
 
 test("Shared post video can minimize and restore through the existing Mini Player controls", () => {
-  assert.match(html,/\.post-playlist-video \.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
+  assert.match(html,/\.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
+  assert.match(html,/\.music-player-dock\.post-inline-mode\{position:fixed!important;/);
   assert.match(html,/data-post-playlist-minimize=/);
   assert.match(html,/musicMiniExpand/);
   assert.match(html,/musicDockMinimized=true;musicDock\.hidden=true;if\(musicReopen\)musicReopen\.hidden=false/);

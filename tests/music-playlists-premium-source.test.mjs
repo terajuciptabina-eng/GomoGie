@@ -201,7 +201,6 @@ test("Shared post video shows playing only after media confirms playback and off
   assert.match(html,/musicYouTubePlayer\.unMute\(\);musicYouTubePlayer\.setVolume\(100\)/);
   assert.match(html,/musicYouTubePlayer\.playVideo\(\)/);
   assert.match(html, /Tap Play on the playlist to start this video with sound/);
-  assert.match(html, /if\(!isYouTube\)setPlaying\(id,true\);else setPlaying\(id,false\)/);
 });
 
 

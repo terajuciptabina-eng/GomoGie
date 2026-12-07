@@ -1,0 +1,32 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+const migration = await readFile(new URL("../sql/0062_music_listen_together.sql", import.meta.url), "utf8");
+const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf8");
+
+test("Listen Together persists friends-only room ownership and one-time role tickets", () => {
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_music_listen_rooms/);
+  assert.match(migration, /host_user_id TEXT NOT NULL/);
+  assert.match(migration, /tracks_json TEXT NOT NULL/);
+  assert.match(migration, /CHECK\(status IN \('active','ended'\)\)/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_music_listen_tickets/);
+  assert.match(migration, /CHECK\(role IN \('host','listener'\)\)/);
+  assert.match(migration, /token_hash TEXT PRIMARY KEY/);
+});
+
+test("Listen Together Worker requires accepted friendship and single-use socket tickets", () => {
+  assert.match(worker, /gomogie_music_listen_rooms/);
+  assert.match(worker, /friend_requests WHERE status='accepted'/);
+  assert.match(worker, /DELETE FROM gomogie_music_listen_tickets WHERE token_hash=/);
+  assert.match(worker, /listen-together/);
+  assert.match(worker, /playback\.seek/);
+  assert.match(worker, /listen_together_host_only/);
+});
+
+test("Listen Together reuses the existing Durable Object binding", () => {
+  assert.match(config, /name = "MESSAGE_ROOMS"/);
+  assert.match(config, /class_name = "GomoGieMessageRoom"/);
+  assert.doesNotMatch(config, /LISTEN_TOGETHER_ROOMS/);
+});

@@ -64,16 +64,16 @@ test("secondary playlist actions are accessible, dismissible and owner-scoped", 
 });
 
 test("every Public playlist can be shared regardless of ownership; Private playlists cannot", () => {
-  assert.match(share, /p\\.visibility!==\\"public\\"\\|\\|!p\\.shareToken/);
-  assert.match(share, /findShareableMusicPlaylist/);
+  assert.ok(share.includes('p.visibility!=="public"||!p.shareToken'));
+  assert.ok(share.includes("findShareableMusicPlaylist"));
   assert.doesNotMatch(share, /isMusicPlaylistOwner/);
-  assert.match(html, /function findShareableMusicPlaylist\\(idOrToken\\)/);
-  assert.match(html, /\\[\\.\\.\\.musicPlaylists,\\.\\.\\.musicPublicPlaylists\\]/);
-  assert.match(renderer, /data-share-playlist=/);
-  assert.match(renderer, /data-copy-playlist=/);
-  assert.match(renderer, /data-toggle-playlist-menu=/);
+  assert.ok(html.includes("function findShareableMusicPlaylist(idOrToken)"));
+  assert.ok(html.includes("[...musicPlaylists,...musicPublicPlaylists]"));
+  assert.ok(renderer.includes("data-share-playlist="));
+  assert.ok(renderer.includes("data-copy-playlist="));
+  assert.ok(renderer.includes("data-toggle-playlist-menu="));
   const copyHandler = renderer.slice(renderer.indexOf('root.querySelectorAll("[data-copy-playlist]")'));
-  assert.match(copyHandler, /findShareableMusicPlaylist/);
+  assert.ok(copyHandler.includes("findShareableMusicPlaylist"));
   assert.doesNotMatch(copyHandler.slice(0, copyHandler.indexOf('root.querySelectorAll("[data-play-pl-track]")')), /isMusicPlaylistOwner/);
   assert.ok(html.includes('apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token)'), "Public playlist deep-link route must remain available");
 });

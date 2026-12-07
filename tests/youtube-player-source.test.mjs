@@ -29,7 +29,8 @@ test("YouTube track startup keeps audio setup and loadVideoById executable", () 
 test("YouTube track-switch PAUSED guard remains executable JavaScript", () => {
   const state = section("function onYouTubePlayerStateChange(", "async function playMusicVideo(");
   assert.match(state, /^\s*if\(musicYouTubeTrackSwitching\)return;$/m);
-  assert.match(state, /^\s*musicYoutubeIsPlaying=false;updateMusicDock\(\);updateMusicMediaSessionPosition\(\);$/m);
+  assert.match(state, /^\s*musicYoutubeIsPlaying=false;if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\);updateMusicDock\(\);updateMusicMediaSessionPosition\(\);$/m);
+  assert.match(state, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
   assert.doesNotMatch(
     state,
     /^\s*\/\/[^\n]*\\n\s*(?:if\(musicYouTubeTrackSwitching\)|musicYoutubeIsPlaying=false)/m,

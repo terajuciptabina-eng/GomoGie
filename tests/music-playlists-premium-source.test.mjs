@@ -60,7 +60,7 @@ test("Playlist Share attaches a Public playlist to the Post Composer instead of 
   assert.match(html, /data-post-playlist-prev=/);
   assert.match(html, /data-post-playlist-next=/);
   assert.match(html, /data-open-music-playlist=/);
-  assert.match(html, /location\.assign\(musicPlaylistShareUrl\(\{shareToken:token\}\)\)/);
+  assert.match(html, /location\\.assign\\(musicPlaylistAppUrl\\(\\{shareToken:token\\}\\)\\)/);
 });
 
 test("Public playlist posts use the shared Feed audio controller", () => {
@@ -133,6 +133,14 @@ test("Shared post video can minimize and restore through the existing Mini Playe
   assert.match(controller,/restoreInlineDock:\(\)=>\{[\s\S]*?setVideoMountVisible\(activeId,true\)/);
 });
 
+test("Public playlist Copy link uses the crawler preview route while Open in Music keeps the app deep link", () => {
+  assert.match(html,/function musicPlaylistAppUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
+  assert.match(html,/function musicPlaylistShareUrl\(p\)\{return SHARE_BASE\+"\/share\/playlist\/"+encodeURIComponent\(p\.shareToken\|\|"\)/);
+  const copy=html.slice(html.indexOf("async function copyMusicPlaylistLink(idOrToken)"),html.indexOf("async function openSharedMusicPlaylist(token)"));
+  assert.match(copy,/const url=musicPlaylistShareUrl\(p\)/);
+  assert.match(html,/location\.assign\(musicPlaylistAppUrl\(\{shareToken:token\}\)\)/);
+  assert.match(html,/return \{\.\.\.playlist,[\s\S]*?updatedAt:data\.updatedAt\|\|null\}/);
+});
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
   assert.match(html, /const params=new URLSearchParams\(location\.search\),sharedToken=params\.get\("playlist"\)/);
   assert.match(html, /if\(sharedToken&&active==="music"\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);

@@ -7493,7 +7493,8 @@ function disconnectPublicMusicPlaylistRealtime(){
  if(musicPublicPlaylistSocketRetryTimer){clearTimeout(musicPublicPlaylistSocketRetryTimer);musicPublicPlaylistSocketRetryTimer=null}
  if(musicPublicPlaylistSocket){const socket=musicPublicPlaylistSocket;musicPublicPlaylistSocket=null;socket.onclose=null;try{socket.close(1000,"music-page-left")}catch{}}
 }
-function musicPlaylistAppUrl(p){return location.origin+location.pathname+"?page=music&playlist="+encodeURIComponent(p.shareToken||"")}\nfunction musicPlaylistShareUrl(p){return SHARE_BASE+"/share/playlist/"+encodeURIComponent(p.shareToken||"")+"?v="+encodeURIComponent(p.updatedAt||p.shareToken||"")}
+function musicPlaylistAppUrl(p){return location.origin+location.pathname+"?page=music&playlist="+encodeURIComponent(p.shareToken||"")}
+function musicPlaylistShareUrl(p){return SHARE_BASE+"/share/playlist/"+encodeURIComponent(p.shareToken||"")+"?v="+encodeURIComponent(p.updatedAt||p.shareToken||"")}
 function findShareableMusicPlaylist(idOrToken){
  const key=String(idOrToken||"");
  const candidates=[...musicPlaylists,...musicPublicPlaylists,...(musicSharedLinkPlaylist?[musicSharedLinkPlaylist]:[])];

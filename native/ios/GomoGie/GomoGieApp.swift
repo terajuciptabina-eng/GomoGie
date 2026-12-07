@@ -175,9 +175,9 @@ final class NativeMusicControls {
         let type = payload["type"] as? String ?? "state"
         hasActiveTrack = payload["hasActiveTrack"] as? Bool ?? (payload["hasTrack"] as? Bool ?? hasActiveTrack)
         isPlaying = payload["isPlaying"] as? Bool ?? (type == "play" ? true : type == "pause" ? false : isPlaying)
-        // Listen Together's established listener state is reflected by the web
-        // Music Engine. Native transport controls must not bypass that lock.
-        canControlPlayback = payload["canControlPlayback"] as? Bool ?? true
+        // The bridge reports the authoritative room role from the existing
+        // Music Engine. Missing permission state fails closed.
+        canControlPlayback = payload["canControlPlayback"] as? Bool ?? false
 
         if type == "play" || (type == "state" && isPlaying) {
             do {

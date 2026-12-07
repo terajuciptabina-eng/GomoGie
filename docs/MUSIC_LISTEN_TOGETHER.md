@@ -56,14 +56,14 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - Durable Object owns the serialized realtime room state and WebSocket fan-out.
 - A room ID is opaque and not an authorization credential.
 - Verify accepted friendship again when issuing the join ticket and at the WebSocket handshake. If the friendship has been removed, reject new joins and disconnect/revoke the removed member's active socket on the next authoritative check.
-- Only the host can end the room or change its playlist.
+- Only the host can end the room or change its playlist. A host may select a verified Public playlist owned by another member without gaining edit/delete rights.
 - The server must validate track IDs against the stored playlist snapshot. Do not accept arbitrary stream URLs from clients.
 
 ## UI contract
 
 - Keep the existing Premium Dark GomoGie Music visual language, spacing and responsive behavior.
 - Reuse the existing player dock and track transition logic. Do not create a second audio element or independent player UI.
-- Add a compact Listen Together action to the expanded Music player and an explicit `♫ Listen Together` action inside each owned playlist's existing More actions menu. Public playlists owned by other members remain playable/shareable but cannot be hosted by the current user.
+- Add a compact Listen Together action to the expanded Music player and an explicit `♫ Listen Together` action inside the existing More actions menu for every owned playlist and every verified Public playlist. Private playlists belonging to other members are never eligible.
 - The room surface shows the active playlist/track, host/listener role, connection status and listener count. Keep the existing Premium Dark visual language and avoid a second player surface.
 - Host controls reuse the existing player controls. Listener controls in the expanded and minimized player are disabled; local video/YouTube interaction controls are locked while in listener mode, while the explicit autoplay recovery action remains available.
 - Provide a copy-invite-link action for direct sharing. Do not expose public room discovery or allow non-Friends to join.

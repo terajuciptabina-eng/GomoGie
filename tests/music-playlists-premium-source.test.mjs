@@ -244,7 +244,7 @@ test("Shared-post minimize collapses the video anchor and restores the same Mini
   assert.ok(html.includes('musicQueueMode==="shared-post"&&typeof postMusicAutoplayController?.restoreInlineDock==="function"'));
 });
 
-test("Shared-post progress follows YouTube IFrame current time and duration", () => {
+test("Shared-post progress follows YouTube IFrame current time and duration without replacing the Mini Player", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
   assert.ok(controller.includes('musicYouTubePlayer.getCurrentTime?.()'));
   assert.ok(controller.includes('musicYouTubePlayer.getDuration?.()'));

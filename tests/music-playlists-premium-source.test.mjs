@@ -78,6 +78,7 @@ test("Public playlist posts use the shared Feed audio controller", () => {
 test("Shared playlist video playback stays inside the post and never opens the Music Dock", () => {
   assert.match(html, /data-post-playlist-video=/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode/);
+  assert.match(html, /musicDock\.hidden=musicDockMinimized&&!musicDock\.classList\.contains\("post-inline-mode"\)/);
   assert.match(html, /const detachInlineDock=\(\)=>/);
   assert.match(html, /musicDockMinimized=true;[\s\S]*?await playMusicVideo\(track,true\)/);
   assert.match(html, /mount\.append\(musicDock\)/);

@@ -12,6 +12,7 @@ test("Feed playlist attachments are resolved only from verified Public playlist 
   assert.match(worker, /pp\.share_token=\?/);
   assert.match(worker, /input\?\.music\?\.type==="playlist"/);
   assert.match(worker, /postPlaylist\|\|postMusic/);
+  assert.match(worker, /!input\.content\.trim\(\) && !requestedMedia\.length && !input\.music/);
 });
 
 test("Playlist attachment metadata is additive and preserves existing track rows", () => {

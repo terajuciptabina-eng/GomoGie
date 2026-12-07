@@ -2594,6 +2594,20 @@ const postMusicAutoplayController=(()=>{
  const play=async(node,automatic=false)=>{
   const id=node?.dataset.postSoundtrack||node?.dataset.postPlaylistPlay;if(!id)return;
   const post=getPost(id),music=post?.music;if(!music)return;if(automatic&&!userEnabledPlayback)return;
+  if(activeId===id&&activePlaylistTracks[activePlaylistIndex]?.mediaType==="video"){
+   const isYouTube=musicCurrent?.mediaType==="video"&&musicCurrent?.source==="YouTube"&&musicYouTubePlayer;
+   const nativeVideo=musicDock?.querySelector("#musicDockVideo");
+   const playing=isYouTube?!!musicYoutubeIsPlaying:!!(nativeVideo&&!nativeVideo.paused&&!nativeVideo.ended);
+   if(playing){
+    try{if(isYouTube)musicYouTubePlayer.pauseVideo();else nativeVideo?.pause()}catch{}
+    musicYoutubeIsPlaying=false;musicPlaybackIntent=false;musicUserPaused=true;setPlaying(id,false);updateMusicDock();
+   }else{
+    try{if(isYouTube){musicPlaybackIntent=true;musicUserPaused=false;musicYouTubePlayer.playVideo()}else if(nativeVideo){musicPlaybackIntent=true;musicUserPaused=false;await nativeVideo.play()}else throw new Error("Video player is unavailable.")}
+    catch{showGomoToast("Tap Play again to resume this video on your device.","error");setPlaying(id,false);return}
+    setPlaying(id,true);updateMusicDock();
+   }
+   return;
+  }
   if(activeId===id&&audio&&!audio.paused){audio.pause();setPlaying(id,false);return}
   if(music.type==="playlist"&&activeId===id&&audio?.paused&&activePlaylistTracks.length&&Date.now()-activePlaylistVerifiedAt<5000){try{await audio.play();setPlaying(id,true);return}catch{}}
   if(music.type==="playlist"){

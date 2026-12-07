@@ -57,24 +57,11 @@ struct GomoGieWebView: UIViewRepresentable {
           const audio = media || (current && current.mediaType === 'video'
             ? document.querySelector('#musicDockVideo')
             : document.querySelector('audio'));
-          const dockSession = document.querySelector('#musicDockSession')?.textContent || '';
-          const miniSession = document.querySelector('#musicMiniSession')?.textContent || '';
-          const role = window.listenTogetherRole || '';
-          const listener = role === 'listener' || /\\bLISTENER\\b/i.test(dockSession + ' ' + miniSession);
           const metadata = navigator.mediaSession && navigator.mediaSession.metadata;
-          const title = metadata && metadata.title || current && current.title ||
-            document.querySelector('#musicDockTitle')?.textContent || document.title || 'GomoGie Music';
-          const artist = metadata && metadata.artist || current && current.artist ||
-            document.querySelector('#musicDockArtist')?.textContent || 'GomoGie';
-          const artwork = current && current.art ||
-            metadata && metadata.artwork && metadata.artwork[0] && metadata.artwork[0].src || '';
-          const duration = audio && Number.isFinite(audio.duration) ? Number(audio.duration) :
-            Number(current && current.duration || 0);
-          const currentTime = audio ? Number(audio.currentTime || 0) : 0;
-          const role = window.listenTogetherRole;
-          const listener = role === 'listener' ||
-            document.querySelector('#musicDockSession')?.textContent?.includes('LISTENER') === true ||
-            document.querySelector('#musicMiniSession')?.textContent?.includes('LISTENER') === true;
+          const role = window.listenTogetherRole || '';
+          const sessionLabel = (document.querySelector('#musicDockSession')?.textContent || '') + ' ' +
+            (document.querySelector('#musicMiniSession')?.textContent || '');
+          const listener = role === 'listener' || /\\bLISTENER\\b/i.test(sessionLabel);
           const active = !!current;
           const playback = navigator.mediaSession && navigator.mediaSession.playbackState;
           const isPlaying = (type === 'play' || type === 'time') && !!(audio && !audio.paused) ||
@@ -102,28 +89,27 @@ struct GomoGieWebView: UIViewRepresentable {
         document.querySelectorAll('audio, video').forEach(observeMedia);
         send('state');
       };
+      const nativeActionHandlers = Object.create(null);
+      if (navigator.mediaSession && typeof navigator.mediaSession.setActionHandler === 'function') {
+        const session = navigator.mediaSession;
+        const setHandler = session.setActionHandler.bind(session);
+        session.setActionHandler = (action, handler) => {
+          nativeActionHandlers[action] = handler;
+          return setHandler(action, handler);
+        };
+      }
       window.__gomogieNativeRemoteCommand = payload => {
         if (!payload || typeof payload.action !== 'string') return false;
-        const action = payload.action;
         if (window.listenTogetherRole === 'listener') return false;
-        const mediaSession = navigator.mediaSession;
-        if (!mediaSession) return false;
-        const handlers = {
-          play: () => mediaSession.setActionHandler && mediaSession.setActionHandler('play', undefined),
-          pause: 'pause',
-          stop: 'stop',
-          next: 'nexttrack',
-          previous: 'previoustrack',
-          seek: 'seekto'
-        };
-        const mediaAction = handlers[action];
-        if (!mediaAction) return false;
-        // Native command requests are re-dispatched as the same action event
-        // by invoking the currently registered handler captured below.
-        const handler = window.__gomogieMediaSessionHandlers && window.__gomogieMediaSessionHandlers[mediaAction === 'play' ? 'play' : mediaAction];
-        if (typeof handler !== 'function') return false;
-        const detail = action === 'seek' ? { seekTime: Number(payload.value) } : {};
-        try { handler(detail); return true; } catch (_) { return false; }
+        const names = { play: 'play', pause: 'pause', stop: 'stop',
+          next: 'nexttrack', previous: 'previoustrack', seek: 'seekto' };
+        const name = names[payload.action];
+        const handler = name && nativeActionHandlers[name];
+        if (!handler) return false;
+        const event = name === 'seekto'
+          ? { seekTime: Number(payload.value), fastSeek: false }
+          : {};
+        try { handler(event); return true; } catch (_) { return false; }
       };
       const observer = new MutationObserver(scan);
       const start = () => {

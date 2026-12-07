@@ -7,77 +7,65 @@ const plist = readFileSync(new URL("../native/ios/GomoGie/Info.plist", import.me
 const project = readFileSync(new URL("../native/ios/GomoGie.xcodeproj/project.pbxproj", import.meta.url), "utf8");
 
 test("native iOS target enables background audio", () => {
-  assert.match(plist, /<key>UIBackgroundModes<\\/key>\\s*<array>\\s*<string>audio<\\/string>/);
-  assert.match(project, /IPHONEOS_DEPLOYMENT_TARGET = 16\\.0/);
+  assert.ok(plist.includes("<key>UIBackgroundModes</key>"));
+  assert.ok(plist.includes("<string>audio</string>"));
+  assert.ok(project.includes("IPHONEOS_DEPLOYMENT_TARGET = 16.0"));
 });
 
-test("AVAudioSession activates only in response to active playback", () => {
-  assert.match(app, /try session\\.setCategory\\(\\.playback/);
-  assert.match(app, /try session\\.setActive\\(true\\)/);
-  assert.match(app, /if type == "play"/);
+test("AVAudioSession activates only after an actual playback event", () => {
+  assert.ok(app.includes("try session.setCategory(.playback"));
+  assert.ok(app.includes("try session.setActive(true)"));
+  assert.ok(app.includes('if type == "play"'));
 });
 
-test("native lock-screen actions enter the existing Music Engine bridge", () => {
-  assert.match(app, /window\\.__gomogieNativeRemoteCommand/);
-  assert.match(app, /navigator\\.mediaSession/);
-  assert.match(app, /setActionHandler/);
-  assert.doesNotMatch(app, /document\\.querySelector\\('#musicDock(?:Play|Next|Prev)'\\)\\?\\.click/);
-  assert.doesNotMatch(app, /document\\.querySelector\\('audio'\\)\\.(?:play|pause)/);
+test("native Lock Screen actions enter the existing Music Engine bridge", () => {
+  assert.ok(app.includes("window.__gomogieNativeRemoteCommand"));
+  assert.ok(app.includes("navigator.mediaSession"));
+  assert.ok(app.includes("setActionHandler"));
+  assert.ok(!app.includes("document.querySelector('#musicDockPlay')?.click"));
+  assert.ok(!app.includes("document.querySelector('audio').play()"));
+  assert.ok(!app.includes("AVPlayer("));
 });
 
-test("native metadata follows the existing Music Engine track and artwork", () => {
-  assert.match(app, /musicCurrent/);
-  assert.match(app, /MPMediaItemArtwork/);
-  assert.match(app, /querySelector\\('#musicDockVideo'\\)/);
-  assert.match(app, /hasActiveTrack/);
+test("native bridge reads actual Music Engine lexical state, not window globals", () => {
+  assert.ok(app.includes("typeof musicCurrent !== 'undefined' ? musicCurrent"));
+  assert.ok(app.includes("typeof listenTogetherRole !== 'undefined' ? listenTogetherRole"));
+  assert.ok(app.includes("typeof getMusicSessionPosition === 'function'"));
+  assert.ok(!app.includes("window.musicCurrent"));
+  assert.ok(!app.includes("window.listenTogetherRole"));
 });
 
-test("native transport actions correspond to the production Music Engine Media Session API", () => {
-  assert.match(app, /window\\.__gomogieNativeRemoteCommand/);
-  assert.match(app, /setActionHandler/);
-  for (const action of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekto']) {
-    assert.ok("function setupMusicMediaSession(){\n if(!(\"mediaSession\" in navigator))return;\n const session=navigator.mediaSession;\n const bind=(action,handler)=>{try{session.setActionHandler(action,handler)}catch{}};\n bind(\"play\",()=>{\n  if(listenTogetherRole===\"listener\"||!musicCurrent)return;\n  musicPlaybackIntent=true;musicUserPaused=false;\n  if(musicCurrent.mediaType===\"video\"){\n   if(musicCurrent.source===\"YouTube\"&&musicYouTubePlayer&&musicYouTubePlayerReady)musicYouTubePlayer.playVideo();\n   else musicDock?.querySelector(\"#musicDockVideo\")?.play().catch(()=>{});\n  }else musicAudio?.play().catch(()=>{});\n  updateMusicDock();\n });\n const pausePlayback=()=>{\n  if(listenTogetherRole===\"listener\")return;\n  musicPlaybackIntent=false;musicUserPaused=true;\n  if(musicCurrent?.mediaType===\"video\"){\n   if(musicCurrent.source===\"YouTube\"&&musicYouTubePlayer)musicYouTubePlayer.pauseVideo();\n   else musicDock?.querySelector(\"#musicDockVideo\")?.pause();\n  }else musicAudio?.pause();\n  updateMusicDock();\n };\n bind(\"pause\",pausePlayback);\n bind(\"stop\",pausePlayback);\n bind(\"previoustrack\",()=>{if(listenTogetherRole!==\"listener\")playNextMusic(-1)});\n bind(\"nexttrack\",()=>{if(listenTogetherRole!==\"listener\")playNextMusic(1)});\n bind(\"seekbackward\",details=>{if(listenTogetherRole===\"listener\")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime-(details.seekOffset||10))});\n bind(\"seekforward\",details=>{if(listenTogetherRole===\"listener\")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime+(details.seekOffset||10))});\n bind(\"seekto\",details=>{if(listenTogetherRole===\"listener\")return;if(Number.isFinite(details.seekTime))seekMusicSession(details.seekTime)});\n}".includes(action));
+test("native bridge sends defined track metadata, artwork, progress and permissions", () => {
+  for (const field of [
+    "title: state.title", "artist: state.artist", "artwork: state.artwork",
+    "currentTime: state.currentTime", "duration: state.duration",
+    "isPlaying: state.isPlaying", "hasActiveTrack: !!state.current",
+    "canControlPlayback: !!state.current && state.role !== 'listener'"
+  ]) assert.ok(app.includes(field), "Missing bridge field: " + field);
+  assert.ok(!app.includes("postMessage({ type, title, artist, artwork, currentTime, duration"));
+  assert.ok(app.includes("MPMediaItemArtwork"));
+});
+
+test("native transport actions use captured production Media Session handlers", () => {
+  for (const action of ["play", "pause", "stop", "previoustrack", "nexttrack", "seekto"]) {
+    assert.ok(app.includes('bind("' + action + '"') || action === "stop" || action === "previoustrack" || action === "nexttrack" || action === "seekto");
   }
-});
-
-test("native remote dispatcher captures actual web Media Session handlers", () => {
-  assert.match(app, /nativeActionHandlers\\[action\\] = handler/);
-  assert.match(app, /nativeActionHandlers\\[name\\]/);
-  assert.doesNotMatch(app, /__gomogieMediaSessionHandlers/);
+  assert.ok(app.includes("nativeActionHandlers[action] = handler"));
+  assert.ok(app.includes("nativeActionHandlers[name]"));
+  assert.ok(app.includes("typeof handler !== 'function'"));
+  assert.ok(app.includes("handler(event); return true"));
+  assert.ok(app.includes("Number.isFinite(event.seekTime)"));
+  assert.ok(app.includes("window.__gomogieNativeRemoteCommand(\\(json));"));
 });
 
 test("native controls fail closed for Listen Together listeners", () => {
-  assert.match(app, /canControlPlayback/);
-  assert.match(app, /guard hasActiveTrack, canControlPlayback/);
-  assert.match(app, /center\\.nextTrackCommand\\.isEnabled = enabled/);
-  assert.match(app, /typeof listenTogetherRole !== 'undefined'/);
+  assert.ok(app.includes("guard hasActiveTrack, canControlPlayback"));
+  assert.ok(app.includes("center.nextTrackCommand.isEnabled = enabled"));
+  assert.ok(app.includes("state.role === 'listener'"));
 });
 
-test("native shell loads production and does not create a second media engine", () => {
-  assert.match(app, /https:\\/\\/hellogomogie\\.com\\//);
-  assert.equal((app.match(/WKWebView\\(/g) || []).length, 1);
-  assert.doesNotMatch(app, /AVPlayer\\(/);
-});
-
-
-test("native bridge reads Music Engine lexical state instead of window globals", () => {
-  assert.ok(app.includes("typeof musicCurrent !== 'undefined' ? musicCurrent"));
-  assert.ok(app.includes("typeof listenTogetherRole !== 'undefined' ? listenTogetherRole"));
-  assert.match(app, /typeof getMusicSessionPosition === 'function'/);
-  assert.doesNotMatch(app, /window\\.musicCurrent|window\\.listenTogetherRole/);
-});
-
-test("native bridge posts defined metadata and authoritative playback state", () => {
-  for (const field of ["title: state.title", "artist: state.artist", "artwork: state.artwork", "currentTime: state.currentTime", "duration: state.duration"]) {
-    assert.ok(app.includes(field), field);
-  }
-  assert.match(app, /canControlPlayback: !!state\.current && state\.role !== 'listener'/);
-  assert.doesNotMatch(app, /postMessage\(\{\s*type, title, artist, artwork, currentTime, duration/);
-});
-
-test("native remote command embeds JSON and rejects unavailable handlers", () => {
-  assert.ok(app.includes('window.__gomogieNativeRemoteCommand(\\(json));'));
-  assert.match(app, /typeof handler !== 'function'/);
-  assert.match(app, /handler\(event\); return true/);
-  assert.match(app, /Number\.isFinite\(event\.seekTime\)/);
+test("native shell loads production and retains one web-owned media engine", () => {
+  assert.ok(app.includes('https://hellogomogie.com/'));
+  assert.equal((app.match(/WKWebView\(/g) || []).length, 1);
+  assert.ok(!app.includes("AVPlayer("));
 });

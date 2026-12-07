@@ -2506,7 +2506,7 @@ document.addEventListener("click",event=>{
 // One shared Feed audio element handles both single-track soundtracks and Public playlist attachments.
 const postMusicAutoplayController=(()=>{
  let audio=null,activeId="",observer=null,domObserver=null,userEnabledPlayback=false,visiblePosts=new Map(),switchToken=0,activePlaylistTracks=[],activePlaylistIndex=0;
- const playlistCache=new Map();
+
  const getButton=id=>document.querySelector('[data-post-soundtrack="'+CSS.escape(id)+'"],[data-post-playlist-play="'+CSS.escape(id)+'"]');
  const getPost=id=>posts.find(item=>String(item?.id)===String(id))||findPostById(id);
  const setPlaying=(id,playing)=>{
@@ -2530,9 +2530,9 @@ const postMusicAutoplayController=(()=>{
  };
  const ensureAudio=()=>{
   if(audio)return audio;audio=new Audio();audio.preload="none";audio.playsInline=true;
-  audio.addEventListener("ended",()=>{if(activePlaylistTracks.length&&activePlaylistIndex+1<activePlaylistTracks.length){void startTrack(activeId,activePlaylistTracks[activePlaylistIndex+1],activePlaylistIndex+1,activePlaylistTracks,true);return}if(activeId){setPlaying(activeId,false);activeId=""}activePlaylistTracks=[];activePlaylistIndex=0});
+  audio.addEventListener("ended",()=>{if(activePlaylistTracks.length&&activePlaylistIndex+1<activePlaylistTracks.length){void step(activeId,1,true);return}if(activeId){setPlaying(activeId,false);activeId=""}activePlaylistTracks=[];activePlaylistIndex=0});
   audio.addEventListener("timeupdate",updateProgress);
-  audio.addEventListener("error",()=>{if(activeId){setPlaying(activeId,false);activeId=""}activePlaylistTracks=[];activePlaylistIndex=0;showGomoToast("This music stream is unavailable. Try opening the playlist in Music.","error")});
+  audio.addEventListener("error",()=>{if(!activeId)return;setPlaying(activeId,false);activeId="";activePlaylistTracks=[];activePlaylistIndex=0;showGomoToast("This music stream is unavailable. Try opening the playlist in Music.","error")});
   return audio;
  };
  const stopMainMusic=()=>{
@@ -2550,25 +2550,40 @@ const postMusicAutoplayController=(()=>{
  };
  const loadPlaylist=async(post)=>{
   const token=String(post?.music?.shareToken||"");if(!token)throw new Error("This playlist link is unavailable.");
-  if(playlistCache.has(token))return playlistCache.get(token);
   const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
   const tracks=(Array.isArray(data.playlist?.tracks)?data.playlist.tracks:[]).filter(track=>typeof track?.stream==="string"&&/^https:\/\//i.test(track.stream)&&track.mediaType!=="video");
   if(!tracks.length)throw new Error("This Public playlist has no playable songs.");
-  playlistCache.set(token,tracks);return tracks;
+  return tracks;
  };
  const play=async(node,automatic=false)=>{
   const id=node?.dataset.postSoundtrack||node?.dataset.postPlaylistPlay;if(!id)return;
   const post=getPost(id),music=post?.music;if(!music)return;if(automatic&&!userEnabledPlayback)return;
   if(activeId===id&&audio&&!audio.paused){audio.pause();setPlaying(id,false);return}
   if(music.type==="playlist"){
-   try{const tracks=await loadPlaylist(post);if(activeId===id&&audio?.paused&&activePlaylistTracks.length){try{await audio.play();setPlaying(id,true);return}catch{}}await startTrack(id,tracks[0],0,tracks,automatic)}
-   catch(error){showGomoToast(error.message||"Unable to load this playlist.","error")}return;
+   try{
+    const tracks=await loadPlaylist(post);
+    if(activeId===id&&audio?.paused&&activePlaylistTracks.length){
+     const current=activePlaylistTracks[activePlaylistIndex];
+     const currentIndex=tracks.findIndex(track=>(current?.id&&track?.id===current.id)||track?.stream===current?.stream);
+     if(currentIndex>=0&&tracks[currentIndex].stream===current?.stream){activePlaylistTracks=tracks;activePlaylistIndex=currentIndex;try{await audio.play();setPlaying(id,true);return}catch{}}
+     if(currentIndex>=0){await startTrack(id,tracks[currentIndex],currentIndex,tracks,automatic);return}
+    }
+    await startTrack(id,tracks[0],0,tracks,automatic);
+   }catch(error){if(activeId===id)stop();showGomoToast(error.message||"Unable to load this playlist.","error")}return;
   }
   if(!music.stream){showGomoToast("This attached music is unavailable.","error");return}
   if(activeId===id&&audio?.paused&&audio.src===music.stream){try{await audio.play();setPlaying(id,true);return}catch{}}
   await startTrack(id,music,0,[],automatic);
  };
- const step=async(id,direction)=>{if(activeId!==id||!activePlaylistTracks.length)return;const next=activePlaylistIndex+direction;if(next<0||next>=activePlaylistTracks.length)return;await startTrack(id,activePlaylistTracks[next],next,activePlaylistTracks,false)};
+ const step=async(id,direction,automatic=false)=>{
+  if(activeId!==id||!activePlaylistTracks.length)return;
+  let tracks;try{tracks=await loadPlaylist(getPost(id))}catch(error){stop();showGomoToast(error.message||"This Public playlist is no longer available.","error");return}
+  const current=activePlaylistTracks[activePlaylistIndex];
+  let currentIndex=tracks.findIndex(track=>(current?.id&&track?.id===current.id)||track?.stream===current?.stream);
+  if(currentIndex<0)currentIndex=Math.min(activePlaylistIndex,tracks.length-1);
+  const next=currentIndex+direction;if(next<0||next>=tracks.length)return;
+  await startTrack(id,tracks[next],next,tracks,automatic);
+ };
  const chooseVisible=()=>{
   if(!userEnabledPlayback)return;const candidates=[...visiblePosts.entries()].filter(([id,item])=>item.ratio>=0.25&&getButton(id)).sort((a,b)=>b[1].ratio-a[1].ratio);
   const best=candidates[0];if(best&&best[0]!==activeId)void play(getButton(best[0]),true);else if(!best&&activeId){const current=visiblePosts.get(activeId);if(!current||current.ratio<0.05)stop()}

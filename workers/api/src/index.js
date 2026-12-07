@@ -1123,10 +1123,20 @@ async function route(request, env) {
     return json({origin:origin||null,originAllowed:!!corsHeaders(request,env)["access-control-allow-origin"],messageRoomsAvailable:!!env.MESSAGE_ROOMS,ticketValid:!!ticketRow&&ticketRow.user_id===auth.sub,participantStatus:participant?.status||"missing",sessionStatus:session?.status||"missing",sessionActive:!!session&&session.status==="active"&&session.expires_at>now,ticketExpiresAt:ticketRow?.expires_at||null});
   }
 
-  const listenTogetherRoomMatch=path.match(/^\/v1\/music\/listen-together\/rooms(?:\/([0-9a-f-]{36}))?(?:\/(join|ticket|end|invitations))?$/i);
+  const listenTogetherRoomMatch=path.match(/^\/v1\/music\/listen-together\/rooms(?:\/([0-9a-f-]{36}|current))?(?:\/(join|ticket|end|invitations))?$/i);
   if(listenTogetherRoomMatch){
     if(!auth)return json({error:"unauthorized"},401);
     const roomId=listenTogetherRoomMatch[1]||"",action=listenTogetherRoomMatch[2]||"";
+    if(roomId==="current"){
+      if(method!=="GET"||action)return json({error:"method_not_allowed"},405);
+      const now=new Date().toISOString();
+      const active=await env.DB.prepare("SELECT * FROM gomogie_music_listen_rooms WHERE host_user_id=? AND status='active' AND expires_at>? ORDER BY created_at DESC LIMIT 1").bind(auth.sub,now).first();
+      if(!active)return json({room:null,role:null});
+      let tracks=[];try{tracks=JSON.parse(active.tracks_json||"[]")}catch{}
+      const token=oauthRandom(32),ticketExpiresAt=new Date(Date.now()+5*60*1000).toISOString();
+      await env.DB.prepare("INSERT INTO gomogie_music_listen_tickets (token_hash,room_id,user_id,role,expires_at,created_at) VALUES (?,?,?,'host',?,?)").bind(await oauthSha256(token),active.room_id,auth.sub,ticketExpiresAt,now).run();
+      return json({room:{id:active.room_id,hostUserId:active.host_user_id,playlistId:active.playlist_id,playlistName:active.playlist_name,tracks,currentTrackId:active.current_track_id,currentTrackIndex:active.current_track_index,playbackState:active.playback_state,positionSeconds:active.position_seconds,serverUpdatedAt:active.server_updated_at,revision:active.revision,status:active.status,expiresAt:active.expires_at},role:"host",ticket:token});
+    }
     if(method==="POST"&&!roomId&&!action){
       const input=await readJson(request,4096),requestedPlaylistId=typeof input?.playlistId==="string"?input.playlistId.trim():"",shareToken=typeof input?.shareToken==="string"?input.shareToken.trim():"";
       if(shareToken&&!/^plshare-[a-f0-9]{36}$/.test(shareToken))return json({error:"invalid_playlist_share",message:"This public playlist link is invalid."},400);

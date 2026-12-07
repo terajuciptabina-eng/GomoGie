@@ -1,6 +1,6 @@
 # GomoGie Listen Together
 
-Status: Implemented on feature branch — PR #322 open; awaiting device validation
+Status: Active host room recovery implemented; live multi-device validation required
 Date: 2026-12-07
 
 ## Product contract
@@ -104,11 +104,11 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - Voice chat; Listen Together is synchronized music playback, not a conference call.
 
 
-## Implementation notes (PR #322)
+## Implementation notes (host room recovery)
 
-- Implemented on `feat/music-listen-together-phase-1`; production `main` remains unchanged.
-- Playlist entry point and listener control locking were added after the initial implementation review; these changes are included in the open PR.
+- The authenticated host can retrieve and resume their existing unexpired active room after a page reload or lost local UI state.
+- The Music entry point checks for an active room before allowing another room to be created; it restores the host controls and issues a fresh short-lived, single-use WebSocket ticket.
 - Room state and playback authority reuse `GomoGieMessageRoom`; D1 migration `0062_music_listen_together.sql` stores room metadata and hashed, single-use five-minute WebSocket tickets.
 - The frontend uses the existing Music player dock and audio/video sources. Audio is not relayed through the Worker.
 - Invite links are room-specific, not public playlist links. The Worker verifies accepted friendship when issuing and consuming tickets and on listener heartbeats.
-- CI passed for Worker unit tests, Wrangler dry-run, Messenger regressions, YouTube player, Premium Dark playlist, iOS call audio routing and Marketplace regressions. Desktop/iPhone/iPad multi-device synchronization still requires live device validation before merge and deployment.
+- The existing Friends-only admission, host-only playback authority, room expiry, and single-room-per-host constraints remain unchanged. Desktop/iPhone/iPad multi-device synchronization still requires live device validation.

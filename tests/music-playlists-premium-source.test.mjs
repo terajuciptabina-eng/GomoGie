@@ -46,7 +46,7 @@ test("Every Public playlist can be shared regardless of ownership; Private playl
   assert.ok(html.includes("async function shareMusicPlaylistToPost(idOrToken)"));
   const shareFunction = html.slice(html.indexOf("async function shareMusicPlaylistToPost"), html.indexOf("async function openSharedMusicPlaylist"));
   assert.doesNotMatch(shareFunction, /isMusicPlaylistOwner/);
-  const copyFunction = html.slice(html.indexOf("async function copyMusicPlaylistLink"), html.indexOf("function musicDisplayText"));
+  const copyFunction = html.slice(html.indexOf("async function copyMusicPlaylistLink"), html.indexOf("async function openSharedMusicPlaylist"));
   assert.doesNotMatch(copyFunction, /isMusicPlaylistOwner/);
   assert.ok(html.includes("data-toggle-public-playlist-menu"));
   assert.ok(html.includes('data-share-playlist="'+token+'">Share to post'));

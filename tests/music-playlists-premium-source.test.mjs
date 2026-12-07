@@ -77,7 +77,7 @@ test("Public playlist posts use the shared Feed audio controller", () => {
 
 test("Shared playlist playback reuses the existing Mini Player audio and video engines", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  assert.match(controller,/const ensureAudio=\(\)=>\{ensureMusicPlayer\(\);audio=musicAudio;return audio\}/);
+  assert.match(controller,/const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\);audio\.addEventListener\("loadedmetadata",updateProgress\);audio\.addEventListener\("durationchange",updateProgress\);return audio\}/);
   assert.match(controller,/musicCurrent=track;musicPlaybackIntent=true;musicUserPaused=false/);
   assert.match(controller,/player\.src=track\.stream;player\.load\(\);updateMusicDock\(\)/);
   assert.match(html,/if\(musicQueueMode==="shared-post"\)\{void postMusicAutoplayController\.next\(step,automatic\);return\}/);

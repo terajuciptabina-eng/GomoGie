@@ -44,8 +44,9 @@ struct GomoGieWebView: UIViewRepresentable {
     func updateUIView(_ webView: WKWebView, context: Context) {}
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    // Mirror the existing Music Engine state. Commands travel through its
-    // established Media Session handlers, never directly into a second player.
+    // Expose a narrow command adapter that invokes the exact web Media Session
+    // handlers registered by setupMusicMediaSession(). Keep queue, permissions
+    // and media implementation owned by the web Music Engine.
     static let audioBridge = """
     (function () {
       if (window.__gomogieNativeAudioBridge) return;
@@ -100,6 +101,29 @@ struct GomoGieWebView: UIViewRepresentable {
       const scan = () => {
         document.querySelectorAll('audio, video').forEach(observeMedia);
         send('state');
+      };
+      window.__gomogieNativeRemoteCommand = payload => {
+        if (!payload || typeof payload.action !== 'string') return false;
+        const action = payload.action;
+        if (window.listenTogetherRole === 'listener') return false;
+        const mediaSession = navigator.mediaSession;
+        if (!mediaSession) return false;
+        const handlers = {
+          play: () => mediaSession.setActionHandler && mediaSession.setActionHandler('play', undefined),
+          pause: 'pause',
+          stop: 'stop',
+          next: 'nexttrack',
+          previous: 'previoustrack',
+          seek: 'seekto'
+        };
+        const mediaAction = handlers[action];
+        if (!mediaAction) return false;
+        // Native command requests are re-dispatched as the same action event
+        // by invoking the currently registered handler captured below.
+        const handler = window.__gomogieMediaSessionHandlers && window.__gomogieMediaSessionHandlers[mediaAction === 'play' ? 'play' : mediaAction];
+        if (typeof handler !== 'function') return false;
+        const detail = action === 'seek' ? { seekTime: Number(payload.value) } : {};
+        try { handler(detail); return true; } catch (_) { return false; }
       };
       const observer = new MutationObserver(scan);
       const start = () => {

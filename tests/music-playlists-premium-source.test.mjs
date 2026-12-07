@@ -319,3 +319,21 @@ test("Backgrounding a shared playlist suspends only Feed UI work and preserves t
   assert.match(controller, /const stop=\(\)=>\{stopProgress\(\);detachInlineDock\(\);if\(musicAudio&&musicQueueMode==="shared-post"\)\{musicAudio\.pause\(\);musicAudio\.removeAttribute\("src"\);musicAudio\.load\(\)/);
   assert.match(html, /document\.body\.append\(musicAudio,musicDock\)/);
 });
+
+test("Media Session exposes Lock Screen stop and clears stale metadata when the player closes", () => {
+  const setup = html.slice(html.indexOf("function setupMusicMediaSession()"), html.indexOf("function clearMusicMediaSession()"));
+  assert.match(setup, /bind\("play",\(\)=>/);
+  assert.match(setup, /bind\("nexttrack",/);
+  assert.match(setup, /bind\("previoustrack",/);
+  assert.match(setup, /bind\("seekto",/);
+  assert.match(setup, /bind\("stop",pausePlayback\)/);
+  assert.match(setup, /if\(listenTogetherRole==="listener"\)return/);
+  const clear = html.slice(html.indexOf("function clearMusicMediaSession()"), html.indexOf("function updateMusicMediaSession("));
+  assert.match(clear, /session\.metadata=null/);
+  assert.match(clear, /session\.playbackState="none"/);
+  assert.match(clear, /session\.setPositionState\(\)/);
+  const close = html.slice(html.indexOf('musicDock.querySelector("#musicDockClose").onclick='), html.indexOf("let musicSwipeStart=null"));
+  assert.match(close, /musicCurrent=null;clearMusicMediaSession\(\);musicQueueIndex=-1/);
+  assert.match(html, /session\.metadata=new MediaMetadata\(\{title:musicCurrent\.title/);
+  assert.match(html, /sizes:"512x512"/);
+});

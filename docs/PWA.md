@@ -28,3 +28,10 @@ Before offline actions can synchronize like a mature social network, GomoGie nee
 - Background playback starts only after an explicit user gesture. Browser, OS, power-management and memory policies can still suspend web playback; validate on physical iPhone and Android devices.
 - Direct audio streams are the initial background-playback target. Embedded YouTube/video playback has separate provider and platform restrictions and is not guaranteed to continue when iOS is backgrounded or locked.
 - A requirement for guaranteed native OS background-audio behaviour across all supported devices requires a native media-session layer; it must continue to use the same product queue/state contract rather than introduce a competing web player.
+
+## Lock Screen / notification media controls
+
+- Publish current track title, artist, album and artwork through the existing Media Session integration.
+- Register Play, Pause, Stop, Next, Previous and seek actions against the single Music queue.
+- Explicitly clear Media Session metadata, playback state and seek position only when the user closes the player; minimize, app switching and screen locking must not clear it.
+- Treat Media Session support as feature-detected. The exact Lock Screen and notification presentation varies by browser and OS version and must be tested on real iPhone and Android devices.

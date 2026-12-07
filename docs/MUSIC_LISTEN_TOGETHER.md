@@ -1,0 +1,103 @@
+# GomoGie Listen Together
+
+Status: Approved product specification — implementation pending
+Date: 2026-12-07
+
+## Product contract
+
+Listen Together is a synchronized radio room inside the existing GomoGie Music experience.
+
+- Access: accepted Friends only. Followers, pending friend requests, public users and guests cannot join.
+- Playback authority: Host only. Only the room host can play, pause, seek, skip, go back, change the active playlist or change the active track.
+- Listeners: may see the active track, queue and friend listener roster. They cannot send playback commands.
+- Audio: every device plays through the existing GomoGie Music player and its existing approved source integrations. The server coordinates state; it does not proxy, scrape, download or rebroadcast copyrighted audio.
+- Room lifecycle: host creates and owns the room; host ending the room closes it for everyone. Host disconnect/reconnect must not transfer authority. A short reconnect grace period should allow the same host to reconnect; room expiry must be explicit and bounded.
+- Friends are checked server-side at room creation/join/socket-ticket issuance. A client-side Friends filter is only UX, never authorization.
+- Existing playlist visibility rules remain unchanged. A private playlist is not made public by creating a room; room access remains limited to accepted Friends. A room invite does not create a playlist share link.
+
+## User flow
+
+1. Host opens Music and starts a playlist using the existing player.
+2. Host selects Listen Together / Start Radio Room.
+3. The room opens with the current playlist and playback state.
+4. Host invites accepted Friends using the existing Friends picker.
+5. A Friend opens the invitation and joins after server-side friendship verification.
+6. All clients receive an authoritative room snapshot and align the existing player to the host track and position.
+7. Host playback actions are broadcast as state changes. Listeners cannot control playback.
+8. Host ends the room; listeners receive room.ended and return to their existing Music context.
+
+## Realtime contract
+
+Use the existing Cloudflare Workers + D1 + Durable Objects + WebSocket architecture. Reuse the existing GomoGieMessageRoom Durable Object namespace and add an isolated Listen Together room channel/identity; do not create a second audio streaming service.
+
+Room state must include:
+- roomId, hostUserId, status
+- playlist identity and a validated track snapshot
+- currentTrackId/currentTrackIndex
+- playbackState (playing/paused)
+- positionSeconds
+- serverUpdatedAt (UTC epoch milliseconds)
+- monotonically increasing revision
+- listener presence derived from active room sockets
+
+Host commands are validated and applied by the room authority. The server stamps every accepted state revision. A listener joining late receives the latest snapshot and computes the current position from positionSeconds + elapsed server time when playing. Clients must not assume their local clock is authoritative; use server timestamps and clamp to track duration.
+
+Suggested WebSocket events:
+- server -> client: room.snapshot, room.listener.joined, room.listener.left, room.state, room.ended, room.error, pong
+- host -> server: playback.play, playback.pause, playback.seek, playback.next, playback.previous, playback.selectTrack, ping
+- listeners -> server: ping only
+
+Reject playback commands from any socket whose authenticated user ID is not the stored hostUserId. Do not trust a hostUserId supplied in a client message.
+
+## API and persistence boundaries
+
+- Worker owns authentication, accepted-Friend checks, playlist authorization, room lifecycle and single-use short-lived WebSocket ticket issuance.
+- D1 stores room ownership/status and hashed one-time tickets. Never put bearer JWTs in WebSocket URLs.
+- Durable Object owns the serialized realtime room state and WebSocket fan-out.
+- A room ID is opaque and not an authorization credential.
+- Verify accepted friendship again when issuing the join ticket and at the WebSocket handshake. If the friendship has been removed, reject new joins and disconnect/revoke the removed member's active socket on the next authoritative check.
+- Only the host can end the room or change its playlist.
+- The server must validate track IDs against the stored playlist snapshot. Do not accept arbitrary stream URLs from clients.
+
+## UI contract
+
+- Keep the existing Premium Dark GomoGie Music visual language, spacing and responsive behavior.
+- Reuse the existing player dock and track transition logic. Do not create a second audio element or independent player UI.
+- Add a compact Listen Together action to the existing Music/player context, plus a branded room surface showing Now Playing, DJ/host, listener avatars/count, queue and room status.
+- Host controls reuse the existing player controls. Listener controls show synchronized status but are disabled/absent, not misleadingly clickable.
+- Use the existing accepted-Friends picker for invitations. Do not ask users to type usernames.
+- English is the default UI language. Use the existing GomoGie dialogs and toast system; never native alert/confirm/prompt.
+- Preserve current playlist sharing, embedded Feed playlist playback, private/public visibility, Music navigation and Media Session behavior.
+
+## Failure and lifecycle behavior
+
+- If WebSocket reconnects, fetch a fresh authorized snapshot before resuming sync.
+- If a listener's audio source is unavailable or autoplay is blocked, show a clear local recovery action; do not desynchronize the room authority.
+- If the host loses connection temporarily, retain the last state and allow host reconnect; listeners remain read-only.
+- If the host ends the room, close all sockets and stop room synchronization without unexpectedly navigating listeners away from Music.
+- If a friendship is removed during a session, revoke that listener's access.
+- If the playlist is deleted or becomes unavailable, end the room safely with a clear reason.
+- Apply room, socket, invitation and message rate limits; cap listener count using a documented fair-use limit before production.
+
+## Required regression and device tests
+
+- Non-friend, pending friend, follower-only and guest attempts are rejected by the Worker and WebSocket handshake.
+- Accepted Friend can join; removing friendship blocks reconnect/join.
+- Host can control; listener playback commands are rejected server-side.
+- Host play/pause/seek/next/previous/selectTrack synchronizes across two or more devices.
+- Late join receives the correct current track and elapsed position.
+- Host refresh/reconnect does not create a duplicate room or transfer ownership.
+- Host ends room; all listeners receive room.ended.
+- Playlist privacy remains unchanged; room invitation never creates a public playlist URL.
+- Existing playlist share-to-post, Feed embedded player, Music player, YouTube restrictions and current playlist regressions remain passing.
+- Verify desktop browser, iPad Safari and iPhone Safari, including background/foreground, autoplay restrictions and reconnect.
+- CI and deployment success are not sufficient: verify the live experience on real target devices before declaring complete.
+
+## Explicit non-goals for first release
+
+- Listener-controlled playback.
+- Public rooms or follower access.
+- Audio relay/proxying through GomoGie servers.
+- External social-network integrations.
+- Paid streaming APIs or paid infrastructure without explicit approval.
+- Voice chat; Listen Together is synchronized music playback, not a conference call.

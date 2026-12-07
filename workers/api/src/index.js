@@ -1175,7 +1175,6 @@ async function route(request, env) {
       return json({room:{id:room.room_id,hostUserId:room.host_user_id,host:host?{username:host.username,displayName:host.displayName,avatarUrl:host.avatarUrl||""}:null,playlistId:room.playlist_id,playlistName:room.playlist_name,tracks,currentTrackId:room.current_track_id,currentTrackIndex:room.current_track_index,playbackState:room.playback_state,positionSeconds:room.position_seconds,serverUpdatedAt:room.server_updated_at,revision:room.revision,status:room.status,expiresAt:room.expires_at},role:isHost?"host":"listener",onlineCount:0});
     }
     if((action==="join"||action==="ticket")&&method==="POST"){
-      if(action==="join"&&isHost)return json({error:"host_already_in_room"},409);
       const token=oauthRandom(32),now=new Date().toISOString(),expiresAt=new Date(Date.now()+5*60*1000).toISOString();
       await env.DB.prepare("INSERT INTO gomogie_music_listen_tickets (token_hash,room_id,user_id,role,expires_at,created_at) VALUES (?,?,?,?,?,?)").bind(await oauthSha256(token),roomId,auth.sub,isHost?"host":"listener",expiresAt,now).run();
       return json({ticket:token,role:isHost?"host":"listener",websocketUrl:"/v1/music/listen-together/realtime/"+roomId+"?ticket="+encodeURIComponent(token)});
@@ -4565,7 +4564,7 @@ export class GomoGieMessageRoom {
       const payload = JSON.parse(message);
       const attachment = socket.deserializeAttachment();
       if(attachment?.roomId){
-        if(payload?.type==="ping"){if(attachment.role==="listener"){const friend=await this.env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(attachment.hostUserId,attachment.userId,attachment.userId,attachment.hostUserId).first();if(!friend){socket.send(JSON.stringify({type:"room.error",code:"listen_together_friends_only"}));try{socket.close(1008,"friendship_revoked")}catch{}return}}socket.send(JSON.stringify({type:"pong",at:Date.now()}));return}
+        if(payload?.type==="ping"){const room=await this.env.DB.prepare("SELECT status,expires_at FROM gomogie_music_listen_rooms WHERE room_id=?").bind(attachment.roomId).first();if(!room||room.status!=="active"||room.expires_at<=new Date().toISOString()){socket.send(JSON.stringify({type:"room.ended",roomId:attachment.roomId,at:Date.now()}));try{socket.close(1000,"room_expired")}catch{}return}if(attachment.role==="listener"){const friend=await this.env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(attachment.hostUserId,attachment.userId,attachment.userId,attachment.hostUserId).first();if(!friend){socket.send(JSON.stringify({type:"room.error",code:"listen_together_friends_only"}));try{socket.close(1008,"friendship_revoked")}catch{}return}}socket.send(JSON.stringify({type:"pong",at:Date.now()}));return}
         if(attachment.role!=="host"||attachment.userId!==attachment.hostUserId){
           socket.send(JSON.stringify({type:"room.error",code:"listen_together_host_only",message:"Only the host can control music."}));return;
         }

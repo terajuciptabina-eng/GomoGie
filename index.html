@@ -6781,12 +6781,13 @@ function listenTogetherSetStatus(title,detail,count){
  const hostCanControl=listenTogetherRole!=="listener";musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext").forEach(button=>{button.disabled=!hostCanControl});const seek=musicDock?.querySelector("#musicDockSeek");if(seek)seek.disabled=!hostCanControl;
  modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";
 }
+function listenTogetherSetRoomUrl(roomId){const url=new URL(location.href);if(roomId)url.searchParams.set("listenTogether",roomId);else url.searchParams.delete("listenTogether");history.replaceState(history.state,"",url.toString())}
 function listenTogetherSend(type,payload={}){
  if(listenTogetherApplyingRemote||listenTogetherRole!=="host"||!listenTogetherSocket||listenTogetherSocket.readyState!==WebSocket.OPEN)return;
  try{listenTogetherSocket.send(JSON.stringify({type,...payload}))}catch(error){console.warn("Listen Together command could not be sent",error)}
 }
 async function listenTogetherApplyRoom(room){
- if(!room||listenTogetherRole!=="listener")return;
+ if(!room||!["listener","host"].includes(listenTogetherRole))return;
  const tracks=Array.isArray(room.tracks)?room.tracks:[],index=Math.max(0,tracks.findIndex(track=>track.id===room.currentTrackId));
  if(!tracks[index])return;
  const expected=Math.max(0,Number(room.positionSeconds||0)+(room.playbackState==="playing"?Math.max(0,Date.now()-Number(room.serverUpdatedAt||Date.now()))/1000:0));
@@ -6818,11 +6819,11 @@ function listenTogetherConnect(roomId,ticket,role){
    listenTogetherRoom=message.room||listenTogetherRoom;
    const track=listenTogetherRoom?.tracks?.find(item=>item.id===listenTogetherRoom.currentTrackId);
    listenTogetherSetStatus(track?.title||listenTogetherRoom?.playlistName||"Listen Together",track?.artist||"Synchronized playback",Number(message.room?.onlineCount||1));
-   if(message.type==="room.snapshot"&&role==="listener"||message.type==="room.state"&&role==="listener")void listenTogetherApplyRoom(listenTogetherRoom);
+   if(message.type==="room.snapshot"||message.type==="room.state"&&role==="listener")void listenTogetherApplyRoom(listenTogetherRoom);
   }else if(message.type==="room.listener.joined"||message.type==="room.listener.left"){
    listenTogetherSetStatus(listenTogetherRoom?.playlistName||"Listen Together","Friends listening together",Number(message.onlineCount||1));
   }else if(message.type==="room.ended"){
-   listenTogetherRoom=null;listenTogetherRole="";listenTogetherSetStatus("Room ended","The host ended this listening session.",0);listenTogetherModal.querySelector("#listenTogetherCopy").hidden=true;listenTogetherModal.querySelector("#listenTogetherEnd").hidden=true;
+   listenTogetherRoom=null;listenTogetherRole="";listenTogetherSetRoomUrl("");listenTogetherSetStatus("Room ended","The host ended this listening session.",0);listenTogetherModal.querySelector("#listenTogetherCopy").hidden=true;listenTogetherModal.querySelector("#listenTogetherEnd").hidden=true;
   }else if(message.type==="room.error"){showGomoToast(message.message||"Listen Together command rejected.","error")}
  });
  socket.addEventListener("close",()=>{
@@ -6843,7 +6844,7 @@ async function listenTogetherStart(){
  const button=listenTogetherModal.querySelector("#listenTogetherStart");button.disabled=true;button.textContent="Starting…";
  try{
   const result=await apiRequest("/v1/music/listen-together/rooms",{method:"POST",body:{playlistId:musicQueuePlaylistId,currentTrackId:musicCurrent?.id||musicQueue[musicQueueIndex]?.id||"",playbackState:musicAudio&&!musicAudio.paused?"playing":"paused",positionSeconds:Number(musicAudio?.currentTime||0)}});
-  listenTogetherRoom=result.room;listenTogetherRoomId=result.room.id;listenTogetherRole="host";listenTogetherSetStatus(result.room.playlistName,"You are hosting · Friends only",1);listenTogetherConnect(result.room.id,result.ticket,"host");
+  listenTogetherRoom=result.room;listenTogetherRoomId=result.room.id;listenTogetherRole="host";listenTogetherSetRoomUrl(result.room.id);listenTogetherSetStatus(result.room.playlistName,"You are hosting · Friends only",1);listenTogetherConnect(result.room.id,result.ticket,"host");
  }catch(error){console.warn("Listen Together room creation failed",error);showGomoToast(error.message||"Could not start Listen Together.","error")}
  finally{button.disabled=false;button.textContent="Start room"}
 }
@@ -6852,7 +6853,7 @@ async function listenTogetherJoin(roomId){
  const button=listenTogetherModal.querySelector("#listenTogetherStart");button.disabled=true;button.textContent="Joining…";
  try{
   const result=await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(roomId)+"/join",{method:"POST",body:{}});
-  listenTogetherRole=result.role;listenTogetherRoomId=roomId;listenTogetherSetStatus("Joining room","Connecting to the host",1);listenTogetherConnect(roomId,result.ticket,result.role);
+  listenTogetherRole=result.role;listenTogetherRoomId=roomId;listenTogetherSetRoomUrl(roomId);listenTogetherSetStatus("Joining room","Connecting to the host",1);listenTogetherConnect(roomId,result.ticket,result.role);
  }catch(error){console.warn("Listen Together join rejected",error);showGomoToast(error.message||"Only accepted Friends can join this room.","error");listenTogetherSetStatus("Unable to join","Only accepted Friends of the host can join.",0)}
  finally{button.disabled=false;button.textContent="Join room"}
 }

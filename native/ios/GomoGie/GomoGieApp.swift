@@ -68,8 +68,9 @@ struct GomoGieWebView: UIViewRepresentable {
           const currentTime = audio ? Number(audio.currentTime || 0) : 0;
           const listener = window.listenTogetherRole === 'listener';
           const active = !!current;
-          const isPlaying = type === 'play' || type === 'time' ||
-            (type === 'state' && navigator.mediaSession && navigator.mediaSession.playbackState === 'playing');
+          const playback = navigator.mediaSession && navigator.mediaSession.playbackState;
+          const isPlaying = type === 'play' || (type === 'time' && !!(audio && !audio.paused)) ||
+            (type === 'state' && playback === 'playing');
           window.webkit.messageHandlers.gomogieAudio.postMessage({
             type, title, artist, artwork, currentTime, duration, isPlaying,
             hasActiveTrack: active, canControlPlayback: !listener,
@@ -158,6 +159,12 @@ final class NativeMusicControls {
             guard let position = (event as? MPChangePlaybackPositionCommandEvent)?.positionTime else { return .commandFailed }
             return self?.send("seek", value: position) ?? .commandFailed
         }
+        center.playCommand.isEnabled = false
+        center.pauseCommand.isEnabled = false
+        center.stopCommand.isEnabled = false
+        center.nextTrackCommand.isEnabled = false
+        center.previousTrackCommand.isEnabled = false
+        center.changePlaybackPositionCommand.isEnabled = false
         updateCommandAvailability()
     }
 

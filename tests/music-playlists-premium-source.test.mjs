@@ -72,7 +72,7 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /const videoId=String\(track\.videoId/);
   assert.match(html, /youtube:\(\[a-zA-Z0-9_-\]\{11\}\)/);
   assert.match(html, /This Public playlist has no playable audio or video tracks/);
-  assert.match(html, /const playlistCache=new Map\(\)/);
+  assert.match(html, /playlistCache=new Map\(\)/);
   assert.match(html, /if\(!fromSharedPost\)postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
 });
 

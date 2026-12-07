@@ -128,7 +128,8 @@ test("Shared post video can minimize and restore through the existing Mini Playe
   assert.match(html,/\.music-player-dock\.post-inline-mode\{position:fixed!important;/);
   assert.match(html,/data-post-playlist-minimize=/);
   assert.match(html,/musicMiniExpand/);
-  assert.match(controller,/musicDockMinimized=true;musicDock\.hidden=true;setVideoMountVisible\(activeId,false\)/);\n  assert.match(controller,/restoreInlineDock:\(\)=>\{[\s\S]*?setVideoMountVisible\(activeId,true\)/);
+  assert.match(controller,/musicDockMinimized=true;musicDock\.hidden=true;setVideoMountVisible\(activeId,false\)/);
+  assert.match(controller,/restoreInlineDock:\(\)=>\{[\s\S]*?setVideoMountVisible\(activeId,true\)/);
 });
 
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {

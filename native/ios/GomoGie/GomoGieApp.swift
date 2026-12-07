@@ -250,13 +250,12 @@ final class NativeMusicControls {
 
     @discardableResult
     private func send(_ action: String, value: Double? = nil) -> MPRemoteCommandHandlerStatus {
-        guard hasActiveTrack, canControlPlayback else { return .commandFailed }
+        guard hasActiveTrack, canControlPlayback, let webView else { return .commandFailed }
         let payload: [String: Any] = ["action": action, "value": value as Any? ?? NSNull()]
         guard JSONSerialization.isValidJSONObject(payload),
               let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return .commandFailed }
         let script = "window.__gomogieNativeRemoteCommand && window.__gomogieNativeRemoteCommand(\\(json));"
-        guard let webView else { return .commandFailed }
         DispatchQueue.main.async { webView.evaluateJavaScript(script) }
         return .success
     }

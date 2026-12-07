@@ -17,7 +17,7 @@ The Marketplace and Mobile Navigation cleanups have merged and deployed. Notific
 |---|---|---|
 | Marketplace All Listings | An obsolete horizontal-carousel rule conflicted with the approved catalogue grid. | **Cleaned, merged and deployed** |
 | Mobile Navigation | Old six-column and flex-navigation rules were superseded by the final five-destination floating navigation. | **Cleaned, merged and deployed successfully** |
-| Music Player | Multiple rules target the dock and its subcomponents, including video, YouTube compact, mobile and minimized states. | **Audited; consolidation deferred pending device verification** |
+| Music Player | Multiple rules target the dock and its subcomponents, including video, YouTube compact, mobile and minimized states. | **Shared-post lifecycle root cause identified; Mini Player reuse refactor in progress; device verification pending** |
 | Notification routing | Post notifications loaded the post but forced a Home-feed render and depended on finding a feed DOM node before opening comments. | **Post notification clicks and live toasts now open the exact Conversation dialog directly; Home-feed rendering is no longer part of the notification path; regression coverage added; device verification pending** |\n| Calls (voice/video/Conference) | Call-specific CSS had multiple desktop state blocks; outgoing media controls were hidden until ICE connected; Conference grid sizing was partly inline. | **Consolidated on feature branch; automated and device verification pending** |
 | Worker declarations | Static scan found 53 named function declarations and no repeated function names in the current Worker source. | **No duplicate named declarations detected** |
 | Documentation | CSS cascade cleanup rules added to Development Rules. | **Updated on cleanup branch** |
@@ -66,7 +66,7 @@ Important variants include:
 - header, playlist, minimize and close controls;
 - the minimized/reopen handle, edge-tuck behaviour and reduced-motion handling.
 
-No Music Player CSS was deleted in this phase. Consolidating these rules without a real iPhone/iPad Safari check could regress media sizing, playback controls, touch gestures or safe-area placement. The next step is to map each rule to the runtime state that activates it, then consolidate only after representative state tests exist.
+No unrelated Music Player CSS was deleted. The shared-post playback path was found to duplicate queue transitions and media-start logic despite reusing the same audio/video elements. Its `await loadPlaylist()` before `play()`/`loadVideoById()` could lose iPhone Safari user activation; Next re-fetched the playlist on every step; video-to-video changes detached and re-appended the active iframe; and inline CSS forced the dock visible while hiding the minimize controls. The active refactor now prefetches playlist metadata before enabling Play, routes every track transition through `playMusic()` and `playMusicVideo()`, retains the mounted iframe for video-to-video changes, and adds an inline minimize action using the existing Mini Player reopen controls. CI and actual iPhone/iPad Safari playback verification remain pending.
 
 ## 4. Notification routing
 
@@ -147,3 +147,21 @@ Regression tests cover desktop/iPad call layout, composer visibility, Conference
 - Each comment and nested reply has its own unique user reaction in the additive `comment_reactions` D1 table.
 - Comment/reply reaction state is returned by the comments API and updated only after the Worker confirms the change.
 - Production schema rollout is idempotent and refuses a partially applied table/index/trigger state.
+
+
+## 9. Shared-post playback must use the existing Mini Player lifecycle
+
+**Root-cause findings on `main` after PR #333:**
+- The Feed controller reused `musicAudio`, `musicDockVideo` and the YouTube iframe, but implemented its own `startTrack()` and `step()` playback lifecycle instead of delegating track starts to the Music page's `playMusic()` path.
+- Both initial playlist playback and every Next/Previous step awaited a public-playlist API request before starting media. This can lose iOS Safari's transient user activation before `HTMLMediaElement.play()` or YouTube `loadVideoById()` is invoked.
+- Every video track switch detached the dock, paused the active media and moved the YouTube iframe between DOM parents. That is unsafe for a live Safari iframe session and unnecessary when the next video belongs to the same shared post.
+- Inline CSS forced `.music-player-dock.post-inline-mode` to `display:flex!important` even when its `hidden` property was true, and hid the dock header/control row containing the original minimize action.
+
+**Correction in progress on `fix/shared-post-mini-player-lifecycle`:**
+- Prefetch and cache public playlist track metadata as the Feed card approaches the viewport; keep Play disabled while the metadata is being prepared so the eventual tap starts media synchronously.
+- Keep the shared playlist queue in the existing global music queue and delegate every track start to `playMusic(index, true, true)`, which then selects the established audio or video engine. The explicit flag prevents the Music page entry point from stopping its own shared-post controller.
+- Use cached tracks for Next/Previous; do not fetch the playlist again during a track transition.
+- Keep the same inline dock/iframe mounted when switching video tracks in the same post. Only detach when changing to audio or switching to another post.
+- Add a dedicated inline minimize control and restore the dock's native `hidden` behaviour; the existing Mini Player reopen surface remains the restore path.
+
+**Verification still required:** GitHub Pages, Messenger and Worker workflows must pass on the final branch head. Then test first Play, mixed audio/video Next/Previous, YouTube sound, native video sound, minimize/reopen and playback continuity on iPhone Safari. CI does not replace device-level verification.

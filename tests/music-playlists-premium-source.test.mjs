@@ -50,7 +50,7 @@ test("Existing music playback modes remain in the source", () => {
 
 test("Playlist Share attaches a Public playlist to the Post Composer instead of redirecting", () => {
   const share = html.slice(html.indexOf("function shareMusicPlaylist(idOrToken)"), html.indexOf("async function copyMusicPlaylistLink"));
-  assert.match(share, /findShareableMusicPlaylist\(idOrToken\)/);
+  assert.match(share, /resolveShareableMusicPlaylist\(idOrToken\)/);
   assert.match(share, /composerMusicPlaylistAttachment=/);
   assert.match(share, /active="home"/);
   assert.match(share, /postComposer/);
@@ -86,21 +86,21 @@ test("Every Public playlist can be shared regardless of ownership; Private playl
   assert.ok(html.includes("function findShareableMusicPlaylist(idOrToken)"));
   assert.ok(html.includes("const candidates=[...musicPlaylists,...musicPublicPlaylists"));
   assert.ok(html.includes('item?.visibility==="public"'));
-  assert.ok(html.includes("function shareMusicPlaylist(idOrToken)"));
+  assert.ok(html.includes("async function shareMusicPlaylist(idOrToken)"));
   assert.ok(html.includes("async function copyMusicPlaylistLink(idOrToken)"));
   const share = html.slice(html.indexOf("function shareMusicPlaylist(idOrToken)"), html.indexOf("async function openSharedMusicPlaylist"));
   assert.doesNotMatch(share, /isMusicPlaylistOwner/);
   assert.ok(html.includes("data-share-playlist="));
-  assert.ok(html.includes('navIcon("external")'));
+  assert.ok(html.includes('gomogieIcon("share")'));
   assert.ok(html.includes("data-copy-playlist="));
-  assert.ok(html.includes('navIcon("copy")'));
+  assert.ok(html.includes('gomogieIcon("copy")'));
   assert.ok(html.includes("data-toggle-playlist-menu="));
-  assert.ok(html.includes('navIcon("more")'));
+  assert.ok(html.includes('gomogieIcon("more")'));
   const copyHandler = html.slice(html.indexOf('root.querySelectorAll("[data-copy-playlist]")'));
   assert.ok(copyHandler.includes("copyMusicPlaylistLink"));
   assert.doesNotMatch(copyHandler.slice(0, copyHandler.indexOf('root.querySelectorAll("[data-delete-playlist]")')), /isMusicPlaylistOwner/);
-  assert.ok(html.includes("Only Public playlists can be shared."));
-  assert.ok(html.includes("Only Public playlists have a shareable link."));
+  assert.ok(html.includes("This playlist is unavailable or is no longer Public."));
+  assert.ok(html.includes("async function resolveShareableMusicPlaylist(idOrToken)"));
 });
 
 test("Music mobile canvas and bottom navigation use the Premium Dark surface", () => {

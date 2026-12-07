@@ -708,7 +708,7 @@ function decodeShortSharePostId(value){
 }
 async function handleSocialShareRoute(url,env,method,path) {
   if(method!=="GET"&&method!=="HEAD")return null;
-  const match=path.match(/^\/share\/(post|community|profile|marketplace)\/([a-zA-Z0-9_-]{1,80})\/?$/);
+  const match=path.match(/^\/share\/(post|community|profile|marketplace|playlist)\/([a-zA-Z0-9_-]{1,80})\/?$/);
   if(!match)return null;
   const [,kind,rawId]=match,id=decodeURIComponent(rawId);
   const fallback=()=>new Response("This GomoGie link is unavailable.",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
@@ -745,6 +745,19 @@ async function handleSocialShareRoute(url,env,method,path) {
     description=[type,"RM"+(amount/100).toLocaleString("en-MY",{minimumFractionDigits:2,maximumFractionDigits:2}),row.listing_type==="fixed"?"Available now":Number(bids?.bid_count||0)+" bids",row.description||""].filter(Boolean).join(" · ").slice(0,320);
     try{const listingImage=new URL(String(row.image_url||""),url.origin);if(["https:","http:"].includes(listingImage.protocol))image=listingImage.href}catch{}
     target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id);
+  }else if(kind==="playlist"){
+    if(!/^plshare-[a-f0-9]{36}$/.test(id))return fallback();
+    const row=await env.DB.prepare("SELECT pp.user_id,pp.playlist_id,pp.share_token,mp.playlists_json,mp.updated_at,u.username FROM music_playlist_privacy pp JOIN music_playlists mp ON mp.user_id=pp.user_id JOIN music_playlist_ownership po ON po.playlist_id=pp.playlist_id AND po.owner_user_id=pp.user_id AND po.ownership_status='verified' JOIN users u ON u.id=pp.user_id AND u.status='active' WHERE pp.visibility='public' AND pp.share_token=?").bind(id).first();
+    if(!row)return fallback();
+    let items=[];try{items=JSON.parse(row.playlists_json||"[]")}catch{}
+    const playlist=Array.isArray(items)?items.find(item=>item?.id===row.playlist_id):null;
+    if(!playlist||typeof playlist.name!=="string")return fallback();
+    const tracks=Array.isArray(playlist.tracks)?playlist.tracks:[];
+    const cover=tracks.find(track=>typeof track?.art==="string"&&track.art.trim())?.art||"";
+    title=String(playlist.name||"Shared playlist").slice(0,100)+" · GomoGie Music";
+    description=Number(tracks.length).toLocaleString("en")+" songs · by @"+String(row.username||"GomoGie member")+" · Listen on GomoGie.";
+    image=cover;
+    target="https://hellogomogie.com/?page=music&playlist="+encodeURIComponent(row.share_token);
   }else if(kind==="profile"){
     const row=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS display_name,p.bio,p.avatar_url,p.cover_url,p.is_private FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.username=? COLLATE NOCASE AND u.status='active'").bind(id).first();
     if(!row||Number(row.is_private||0))return fallback();
@@ -905,12 +918,14 @@ async function route(request, env) {
       const shortPostId=shortPostMatch?decodeShortSharePostId(shortPostMatch[1]):"";
       if(shortPostId)sharePath="/share/post/"+shortPostId;
       const communitySlug=target.searchParams.get("community")||"";
+      const musicPlaylistToken=target.searchParams.get("page")==="music"?(target.searchParams.get("playlist")||""):"";
       const postMatch=requestedHash.match(/^#post-([0-9a-f-]{36})$/i);
       const profileMatch=requestedHash.match(/^#profile-([a-zA-Z0-9_]{3,24})$/);
-      if (!sharePath && /^[a-z0-9-]{1,80}$/i.test(communitySlug)) sharePath="/share/community/"+encodeURIComponent(communitySlug);
+      if (!sharePath && /^plshare-[a-f0-9]{36}$/.test(musicPlaylistToken)) sharePath="/share/playlist/"+encodeURIComponent(musicPlaylistToken);
+      else if (!sharePath && /^[a-z0-9-]{1,80}$/i.test(communitySlug)) sharePath="/share/community/"+encodeURIComponent(communitySlug);
       else if (!sharePath && postMatch) sharePath="/share/post/"+encodeURIComponent(postMatch[1]);
       else if (!sharePath && profileMatch) sharePath="/share/profile/"+encodeURIComponent(profileMatch[1]);
-      if(sharePath && /^\/share\/(post|community|profile|marketplace)\/[a-zA-Z0-9_-]{1,80}\/?$/.test(sharePath)){
+      if(sharePath && /^\/share\/(post|community|profile|marketplace|playlist)\/[a-zA-Z0-9_-]{1,80}\/?$/.test(sharePath)){
         const previewUrl=new URL("https://share.hellogomogie.com"+sharePath);
         const preview=await handleSocialShareRoute(previewUrl,env,"GET",sharePath);
         if(!preview||!preview.ok)return json({error:"preview_unavailable"},404);

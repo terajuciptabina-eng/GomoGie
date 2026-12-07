@@ -7,7 +7,7 @@ const config = await readFile(new URL("../wrangler.toml", import.meta.url), "utf
 
 test("social share routes return crawler-readable branded Open Graph and Twitter metadata", () => {
   assert.ok(worker.includes('async function handleSocialShareRoute(url,env,method,path)'));
-  assert.ok(worker.includes("(post|community|profile|marketplace)"));
+  assert.ok(worker.includes("(post|community|profile|marketplace|playlist)"));
   for (const key of ["og:title","og:description","og:url","og:image","og:image:secure_url","twitter:card","twitter:image"]) assert.ok(worker.includes(key), `Missing metadata: ${key}`);
   assert.ok(worker.includes("twitter:card") && worker.includes("summary_large_image"));
   assert.ok(worker.includes("max-image-preview:large"));
@@ -63,6 +63,25 @@ test("community previews only expose public community details and saved cover im
   assert.match(worker,/if\(!row\|\|row\.visibility!==\"public\"\)return fallback\(\)/);
   assert.ok(worker.includes('row.cover_image_url||""'));
   assert.ok(frontend.includes('new URL(SHARE_BASE+"/share/community/"+encodeURIComponent(slug))'));
+});
+test("public playlist previews expose only verified Public playlists and their real cover art", () => {
+  const route=worker.slice(worker.indexOf('}else if(kind==="playlist"){'),worker.indexOf('}else if(kind==="profile"){',worker.indexOf('}else if(kind==="playlist"){')));
+  assert.ok(route.includes('if(!/^plshare-[a-f0-9]{36}$/.test(id))return fallback()'));
+  assert.ok(route.includes("pp.visibility='public' AND pp.share_token=?"));
+  assert.ok(route.includes("po.ownership_status='verified'"));
+  assert.ok(route.includes("u.status='active'"));
+  assert.ok(route.includes("playlist.tracks"));
+  assert.ok(route.includes('track?.art'));
+  assert.ok(route.includes('title=String(playlist.name||"Shared playlist").slice(0,100)+" · GomoGie Music"'));
+  assert.ok(route.includes('target="https://hellogomogie.com/?page=music&playlist="+encodeURIComponent(row.share_token)'));
+  assert.ok(route.includes('description=Number(tracks.length).toLocaleString("en")'));
+});
+test("legacy Music playlist deep links resolve to the same public-only playlist preview", () => {
+  assert.ok(worker.includes('target.searchParams.get("page")==="music"'));
+  assert.ok(worker.includes('target.searchParams.get("playlist")||""'));
+  assert.ok(worker.includes('sharePath="/share/playlist/"+encodeURIComponent(musicPlaylistToken)'));
+  assert.ok(worker.includes('sharePath && /^\\/share\\/(post|community|profile|marketplace|playlist)'));
+  assert.ok(worker.includes('handleSocialShareRoute(previewUrl,env,"GET",sharePath)'));
 });
 test("profile previews respect public profile visibility", () => {
   assert.match(worker,/if\(!row\|\|Number\(row\.is_private\|\|0\)\)return fallback\(\)/);
@@ -154,13 +173,13 @@ test("premium Facebook share artwork uses the official logo path geometry and 12
 });
 
 test("Marketplace share pages expose only active listings and exact listing metadata", () => {
- assert.ok(worker.includes("(post|community|profile|marketplace)"));
+ assert.ok(worker.includes("(post|community|profile|marketplace|playlist)"));
  assert.ok(worker.includes('kind==="marketplace"'));
  assert.ok(worker.includes("l.status='active' AND u.status='active'"));
  assert.ok(worker.includes("gomogie_marketplace_bids WHERE listing_id=?"));
  assert.ok(worker.includes('target="https://hellogomogie.com/?marketplace="+encodeURIComponent(row.listing_type)+"&listing="+encodeURIComponent(row.id)'));
  assert.equal(worker.includes('image=row.image_url||""'),false);
- assert.ok(worker.includes("sharePath && /^\\/share\\/(post|community|profile|marketplace)"));
+ assert.ok(worker.includes("sharePath && /^\\/share\\/(post|community|profile|marketplace|playlist)"));
 });
 test("Marketplace sharing offers native GomoGie post composition and copy-link actions", () => {
  const helper=frontend.slice(frontend.indexOf("async function shareMarketplaceListing("),frontend.indexOf("function marketplacePage(){",frontend.indexOf("async function shareMarketplaceListing(")));

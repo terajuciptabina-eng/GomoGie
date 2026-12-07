@@ -57,3 +57,18 @@ test("Listen Together restores an existing host room before offering another roo
   assert.match(frontend, /if\(!await listenTogetherRestoreCurrentRoom\(\)\)return/);
   assert.match(frontend, /Checking room…/);
 });
+
+test("Listen Together room UI shows live participants and invitation delivery status", () => {
+  assert.match(frontend, /listenTogetherRenderRoster/);
+  assert.match(frontend, /Listening now/);
+  assert.match(frontend, /Invitation sent · Not joined yet/);
+  assert.match(frontend, /listenTogetherLoadInvitations/);
+  assert.match(frontend, /\/invitations/);
+});
+
+test("Listen Together session remains identifiable from expanded and minimized music players", () => {
+  assert.match(frontend, /musicDockSession/);
+  assert.match(frontend, /musicMiniSession/);
+  assert.match(frontend, /LISTEN TOGETHER/);
+  assert.match(frontend, /updateListenTogetherPlayerIndicators/);
+});

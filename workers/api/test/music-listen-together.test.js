@@ -25,6 +25,14 @@ test("Listen Together Worker requires accepted friendship and single-use socket 
   assert.match(worker, /listen_together_host_only/);
 });
 
+test("Listen Together allows hosts to select verified Public playlists owned by another member", () => {
+  assert.match(worker, /shareToken=typeof input\?\.shareToken==="string"/);
+  assert.match(worker, /pp\.visibility='public' AND pp\.share_token=\?/);
+  assert.match(worker, /playlistOwnerId=shared\.user_id/);
+  assert.match(worker, /playlist=Array\.isArray\(sharedPlaylists\)\?sharedPlaylists\.find/);
+  assert.match(worker, /host_user_id/);
+});
+
 test("Listen Together reuses the existing Durable Object binding", () => {
   assert.match(config, /name = "MESSAGE_ROOMS"/);
   assert.match(config, /class_name = "GomoGieMessageRoom"/);

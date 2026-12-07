@@ -3495,7 +3495,7 @@ stage = "create_call_and_participants";
         "ORDER BY c.created_at DESC LIMIT 300"
       ).bind(...candidateIds,mentionToken).all(),
       env.DB.prepare("SELECT post_id,media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id IN ("+marks+") ORDER BY post_id,position ASC").bind(...candidateIds).all(),
-      env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url FROM gomogie_post_music WHERE post_id IN ("+marks+")").bind(...candidateIds).all()
+      env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url,music_type,playlist_share_token,playlist_title,playlist_owner_username,playlist_cover_url,playlist_track_count FROM gomogie_post_music WHERE post_id IN ("+marks+")").bind(...candidateIds).all()
     ]);
     const commentsByPost = new Map();
     for (const comment of commentRows.results || []) {
@@ -3563,7 +3563,7 @@ stage = "create_call_and_participants";
     const marks = postIds.map(()=>"?").join(",");
     const [attachmentRows,musicRows] = postIds.length ? await Promise.all([
       env.DB.prepare("SELECT post_id,media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id IN ("+marks+") ORDER BY post_id,position ASC").bind(...postIds).all(),
-      env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url FROM gomogie_post_music WHERE post_id IN ("+marks+")").bind(...postIds).all()
+      env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url,music_type,playlist_share_token,playlist_title,playlist_owner_username,playlist_cover_url,playlist_track_count FROM gomogie_post_music WHERE post_id IN ("+marks+")").bind(...postIds).all()
     ]) : [{results:[]},{results:[]}];
     const attachmentsByPost = new Map();
     for (const item of attachmentRows.results || []) {

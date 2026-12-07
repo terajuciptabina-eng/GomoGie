@@ -75,27 +75,38 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
 });
 
-test("Shared playlist playback reuses the existing Mini Player audio and video engines", () => {
+test("Shared post playlists are prefetched before user activation and cached for track changes", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  assert.match(controller,/const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\);audio\.addEventListener\("loadedmetadata",updateProgress\);audio\.addEventListener\("durationchange",updateProgress\);return audio\}/);
-  assert.match(controller,/musicCurrent=track;musicPlaybackIntent=true;musicUserPaused=false/);
-  assert.match(controller,/player\.src=track\.stream;player\.load\(\);updateMusicDock\(\)/);
-  assert.match(html,/if\(musicQueueMode==="shared-post"\)\{void postMusicAutoplayController\.next\(step,automatic\);return\}/);
-  assert.match(html,/musicQueueMode==="shared-post"&&musicCurrent\?\.id\)postMusicAutoplayController\.syncPlayback/);
-  assert.match(controller,/const detachInlineDock=\(\)=>/);
-  assert.match(controller,/activePlaylistTracks\[activePlaylistIndex\]\?\.mediaType==="video"/);
-  assert.match(controller,/musicYouTubePlayer\.pauseVideo\(\)/);
-  assert.match(controller,/nativeVideo\?\.pause\(\)/);
+  assert.match(controller,/const playlistCache=new Map\(\)/);
+  assert.match(controller,/const prefetch=id=>/);
+  assert.match(controller,/rootMargin:"420px 0px"/);
+  assert.match(controller,/if\(tracks\)\{startTrack\(id,tracks\[0\],0,tracks,false,false\);return\}/);
+  assert.doesNotMatch(controller,/await loadPlaylist\(getPost\(id\)\)/);
+  assert.match(controller,/button\.disabled=true;button\.setAttribute\("aria-busy","true"\)/);
 });
 
-test("Shared post mounts the existing Mini Player before starting YouTube playback", () => {
+test("Shared post playback delegates every track to the existing Mini Player lifecycle", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  const videoStart=controller.indexOf("mount.append(musicDock)");
-  const playStart=controller.indexOf("await playMusicVideo(track,true)");
-  assert.ok(videoStart>=0&&playStart>videoStart,"The existing player must be mounted before loadVideoById starts");
-  assert.match(controller,/musicDock\.classList\.add\("post-inline-mode"\);musicDockMinimized=false;musicDock\.hidden=false/);
-  assert.match(controller,/await playMusicVideo\(track,true\)/);
-  assert.match(html,/\.post-playlist-video \.music-player-dock\.post-inline-mode/);
+  assert.match(controller,/void playMusic\(index,true,true\)/);
+  assert.match(html,/async function playMusic\(index,preserveMinimized=false,fromSharedPost=false\)/);
+  assert.match(html,/if\(!fromSharedPost\)postMusicAutoplayController\.stop\(\)/);
+  assert.match(html,/if\(musicQueueMode==="shared-post"\)\{void postMusicAutoplayController\.next\(step,automatic\);return\}/);
+  assert.match(controller,/const step=\(id,direction,automatic=false,preserveMinimized=false\)=>/);
+  assert.doesNotMatch(controller,/await loadPlaylist/);
+});
+
+test("Shared post video track changes keep the same mounted Mini Player iframe", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/if\(alreadyInline&&musicDock\.parentElement!==mount\)detachInlineDock\(\)/);
+  assert.match(controller,/if\(!musicDock\.classList\.contains\("post-inline-mode"\)\)\{musicDock\.classList\.add\("post-inline-mode"\);mount\.append\(musicDock\)\}/);
+  assert.match(controller,/if\(alreadyInline\)detachInlineDock\(\);musicDockMinimized=true/);
+});
+
+test("Shared post video can minimize and restore through the existing Mini Player controls", () => {
+  assert.match(html,/\.post-playlist-video \.music-player-dock\.post-inline-mode\[hidden\]\{display:none!important\}/);
+  assert.match(html,/data-post-playlist-minimize=/);
+  assert.match(html,/musicMiniExpand/);
+  assert.match(html,/musicDockMinimized=true;musicDock\.hidden=true;if\(musicReopen\)musicReopen\.hidden=false/);
 });
 
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {

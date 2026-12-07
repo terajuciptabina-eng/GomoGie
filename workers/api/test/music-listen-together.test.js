@@ -25,6 +25,14 @@ test("Listen Together Worker requires accepted friendship and single-use socket 
   assert.match(worker, /listen_together_host_only/);
 });
 
+test("Listen Together can recover the authenticated host's existing active room", () => {
+  assert.ok(worker.includes("roomId===\"current\""));
+  assert.ok(worker.includes("WHERE host_user_id=? AND status='active' AND expires_at>?"));
+  assert.ok(worker.includes("VALUES (?,?,?,'host',?,?)"));
+  assert.ok(worker.includes('role:"host",ticket:token'));
+  assert.ok(worker.includes("|current"));
+});
+
 test("Listen Together allows hosting verified Public playlists without changing playlist ownership", () => {
   assert.match(worker, /shareToken=typeof input\?\.shareToken==="string"/);
   assert.match(worker, /pp\.visibility='public' AND pp\.share_token=\?/);

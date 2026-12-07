@@ -4561,7 +4561,7 @@ export class GomoGieMessageRoom {
       const payload = JSON.parse(message);
       const attachment = socket.deserializeAttachment();
       if(attachment?.roomId){
-        if(payload?.type==="ping"){socket.send(JSON.stringify({type:"pong",at:Date.now()}));return}
+        if(payload?.type==="ping"){if(attachment.role==="listener"){const friend=await this.env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(attachment.hostUserId,attachment.userId,attachment.userId,attachment.hostUserId).first();if(!friend){socket.send(JSON.stringify({type:"room.error",code:"listen_together_friends_only"}));try{socket.close(1008,"friendship_revoked")}catch{}return}}socket.send(JSON.stringify({type:"pong",at:Date.now()}));return}
         if(attachment.role!=="host"||attachment.userId!==attachment.hostUserId){
           socket.send(JSON.stringify({type:"room.error",code:"listen_together_host_only",message:"Only the host can control music."}));return;
         }

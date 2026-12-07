@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const frontend = await readFile(new URL("../../../../index.html", import.meta.url), "utf8");
+
+test("Listen Together uses the existing Music player and exposes a compact entry point", () => {
+  assert.match(frontend, /musicDockListenTogether/);
+  assert.match(frontend, /listenTogetherStart/);
+  assert.match(frontend, /musicAudio\.addEventListener\("play"/);
+  assert.match(frontend, /musicAudio\.addEventListener\("pause"/);
+  assert.match(frontend, /listenTogetherApplyRoom/);
+});
+
+test("Listen Together invite links rejoin only through the authenticated room API", () => {
+  assert.match(frontend, /\?listenTogether=/);
+  assert.match(frontend, /\/v1\/music\/listen-together\/rooms\//);
+  assert.match(frontend, /listenTogetherJoin\(invitedRoom\)/);
+  assert.match(frontend, /listenTogetherRole!=="host"/);
+});

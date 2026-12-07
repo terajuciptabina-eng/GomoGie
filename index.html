@@ -2540,7 +2540,12 @@ const postMusicAutoplayController=(()=>{
   try{if(typeof musicYouTubePlayer!=="undefined"&&musicYouTubePlayer&&typeof musicYouTubePlayer.pauseVideo==="function")musicYouTubePlayer.pauseVideo()}catch{}
  };
  const startTrack=async(id,track,index=0,playlistTracks=[],automatic=false)=>{
-  if(!track?.stream)return;stopMainMusic();const player=ensureAudio(),token=++switchToken;
+  if(track?.mediaType==="video"&&(track?.videoId||track?.stream)){
+   stopMainMusic();const token=++switchToken;if(activeId&&activeId!==id)setPlaying(activeId,false);audio?.pause();activeId=id;activePlaylistTracks=playlistTracks;activePlaylistIndex=index;activePlaylistVerifiedAt=playlistTracks.length?Date.now():0;updateTrack(id,track);
+   musicQueue=playlistTracks.slice();musicQueueMode="shared-post";musicQueuePlaylistId="";musicQueueIndex=index;musicPlaybackIntent=true;musicUserPaused=false;musicDockMinimized=false;
+   if(token===switchToken&&activeId===id)await playMusicVideo(track,false);return;
+  }
+  if(!track?.stream||!/^https:\/\//i.test(track.stream))return;stopMainMusic();const player=ensureAudio(),token=++switchToken;
   if(activeId&&activeId!==id)setPlaying(activeId,false);
   player.pause();activeId=id;activePlaylistTracks=playlistTracks;activePlaylistIndex=index;activePlaylistVerifiedAt=playlistTracks.length?Date.now():0;updateTrack(id,track);
   const bar=document.querySelector('[data-post-playlist-progress="'+CSS.escape(id)+'"]');if(bar)bar.style.width="0%";
@@ -2551,8 +2556,13 @@ const postMusicAutoplayController=(()=>{
  const loadPlaylist=async(post)=>{
   const token=String(post?.music?.shareToken||"");if(!token)throw new Error("This playlist link is unavailable.");
   const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
-  const tracks=(Array.isArray(data.playlist?.tracks)?data.playlist.tracks:[]).filter(track=>typeof track?.stream==="string"&&/^https:\/\//i.test(track.stream)&&track.mediaType!=="video");
-  if(!tracks.length)throw new Error("This Public playlist has no playable songs.");
+  const tracks=(Array.isArray(data.playlist?.tracks)?data.playlist.tracks:[]).map(track=>{
+   if(!track||typeof track!=="object")return null;
+   const videoId=String(track.videoId||"").trim()||(track.source==="YouTube"?String(track.id||"").match(/^youtube:([a-zA-Z0-9_-]{11})$/)?.[1]||"":"");
+   if(track.mediaType==="video")return videoId?{...track,videoId}:typeof track.stream==="string"&&/^https:\/\//i.test(track.stream)?track:null;
+   return typeof track.stream==="string"&&/^https:\/\//i.test(track.stream)?track:null;
+  }).filter(Boolean);
+  if(!tracks.length)throw new Error("This Public playlist has no playable audio or video tracks.");
   return tracks;
  };
  const play=async(node,automatic=false)=>{

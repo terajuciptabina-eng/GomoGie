@@ -68,7 +68,8 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /postMusicAutoplayController/);
   assert.match(html, /apiRequest\("\/v1\/music\/playlists\/public\//);
   assert.match(html, /data-post-playlist-progress=/);
-  assert.match(html, /track\?\.mediaType==="video"&&\(track\?\.videoId\|\|track\?\.stream\)/);
+  assert.match(html, /if\(track\.mediaType==="video"\)/);
+  assert.match(html, /const videoId=String\(track\.videoId/);
   assert.match(html, /youtube:\(\[a-zA-Z0-9_-\]\{11\}\)/);
   assert.match(html, /This Public playlist has no playable audio or video tracks/);
   assert.match(html, /const playlistCache=new Map\(\)/);
@@ -77,7 +78,7 @@ test("Public playlist posts use the shared Feed audio controller", () => {
 
 test("Shared post playlists are prefetched before user activation and cached for track changes", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
-  assert.match(controller,/const playlistCache=new Map\(\)/);
+  assert.match(controller,/playlistCache=new Map\(\)/);
   assert.match(controller,/const prefetch=id=>/);
   assert.match(controller,/rootMargin:"420px 0px"/);
   assert.match(controller,/if\(tracks&&cached\?\.ready\)\{startTrack\(id,tracks\[0\],0,tracks,false,false\);return\}/);
@@ -187,7 +188,7 @@ test("Shared post video dock is fully reset from floating positioning and sized 
   assert.match(inlineCss, /width:100%!important/);
   assert.match(html, /aspect-ratio:16\/9!important/);
   assert.match(html, /ytHost\.style\.width="100%"/);
-  assert.match(html, /ytFrame\.style\.width="100%"/);
+  assert.match(html, /playerFrame\.style\.width="100%"/);
 });
 
 test("Shared post video shows playing only after media confirms playback and offers a user-gesture resume", () => {
@@ -209,5 +210,5 @@ test("Public playlist video tracks recover legacy YouTube IDs and never send You
   assert.match(controller, /(?:embed\|shorts\|live\|v)/);
   assert.match(controller, /if\(isYouTube\)return videoId\?\{\.\.\.track,source:"YouTube",videoId,stream:""\}:null/);
   assert.match(controller, /if\(track\.mediaType==="video"\)/);
-  assert.match(controller, /const source=String\(track\.source\|\|""\)/);
+  assert.match(controller, /source=String\(track\.source\|\|""\)/);
 });

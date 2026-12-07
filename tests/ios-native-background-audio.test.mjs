@@ -58,3 +58,26 @@ test("native shell loads production and does not create a second media engine", 
   assert.equal((app.match(/WKWebView\\(/g) || []).length, 1);
   assert.doesNotMatch(app, /AVPlayer\\(/);
 });
+
+
+test("native bridge reads Music Engine lexical state instead of window globals", () => {
+  assert.match(app, /typeof musicCurrent !== 'undefined' \\? musicCurrent/);
+  assert.match(app, /typeof listenTogetherRole !== 'undefined' \\? listenTogetherRole/);
+  assert.match(app, /typeof getMusicSessionPosition === 'function'/);
+  assert.doesNotMatch(app, /window\\.musicCurrent|window\\.listenTogetherRole/);
+});
+
+test("native bridge posts defined metadata and authoritative playback state", () => {
+  for (const field of ["title: state.title", "artist: state.artist", "artwork: state.artwork", "currentTime: state.currentTime", "duration: state.duration"]) {
+    assert.ok(app.includes(field), field);
+  }
+  assert.match(app, /canControlPlayback: !!state\.current && state\.role !== 'listener'/);
+  assert.doesNotMatch(app, /postMessage\(\{\s*type, title, artist, artwork, currentTime, duration/);
+});
+
+test("native remote command embeds JSON and rejects unavailable handlers", () => {
+  assert.ok(app.includes('window.__gomogieNativeRemoteCommand(\\(json));'));
+  assert.match(app, /typeof handler !== 'function'/);
+  assert.match(app, /handler\(event\); return true/);
+  assert.match(app, /Number\.isFinite\(event\.seekTime\)/);
+});

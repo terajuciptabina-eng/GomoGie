@@ -1174,6 +1174,14 @@ async function route(request, env) {
       return json({created:true,room:{id:roomId,hostUserId:auth.sub,playlistId,playlistName:String(playlist.name||"Music playlist").slice(0,60),tracks,currentTrackId:tracks[currentTrackIndex].id,currentTrackIndex,playbackState,positionSeconds,serverUpdatedAt:nowMs,revision:1,status:"active",expiresAt},ticket:token,websocketUrl:"/v1/music/listen-together/realtime/"+roomId+"?ticket="+encodeURIComponent(token)},201);
     }
     if(!roomId)return json({error:"room_not_found"},404);
+    if(action==="invitations"&&method==="GET"){
+      const room=await env.DB.prepare("SELECT room_id,host_user_id,status,expires_at FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
+      if(!room)return json({error:"room_not_found"},404);
+      if(room.host_user_id!==auth.sub)return json({error:"listen_together_host_only",message:"Only the room host can view sent invitations."},403);
+      if(room.status!=="active"||room.expires_at<=new Date().toISOString())return json({error:"room_ended"},410);
+      const rows=await env.DB.prepare("SELECT n.recipient_id AS userId,u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl,MAX(n.created_at) AS invitedAt FROM notifications n JOIN users u ON u.id=n.recipient_id LEFT JOIN profiles p ON p.user_id=u.id WHERE n.actor_id=? AND n.entity_id=? AND n.type='listen_together_invite' GROUP BY n.recipient_id,u.username,p.display_name,p.avatar_url ORDER BY invitedAt DESC LIMIT 50").bind(auth.sub,roomId).all();
+      return json({items:rows.results||[],roomId});
+    }
     if(action==="invitations"&&method==="POST"){
       const room=await env.DB.prepare("SELECT room_id,host_user_id,playlist_name,status,expires_at FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
       if(!room)return json({error:"room_not_found"},404);
@@ -4488,13 +4496,22 @@ export class GomoGieMessageRoom {
         roomState={roomId,hostUserId,playlistId:row.playlist_id,playlistName:row.playlist_name,tracks,currentTrackId:row.current_track_id,currentTrackIndex:Number(row.current_track_index||0),playbackState:row.playback_state,positionSeconds:Number(row.position_seconds||0),serverUpdatedAt:Number(row.server_updated_at||Date.now()),revision:Number(row.revision||1),status:"active"};
         await this.state.storage.put("listen-together:state",roomState);
       }
-      const activeSockets=this.state.getWebSockets();
+      const activeSockets=this.state.getWebSockets().filter(peer=>peer.deserializeAttachment()?.roomId===roomId);
       if(role==="listener"&&activeSockets.length>=50)return new Response("Listen Together room is full",{status:429});
+      const profile=await this.env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(userId).first();
+      const participant={userId,username:profile?.username||"",displayName:profile?.displayName||"GomoGie Friend",avatarUrl:profile?.avatarUrl||"",role,status:"listening"};
       const pair=new WebSocketPair(),client=pair[0],server=pair[1];
       this.state.acceptWebSocket(server);
-      server.serializeAttachment({roomId,userId,hostUserId,role});
-      server.send(JSON.stringify({type:"room.snapshot",room:{...roomState,onlineCount:this.state.getWebSockets().length},at:Date.now()}));
-      this.broadcast({type:"room.listener.joined",roomId,userId,role,onlineCount:this.state.getWebSockets().length,at:Date.now()},server);
+      server.serializeAttachment({roomId,userId,hostUserId,role,username:participant.username,displayName:participant.displayName,avatarUrl:participant.avatarUrl});
+      const roomSockets=this.state.getWebSockets().filter(peer=>peer.deserializeAttachment()?.roomId===roomId);
+      const participantIds=[...new Set(roomSockets.map(peer=>peer.deserializeAttachment()?.userId).filter(Boolean))];
+      const placeholders=participantIds.map(()=>"?").join(",");
+      const profiles=participantIds.length?await this.env.DB.prepare("SELECT u.id AS userId,u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id IN ("+placeholders+")").bind(...participantIds).all():{results:[]};
+      const profileById=new Map((profiles.results||[]).map(item=>[item.userId,item]));
+      const participants=roomSockets.map(peer=>{const item=peer.deserializeAttachment()||{},details=profileById.get(item.userId)||{};return {userId:item.userId,username:details.username||item.username||"",displayName:details.displayName||item.displayName||"GomoGie Friend",avatarUrl:details.avatarUrl||item.avatarUrl||"",role:item.role,status:"listening"}});
+      const onlineCount=participants.length;
+      server.send(JSON.stringify({type:"room.snapshot",room:{...roomState,onlineCount,participants},at:Date.now()}));
+      this.broadcast({type:"room.listener.joined",roomId,participant,onlineCount,at:Date.now()},server);
       return new Response(null,{status:101,webSocket:client});
     }
     if (url.pathname === "/music" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
@@ -4755,7 +4772,7 @@ export class GomoGieMessageRoom {
   }
   webSocketClose(socket) {
     const attachment = socket.deserializeAttachment();
-    if(attachment?.roomId){const peers=this.state.getWebSockets().filter(peer=>peer!==socket);const sameUser=peers.some(peer=>peer.deserializeAttachment()?.userId===attachment.userId);if(!sameUser)this.broadcast({type:"room.listener.left",roomId:attachment.roomId,userId:attachment.userId,role:attachment.role,onlineCount:peers.length,at:Date.now()});return;}
+    if(attachment?.roomId){const peers=this.state.getWebSockets().filter(peer=>peer!==socket&&peer.deserializeAttachment()?.roomId===attachment.roomId);const sameUser=peers.some(peer=>peer.deserializeAttachment()?.userId===attachment.userId);if(!sameUser)this.broadcast({type:"room.listener.left",roomId:attachment.roomId,userId:attachment.userId,participant:{userId:attachment.userId,username:attachment.username||"",displayName:attachment.displayName||"GomoGie Friend",avatarUrl:attachment.avatarUrl||"",role:attachment.role,status:"left"},onlineCount:peers.length,at:Date.now()});return;}
     if (!attachment?.userId || !attachment?.conversationId) return;
     const peers = this.state.getWebSockets().filter(peer => peer !== socket);
     const sameUserStillConnected=peers.some(peer=>{

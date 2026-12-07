@@ -1,0 +1,24 @@
+name: Build GomoGie iOS app
+on:
+  pull_request:
+    branches: [main]
+    paths: ['native/ios/**', '.github/workflows/ios-native-build.yml']
+  push:
+    branches: [main]
+    paths: ['native/ios/**', '.github/workflows/ios-native-build.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Xcode project and background audio capability
+        run: |
+          plutil -lint native/ios/GomoGie.xcodeproj/project.pbxproj
+          plutil -lint native/ios/GomoGie/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' native/ios/GomoGie/Info.plist | grep -qx audio
+      - name: Build iOS Simulator app
+        run: |
+          xcodebuild -project native/ios/GomoGie.xcodeproj -scheme GomoGie -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

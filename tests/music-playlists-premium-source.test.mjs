@@ -206,7 +206,7 @@ test("Shared post video dock is fully reset from floating positioning and sized 
 });
 
 test("Shared post video shows playing only after media confirms playback and offers a user-gesture resume", () => {
-  assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)setPlaying\(id,playing\)\}/);
+  assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)\{setPlaying\(id,playing\);if\(playing\)setStatus\(id,"Playing video","playing"\)\}\}/);
   assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
   assert.match(html, /event\.data===2\)\{[\s\S]*?postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\)/);
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));

@@ -18,3 +18,11 @@ test("Listen Together invite links rejoin only through the authenticated room AP
   assert.match(frontend, /listenTogetherJoin\(invitedRoom\)/);
   assert.match(frontend, /listenTogetherRole!=="host"/);
 });
+
+
+test("Owned playlist menu exposes Listen Together without changing public playlist sharing", () => {
+  assert.match(frontend, /data-listen-together-playlist=/);
+  assert.match(frontend, /data-listen-together-playlist\]"\)\.forEach/);
+  assert.match(frontend, /playMusicPlaylist\(id\);listenTogetherShow\(\);void listenTogetherStart\(\)/);
+  assert.match(frontend, /Only an owned playlist with tracks can start Listen Together/);
+});

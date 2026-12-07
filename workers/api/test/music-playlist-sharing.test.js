@@ -10,8 +10,8 @@ test("Music actions use the shared GomoGie icon registry", () => {
   assert.ok(registryStart >= 0 && registryEnd > registryStart, "shared icon registry must exist");
   const registry = frontend.slice(registryStart, registryEnd);
   for (const icon of ["share", "copy", "play", "more"]) assert.match(registry, new RegExp("\\b" + icon + ":"));
-  assert.match(frontend, /function gomogieIcon\(key,extraClass=""\)/);
-  assert.match(frontend, /function navIcon\(key,extraClass=""\)\{\s*return gomogieIcon\(key,"nav-icon "\+extraClass\);/);
+  assert.match(frontend, /function gomogieIcon\(key,extraClass="",size=20\)/);
+  assert.match(frontend, /function navIcon\(key,extraClass=""\)\{\s*return gomogieIcon\(key,"nav-icon "\+extraClass,22\);/);
 });
 
 test("Owned and other users Public playlists expose Share and Copy actions with canonical icons", () => {

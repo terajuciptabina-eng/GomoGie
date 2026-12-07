@@ -163,7 +163,7 @@ final class NativeMusicControls {
 
     func receive(_ payload: [String: Any]) {
         let type = payload["type"] as? String ?? "state"
-        hasActiveTrack = payload["hasTrack"] as? Bool ?? hasActiveTrack
+        hasActiveTrack = payload["hasActiveTrack"] as? Bool ?? (payload["hasTrack"] as? Bool ?? hasActiveTrack)
         isPlaying = payload["isPlaying"] as? Bool ?? (type == "play" ? true : type == "pause" ? false : isPlaying)
         // Listen Together's established listener state is reflected by the web
         // Music Engine. Native transport controls must not bypass that lock.

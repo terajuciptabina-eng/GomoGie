@@ -275,3 +275,15 @@ test("Refreshing an existing home feed playlist post preserves the current page"
   assert.match(html,/return params\.has\("playlist"\)\?"music":"home"/);
   assert.match(html,/function musicPlaylistShareUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
 });
+
+
+test("Feed scrolling only prefetches playlist metadata and never starts or stops playback", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/Scrolling is discovery\/prefetch only/);
+  assert.match(controller,/if\(!entry\.isIntersecting\)continue/);
+  assert.match(controller,/prefetch\(id\)/);
+  assert.doesNotMatch(controller,/chooseVisible|userEnabledPlayback|visiblePosts/);
+  assert.doesNotMatch(controller,/play\(getButton\(.*?,true\)/);
+  assert.match(controller,/const play=node=>/);
+  assert.match(controller,/if\(playlist\)\{event\.preventDefault\(\);window\.gomogieFeedSoundEnabled=true;play\(playlist\);return\}/);
+});

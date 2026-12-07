@@ -90,6 +90,7 @@ test("Shared post playlists are prefetched before user activation and cached for
 test("Shared post playback delegates every track to the existing Mini Player lifecycle", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
   assert.match(controller,/void playMusic\(index,true,true\)/);
+  assert.match(controller,/musicDock\?\.querySelector\("#musicDockPlay"\)\?\.click\(\)/);
   assert.match(html,/async function playMusic\(index,preserveMinimized=false,fromSharedPost=false\)/);
   assert.match(html,/if\(!fromSharedPost\)postMusicAutoplayController\.stop\(\)/);
   assert.match(html,/if\(musicQueueMode==="shared-post"\)\{void postMusicAutoplayController\.next\(step,automatic\);return\}/);

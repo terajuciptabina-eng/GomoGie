@@ -6661,7 +6661,6 @@ function setupMusicMediaSession(){
   updateMusicDock();
  };
  bind("pause",pausePlayback);
- bind("stop",pausePlayback);
  bind("previoustrack",()=>{if(listenTogetherRole!=="listener")playNextMusic(-1)});
  bind("nexttrack",()=>{if(listenTogetherRole!=="listener")playNextMusic(1)});
  bind("seekbackward",details=>{if(listenTogetherRole==="listener")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime-(details.seekOffset||10))});

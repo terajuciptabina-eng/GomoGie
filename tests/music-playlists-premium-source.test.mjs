@@ -104,7 +104,7 @@ test("Shared post playback delegates every track to the existing Mini Player lif
 test("Shared playlist YouTube preparation fails closed and exposes the actual player error in the post", () => {
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
   assert.match(controller,/const setStatus=\(id,message,kind="info"\)=>/);
-  assert.match(controller,/syncStatus:\(id,message,kind="info"\)=>/);
+  assert.match(controller,/syncStatus:\(trackId,message,kind="info"\)=>/);
   assert.match(html,/data-post-playlist-status role="status" aria-live="polite"/);
   assert.match(html,/if\(!player\|\|!musicYouTubePlayerReady\)throw new Error/);
   assert.match(html,/reason\+" \(code "\+code\+"\)","error"/);
@@ -116,9 +116,9 @@ test("Shared post video keeps the existing YouTube iframe in its stable Mini Pla
   assert.match(controller,/const positionInlineDock=\(\)=>/);
   assert.match(controller,/musicDock\.style\.setProperty\("position","fixed","important"\)/);
   assert.match(controller,/window\.addEventListener\("scroll",scheduleInlineDockPosition/);
-  assert.match(controller,/if\(alreadyInline&&activeId&&activeId!==id\)/);
+  assert.match(controller,/if\(alreadyInline&&activeId&&activeId!==id\)setVideoMountVisible\(activeId,false\)/);
   assert.doesNotMatch(controller,/mount\.append\(musicDock\)/);
-  assert.match(controller,/scheduleInlineDockPosition\(\);[\s\S]*?void playMusic\(index,true,true\)/);
+  assert.match(controller,/observeInlineMount\(id\);[\s\S]*?void playMusic\(index,true,true\)/);
   assert.match(html,/if\(musicDock\.classList\.contains\("post-inline-mode"\)\)postMusicAutoplayController\.refreshInlinePosition\(\)/);
   assert.match(controller,/if\(alreadyInline\)detachInlineDock\(\);musicDockMinimized=true/);
 });
@@ -134,7 +134,7 @@ test("Shared post video can minimize and restore through the existing Mini Playe
 });
 
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
-  assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
+  assert.match(html, /const params=new URLSearchParams\(location\.search\),sharedToken=params\.get\("playlist"\)/);
   assert.match(html, /if\(sharedToken&&active==="music"\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);
   assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?musicSharedLinkPlaylist=\{\.\.\.p,visibility:"public",shareToken:p\.shareToken\|\|token\}[\s\S]*?renderMusicPlaylists\(\)/);
   assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
@@ -213,8 +213,8 @@ test("Shared post video dock stays in the stable host and overlays the 16:9 post
 });
 
 test("Shared post video shows playing only after media confirms playback and offers a user-gesture resume", () => {
-  assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)\{setPlaying\(id,playing\);if\(playing\)setStatus\(id,"Playing video","playing"\)\}\}/);
-  assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
+  assert.match(html, /syncPlayback:\(trackId,playing\)=>\{if\(activeId&&musicCurrent\?\.id===trackId\)\{setPlaying\(activeId,playing\);setStatus\(activeId,playing\?/);
+  assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)\{postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\);postMusicAutoplayController\.refreshInlinePosition\(\)\}/);
   assert.match(html, /event\.data===2\)\{[\s\S]*?postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\)/);
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
   assert.match(controller,/musicDock\?\.querySelector\("#musicDockPlay"\)\?\.click\(\)/);

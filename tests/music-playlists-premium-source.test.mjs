@@ -192,21 +192,20 @@ test("Inline JavaScript remains syntactically valid", () => {
 
 
 test("Shared post inline media strictly respects the hidden state of inactive media elements", () => {
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
+  assert.match(html, /\.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
+  assert.match(html, /\.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
+  assert.match(html, /\.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
   assert.match(html, /void playMusic\(index,true,true\)/);
   assert.match(html, /musicDock\.hidden=musicDockMinimized;/);
 });
 
-test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {
-  const inlineCss = html.match(/\.post-playlist-video \.music-player-dock\.post-inline-mode\{([^}]*)\}/)?.[1] || "";
-  assert.match(inlineCss, /transform:none!important/);
-  assert.match(inlineCss, /left:auto!important/);
-  assert.match(inlineCss, /bottom:auto!important/);
-  assert.match(inlineCss, /z-index:auto!important/);
+test("Shared post video dock stays in the stable host and overlays the 16:9 post anchor", () => {
+  const inlineCss = html.match(/\.music-player-dock\.post-inline-mode\{([^}]*)\}/)?.[1] || "";
+  assert.match(inlineCss, /position:fixed!important/);
+  assert.match(inlineCss, /z-index:10020!important/);
   assert.match(inlineCss, /width:100%!important/);
-  assert.match(html, /aspect-ratio:16\/9!important/);
+  assert.match(html, /mount\.style\.aspectRatio="16 \/ 9"/);
+  assert.match(html, /musicDock\.style\.setProperty\("height",rect\.height\+"px","important"\)/);
   assert.match(html, /ytHost\.style\.width="100%"/);
   assert.match(html, /playerFrame\.style\.width="100%"/);
 });

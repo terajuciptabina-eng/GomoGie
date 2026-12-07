@@ -157,11 +157,25 @@ Regression tests cover desktop/iPad call layout, composer visibility, Conference
 - Every video track switch detached the dock, paused the active media and moved the YouTube iframe between DOM parents. That is unsafe for a live Safari iframe session and unnecessary when the next video belongs to the same shared post.
 - Inline CSS forced `.music-player-dock.post-inline-mode` to `display:flex!important` even when its `hidden` property was true, and hid the dock header/control row containing the original minimize action.
 
-**Correction in progress on `fix/shared-post-mini-player-lifecycle`:**
+**Correction merged in PR #334:**
 - Prefetch and cache public playlist track metadata as the Feed card approaches the viewport; keep Play disabled while the metadata is being prepared so the eventual tap starts media synchronously.
 - Keep the shared playlist queue in the existing global music queue and delegate every track start to `playMusic(index, true, true)`, which then selects the established audio or video engine. The explicit flag prevents the Music page entry point from stopping its own shared-post controller.
 - Use cached tracks for Next/Previous; do not fetch the playlist again during a track transition.
 - Keep the same inline dock/iframe mounted when switching video tracks in the same post. Only detach when changing to audio or switching to another post.
 - Add a dedicated inline minimize control and restore the dock's native `hidden` behaviour; the existing Mini Player reopen surface remains the restore path.
 
-**Verification still required:** GitHub Pages, Messenger and Worker workflows must pass on the final branch head. Then test first Play, mixed audio/video Next/Previous, YouTube sound, native video sound, minimize/reopen and playback continuity on iPhone Safari. CI does not replace device-level verification.
+**Verification:** PR #334 CI passed and GitHub Pages deployed. Actual iPhone Safari playback still requires device confirmation.
+
+## 10. Shared-post YouTube readiness must fail closed
+
+**Additional root-cause finding from the post-merge code review:**
+- The playlist prefetch promise used `.finally()` to set `entry.ready=true`. `finally` executes after both successful and failed preparation. Therefore a rejected YouTube IFrame API initialization or a `prepareYouTubePlayer()` result of `null` still marked the playlist as ready and re-enabled Play. The card could then call the video engine with no ready iframe, leaving a black video stage and a Play icon that never changes.
+- The previous inline card hid the dock status/error message. YouTube API errors (including embed restrictions and missing Referer identity) were only visible in the hidden Music status area or developer console, so the Feed card gave no actionable diagnosis.
+
+**Correction in progress on `fix/shared-post-youtube-readiness`:**
+- Mark a playlist ready only after metadata loads and, when any YouTube track exists, `prepareYouTubePlayer()` returns a player and `musicYouTubePlayerReady` is true.
+- Leave failed preparation unready so a later user tap can retry; preserve the actual error message in the cache.
+- Render an accessible status line directly on the shared playlist card. Surface YouTube API error codes and Safari autoplay-blocked messages there.
+- Keep all playback starts delegated to the existing Mini Player engine; do not introduce a second media element or playback engine.
+
+**Verification required:** run all relevant GitHub Actions on this branch, then verify the exact failing playlist on iPhone Safari. The visible status should distinguish a player initialization failure from an unavailable/blocked YouTube video.

@@ -84,7 +84,10 @@ test("Shared post playlists are prefetched before user activation and cached for
   assert.match(controller,/if\(tracks&&cached\?\.ready\)\{startTrack\(id,tracks\[0\],0,tracks,false,false\);return\}/);
   assert.doesNotMatch(controller,/await loadPlaylist\(getPost\(id\)\)/);
   assert.match(controller,/button\.disabled=loading/);
-  assert.match(controller,/return hasYouTube\?prepareYouTubePlayer\(\):null/);
+  assert.match(controller,/if\(hasYouTube\)\{const player=await prepareYouTubePlayer\(\);if\(!player\|\|!musicYouTubePlayerReady\)throw new Error/);
+  assert.match(controller,/entry\.ready=true;entry\.error=""/);
+  assert.doesNotMatch(controller,/\.finally\(\(\)=>\{entry=playlistCache\.get\(token\)\|\|entry;if\(entry\)entry\.ready=true/);
+  assert.match(controller,/entry\.ready=false;entry\.error=String/);
 });
 
 test("Shared post playback delegates every track to the existing Mini Player lifecycle", () => {
@@ -96,6 +99,16 @@ test("Shared post playback delegates every track to the existing Mini Player lif
   assert.match(html,/if\(musicQueueMode==="shared-post"\)\{void postMusicAutoplayController\.next\(step,automatic\);return\}/);
   assert.match(controller,/const step=\(id,direction,automatic=false,preserveMinimized=false\)=>/);
   assert.doesNotMatch(controller,/await loadPlaylist/);
+});
+
+test("Shared playlist YouTube preparation fails closed and exposes the actual player error in the post", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/const setStatus=\(id,message,kind="info"\)=>/);
+  assert.match(controller,/syncStatus:\(id,message,kind="info"\)=>/);
+  assert.match(html,/data-post-playlist-status role="status" aria-live="polite"/);
+  assert.match(html,/if\(!player\|\|!musicYouTubePlayerReady\)throw new Error/);
+  assert.match(html,/reason\+" \(code "\+code\+"\)","error"/);
+  assert.match(html,/Safari blocked automatic playback/);
 });
 
 test("Shared post video track changes keep the same mounted Mini Player iframe", () => {
@@ -193,7 +206,7 @@ test("Shared post video dock is fully reset from floating positioning and sized 
 });
 
 test("Shared post video shows playing only after media confirms playback and offers a user-gesture resume", () => {
-  assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)setPlaying\(id,playing\)\}/);
+  assert.match(html, /syncPlayback:\(id,playing\)=>\{if\(activeId===id\)\{setPlaying\(id,playing\);if\(playing\)setStatus\(id,"Playing video","playing"\)\}\}/);
   assert.match(html, /event\.data===1\)\{if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\)/);
   assert.match(html, /event\.data===2\)\{[\s\S]*?postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,false\)/);
   const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));

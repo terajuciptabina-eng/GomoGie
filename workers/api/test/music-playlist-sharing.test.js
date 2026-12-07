@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
 test("Music actions use the shared GomoGie icon registry", () => {
-  const registryStart = frontend.indexOf("const GOMOGIE_ICON_PATHS={");
+  const registryStart = frontend.indexOf("const NAV_ICON_PATHS={");
   const registryEnd = frontend.indexOf("\n};", registryStart);
   assert.ok(registryStart >= 0 && registryEnd > registryStart, "shared icon registry must exist");
   const registry = frontend.slice(registryStart, registryEnd);

@@ -71,8 +71,8 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /track\?\.mediaType==="video"&&\(track\?\.videoId\|\|track\?\.stream\)/);
   assert.match(html, /youtube:\(\[a-zA-Z0-9_-\]\{11\}\)/);
   assert.match(html, /This Public playlist has no playable audio or video tracks/);
-  assert.match(html, /activePlaylistTracks\.length&&Date\.now\(\)-activePlaylistVerifiedAt<5000/);
-  assert.match(html, /postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
+  assert.match(html, /const playlistCache=new Map\(\)/);
+  assert.match(html, /if\(!fromSharedPost\)postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
 });
 
 test("Shared post playlists are prefetched before user activation and cached for track changes", () => {
@@ -173,7 +173,7 @@ test("Shared post inline media strictly respects the hidden state of inactive me
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
-  assert.match(html, /const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\)/);
+  assert.match(html, /void playMusic\(index,true,true\)/);
 });
 
 test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {

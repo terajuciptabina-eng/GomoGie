@@ -305,3 +305,17 @@ test("Shared-post video updates do not clear the fixed inline dock coordinates",
   assert.match(update,/if\(!musicDock\.classList\.contains\("post-inline-mode"\)\)\{musicDock\.style\.position=""/);
   assert.doesNotMatch(update,/musicDock\.style\.position="";musicDock\.style\.left="";musicDock\.style\.top="";musicDock\.style\.width="";musicDock\.style\.opacity="";musicDock\.style\.pointerEvents="";musicDock\.querySelector/);
 });
+
+test("Backgrounding a shared playlist suspends only Feed UI work and preserves the existing media session", () => {
+  const controller = html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"), html.indexOf("function postPrivacyMarkup("));
+  const lifecycle = controller.slice(controller.indexOf("const suspendForBackground="), controller.indexOf("if(document.body){observe()"));
+  assert.match(lifecycle, /const suspendForBackground=\(\)=>\{stopProgress\(\);if\(inlinePositionFrame\)\{cancelAnimationFrame\(inlinePositionFrame\);inlinePositionFrame=0\}\}/);
+  assert.match(lifecycle, /const resumeFromBackground=\(\)=>\{if\(!activeId\|\|musicQueueMode!=="shared-post"\)return;updateProgress\(\);scheduleInlineDockPosition\(\);startProgress\(\)\}/);
+  assert.match(lifecycle, /document\.addEventListener\("visibilitychange",\(\)=>\{if\(document\.hidden\)suspendForBackground\(\);else resumeFromBackground\(\)\}\)/);
+  assert.match(lifecycle, /window\.addEventListener\("pagehide",suspendForBackground\)/);
+  assert.match(lifecycle, /window\.addEventListener\("pageshow",resumeFromBackground\)/);
+  assert.doesNotMatch(lifecycle, /\bstop\(\)/);
+  assert.doesNotMatch(lifecycle, /musicAudio\.(?:pause|load)\(|removeAttribute\("src"\)/);
+  assert.match(controller, /const stop=\(\)=>\{stopProgress\(\);detachInlineDock\(\);if\(musicAudio&&musicQueueMode==="shared-post"\)\{musicAudio\.pause\(\);musicAudio\.removeAttribute\("src"\);musicAudio\.load\(\)/);
+  assert.match(html, /document\.body\.append\(musicAudio,musicDock\)/);
+});

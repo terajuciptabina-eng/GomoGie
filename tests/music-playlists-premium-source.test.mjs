@@ -135,7 +135,10 @@ test("Shared post video can minimize and restore through the existing Mini Playe
 
 test("Public playlist Copy link uses the crawler preview route while Open in Music keeps the app deep link", () => {
   assert.match(html,/function musicPlaylistAppUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
-  assert.ok(html.includes('function musicPlaylistShareUrl(p){return SHARE_BASE+"/share/playlist/"+encodeURIComponent(p.shareToken||"")+"?v="+encodeURIComponent(p.updatedAt||p.shareToken||"")}'));
+  assert.ok(html.includes('return SHARE_BASE+"/p/"+code;'));
+  assert.match(html,/const bytes=token\.slice\(8\)\.match\(\/.\{2\}\/g\)/);
+  assert.ok(html.includes("btoa(binary).replace("));
+  assert.ok(html.includes('replace(/=+$/g,"")'));
   const copy=html.slice(html.indexOf("async function copyMusicPlaylistLink(idOrToken)"),html.indexOf("async function openSharedMusicPlaylist(token)"));
   assert.match(copy,/const url=musicPlaylistShareUrl\(p\)/);
   assert.match(html,/location\.assign\(musicPlaylistAppUrl\(\{shareToken:token\}\)\)/);

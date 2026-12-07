@@ -76,6 +76,21 @@ test("public playlist previews expose only verified Public playlists and their r
   assert.ok(route.includes('target="https://hellogomogie.com/?page=music&playlist="+encodeURIComponent(row.share_token)'));
   assert.ok(route.includes('description=Number(tracks.length).toLocaleString("en")'));
 });
+test("compact Public playlist links reversibly encode the full 144-bit share token", () => {
+  assert.ok(worker.includes("function decodeShortSharePlaylistToken(value)"));
+  assert.ok(worker.includes('/^[A-Za-z0-9_-]{24}$/'));
+  assert.ok(worker.includes("if(binary.length!==18)return \"\""));
+  assert.ok(worker.includes('return "plshare-"+hex'));
+  assert.ok(worker.includes('const shortPlaylistMatch=path.match('));
+  assert.ok(worker.includes('([A-Za-z0-9_-]{24})'));
+  const token="plshare-3d4953bcdf8c7dd6fa2ecc9215c29d00cf2e";
+  const code=Buffer.from(token.slice(8),"hex").toString("base64url");
+  assert.equal(code.length,24);
+  assert.equal("plshare-"+Buffer.from(code,"base64url").toString("hex"),token);
+  assert.ok(worker.includes('shortPlaylistToken?"/share/playlist/"+shortPlaylistToken:path'));
+  assert.ok(worker.includes('else if(shortPlaylistToken)sharePath="/share/playlist/"+shortPlaylistToken'));
+  assert.ok(worker.includes('handleSocialShareRoute(url,env,method,socialSharePath)'));
+});
 test("legacy Music playlist deep links resolve to the same public-only playlist preview", () => {
   assert.ok(worker.includes('target.searchParams.get("page")==="music"'));
   assert.ok(worker.includes('target.searchParams.get("playlist")||""'));

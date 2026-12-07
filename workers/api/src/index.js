@@ -706,6 +706,16 @@ function decodeShortSharePostId(value){
     return hex.slice(0,8)+"-"+hex.slice(8,12)+"-"+hex.slice(12,16)+"-"+hex.slice(16,20)+"-"+hex.slice(20);
   }catch{return ""}
 }
+function decodeShortSharePlaylistToken(value){
+  const code=String(value||"");
+  if(!/^[A-Za-z0-9_-]{24}$/.test(code))return "";
+  try{
+    const binary=atob(code.replace(/-/g,"+").replace(/_/g,"/"));
+    if(binary.length!==18)return "";
+    const hex=Array.from(binary,character=>character.charCodeAt(0).toString(16).padStart(2,"0")).join("");
+    return "plshare-"+hex;
+  }catch{return ""}
+}
 async function handleSocialShareRoute(url,env,method,path) {
   if(method!=="GET"&&method!=="HEAD")return null;
   const match=path.match(/^\/share\/(post|community|profile|marketplace|playlist)\/([a-zA-Z0-9_-]{1,80})\/?$/);
@@ -779,7 +789,9 @@ async function route(request, env) {
   if (socialShareMediaResponse) return socialShareMediaResponse;
   const shortPostMatch=path.match(/^\/r\/([A-Za-z0-9_-]{22})\/?$/);
   const shortPostId=shortPostMatch?decodeShortSharePostId(shortPostMatch[1]):"";
-  const socialSharePath=shortPostId?"/share/post/"+shortPostId:path;
+  const shortPlaylistMatch=path.match(/^\/p\/([A-Za-z0-9_-]{24})\/?$/);
+  const shortPlaylistToken=shortPlaylistMatch?decodeShortSharePlaylistToken(shortPlaylistMatch[1]):"";
+  const socialSharePath=shortPostId?"/share/post/"+shortPostId:shortPlaylistToken?"/share/playlist/"+shortPlaylistToken:path;
   const socialShareResponse = await handleSocialShareRoute(url,env,method,socialSharePath);
   if (socialShareResponse) return socialShareResponse;
   const oauthResponse = await handleOAuthRoute(request, env, url, method, path);
@@ -916,7 +928,10 @@ async function route(request, env) {
       let sharePath=isShareHost?target.pathname:"";
       const shortPostMatch=sharePath.match(/^\/r\/([A-Za-z0-9_-]{22})\/?$/);
       const shortPostId=shortPostMatch?decodeShortSharePostId(shortPostMatch[1]):"";
+      const shortPlaylistMatch=sharePath.match(/^\/p\/([A-Za-z0-9_-]{24})\/?$/);
+      const shortPlaylistToken=shortPlaylistMatch?decodeShortSharePlaylistToken(shortPlaylistMatch[1]):"";
       if(shortPostId)sharePath="/share/post/"+shortPostId;
+      else if(shortPlaylistToken)sharePath="/share/playlist/"+shortPlaylistToken;
       const communitySlug=target.searchParams.get("community")||"";
       const musicPlaylistToken=target.searchParams.get("page")==="music"?(target.searchParams.get("playlist")||""):"";
       const postMatch=requestedHash.match(/^#post-([0-9a-f-]{36})$/i);

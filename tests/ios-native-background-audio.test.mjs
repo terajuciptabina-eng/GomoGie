@@ -52,9 +52,12 @@ test("native transport actions call the actual production Media Session handlers
   const setupEnd = web.indexOf("function clearMusicMediaSession()", setupStart);
   assert.ok(setupStart >= 0 && setupEnd > setupStart, "production Media Session setup must exist");
   const setup = web.slice(setupStart, setupEnd);
-  for (const action of ["play", "pause", "stop", "previoustrack", "nexttrack", "seekto"]) {
+  for (const action of ["play", "pause", "previoustrack", "nexttrack", "seekto"]) {
     assert.ok(setup.includes('bind("' + action + '"'), "Missing production Media Session action: " + action);
   }
+  // iOS may emit a system stop event when the app backgrounds. Do not bind
+  // that event to pausePlayback: it can cancel the active music session.
+  assert.ok(!setup.includes('bind("stop"'), "System stop must not be treated as an explicit user pause");
   assert.ok(app.includes("nativeActionHandlers[action] = handler"));
   assert.ok(app.includes("nativeActionHandlers[name]"));
   assert.ok(app.includes("typeof handler !== 'function'"));

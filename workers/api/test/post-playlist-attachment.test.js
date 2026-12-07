@@ -24,6 +24,6 @@ test("Playlist attachment metadata is additive and preserves existing track rows
 });
 
 test("Feed and post detail return the embedded playlist reference", () => {
-  assert.match(worker, /music:\s*postMusicPayload\\(musicByPost\\.get\\(row\\.id\\) \\|\\| null\\)/);
-  assert.match(worker, /music:postMusicPayload\(musicRow\)/);
+  assert.ok(worker.includes("music: postMusicPayload(musicByPost.get(row.id) || null)"));
+  assert.ok(worker.includes("music:postMusicPayload(musicRow)"));
 });

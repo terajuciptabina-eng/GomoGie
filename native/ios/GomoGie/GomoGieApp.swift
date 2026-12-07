@@ -266,8 +266,8 @@ final class NativeMusicControls {
 
     private func loadArtwork(_ url: URL, completion: @escaping (MPMediaItemArtwork?) -> Void) {
         URLSession.shared.dataTask(with: url) { data, _, _ in
-            let artwork = data.flatMap(UIImage.init(data:)).map {
-                MPMediaItemArtwork(boundsSize: $0.size) { _ in $0 }
+            let artwork = data.flatMap(UIImage.init(data:)).map { image in
+                MPMediaItemArtwork(boundsSize: image.size) { _ in image }
             }
             DispatchQueue.main.async { completion(artwork) }
         }.resume()

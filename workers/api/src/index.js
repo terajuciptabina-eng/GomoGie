@@ -3050,7 +3050,7 @@ stage = "create_call_and_participants";
     const input = await readJson(request);
     let requestedMedia=Array.isArray(input?.mediaItems)?input.mediaItems:(input?.mediaId?[{type:"image",id:input.mediaId}]:input?.videoId?[{type:"video",id:input.videoId}]:[]);
     if (!input || typeof input.content !== "string" || input.content.length > 20000 ||
-        (!input.content.trim() && !requestedMedia.length)) return json({error:"validation_error",message:"Tulis kandungan atau lampirkan media."},400);
+        (!input.content.trim() && !requestedMedia.length && !input.music)) return json({error:"validation_error",message:"Tulis kandungan atau lampirkan media."},400);
     if(requestedMedia.length>10||requestedMedia.some(item=>!item||!["image","video"].includes(item.type)||!text(item.id,64))||new Set(requestedMedia.map(item=>item.id)).size!==requestedMedia.length)return json({error:"invalid_post_media",message:"Pilih maksimum 10 media yang sah dan elakkan fail berulang."},400);
     const playlistShareToken=input?.music?.type==="playlist"?String(input.music.shareToken||""):"";
     const postPlaylist=playlistShareToken?await resolvePublicMusicPlaylist(env,playlistShareToken):null;

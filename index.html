@@ -6862,7 +6862,7 @@ async function listenTogetherJoin(roomId){
 window.addEventListener("load",()=>{const invitedRoom=new URLSearchParams(location.search).get("listenTogether");if(invitedRoom&&currentUser?.id)setTimeout(()=>{if(currentUser?.id)void listenTogetherJoin(invitedRoom)},1200)},{once:true});
 async function listenTogetherEnd(){
  if(listenTogetherRole!=="host"||!listenTogetherRoomId)return;
- try{await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(listenTogetherRoomId)+"/end",{method:"POST",body:{}});if(listenTogetherSocket)listenTogetherSocket.close();listenTogetherRoom=null;listenTogetherRole="";listenTogetherSetRoomUrl("");if(listenTogetherRoom?.playlistId){musicQueueMode="playlist";musicQueuePlaylistId=listenTogetherRoom.playlistId}listenTogetherSetStatus("Room ended","Your listening room has been closed.",0);listenTogetherModal.querySelector("#listenTogetherCopy").hidden=true;listenTogetherModal.querySelector("#listenTogetherEnd").hidden=true}
+ try{await apiRequest("/v1/music/listen-together/rooms/"+encodeURIComponent(listenTogetherRoomId)+"/end",{method:"POST",body:{}});const endedPlaylistId=listenTogetherRoom?.playlistId||"";if(listenTogetherSocket)listenTogetherSocket.close();listenTogetherRoom=null;listenTogetherRole="";listenTogetherSetRoomUrl("");if(endedPlaylistId){musicQueueMode="playlist";musicQueuePlaylistId=endedPlaylistId}listenTogetherSetStatus("Room ended","Your listening room has been closed.",0);listenTogetherModal.querySelector("#listenTogetherCopy").hidden=true;listenTogetherModal.querySelector("#listenTogetherEnd").hidden=true}
  catch(error){showGomoToast(error.message||"Could not end the room.","error")}
 }
 

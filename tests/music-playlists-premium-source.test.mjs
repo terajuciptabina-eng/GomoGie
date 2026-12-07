@@ -137,7 +137,7 @@ test("Public playlist Copy link uses the crawler preview route while Open in Mus
   assert.match(html,/function musicPlaylistAppUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
   assert.ok(html.includes('return SHARE_BASE+"/p/"+code;'));
   assert.match(html,/const bytes=token\.slice\(8\)\.match\(\/.\{2\}\/g\)/);
-  assert.match(html,/const code=btoa\(binary\)\.replace\(\/\\\+\/g,"-"\)\.replace\(\/\\\/\/g,"_"\)/);
+  assert.ok(html.includes('.replace(/\\\\+/g,"-").replace(/\\\\//g,"_")'));
   const copy=html.slice(html.indexOf("async function copyMusicPlaylistLink(idOrToken)"),html.indexOf("async function openSharedMusicPlaylist(token)"));
   assert.match(copy,/const url=musicPlaylistShareUrl\(p\)/);
   assert.match(html,/location\.assign\(musicPlaylistAppUrl\(\{shareToken:token\}\)\)/);

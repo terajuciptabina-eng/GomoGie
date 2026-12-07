@@ -49,8 +49,8 @@ test("Existing music playback modes remain in the source", () => {
 
 
 test("Playlist Share navigates to the public Music deep link, which expands the shared playlist", () => {
-  assert.match(html, /function shareMusicPlaylist\(id\)\{[\s\S]*?const url=musicPlaylistShareUrl\(p\);[\s\S]*?location\.assign\(url\)/);
-  assert.match(html, /data-share-playlist="[^"]+">Share<\/button>/);
+  assert.match(html, /function shareMusicPlaylist\(idOrToken\)\{[\s\S]*?const url=musicPlaylistShareUrl\(p\);[\s\S]*?location\.assign\(url\)/);
+  assert.match(html, /data-share-playlist=/);
   assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)\.forEach\(b=>b\.onclick=\(\)=>shareMusicPlaylist\(b\.dataset\.sharePlaylist\)\)/);
   assert.doesNotMatch(html, /shareMusicPlaylistToPost|musicShareComposerScrollY|returnMusicShareComposerToCache|musicShareOverlay/);
   assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
@@ -65,11 +65,25 @@ test("Playlist Share navigates to the public Music deep link, which expands the 
   assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
 });
 
-test("Copy playlist link remains wired with public ownership checks", () => {
-  assert.match(html, /function copyMusicPlaylistLink\(id\)[\s\S]*?navigator\.clipboard\?\.writeText/);
-  assert.match(html, /root\.querySelectorAll\("\[data-copy-playlist\]"\)[\s\S]*?copyMusicPlaylistLink/);
-  assert.match(html, /document\.execCommand\("copy"\)/);
-  assert.match(html, /Only Public playlists have a shareable link/);
+test("Every Public playlist can be shared regardless of ownership; Private playlists cannot", () => {
+  assert.ok(html.includes("function findShareableMusicPlaylist(idOrToken)"));
+  assert.ok(html.includes("const candidates=[...musicPlaylists,...musicPublicPlaylists"));
+  assert.ok(html.includes('item?.visibility==="public"'));
+  assert.ok(html.includes("function shareMusicPlaylist(idOrToken)"));
+  assert.ok(html.includes("async function copyMusicPlaylistLink(idOrToken)"));
+  const share = html.slice(html.indexOf("function shareMusicPlaylist(idOrToken)"), html.indexOf("async function openSharedMusicPlaylist"));
+  assert.doesNotMatch(share, /isMusicPlaylistOwner/);
+  assert.ok(html.includes("data-share-playlist="));
+  assert.ok(html.includes('navIcon("external")'));
+  assert.ok(html.includes("data-copy-playlist="));
+  assert.ok(html.includes('navIcon("copy")'));
+  assert.ok(html.includes("data-toggle-playlist-menu="));
+  assert.ok(html.includes('navIcon("more")'));
+  const copyHandler = html.slice(html.indexOf('root.querySelectorAll("[data-copy-playlist]")'));
+  assert.ok(copyHandler.includes("copyMusicPlaylistLink"));
+  assert.doesNotMatch(copyHandler.slice(0, copyHandler.indexOf('root.querySelectorAll("[data-delete-playlist]")')), /isMusicPlaylistOwner/);
+  assert.ok(html.includes("Only Public playlists can be shared."));
+  assert.ok(html.includes("Only Public playlists have a shareable link."));
 });
 
 test("Music mobile canvas and bottom navigation use the Premium Dark surface", () => {

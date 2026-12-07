@@ -1,0 +1,35 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+
+test("Listen Together uses the existing Music player and exposes a compact entry point", () => {
+  assert.match(frontend, /musicDockListenTogether/);
+  assert.match(frontend, /listenTogetherStart/);
+  assert.match(frontend, /musicAudio\.addEventListener\("play"/);
+  assert.match(frontend, /musicAudio\.addEventListener\("pause"/);
+  assert.match(frontend, /listenTogetherApplyRoom/);
+});
+
+test("Listen Together invite links rejoin only through the authenticated room API", () => {
+  assert.match(frontend, /\?listenTogether=/);
+  assert.match(frontend, /\/v1\/music\/listen-together\/rooms\//);
+  assert.match(frontend, /listenTogetherJoin\(invitedRoom\)/);
+  assert.match(frontend, /listenTogetherRole!=="host"/);
+});
+
+
+test("Owned playlist menu exposes Listen Together without changing public playlist sharing", () => {
+  assert.match(frontend, /data-listen-together-playlist=/);
+  assert.match(frontend, /data-listen-together-playlist\]"\)\.forEach/);
+  assert.match(frontend, /playMusicPlaylist\(id\);listenTogetherShow\(\);void listenTogetherStart\(\)/);
+  assert.match(frontend, /Only an owned playlist with tracks can start Listen Together/);
+});
+
+test("Listener mode locks expanded and minimized playback controls while retaining autoplay recovery", () => {
+  assert.match(frontend, /#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek/);
+  assert.match(frontend, /#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext/);
+  assert.ok(frontend.includes("localVideo.controls=hostCanControl"));
+  assert.ok(frontend.includes('youtubeHost.style.pointerEvents=hostCanControl?"auto":"none"'));
+});

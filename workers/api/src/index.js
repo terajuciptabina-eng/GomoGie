@@ -782,6 +782,29 @@ async function route(request, env) {
     return env.MESSAGE_ROOMS.get(roomId).fetch(new Request(new URL("/music", request.url), request, { headers }));
   }
 
+
+  const listenTogetherSocketMatch=path.match(/^\/v1\/music\/listen-together\/realtime\/([0-9a-f-]{36})$/i);
+  if(listenTogetherSocketMatch&&method==="GET"){
+    if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return json({error:"websocket_upgrade_required"},426);
+    if(!corsHeaders(request,env)["access-control-allow-origin"])return json({error:"origin_not_allowed"},403);
+    if(!env.MESSAGE_ROOMS)return json({error:"realtime_unavailable"},503);
+    const roomId=listenTogetherSocketMatch[1],ticket=url.searchParams.get("ticket")||"",now=new Date().toISOString();
+    if(!text(ticket,160))return json({error:"realtime_ticket_invalid"},401);
+    const ticketRow=await env.DB.prepare("DELETE FROM gomogie_music_listen_tickets WHERE token_hash=? AND room_id=? AND expires_at>? RETURNING user_id,role").bind(await oauthSha256(ticket),roomId,now).first();
+    if(!ticketRow)return json({error:"realtime_ticket_expired_or_used"},401);
+    const room=await env.DB.prepare("SELECT host_user_id,status,expires_at FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
+    if(!room||room.status!=="active"||room.expires_at<=now)return json({error:"room_ended"},410);
+    const isHost=room.host_user_id===ticketRow.user_id;
+    if((isHost&&ticketRow.role!=="host")||(!isHost&&ticketRow.role!=="listener"))return json({error:"listen_together_role_invalid"},403);
+    if(!isHost){
+      const friend=await env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(room.host_user_id,ticketRow.user_id,ticketRow.user_id,room.host_user_id).first();
+      if(!friend)return json({error:"listen_together_friends_only"},403);
+    }
+    const headers=new Headers(request.headers);
+    headers.set("x-gomogie-room-id",roomId);headers.set("x-gomogie-user-id",ticketRow.user_id);headers.set("x-gomogie-host-user-id",room.host_user_id);headers.set("x-gomogie-room-role",ticketRow.role);
+    return env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName("listen-together-"+roomId)).fetch(new Request(new URL("/listen-together",request.url),{method:"GET",headers}));
+  }
+
   const conferenceSocketMatch=path.match(/^\/v1\/realtime\/conferences\/([0-9a-f-]+)$/i);
   if(conferenceSocketMatch&&method==="GET"){
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return json({error:"websocket_upgrade_required"},426);
@@ -1076,7 +1099,8 @@ async function route(request, env) {
   const optionalPostAuth = publicPostRead && !!request.headers.get("Authorization");
   // Public GET routes may inspect a supplied session for personalised fields, but an expired/invalid optional token must never turn public content into a login wall.
   const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth || optionalCommunityAuth;
-  const needsAuth = globalSearchRequest || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const listenTogetherRealtimeRequest=/^\/v1\/music\/listen-together\/realtime\/[0-9a-f-]{36}$/i.test(path)&&method==="GET";
+  const needsAuth = globalSearchRequest || (!listenTogetherRealtimeRequest && !publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path.startsWith("/v1/music/listen-together/") || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) {
@@ -1098,6 +1122,66 @@ async function route(request, env) {
     const origin=request.headers.get("Origin")||"";
     return json({origin:origin||null,originAllowed:!!corsHeaders(request,env)["access-control-allow-origin"],messageRoomsAvailable:!!env.MESSAGE_ROOMS,ticketValid:!!ticketRow&&ticketRow.user_id===auth.sub,participantStatus:participant?.status||"missing",sessionStatus:session?.status||"missing",sessionActive:!!session&&session.status==="active"&&session.expires_at>now,ticketExpiresAt:ticketRow?.expires_at||null});
   }
+
+  const listenTogetherRoomMatch=path.match(/^\/v1\/music\/listen-together\/rooms(?:\/([0-9a-f-]{36}))?(?:\/(join|ticket|end))?$/i);
+  if(listenTogetherRoomMatch){
+    if(!auth)return json({error:"unauthorized"},401);
+    const roomId=listenTogetherRoomMatch[1]||"",action=listenTogetherRoomMatch[2]||"";
+    if(method==="POST"&&!roomId&&!action){
+      const input=await readJson(request,4096),playlistId=typeof input?.playlistId==="string"?input.playlistId.trim():"";
+      if(!/^[a-zA-Z0-9_-]{1,80}$/.test(playlistId))return json({error:"playlist_required",message:"Choose one of your saved playlists to start Listen Together."},400);
+      const ownership=await env.DB.prepare("SELECT 1 AS ok FROM music_playlist_ownership po JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id WHERE po.playlist_id=? AND po.owner_user_id=? AND po.ownership_status='verified'").bind(playlistId,auth.sub).first();
+      if(!ownership)return json({error:"playlist_owner_mismatch"},403);
+      const activeRoom=await env.DB.prepare("SELECT room_id FROM gomogie_music_listen_rooms WHERE host_user_id=? AND status='active' AND expires_at>? LIMIT 1").bind(auth.sub,new Date().toISOString()).first();
+      if(activeRoom)return json({error:"listen_together_room_already_active",message:"End your current Listen Together room before starting another."},409);
+      const stored=await env.DB.prepare("SELECT playlists_json FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
+      let playlists=[];try{playlists=JSON.parse(stored?.playlists_json||"[]")}catch{}
+      const playlist=Array.isArray(playlists)?playlists.find(item=>item?.id===playlistId):null;
+      if(!playlist||!Array.isArray(playlist.tracks)||!playlist.tracks.length)return json({error:"playlist_empty",message:"Add at least one track before starting a room."},400);
+      const tracks=playlist.tracks.slice(0,100).map(track=>({id:String(track.id||"").slice(0,200),title:String(track.title||"").slice(0,200),artist:String(track.artist||"").slice(0,160),stream:typeof track.stream==="string"?track.stream:"",videoId:typeof track.videoId==="string"?track.videoId:"",art:typeof track.art==="string"?track.art:"",source:typeof track.source==="string"?track.source:"",license:typeof track.license==="string"?track.license:"",duration:Number.isFinite(Number(track.duration))?Math.max(0,Math.min(86400,Number(track.duration))):0,mediaType:track.mediaType==="video"?"video":"audio"})).filter(track=>track.id&&track.title);
+      if(!tracks.length)return json({error:"playlist_unplayable"},400);
+      const requestedTrackId=typeof input.currentTrackId==="string"?input.currentTrackId:"";
+      const foundIndex=tracks.findIndex(track=>track.id===requestedTrackId),currentTrackIndex=foundIndex>=0?foundIndex:0;
+      const roomId=uuid(),now=new Date().toISOString(),nowMs=Date.now(),expiresAt=new Date(nowMs+6*60*60*1000).toISOString();
+      const playbackState=input.playbackState==="playing"?"playing":"paused";
+      const requestedPosition=Number(input.positionSeconds);
+      const positionSeconds=Number.isFinite(requestedPosition)?Math.max(0,Math.min(tracks[currentTrackIndex].duration||86400,requestedPosition)):0;
+      const token=oauthRandom(32),ticketExpiry=new Date(nowMs+5*60*1000).toISOString();
+      await env.DB.batch([
+        env.DB.prepare("INSERT INTO gomogie_music_listen_rooms (room_id,host_user_id,playlist_id,playlist_name,tracks_json,current_track_id,current_track_index,playback_state,position_seconds,server_updated_at,revision,status,created_at,updated_at,expires_at,ended_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,'active',?,?,?,NULL)").bind(roomId,auth.sub,playlistId,String(playlist.name||"Music playlist").slice(0,60),JSON.stringify(tracks),tracks[currentTrackIndex].id,currentTrackIndex,playbackState,positionSeconds,nowMs,now,now,expiresAt),
+        env.DB.prepare("INSERT INTO gomogie_music_listen_tickets (token_hash,room_id,user_id,role,expires_at,created_at) VALUES (?,?,?,'host',?,?)").bind(await oauthSha256(token),roomId,auth.sub,ticketExpiry,now)
+      ]);
+      return json({created:true,room:{id:roomId,hostUserId:auth.sub,playlistId,playlistName:String(playlist.name||"Music playlist").slice(0,60),tracks,currentTrackId:tracks[currentTrackIndex].id,currentTrackIndex,playbackState,positionSeconds,serverUpdatedAt:nowMs,revision:1,status:"active",expiresAt},ticket:token,websocketUrl:"/v1/music/listen-together/realtime/"+roomId+"?ticket="+encodeURIComponent(token)},201);
+    }
+    if(!roomId)return json({error:"room_not_found"},404);
+    const room=await env.DB.prepare("SELECT * FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
+    if(!room)return json({error:"room_not_found"},404);
+    if(action==="end"&&method==="POST"){
+      if(room.host_user_id!==auth.sub)return json({error:"listen_together_host_only"},403);
+      if(room.status==="active"){
+        const now=new Date().toISOString();
+        await env.DB.prepare("UPDATE gomogie_music_listen_rooms SET status='ended',ended_at=?,updated_at=? WHERE room_id=? AND host_user_id=? AND status='active'").bind(now,now,roomId,auth.sub).run();
+        if(env.MESSAGE_ROOMS){try{await env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName("listen-together-"+roomId)).fetch(new Request("https://room.internal/listen-together/end",{method:"POST",headers:{"x-gomogie-room-id":roomId}}))}catch(error){console.warn("Listen Together room close broadcast failed",roomId,error?.name||"unknown")}}
+      }
+      return json({ended:true,roomId});
+    }
+    const isHost=room.host_user_id===auth.sub;
+    const friendship=isHost?{ok:1}:await env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(room.host_user_id,auth.sub,auth.sub,room.host_user_id).first();
+    if(!friendship)return json({error:"listen_together_friends_only",message:"Only accepted Friends of the host can join this room."},403);
+    if(room.status!=="active"||room.expires_at<=new Date().toISOString())return json({error:"room_ended"},410);
+    if(method==="GET"&&!action){
+      let tracks=[];try{tracks=JSON.parse(room.tracks_json||"[]")}catch{}
+      const host=await env.DB.prepare("SELECT u.username,COALESCE(p.display_name,u.username) AS displayName,p.avatar_url AS avatarUrl FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(room.host_user_id).first();
+      return json({room:{id:room.room_id,hostUserId:room.host_user_id,host:host?{username:host.username,displayName:host.displayName,avatarUrl:host.avatarUrl||""}:null,playlistId:room.playlist_id,playlistName:room.playlist_name,tracks,currentTrackId:room.current_track_id,currentTrackIndex:room.current_track_index,playbackState:room.playback_state,positionSeconds:room.position_seconds,serverUpdatedAt:room.server_updated_at,revision:room.revision,status:room.status,expiresAt:room.expires_at},role:isHost?"host":"listener",onlineCount:0});
+    }
+    if((action==="join"||action==="ticket")&&method==="POST"){
+      const token=oauthRandom(32),now=new Date().toISOString(),expiresAt=new Date(Date.now()+5*60*1000).toISOString();
+      await env.DB.prepare("INSERT INTO gomogie_music_listen_tickets (token_hash,room_id,user_id,role,expires_at,created_at) VALUES (?,?,?,?,?,?)").bind(await oauthSha256(token),roomId,auth.sub,isHost?"host":"listener",expiresAt,now).run();
+      return json({ticket:token,role:isHost?"host":"listener",websocketUrl:"/v1/music/listen-together/realtime/"+roomId+"?ticket="+encodeURIComponent(token)});
+    }
+    return json({error:"method_not_allowed"},405);
+  }
+
   const viewerId=auth?.sub||"";
   if (path === "/v1/realtime/turn-credentials" && method === "POST" && auth) {
     const turnKeyId = env.REALTIME_TURN_TOKEN_ID || "";
@@ -4335,6 +4419,38 @@ export class GomoGieMessageRoom {
   }
   async fetch(request) {
     const url = new URL(request.url);
+    if(url.pathname==="/listen-together/end"&&request.method==="POST"){
+      const roomId=request.headers.get("x-gomogie-room-id")||"";
+      if(!text(roomId,64))return new Response("Invalid room",{status:400});
+      this.broadcast({type:"room.ended",roomId,at:Date.now()});
+      for(const socket of this.state.getWebSockets()){try{socket.close(1000,"room_ended")}catch{}}
+      await this.state.storage.delete("listen-together:state");
+      return Response.json({ended:true});
+    }
+    if(url.pathname==="/listen-together"&&request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
+      const roomId=request.headers.get("x-gomogie-room-id")||"",userId=request.headers.get("x-gomogie-user-id")||"",hostUserId=request.headers.get("x-gomogie-host-user-id")||"",role=request.headers.get("x-gomogie-room-role")||"";
+      if(!text(roomId,64)||!text(userId,64)||!text(hostUserId,64)||!["host","listener"].includes(role))return new Response("Invalid Listen Together identity",{status:401});
+      const row=await this.env.DB.prepare("SELECT host_user_id,status,expires_at,playlist_id,playlist_name,tracks_json,current_track_id,current_track_index,playback_state,position_seconds,server_updated_at,revision FROM gomogie_music_listen_rooms WHERE room_id=?").bind(roomId).first();
+      if(!row||row.status!=="active"||row.expires_at<=new Date().toISOString()||row.host_user_id!==hostUserId||(role==="host")!==(userId===hostUserId))return new Response("Listen Together room unavailable",{status:403});
+      if(role==="listener"){
+        const friend=await this.env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(hostUserId,userId,userId,hostUserId).first();
+        if(!friend)return new Response("Friends only",{status:403});
+      }
+      let roomState=await this.state.storage.get("listen-together:state");
+      if(!roomState){
+        let tracks=[];try{tracks=JSON.parse(row.tracks_json||"[]")}catch{}
+        roomState={roomId,hostUserId,playlistId:row.playlist_id,playlistName:row.playlist_name,tracks,currentTrackId:row.current_track_id,currentTrackIndex:Number(row.current_track_index||0),playbackState:row.playback_state,positionSeconds:Number(row.position_seconds||0),serverUpdatedAt:Number(row.server_updated_at||Date.now()),revision:Number(row.revision||1),status:"active"};
+        await this.state.storage.put("listen-together:state",roomState);
+      }
+      const activeSockets=this.state.getWebSockets();
+      if(role==="listener"&&activeSockets.length>=50)return new Response("Listen Together room is full",{status:429});
+      const pair=new WebSocketPair(),client=pair[0],server=pair[1];
+      this.state.acceptWebSocket(server);
+      server.serializeAttachment({roomId,userId,hostUserId,role});
+      server.send(JSON.stringify({type:"room.snapshot",room:{...roomState,onlineCount:this.state.getWebSockets().length},at:Date.now()}));
+      this.broadcast({type:"room.listener.joined",roomId,userId,role,onlineCount:this.state.getWebSockets().length,at:Date.now()},server);
+      return new Response(null,{status:101,webSocket:client});
+    }
     if (url.pathname === "/music" && request.method === "GET" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
       const userId = request.headers.get("x-gomogie-user-id") || "";
       const conversationId = request.headers.get("x-gomogie-conversation-id") || "";
@@ -4447,6 +4563,44 @@ export class GomoGieMessageRoom {
     try {
       const payload = JSON.parse(message);
       const attachment = socket.deserializeAttachment();
+      if(attachment?.roomId){
+        const activeRoom=await this.env.DB.prepare("SELECT status,expires_at FROM gomogie_music_listen_rooms WHERE room_id=?").bind(attachment.roomId).first();
+        if(!activeRoom||activeRoom.status!=="active"||activeRoom.expires_at<=new Date().toISOString()){socket.send(JSON.stringify({type:"room.ended",roomId:attachment.roomId,at:Date.now()}));try{socket.close(1000,"room_expired")}catch{}return}
+        if(payload?.type==="ping"){if(attachment.role==="listener"){const friend=await this.env.DB.prepare("SELECT 1 AS ok FROM friend_requests WHERE status='accepted' AND ((requester_id=? AND recipient_id=?) OR (requester_id=? AND recipient_id=?)) LIMIT 1").bind(attachment.hostUserId,attachment.userId,attachment.userId,attachment.hostUserId).first();if(!friend){socket.send(JSON.stringify({type:"room.error",code:"listen_together_friends_only"}));try{socket.close(1008,"friendship_revoked")}catch{}return}}socket.send(JSON.stringify({type:"pong",at:Date.now()}));return}
+        if(attachment.role!=="host"||attachment.userId!==attachment.hostUserId){
+          socket.send(JSON.stringify({type:"room.error",code:"listen_together_host_only",message:"Only the host can control music."}));return;
+        }
+        const state=await this.state.storage.get("listen-together:state");
+        if(!state||state.status!=="active"){socket.send(JSON.stringify({type:"room.error",code:"room_ended"}));return}
+        const tracks=Array.isArray(state.tracks)?state.tracks:[];
+        const currentDuration=Math.max(0,Number(tracks[state.currentTrackIndex]?.duration||0));
+        const command=payload?.type;
+        if(!["playback.play","playback.pause","playback.seek","playback.next","playback.previous","playback.selectTrack"].includes(command)){socket.send(JSON.stringify({type:"room.error",code:"invalid_playback_command"}));return}
+        if(command==="playback.play")state.playbackState="playing";
+        if(command==="playback.pause"){state.playbackState="paused";const position=Number(payload.positionSeconds);if(Number.isFinite(position)&&position>=0)state.positionSeconds=Math.min(currentDuration||86400,position)}
+        if(command==="playback.seek"){
+          const position=Number(payload.positionSeconds);
+          if(!Number.isFinite(position)||position<0){socket.send(JSON.stringify({type:"room.error",code:"invalid_position"}));return}
+          state.positionSeconds=Math.min(currentDuration||86400,position);
+        }
+        if(command==="playback.selectTrack"){
+          const index=tracks.findIndex(track=>track.id===payload.trackId);
+          if(index<0){socket.send(JSON.stringify({type:"room.error",code:"track_not_in_room_queue"}));return}
+          state.currentTrackIndex=index;state.currentTrackId=tracks[index].id;state.positionSeconds=0;
+        }
+        if(command==="playback.next"||command==="playback.previous"){
+          let index=Number(state.currentTrackIndex||0)+(command==="playback.next"?1:-1);
+          if(command==="playback.previous"&&Number(state.positionSeconds||0)>3){state.positionSeconds=0;index=state.currentTrackIndex}
+          else index=Math.max(0,Math.min(tracks.length-1,index));
+          if(!tracks[index]){socket.send(JSON.stringify({type:"room.error",code:"track_not_in_room_queue"}));return}
+          state.currentTrackIndex=index;state.currentTrackId=tracks[index].id;state.positionSeconds=0;
+        }
+        state.serverUpdatedAt=Date.now();state.revision=Number(state.revision||0)+1;
+        await this.state.storage.put("listen-together:state",state);
+        await this.env.DB.prepare("UPDATE gomogie_music_listen_rooms SET current_track_id=?,current_track_index=?,playback_state=?,position_seconds=?,server_updated_at=?,revision=?,updated_at=? WHERE room_id=? AND host_user_id=? AND status='active'").bind(state.currentTrackId,state.currentTrackIndex,state.playbackState,state.positionSeconds,state.serverUpdatedAt,state.revision,new Date().toISOString(),attachment.roomId,attachment.hostUserId).run();
+        this.broadcast({type:"room.state",room:state,command,at:state.serverUpdatedAt});
+        return;
+      }
       if (payload?.type === "ping") {
         socket.send(JSON.stringify({ type: "pong", at: new Date().toISOString() }));
         return;
@@ -4555,6 +4709,7 @@ export class GomoGieMessageRoom {
   }
   webSocketClose(socket) {
     const attachment = socket.deserializeAttachment();
+    if(attachment?.roomId){const peers=this.state.getWebSockets().filter(peer=>peer!==socket);const sameUser=peers.some(peer=>peer.deserializeAttachment()?.userId===attachment.userId);if(!sameUser)this.broadcast({type:"room.listener.left",roomId:attachment.roomId,userId:attachment.userId,role:attachment.role,onlineCount:peers.length,at:Date.now()});return;}
     if (!attachment?.userId || !attachment?.conversationId) return;
     const peers = this.state.getWebSockets().filter(peer => peer !== socket);
     const sameUserStillConnected=peers.some(peer=>{

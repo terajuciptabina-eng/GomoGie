@@ -281,7 +281,7 @@ test("Shared-post video repositions when its mount or YouTube player changes siz
 test("Refreshing an existing home feed playlist post preserves the current page", () => {
   assert.match(html,/requested=params\.get\("page"\);if\(requested&&\[[\s\S]*?return requested;try\{const saved=sessionStorage\.getItem\("gomogie-current-page"\)/);
   assert.match(html,/return params\.has\("playlist"\)\?"music":"home"/);
-  assert.match(html,/function musicPlaylistShareUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
+  assert.match(html,/function musicPlaylistAppUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
 });
 
 

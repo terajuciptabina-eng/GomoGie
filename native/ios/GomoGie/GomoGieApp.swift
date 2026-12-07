@@ -69,7 +69,7 @@ struct GomoGieWebView: UIViewRepresentable {
           const listener = window.listenTogetherRole === 'listener';
           const active = !!current;
           const playback = navigator.mediaSession && navigator.mediaSession.playbackState;
-          const isPlaying = type === 'play' || (type === 'time' && !!(audio && !audio.paused)) ||
+          const isPlaying = (type === 'play' || type === 'time') && !!(audio && !audio.paused) ||
             (type === 'state' && playback === 'playing');
           window.webkit.messageHandlers.gomogieAudio.postMessage({
             type, title, artist, artwork, currentTime, duration, isPlaying,

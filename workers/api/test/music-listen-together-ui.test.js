@@ -26,3 +26,10 @@ test("Owned playlist menu exposes Listen Together without changing public playli
   assert.match(frontend, /playMusicPlaylist\(id\);listenTogetherShow\(\);void listenTogetherStart\(\)/);
   assert.match(frontend, /Only an owned playlist with tracks can start Listen Together/);
 });
+
+test("Listener mode locks expanded and minimized playback controls while retaining autoplay recovery", () => {
+  assert.match(frontend, /#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek/);
+  assert.match(frontend, /#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext/);
+  assert.match(frontend, /localVideo\\.controls=hostCanControl/);
+  assert.match(frontend, /youtubeHost\\.style\\.pointerEvents=hostCanControl\\?"auto":"none"/);
+});

@@ -168,3 +168,16 @@ test("Shared post video shows playing only after media confirms playback and off
   assert.match(html, /Tap Play on the playlist to start this video with sound/);
   assert.match(html, /if\(!isYouTube\)setPlaying\(id,true\);else setPlaying\(id,false\)/);
 });
+
+
+test("Public playlist video tracks recover legacy YouTube IDs and never send YouTube pages to native video", () => {
+  const controller = html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"), html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller, /const youtubeVideoId=value=>/);
+  assert.match(controller, /youtubeVideoId\(track\.id\)\|\|youtubeVideoId\(track\.url\)\|\|youtubeVideoId\(track\.stream\)/);
+  assert.match(controller, /host==="youtu\.be"/);
+  assert.match(controller, /url\.searchParams\.get\("v"\)/);
+  assert.match(controller, /(?:embed\|shorts\|live\|v)/);
+  assert.match(controller, /if\(isYouTube\)return videoId\?\{\.\.\.track,source:"YouTube",videoId,stream:""\}:null/);
+  assert.match(controller, /if\(track\.mediaType==="video"\)/);
+  assert.match(controller, /track\.source==="YouTube"/);
+});

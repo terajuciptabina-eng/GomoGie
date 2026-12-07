@@ -241,8 +241,9 @@ final class NativeMusicControls {
         guard JSONSerialization.isValidJSONObject(payload),
               let data = try? JSONSerialization.data(withJSONObject: payload),
               let json = String(data: data, encoding: .utf8) else { return .commandFailed }
-        let script = "window.__gomogieNativeRemoteCommand && window.__gomogieNativeRemoteCommand(\(json));"
-        DispatchQueue.main.async { self.webView?.evaluateJavaScript(script) }
+        let script = "window.__gomogieNativeRemoteCommand && window.__gomogieNativeRemoteCommand(\\(json));"
+        guard let webView else { return .commandFailed }
+        DispatchQueue.main.async { webView.evaluateJavaScript(script) }
         return .success
     }
 

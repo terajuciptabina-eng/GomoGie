@@ -19,6 +19,8 @@ jobs:
           plutil -lint native/ios/GomoGie.xcodeproj/project.pbxproj
           plutil -lint native/ios/GomoGie/Info.plist
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes:0' native/ios/GomoGie/Info.plist | grep -qx audio
+      - name: Run native background-audio source regressions
+        run: node --test tests/ios-native-background-audio.test.mjs
       - name: Build iOS Simulator app
         run: |
           xcodebuild -project native/ios/GomoGie.xcodeproj -scheme GomoGie -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

@@ -192,6 +192,11 @@ final class NativeMusicControls {
     weak var webView: WKWebView?
     private var lastProgressUpdate = Date.distantPast
     private var isConfigured = false
+    // WKScriptMessageHandler callbacks arrive on the main thread. Serialize
+    // AVAudioSession configuration/activation away from the UI thread and
+    // avoid re-activating it for every MutationObserver state update.
+    private let audioSessionQueue = DispatchQueue(label: "com.terajuciptabina.gomogie.audio-session", qos: .userInitiated)
+    private var audioSessionActivationRequested = false
     private var hasActiveTrack = false
     private var isPlaying = false
     private var canControlPlayback = true
@@ -227,13 +232,19 @@ final class NativeMusicControls {
         // Music Engine. Missing permission state fails closed.
         canControlPlayback = payload["canControlPlayback"] as? Bool ?? false
 
-        if type == "play" || (type == "state" && isPlaying) {
-            do {
+        if (type == "play" || (type == "state" && isPlaying)), !audioSessionActivationRequested {
+            audioSessionActivationRequested = true
+            audioSessionQueue.async { [weak self] in
                 let session = AVAudioSession.sharedInstance()
-                try session.setCategory(.playback, mode: .default, options: [])
-                try session.setActive(true)
-            } catch {
-                NSLog("GomoGie audio session activation failed: %@", error.localizedDescription)
+                do {
+                    try session.setCategory(.playback, mode: .default, options: [])
+                    try session.setActive(true)
+                } catch {
+                    NSLog("GomoGie audio session activation failed: %@", error.localizedDescription)
+                    DispatchQueue.main.async {
+                        self?.audioSessionActivationRequested = false
+                    }
+                }
             }
         }
 

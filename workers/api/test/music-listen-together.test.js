@@ -62,7 +62,7 @@ test("Listen Together exposes host-only invitation history with accepted Friend 
 });
 
 test("Listen Together Durable Object broadcasts named live participants and roster snapshots", () => {
-  assert.match(worker, /participants,onlineCount/);
+  assert.match(worker, /onlineCount,participants/);
   assert.match(worker, /room\.listener\.joined[\s\S]*participant/);
   assert.match(worker, /room\.listener\.left[\s\S]*participant/);
   assert.match(worker, /displayName:participant\.displayName/);

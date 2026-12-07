@@ -75,6 +75,15 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
 });
 
+test("Shared playlist video playback stays inside the post and never opens the Music Dock", () => {
+  assert.match(html, /data-post-playlist-video=/);
+  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode/);
+  assert.match(html, /const detachInlineDock=\(\)=>/);
+  assert.match(html, /musicDockMinimized=true;[\s\S]*?await playMusicVideo\(track,true\)/);
+  assert.match(html, /mount\.append\(musicDock\)/);
+  assert.match(html, /detachInlineDock\(\);stopMainMusic\(\);const player=ensureAudio\(\)/);
+});
+
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
   assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
   assert.match(html, /if\(sharedToken\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);

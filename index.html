@@ -1788,11 +1788,18 @@ const NAV_ICON_PATHS={
  chevron:'<path d="m9 18 6-6-6-6"/>',
  'arrow-left':'<path d="m15 18-6-6 6-6M9 12h12"/>',
  close:'<path d="m18 6-12 12M6 6l12 12"/>',
- external:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>'
+ external:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
+ share:'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/>',
+ copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/>',
+ play:'<path d="m9 6 10 6-10 6z" fill="currentColor" stroke="none"/>',
+ more:'<circle cx="5" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.5" fill="currentColor" stroke="none"/>'
 };
-function navIcon(key,extraClass=""){
+function gomogieIcon(key,extraClass="",size=20){
  const path=NAV_ICON_PATHS[key]||NAV_ICON_PATHS.discover;
- return '<svg class="nav-icon '+extraClass+'" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+ return '<svg class="gomogie-icon '+extraClass+'" viewBox="0 0 24 24" width="'+size+'" height="'+size+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+path+'</svg>';
+}
+function navIcon(key,extraClass=""){
+ return gomogieIcon(key,"nav-icon "+extraClass,22);
 };let developerAccess=false,developerRole="",developerCapabilities=[],developerAccessUserId="";
 let newsRefreshError="",viralNewsItems=[],viralNewsGlobalItems=[],viralNewsArchiveItems=[],viralVideoItems=[],newsContentFilter="all",newsPreferences={region:"MY",interests:["national","politics","business","technology","sports","entertainment","world","lifestyle"]},newsMode="for-you",pulseVisibleCount=12,pulseLoadBusy=false,pulseHasMore=true,watchNewsVisibleCount=8,watchPostVisibleCount=8,watchLoadBusy=false,watchHasMore=true,watchNewsHasMore=true,watchPostsHasMore=true,watchSectionMode="discovery";
 let lastMobileNavTapAt=0,lastMobileNavTapPage="",accounts=[],mentionProfiles=new Map(),posts=[],followingFeedPosts=[],feedMode="for-you",active=(new URLSearchParams(location.search).has("playlist")?"music":(()=>{try{const saved=sessionStorage.getItem("gomogie-current-page");return ["home","pulse","watch","discover","music","communities","marketplace","connect","conference","studio","profile","search","developer"].includes(saved)?saved:"home"}catch{return "home"}})()),watchMode="for-you",watchAudioUnlocked=false,liked=new Set(),reactionRequests=new Set(),commentReactionRequests=new Set(),followed=new Set(),selectedProfileId=null,profileTab="posts",editingProfile=false,profileDraft={},savedPosts=new Set(),profilePostsByUser=new Map(),profileDataLoaded=new Set(),profileDataRequests=new Map(),profileDataErrors=new Map(),profileMentionsByUser=new Map(),profileMentionsLoaded=new Set(),profileMentionsRequests=new Map(),profileMentionsErrors=new Map(),localPendingPosts=[],composerImageFile=null,composerImagePreview="",composerVideoFile=null,composerVideoPreview="",composerMediaFiles=[],composerMusicTrack=null,composerMusicPlaylistAttachment=null,searchQuery="";
@@ -7472,12 +7479,24 @@ function disconnectPublicMusicPlaylistRealtime(){
 }
 function musicPlaylistShareUrl(p){return location.origin+location.pathname+"?playlist="+encodeURIComponent(p.shareToken||"")}
 function findShareableMusicPlaylist(idOrToken){
+ const key=String(idOrToken||"");
  const candidates=[...musicPlaylists,...musicPublicPlaylists,...(musicSharedLinkPlaylist?[musicSharedLinkPlaylist]:[])];
- return candidates.find(item=>(item?.id===idOrToken||item?.shareToken===idOrToken)&&item?.visibility==="public"&&typeof item?.shareToken==="string"&&item.shareToken.length>0)||null;
+ return candidates.find(item=>(item?.id===key||item?.shareToken===key)&&item?.visibility==="public"&&typeof item?.shareToken==="string"&&/^plshare-[a-f0-9]{36}$/.test(item.shareToken))||null;
 }
-function shareMusicPlaylist(idOrToken){
- const p=findShareableMusicPlaylist(idOrToken);
- if(!p){musicPlayerMessage("Only Public playlists can be shared.");return}
+async function resolveShareableMusicPlaylist(idOrToken){
+ const key=String(idOrToken||"");
+ const cached=findShareableMusicPlaylist(key);
+ const token=cached?.shareToken||(/^plshare-[a-f0-9]{36}$/.test(key)?key:"");
+ if(!token)return null;
+ const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
+ const playlist=data?.playlist;
+ if(!playlist?.id||!Array.isArray(playlist.tracks))return null;
+ return {...playlist,visibility:"public",shareToken:token,owner:{id:playlist.ownerId,username:cached?.owner?.username||(playlist.ownerId===currentUser?.id?currentUser.username:"GomoGie member")},ownerId:playlist.ownerId};
+}
+async function shareMusicPlaylist(idOrToken){
+ let p;
+ try{p=await resolveShareableMusicPlaylist(idOrToken)}catch(error){console.warn("Public playlist share validation failed:",error)}
+ if(!p){musicPlayerMessage("This playlist is unavailable or is no longer Public.");return}
  if(!currentUser){openAuth();return}
  const tracks=Array.isArray(p.tracks)?p.tracks:[];
  composerMusicTrack=null;
@@ -7495,8 +7514,9 @@ function shareMusicPlaylist(idOrToken){
  });
 }
 async function copyMusicPlaylistLink(idOrToken){
- const p=findShareableMusicPlaylist(idOrToken);
- if(!p){musicPlayerMessage("Only Public playlists have a shareable link.");return}
+ let p;
+ try{p=await resolveShareableMusicPlaylist(idOrToken)}catch(error){console.warn("Public playlist link validation failed:",error)}
+ if(!p){musicPlayerMessage("This playlist is unavailable or is no longer Public.");return}
  const url=musicPlaylistShareUrl(p);
  try{
   if(navigator.clipboard?.writeText){
@@ -7556,8 +7576,8 @@ function renderMusicPlaylists(){
   return '<article class="music-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+
    (cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+
    '<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-playlist="'+esc(p.id)+'" aria-expanded="'+expanded+'" aria-label="'+(expanded?'Hide':'Show')+' tracks in '+esc(p.name)+'"><strong>'+esc(p.name)+'</strong><small><span class="music-playlist-track-count">'+tracks.length+' tracks</span><span class="music-playlist-visibility '+(isPublic?'is-public':'is-private')+'">'+(isPublic?'Public':'Private')+'</span>'+(isPublic&&currentUser?.username?'<span class="music-playlist-owner">@'+esc(currentUser.username)+'</span>':'')+'<span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button>'+
-   '<div class="music-playlist-actions"><button type="button" data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">▶</button><button type="button" class="music-playlist-more" data-toggle-playlist-menu="'+esc(p.id)+'" aria-label="More actions for '+esc(p.name)+'" aria-expanded="false">•••</button></div></div>'+
-   (isMusicPlaylistOwner(p)?'<div class="music-playlist-menu" hidden>'+(tracks.length?'<button type="button" class="listen-together-playlist-action" data-listen-together-playlist="'+esc(p.id)+'">♫ Listen Together</button>':'')+(isPublic?'<button type="button" data-share-playlist="'+esc(p.id)+'">Share</button><button type="button" data-copy-playlist="'+esc(p.id)+'">Copy link</button>':'')+'<button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'" title="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'">'+(isPublic?'<span aria-hidden="true">◎</span> Public · Make private':'<span aria-hidden="true">▣</span> Make public')+'</button><button type="button" data-delete-playlist="'+esc(p.id)+'">Delete playlist</button></div>':'')+
+   '<div class="music-playlist-actions"><button type="button" data-play-playlist="'+esc(p.id)+'" aria-label="Play all '+esc(p.name)+'">'+gomogieIcon("play")+'</button><button type="button" class="music-playlist-more" data-toggle-playlist-menu="'+esc(p.id)+'" aria-label="More actions for '+esc(p.name)+'" aria-expanded="false">'+gomogieIcon("more")+'</button></div></div>'+
+   (isMusicPlaylistOwner(p)?'<div class="music-playlist-menu" hidden>'+(tracks.length?'<button type="button" class="listen-together-playlist-action" data-listen-together-playlist="'+esc(p.id)+'">♫ Listen Together</button>':'')+(isPublic?'<button type="button" data-share-playlist="'+esc(p.id)+'">'+gomogieIcon("share")+'Share</button><button type="button" data-copy-playlist="'+esc(p.id)+'">'+gomogieIcon("copy")+'Copy link</button>':'')+'<button type="button" class="music-playlist-share-action '+(isPublic?'is-public':'is-private')+'" data-playlist-public-tap="'+esc(p.id)+'" aria-label="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'" title="'+(isPublic?'Public — tap to make private':'Private — tap to make public')+'">'+(isPublic?'<span aria-hidden="true">◎</span> Public · Make private':'<span aria-hidden="true">▣</span> Make public')+'</button><button type="button" data-delete-playlist="'+esc(p.id)+'">Delete playlist</button></div>':'')+
    '<div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+
    (tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button data-play-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button><button data-remove-pl-track="'+esc(p.id)+'" data-track-index="'+i+'" aria-label="Remove '+esc(t.title)+'">×</button></div>').join(""):'<p class="music-empty">This playlist is empty. Add tracks from Explore music.</p>')+
    '</div></article>';
@@ -7565,7 +7585,7 @@ function renderMusicPlaylists(){
  if(visiblePublicPlaylists.length){
   root.insertAdjacentHTML("beforeend",visiblePublicPlaylists.map(p=>{
    const token=esc(p.shareToken),tracks=Array.isArray(p.tracks)?p.tracks:[],expanded=musicExpandedPublicPlaylistId===p.shareToken,cover=tracks.find(t=>t.art)?.art||"";
-   return '<article class="music-playlist-card music-public-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+(cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+'<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-public-playlist="'+token+'" aria-expanded="'+expanded+'"><strong>'+esc(p.name)+'</strong><small><span class="music-playlist-track-count">'+tracks.length+' tracks</span><span class="music-playlist-visibility is-public">Public</span><span class="music-playlist-owner">@'+esc(p.owner?.username||"member")+'</span><span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button><div class="music-playlist-actions"><button type="button" data-public-playlist-play="'+token+'" aria-label="Play '+esc(p.name)+'">'+navIcon("play")+'</button><button type="button" class="music-playlist-more" data-toggle-playlist-menu="'+token+'" aria-label="More actions for '+esc(p.name)+'" aria-expanded="false">'+navIcon("more")+'</button></div></div><div class="music-playlist-menu" role="group" aria-label="Playlist actions" hidden><button type="button" data-share-playlist="'+token+'">'+navIcon("external")+'Share</button><button type="button" data-copy-playlist="'+token+'">'+navIcon("copy")+'Copy link</button></div><div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+(tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button type="button" data-public-playlist-track="'+token+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button></div>').join(""):'<p class="music-empty">This playlist is empty.</p>')+'</div></article>';
+   return '<article class="music-playlist-card music-public-playlist-card'+(expanded?' is-expanded':'')+'"><div class="music-playlist-summary">'+(cover?'<img class="music-playlist-cover" loading="lazy" src="'+esc(cover)+'" alt="">':'<div class="music-playlist-cover music-playlist-cover-placeholder" aria-hidden="true">♫</div>')+'<button type="button" class="music-playlist-meta music-playlist-open" data-toggle-public-playlist="'+token+'" aria-expanded="'+expanded+'"><strong>'+esc(p.name)+'</strong><small><span class="music-playlist-track-count">'+tracks.length+' tracks</span><span class="music-playlist-visibility is-public">Public</span><span class="music-playlist-owner">@'+esc(p.owner?.username||"member")+'</span><span class="music-playlist-chevron" aria-hidden="true">⌄</span></small></button><div class="music-playlist-actions"><button type="button" data-public-playlist-play="'+token+'" aria-label="Play '+esc(p.name)+'">'+gomogieIcon("play")+'</button><button type="button" class="music-playlist-more" data-toggle-playlist-menu="'+token+'" aria-label="More actions for '+esc(p.name)+'" aria-expanded="false">'+gomogieIcon("more")+'</button></div></div><div class="music-playlist-menu" role="group" aria-label="Playlist actions" hidden><button type="button" data-share-playlist="'+token+'">'+gomogieIcon("share")+'Share</button><button type="button" data-copy-playlist="'+token+'">'+gomogieIcon("copy")+'Copy link</button></div><div class="music-playlist-track-list" '+(expanded?'':'hidden')+'>'+(tracks.length?tracks.map((t,i)=>'<div class="music-playlist-track">'+(t.art?'<img class="music-playlist-track-art" loading="lazy" src="'+esc(t.art)+'" alt="">':'<span class="music-playlist-track-art music-playlist-track-art-placeholder" aria-hidden="true">♫</span>')+'<span class="music-playlist-track-title">'+esc(t.title)+'</span><button type="button" data-public-playlist-track="'+token+'" data-track-index="'+i+'" aria-label="Play '+esc(t.title)+'">▶</button></div>').join(""):'<p class="music-empty">This playlist is empty.</p>')+'</div></article>';
   }).join(""));
  }
  root.querySelectorAll("[data-toggle-public-playlist]").forEach(b=>b.onclick=()=>{musicExpandedPublicPlaylistId=musicExpandedPublicPlaylistId===b.dataset.togglePublicPlaylist?"":b.dataset.togglePublicPlaylist;renderMusicPlaylists()});
@@ -8854,7 +8874,8 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .music-playlist-actions .music-playlist-more{font-size:19px;font-weight:800;letter-spacing:1px}
 .music-playlist-menu{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:11px;border-top:1px solid #2b3945}
 .music-playlist-menu[hidden]{display:none!important}
-.music-playlist-menu button{min-height:36px;padding:0 12px;border:1px solid #354450;border-radius:11px;background:#17232d;color:#e9f3f5;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2}
+.music-playlist-menu button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:0 12px;border:1px solid #354450;border-radius:11px;background:#17232d;color:#e9f3f5;font-family:inherit;font-size:12px;font-weight:700;line-height:1.2}
+.music-playlist-menu button svg{display:block;width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .music-playlist-menu button[data-share-playlist],.music-playlist-menu button[data-copy-playlist]{background:#192b34;color:#d8f8f3}
 .music-playlist-menu button.music-playlist-share-action.is-public{border-color:#087e72;background:#10332f;color:#39e5d1}
 .music-playlist-menu button.music-playlist-share-action.is-private{background:#202b35;color:#c3cdd5}

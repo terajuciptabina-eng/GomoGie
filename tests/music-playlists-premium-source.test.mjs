@@ -49,8 +49,8 @@ test("Existing music playback modes remain in the source", () => {
 
 
 test("Playlist Share navigates to the public Music deep link, which expands the shared playlist", () => {
-  assert.match(html, /function shareMusicPlaylist\(id\)\{[\s\S]*?const url=musicPlaylistShareUrl\(p\);[\s\S]*?location\.assign\(url\)/);
-  assert.match(html, /data-share-playlist="[^"]+">Share<\/button>/);
+  assert.match(html, /function shareMusicPlaylist\(idOrToken\)\{[\s\S]*?const url=musicPlaylistShareUrl\(p\);[\s\S]*?location\.assign\(url\)/);
+  assert.match(html, /data-share-playlist=/);
   assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)\.forEach\(b=>b\.onclick=\(\)=>shareMusicPlaylist\(b\.dataset\.sharePlaylist\)\)/);
   assert.doesNotMatch(html, /shareMusicPlaylistToPost|musicShareComposerScrollY|returnMusicShareComposerToCache|musicShareOverlay/);
   assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);

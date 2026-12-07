@@ -2935,7 +2935,7 @@ stage = "create_call_and_participants";
     const [attachmentRows, musicRows] = postIds.length
       ? await Promise.all([
           env.DB.prepare("SELECT post_id,media_type,media_id,video_id,position FROM gomogie_post_attachments WHERE post_id IN (" + placeholders(postIds) + ") ORDER BY post_id,position ASC").bind(...postIds).all(),
-          env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url FROM gomogie_post_music WHERE post_id IN (" + placeholders(postIds) + ")").bind(...postIds).all()
+          env.DB.prepare("SELECT post_id,track_id,title,artist,art_url,stream_url,license,source,source_url,music_type,playlist_share_token,playlist_title,playlist_owner_username,playlist_cover_url,playlist_track_count FROM gomogie_post_music WHERE post_id IN (" + placeholders(postIds) + ")").bind(...postIds).all()
         ])
       : [{ results: [] }, { results: [] }];
     const attachmentsByPost = new Map();
@@ -3006,9 +3006,10 @@ stage = "create_call_and_participants";
       url:item.media_type === "image" ? mediaUrl(item.media_id) : videoUrl(item.video_id),
       position:item.position
     }));
+    const musicRow=await env.DB.prepare("SELECT track_id,title,artist,art_url,stream_url,license,source,source_url,music_type,playlist_share_token,playlist_title,playlist_owner_username,playlist_cover_url,playlist_track_count FROM gomogie_post_music WHERE post_id=?").bind(post.id).first();
     return json({post:{
       id:post.id,userId:post.user_id,content:post.content,visibility:post.visibility,status:"published",
-      mediaType:mediaItems[0]?.type || "text",mediaUrl:mediaItems[0]?.url || "",mediaItems,
+      mediaType:mediaItems[0]?.type || "text",mediaUrl:mediaItems[0]?.url || "",mediaItems,music:postMusicPayload(musicRow),
       commentsEnabled:Boolean(post.comments_enabled),createdAt:post.created_at,
       reactionCount:Number(post.reaction_count||0),commentCount:Number(post.comment_count||0),myReaction:post.my_reaction||null,
       author:{id:post.user_id,username:post.username,displayName:post.display_name || post.username,avatarUrl:post.avatar_url || "",coverUrl:post.cover_url || ""}
@@ -3051,8 +3052,10 @@ stage = "create_call_and_participants";
     if (!input || typeof input.content !== "string" || input.content.length > 20000 ||
         (!input.content.trim() && !requestedMedia.length)) return json({error:"validation_error",message:"Tulis kandungan atau lampirkan media."},400);
     if(requestedMedia.length>10||requestedMedia.some(item=>!item||!["image","video"].includes(item.type)||!text(item.id,64))||new Set(requestedMedia.map(item=>item.id)).size!==requestedMedia.length)return json({error:"invalid_post_media",message:"Pilih maksimum 10 media yang sah dan elakkan fail berulang."},400);
-    const postMusic=input.music?validPostMusic(input.music):null;
-    if(input.music&&!postMusic)return json({error:"invalid_post_music",message:"Pilih trek audio yang mempunyai sumber HTTPS dan lesen penggunaan yang disahkan."},400);
+    const playlistShareToken=input?.music?.type==="playlist"?String(input.music.shareToken||""):"";
+    const postPlaylist=playlistShareToken?await resolvePublicMusicPlaylist(env,playlistShareToken):null;
+    const postMusic=input.music&&input.music.type!=="playlist"?validPostMusic(input.music):null;
+    if(input.music&&!postMusic&&!postPlaylist)return json({error:"invalid_post_music",message:"Pilih trek berlesen atau playlist Public yang masih tersedia."},400);
     const visibility=["public","followers","friends","private"].includes(input.visibility)?input.visibility:"public";
     const mentionNames=[...new Set([...input.content.matchAll(/(?:^|[\s(])@([A-Za-z0-9_]{3,24})\b/g)].map(m=>m[1].toLowerCase()))];
     let mentionRecipients=[];
@@ -3114,7 +3117,8 @@ stage = "create_call_and_participants";
       verifiedMedia.push({type:item.type,id:asset.id,position});
     }
     const statements=[env.DB.prepare("INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)").bind(id,auth.sub,input.content.trim(),visibility,"published",input.commentsEnabled===false?0:1,now,now)];
-    if(postMusic)statements.push(env.DB.prepare("INSERT INTO gomogie_post_music (post_id,track_id,title,artist,art_url,stream_url,license,source,source_url,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,postMusic.id,postMusic.title,postMusic.artist,postMusic.art,postMusic.stream,postMusic.license,postMusic.source,postMusic.sourceUrl,now));
+    if(postPlaylist)statements.push(env.DB.prepare("INSERT INTO gomogie_post_music (post_id,track_id,title,artist,art_url,stream_url,license,source,source_url,created_at,music_type,playlist_share_token,playlist_title,playlist_owner_username,playlist_cover_url,playlist_track_count) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)").bind(id,"playlist:"+postPlaylist.shareToken,postPlaylist.title,postPlaylist.artist,postPlaylist.art,"","GomoGie Playlist","GomoGie","https://hellogomogie.com/?playlist="+encodeURIComponent(postPlaylist.shareToken),now,"playlist",postPlaylist.shareToken,postPlaylist.title,postPlaylist.artist,postPlaylist.art,postPlaylist.trackCount));
+    else if(postMusic)statements.push(env.DB.prepare("INSERT INTO gomogie_post_music (post_id,track_id,title,artist,art_url,stream_url,license,source,source_url,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,postMusic.id,postMusic.title,postMusic.artist,postMusic.art,postMusic.stream,postMusic.license,postMusic.source,postMusic.sourceUrl,now));
     for(const item of verifiedMedia)statements.push(env.DB.prepare("INSERT INTO gomogie_post_attachments (id,post_id,media_type,media_id,video_id,position,created_at) VALUES (?,?,?,?,?,?,?)").bind(uuid(),id,item.type,item.type==="image"?item.id:null,item.type==="video"?item.id:null,item.position,now));
     await env.DB.batch(statements);
     const postAudienceIds=new Set();
@@ -3138,7 +3142,7 @@ stage = "create_call_and_participants";
       await notifyPushDevices(env,recipient.id,{id,actorId:auth.sub,type:"mention",preview:input.content.trim().slice(0,120)});
     }
     const mediaItems=verifiedMedia.map(item=>({type:item.type,id:item.id,url:item.type==="image"?mediaUrl(item.id):videoUrl(item.id),position:item.position}));
-    return json({post:{id,userId:auth.sub,content:input.content.trim(),visibility,status:"published",mediaType:mediaItems[0]?.type||"text",mediaUrl:mediaItems[0]?.url||"",mediaItems,music:postMusic,createdAt:now}},201);
+    return json({post:{id,userId:auth.sub,content:input.content.trim(),visibility,status:"published",mediaType:mediaItems[0]?.type||"text",mediaUrl:mediaItems[0]?.url||"",mediaItems,music:postPlaylist||postMusic,createdAt:now}},201);
   }
 
   const postDeleteMatch = path.match(/^\/v1\/posts\/([0-9a-f-]+)$/i);
@@ -4275,7 +4279,24 @@ function validPostMusic(input){
  const safeAsset=value=>{try{const u=new URL(String(value||""));return u.protocol==="https:"?u.href.slice(0,500):""}catch{return ""}};
  return {id:String(input.id||"").slice(0,180),title,artist,art:safeAsset(input.art),stream:url.href,license,source:String(input.source||"").slice(0,80),sourceUrl:safeAsset(input.sourceUrl)};
 }
-function postMusicPayload(row){return row?{id:row.track_id,title:row.title,artist:row.artist,art:row.art_url,stream:row.stream_url,license:row.license,source:row.source,sourceUrl:row.source_url}:null}
+function postMusicPayload(row){
+ if(!row)return null;
+ if(row.music_type==="playlist")return {type:"playlist",shareToken:row.playlist_share_token,title:row.playlist_title||row.title,artist:row.playlist_owner_username||row.artist,art:row.playlist_cover_url||row.art_url,trackCount:Number(row.playlist_track_count||0),source:"GomoGie"};
+ return {type:"track",id:row.track_id,title:row.title,artist:row.artist,art:row.art_url,stream:row.stream_url,license:row.license,source:row.source,sourceUrl:row.source_url};
+}
+async function resolvePublicMusicPlaylist(env,shareToken){
+ const token=String(shareToken||"");
+ if(!/^plshare-[a-f0-9]{36}$/.test(token))return null;
+ const row=await env.DB.prepare(
+  "SELECT pp.user_id,pp.playlist_id,pp.share_token,mp.playlists_json,u.username FROM music_playlist_privacy pp JOIN music_playlists mp ON mp.user_id=pp.user_id JOIN music_playlist_ownership po ON po.playlist_id=pp.playlist_id AND po.owner_user_id=pp.user_id AND po.ownership_status='verified' JOIN users u ON u.id=pp.user_id AND u.status='active' WHERE pp.visibility='public' AND pp.share_token=?"
+ ).bind(token).first();
+ if(!row)return null;
+ let playlists=[];try{playlists=JSON.parse(row.playlists_json||"[]")}catch{return null}
+ const playlist=Array.isArray(playlists)?playlists.find(item=>item?.id===row.playlist_id):null;
+ if(!playlist||!Array.isArray(playlist.tracks))return null;
+ const cover=playlist.tracks.find(track=>typeof track?.art==="string"&&/^https:\/\//i.test(track.art))?.art||"";
+ return {type:"playlist",shareToken:token,title:String(playlist.name||"Shared playlist").slice(0,80),artist:String(row.username||"member").slice(0,24),art:cover,trackCount:playlist.tracks.length};
+}
 
 
 async function broadcastMusicPlaylistChange(env,ownerId,reason="tracks"){

@@ -48,20 +48,33 @@ test("Existing music playback modes remain in the source", () => {
 });
 
 
-test("Playlist Share navigates to the public Music deep link, which expands the shared playlist", () => {
-  assert.match(html, /function shareMusicPlaylist\(idOrToken\)\{[\s\S]*?const url=musicPlaylistShareUrl\(p\);[\s\S]*?location\.assign\(url\)/);
-  assert.match(html, /data-share-playlist=/);
-  assert.match(html, /root\.querySelectorAll\("\[data-share-playlist\]"\)\.forEach\(b=>b\.onclick=\(\)=>shareMusicPlaylist\(b\.dataset\.sharePlaylist\)\)/);
-  assert.doesNotMatch(html, /shareMusicPlaylistToPost|musicShareComposerScrollY|returnMusicShareComposerToCache|musicShareOverlay/);
+test("Playlist Share attaches a Public playlist to the Post Composer instead of redirecting", () => {
+  const share = html.slice(html.indexOf("function shareMusicPlaylist(idOrToken)"), html.indexOf("async function copyMusicPlaylistLink"));
+  assert.match(share, /findShareableMusicPlaylist\(idOrToken\)/);
+  assert.match(share, /composerMusicPlaylistAttachment=/);
+  assert.match(share, /active="home"/);
+  assert.match(share, /postComposer/);
+  assert.doesNotMatch(share, /location\.assign/);
+  assert.match(html, /music:\{type:"playlist",shareToken:composerMusicPlaylistAttachment\.shareToken\}/);
+  assert.match(html, /data-post-playlist-play=/);
+  assert.match(html, /data-post-playlist-prev=/);
+  assert.match(html, /data-post-playlist-next=/);
+  assert.match(html, /data-open-music-playlist=/);
+  assert.match(html, /location\.assign\(musicPlaylistShareUrl\(\{shareToken:token\}\)\)/);
+});
+
+test("Public playlist posts use the shared Feed audio controller", () => {
+  assert.match(html, /function postPlaylistCard\(p\)/);
+  assert.match(html, /postMusicAutoplayController/);
+  assert.match(html, /apiRequest\("\/v1\/music\/playlists\/public\//);
+  assert.match(html, /data-post-playlist-progress=/);
+  assert.match(html, /postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
+});
+
+test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
   assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
   assert.match(html, /if\(sharedToken\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);
   assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?musicSharedLinkPlaylist=\{\.\.\.p,visibility:"public",shareToken:p\.shareToken\|\|token\}[\s\S]*?renderMusicPlaylists\(\)/);
-  assert.match(html, /const publicPlaylistByToken=new Map\(musicPublicPlaylists\.filter\(matchesPlaylist\)\.map\(p=>\[p\.shareToken,p\]\)\)/);
-  assert.match(html, /publicPlaylistByToken\.set\(musicSharedLinkPlaylist\.shareToken,musicSharedLinkPlaylist\)/);
-  assert.match(html, /const ownedPlaylist=musicPlaylists\.find\(item=>item\.id===p\.id&&isMusicPlaylistOwner\(item\)\)/);
-  assert.match(html, /filter\(p=>!ownedPlaylists\.some\(owned=>owned\.id===p\.id\)\)/);
-  assert.match(html, /if\(active==="music"\)renderMusicPlaylists\(\)/);
-  assert.doesNotMatch(html, /root\.innerHTML='<article class="music-playlist-card is-expanded"/);
   assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
 });
 

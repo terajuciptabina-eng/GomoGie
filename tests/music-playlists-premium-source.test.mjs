@@ -320,13 +320,13 @@ test("Backgrounding a shared playlist suspends only Feed UI work and preserves t
   assert.match(html, /document\.body\.append\(musicAudio,musicDock\)/);
 });
 
-test("Media Session exposes Lock Screen stop and clears stale metadata when the player closes", () => {
+test("Media Session clears stale metadata on close without exposing unsupported Lock Screen Stop", () => {
   const setup = html.slice(html.indexOf("function setupMusicMediaSession()"), html.indexOf("function clearMusicMediaSession()"));
   assert.match(setup, /bind\("play",\(\)=>/);
   assert.match(setup, /bind\("nexttrack",/);
   assert.match(setup, /bind\("previoustrack",/);
   assert.match(setup, /bind\("seekto",/);
-  assert.match(setup, /bind\("stop",pausePlayback\)/);
+  assert.doesNotMatch(setup, /bind\("stop",pausePlayback\)/);
   assert.match(setup, /if\(listenTogetherRole==="listener"\)return/);
   const clear = html.slice(html.indexOf("function clearMusicMediaSession()"), html.indexOf("function updateMusicMediaSession("));
   assert.match(clear, /session\.metadata=null/);

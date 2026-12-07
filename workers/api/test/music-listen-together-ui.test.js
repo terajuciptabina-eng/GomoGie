@@ -49,3 +49,11 @@ test("Listen Together host can invite Friends and invitees can open the room fro
   assert.match(frontend, /kind:"listen-together",roomId:entityId/);
   assert.match(frontend, /listenTogetherJoin\(destination\.roomId\)/);
 });
+
+test("Listen Together restores an existing host room before offering another room creation", () => {
+  assert.match(frontend, /listenTogetherRestoreCurrentRoom/);
+  assert.match(frontend, /\/v1\/music\/listen-together\/rooms\/current/);
+  assert.match(frontend, /Your active room was restored/);
+  assert.match(frontend, /if\(!await listenTogetherRestoreCurrentRoom\(\)\)return/);
+  assert.match(frontend, /Checking room…/);
+});

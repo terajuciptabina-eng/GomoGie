@@ -783,7 +783,7 @@ async function route(request, env) {
   }
 
 
-  const listenTogetherSocketMatch=path.match(/^\\/v1\\/music\\/listen-together\\/realtime\\/([0-9a-f-]{36})$/i);
+  const listenTogetherSocketMatch=path.match(/^\/v1\/music\/listen-together\/realtime\/([0-9a-f-]{36})$/i);
   if(listenTogetherSocketMatch&&method==="GET"){
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")return json({error:"websocket_upgrade_required"},426);
     if(!corsHeaders(request,env)["access-control-allow-origin"])return json({error:"origin_not_allowed"},403);
@@ -1099,7 +1099,8 @@ async function route(request, env) {
   const optionalPostAuth = publicPostRead && !!request.headers.get("Authorization");
   // Public GET routes may inspect a supplied session for personalised fields, but an expired/invalid optional token must never turn public content into a login wall.
   const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth || optionalCommunityAuth;
-  const needsAuth = globalSearchRequest || (!publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path.startsWith("/v1/music/listen-together/") || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const listenTogetherRealtimeRequest=/^\/v1\/music\/listen-together\/realtime\/[0-9a-f-]{36}$/i.test(path)&&method==="GET";
+  const needsAuth = globalSearchRequest || (!listenTogetherRealtimeRequest && !publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path.startsWith("/v1/music/listen-together/") || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) {
@@ -1122,7 +1123,7 @@ async function route(request, env) {
     return json({origin:origin||null,originAllowed:!!corsHeaders(request,env)["access-control-allow-origin"],messageRoomsAvailable:!!env.MESSAGE_ROOMS,ticketValid:!!ticketRow&&ticketRow.user_id===auth.sub,participantStatus:participant?.status||"missing",sessionStatus:session?.status||"missing",sessionActive:!!session&&session.status==="active"&&session.expires_at>now,ticketExpiresAt:ticketRow?.expires_at||null});
   }
 
-  const listenTogetherRoomMatch=path.match(/^\\/v1\\/music\\/listen-together\\/rooms(?:\\/([0-9a-f-]{36}))?(?:\\/(join|ticket|end))?$/i);
+  const listenTogetherRoomMatch=path.match(/^\/v1\/music\/listen-together\/rooms(?:\/([0-9a-f-]{36}))?(?:\/(join|ticket|end))?$/i);
   if(listenTogetherRoomMatch){
     if(!auth)return json({error:"unauthorized"},401);
     const roomId=listenTogetherRoomMatch[1]||"",action=listenTogetherRoomMatch[2]||"";

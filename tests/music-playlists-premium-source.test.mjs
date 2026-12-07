@@ -60,7 +60,7 @@ test("Playlist Share attaches a Public playlist to the Post Composer instead of 
   assert.match(html, /data-post-playlist-prev=/);
   assert.match(html, /data-post-playlist-next=/);
   assert.match(html, /data-open-music-playlist=/);
-  assert.match(html, /location\\.assign\\(musicPlaylistAppUrl\\(\\{shareToken:token\\}\\)\\)/);
+  assert.match(html,/location\.assign\(musicPlaylistAppUrl\(\{shareToken:token\}\)\)/);
 });
 
 test("Public playlist posts use the shared Feed audio controller", () => {

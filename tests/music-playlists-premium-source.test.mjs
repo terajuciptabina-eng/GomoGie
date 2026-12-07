@@ -158,6 +158,15 @@ test("Inline JavaScript remains syntactically valid", () => {
 });
 
 
+test("Shared post inline media strictly respects the hidden state of inactive media elements", () => {
+  const css=html.match(/\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)[\s\S]*?\}\s*/)?.[0]||"";
+  assert.ok(css.includes("#musicDockYoutube:not([hidden])"),"YouTube host must only be displayed when active");
+  assert.ok(css.includes("#musicDockVideo[hidden]"),"Inactive native video must be explicitly hidden");
+  assert.ok(css.includes("#musicDockYoutube[hidden]"),"Inactive YouTube host must be explicitly hidden");
+  assert.ok(css.includes(".music-dock-media-stage[hidden]"),"Inactive media stage must preserve the hidden attribute");
+  assert.match(html,/const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\)/);
+});
+
 test("Shared post video dock is fully reset from floating positioning and sized to the post", () => {
   const inlineCss = html.match(/\.post-playlist-video \.music-player-dock\.post-inline-mode\{([^}]*)\}/)?.[1] || "";
   assert.match(inlineCss, /transform:none!important/);

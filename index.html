@@ -6804,6 +6804,8 @@ async function listenTogetherApplyRoom(room){
    else musicAudio.pause();
   }
   updateMusicDock();
+  if(listenTogetherRole==="listener")musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext").forEach(button=>{button.disabled=true});
+  if(listenTogetherRole==="listener"){const seek=musicDock?.querySelector("#musicDockSeek");if(seek)seek.disabled=true}
  }catch(error){console.warn("Listen Together playback sync failed",error);musicPlayerMessage("Shared playback could not sync on this device.")}
  finally{listenTogetherApplyingRemote=false}
 }

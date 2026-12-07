@@ -2582,10 +2582,28 @@ const postMusicAutoplayController=(()=>{
  const loadPlaylist=async(post)=>{
   const token=String(post?.music?.shareToken||"");if(!token)throw new Error("This playlist link is unavailable.");
   const data=await apiRequest("/v1/music/playlists/public/"+encodeURIComponent(token));
+  const youtubeVideoId=value=>{
+   const raw=String(value||"").trim(),idMatch=raw.match(/^youtube:([a-zA-Z0-9_-]{11})$/);
+   if(idMatch)return idMatch[1];
+   try{
+    const url=new URL(raw),host=url.hostname.toLowerCase().replace(/^www\./,"");
+    if(host==="youtu.be")return url.pathname.split("/").filter(Boolean)[0]?.match(/^([a-zA-Z0-9_-]{11})$/)?.[1]||"";
+    if(host==="youtube.com"||host.endsWith(".youtube.com")||host==="youtube-nocookie.com"||host.endsWith(".youtube-nocookie.com")){
+     const candidate=url.searchParams.get("v")||url.pathname.match(/^\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})(?:$|\/)/)?.[1]||"";
+     return /^[a-zA-Z0-9_-]{11}$/.test(candidate)?candidate:"";
+    }
+   }catch{}
+   return "";
+  };
   const tracks=(Array.isArray(data.playlist?.tracks)?data.playlist.tracks:[]).map(track=>{
    if(!track||typeof track!=="object")return null;
-   const videoId=String(track.videoId||"").trim()||(track.source==="YouTube"?String(track.id||"").match(/^youtube:([a-zA-Z0-9_-]{11})$/)?.[1]||"":"");
-   if(track.mediaType==="video")return videoId?{...track,videoId}:typeof track.stream==="string"&&/^https:\/\//i.test(track.stream)?track:null;
+   const videoId=String(track.videoId||"").trim()||youtubeVideoId(track.id)||youtubeVideoId(track.url)||youtubeVideoId(track.stream);
+   const source=String(track.source||"");
+   const isYouTube=!!videoId||/youtube/i.test(source)||!!youtubeVideoId(track.url)||!!youtubeVideoId(track.stream);
+   if(track.mediaType==="video"){
+    if(isYouTube)return videoId?{...track,source:"YouTube",videoId,stream:""}:null;
+    return typeof track.stream==="string"&&/^https:\/\//i.test(track.stream)?track:null;
+   }
    return typeof track.stream==="string"&&/^https:\/\//i.test(track.stream)?track:null;
   }).filter(Boolean);
   if(!tracks.length)throw new Error("This Public playlist has no playable audio or video tracks.");

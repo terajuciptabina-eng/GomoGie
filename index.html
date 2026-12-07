@@ -7494,7 +7494,14 @@ function disconnectPublicMusicPlaylistRealtime(){
  if(musicPublicPlaylistSocket){const socket=musicPublicPlaylistSocket;musicPublicPlaylistSocket=null;socket.onclose=null;try{socket.close(1000,"music-page-left")}catch{}}
 }
 function musicPlaylistAppUrl(p){return location.origin+location.pathname+"?page=music&playlist="+encodeURIComponent(p.shareToken||"")}
-function musicPlaylistShareUrl(p){return SHARE_BASE+"/share/playlist/"+encodeURIComponent(p.shareToken||"")+"?v="+encodeURIComponent(p.updatedAt||p.shareToken||"")}
+function musicPlaylistShareUrl(p){
+ const token=String(p?.shareToken||"");
+ if(!/^plshare-[a-f0-9]{36}$/.test(token))return "";
+ const bytes=token.slice(8).match(/.{2}/g)||[];
+ const binary=bytes.map(value=>String.fromCharCode(parseInt(value,16))).join("");
+ const code=btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+ return SHARE_BASE+"/p/"+code;
+}
 function findShareableMusicPlaylist(idOrToken){
  const key=String(idOrToken||"");
  const candidates=[...musicPlaylists,...musicPublicPlaylists,...(musicSharedLinkPlaylist?[musicSharedLinkPlaylist]:[])];

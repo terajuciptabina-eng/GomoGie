@@ -1,6 +1,6 @@
 # GomoGie Listen Together
 
-Status: Approved product specification — implementation pending
+Status: Implemented on feature branch — PR #322 open; awaiting device validation
 Date: 2026-12-07
 
 ## Product contract
@@ -20,7 +20,7 @@ Listen Together is a synchronized radio room inside the existing GomoGie Music e
 1. Host opens Music and starts a playlist using the existing player.
 2. Host selects Listen Together / Start Radio Room.
 3. The room opens with the current playlist and playback state.
-4. Host invites accepted Friends using the existing Friends picker.
+4. Host copies the room invite link and sends it directly to Friends; only accepted Friends can join.
 5. A Friend opens the invitation and joins after server-side friendship verification.
 6. All clients receive an authoritative room snapshot and align the existing player to the host track and position.
 7. Host playback actions are broadcast as state changes. Listeners cannot control playback.
@@ -65,7 +65,7 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - Reuse the existing player dock and track transition logic. Do not create a second audio element or independent player UI.
 - Add a compact Listen Together action to the existing Music/player context, plus a branded room surface showing Now Playing, DJ/host, listener avatars/count, queue and room status.
 - Host controls reuse the existing player controls. Listener controls show synchronized status but are disabled/absent, not misleadingly clickable.
-- Use the existing accepted-Friends picker for invitations. Do not ask users to type usernames.
+- Provide a copy-invite-link action for direct sharing. Do not expose public room discovery or allow non-Friends to join.
 - English is the default UI language. Use the existing GomoGie dialogs and toast system; never native alert/confirm/prompt.
 - Preserve current playlist sharing, embedded Feed playlist playback, private/public visibility, Music navigation and Media Session behavior.
 
@@ -77,7 +77,7 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - If the host ends the room, close all sockets and stop room synchronization without unexpectedly navigating listeners away from Music.
 - If a friendship is removed during a session, revoke that listener's access.
 - If the playlist is deleted or becomes unavailable, end the room safely with a clear reason.
-- Apply room, socket, invitation and message rate limits; cap listener count using a documented fair-use limit before production.
+- Enforce one active room per host, a six-hour room expiry and a 50-connection room cap. Apply additional invitation and socket rate limits before scaling beyond the first release.
 
 ## Required regression and device tests
 
@@ -101,3 +101,12 @@ Reject playback commands from any socket whose authenticated user ID is not the 
 - External social-network integrations.
 - Paid streaming APIs or paid infrastructure without explicit approval.
 - Voice chat; Listen Together is synchronized music playback, not a conference call.
+
+
+## Implementation notes (PR #322)
+
+- Implemented on `feat/music-listen-together-phase-1`; production `main` remains unchanged.
+- Room state and playback authority reuse `GomoGieMessageRoom`; D1 migration `0062_music_listen_together.sql` stores room metadata and hashed, single-use five-minute WebSocket tickets.
+- The frontend uses the existing Music player dock and audio/video sources. Audio is not relayed through the Worker.
+- Invite links are room-specific, not public playlist links. The Worker verifies accepted friendship when issuing and consuming tickets and on listener heartbeats.
+- CI passed for Worker unit tests, Wrangler dry-run, Messenger regressions, YouTube player, Premium Dark playlist, iOS call audio routing and Marketplace regressions. Desktop/iPhone/iPad multi-device synchronization still requires live device validation before merge and deployment.

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const frontend = await readFile(new URL("../../../../index.html", import.meta.url), "utf8");
+const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
 
 test("Listen Together uses the existing Music player and exposes a compact entry point", () => {
   assert.match(frontend, /musicDockListenTogether/);

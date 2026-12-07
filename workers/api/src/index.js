@@ -1132,6 +1132,8 @@ async function route(request, env) {
       if(!/^[a-zA-Z0-9_-]{1,80}$/.test(playlistId))return json({error:"playlist_required",message:"Choose one of your saved playlists to start Listen Together."},400);
       const ownership=await env.DB.prepare("SELECT 1 AS ok FROM music_playlist_ownership po JOIN music_playlist_privacy pp ON pp.playlist_id=po.playlist_id AND pp.user_id=po.owner_user_id WHERE po.playlist_id=? AND po.owner_user_id=? AND po.ownership_status='verified'").bind(playlistId,auth.sub).first();
       if(!ownership)return json({error:"playlist_owner_mismatch"},403);
+      const activeRoom=await env.DB.prepare("SELECT room_id FROM gomogie_music_listen_rooms WHERE host_user_id=? AND status='active' AND expires_at>? LIMIT 1").bind(auth.sub,new Date().toISOString()).first();
+      if(activeRoom)return json({error:"listen_together_room_already_active",message:"End your current Listen Together room before starting another."},409);
       const stored=await env.DB.prepare("SELECT playlists_json FROM music_playlists WHERE user_id=?").bind(auth.sub).first();
       let playlists=[];try{playlists=JSON.parse(stored?.playlists_json||"[]")}catch{}
       const playlist=Array.isArray(playlists)?playlists.find(item=>item?.id===playlistId):null;
@@ -4441,6 +4443,8 @@ export class GomoGieMessageRoom {
         roomState={roomId,hostUserId,playlistId:row.playlist_id,playlistName:row.playlist_name,tracks,currentTrackId:row.current_track_id,currentTrackIndex:Number(row.current_track_index||0),playbackState:row.playback_state,positionSeconds:Number(row.position_seconds||0),serverUpdatedAt:Number(row.server_updated_at||Date.now()),revision:Number(row.revision||1),status:"active"};
         await this.state.storage.put("listen-together:state",roomState);
       }
+      const activeSockets=this.state.getWebSockets();
+      if(role==="listener"&&activeSockets.length>=50)return new Response("Listen Together room is full",{status:429});
       const pair=new WebSocketPair(),client=pair[0],server=pair[1];
       this.state.acceptWebSocket(server);
       server.serializeAttachment({roomId,userId,hostUserId,role});
@@ -4572,7 +4576,7 @@ export class GomoGieMessageRoom {
         const command=payload?.type;
         if(!["playback.play","playback.pause","playback.seek","playback.next","playback.previous","playback.selectTrack"].includes(command)){socket.send(JSON.stringify({type:"room.error",code:"invalid_playback_command"}));return}
         if(command==="playback.play")state.playbackState="playing";
-        if(command==="playback.pause")state.playbackState="paused";
+        if(command==="playback.pause"){state.playbackState="paused";const position=Number(payload.positionSeconds);if(Number.isFinite(position)&&position>=0)state.positionSeconds=Math.min(currentDuration||86400,position)}
         if(command==="playback.seek"){
           const position=Number(payload.positionSeconds);
           if(!Number.isFinite(position)||position<0){socket.send(JSON.stringify({type:"room.error",code:"invalid_position"}));return}

@@ -161,9 +161,7 @@ test("Inline JavaScript remains syntactically valid", () => {
 test("Shared post inline media strictly respects the hidden state of inactive media elements", () => {
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo:not\(\[hidden\]\)/);
   assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube:not\(\[hidden\]\)/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\]\{display:none!important\}/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\]\{display:none!important\}/);
-  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\]\{display:none!important\}/);
+  assert.match(html, /\.post-playlist-video \.music-player-dock\.post-inline-mode \.music-dock-media-stage\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockVideo\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube\[hidden\],\.post-playlist-video \.music-player-dock\.post-inline-mode #musicDockYoutube iframe\[hidden\]\{display:none!important\}/);
   assert.match(html, /const ensureAudio=\(\)=>\{if\(audio\)return audio;ensureMusicPlayer\(\);audio=musicAudio;audio\.addEventListener\("timeupdate",updateProgress\)/);
 });
 

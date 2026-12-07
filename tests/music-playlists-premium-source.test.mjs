@@ -68,6 +68,7 @@ test("Public playlist posts use the shared Feed audio controller", () => {
   assert.match(html, /postMusicAutoplayController/);
   assert.match(html, /apiRequest\("\/v1\/music\/playlists\/public\//);
   assert.match(html, /data-post-playlist-progress=/);
+  assert.match(html, /activePlaylistTracks\.length&&Date\.now\(\)-activePlaylistVerifiedAt<5000/);
   assert.match(html, /postMusicAutoplayController\.stop\(\);ensureMusicPlayer\(\)/);
 });
 

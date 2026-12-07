@@ -194,3 +194,15 @@ Regression tests cover desktop/iPad call layout, composer visibility, Conference
 **Platform boundary:** Direct HTML audio streams are the supported first target for background playback. Android Chrome/PWA and iOS Safari/Home Screen behaviour must be confirmed on physical devices. Embedded YouTube playback is not guaranteed to continue in the background on iOS and must not be represented as equivalent to a native audio stream. If the product requires guaranteed OS-level background playback across all iOS/Android states, a native media-session implementation will be a separate delivery layer; do not add a second web audio engine.
 
 **Verification still required:** GitHub Actions, production deployment, iPhone Safari (foreground → app switch → lock screen → Control Centre → return), Android Chrome/PWA (app switch and lock screen), direct audio tracks, playlist Next/Previous, Listen Together host/listener, and shared-post playback. CI does not establish device-level background playback.
+
+## 12. Lock Screen Media Session controls (8 December 2026)
+
+**Audit finding after PR #342:** The single persistent player already registers Media Session Play/Pause, Next/Previous, seek-forward/backward and seek-to actions, publishes title/artist/album/artwork metadata, and updates playback state and position. Two lifecycle gaps remained: there was no Media Session `stop` action handler, and closing the in-app player cleared `musicCurrent` without clearing the OS Media Session metadata/state/position. This could leave stale GomoGie track details and controls on the Lock Screen or Android media notification after the player had been closed.
+
+**Correction on `fix/music-media-session-lockscreen`:**
+- Bind the Media Session `stop` action to the same safe pause path as `pause`, preserving Listen Together listener restrictions.
+- Add one explicit Media Session cleanup function that clears metadata, sets playbackState to `none`, and resets position state where supported.
+- Invoke cleanup when the user explicitly closes the player; ordinary backgrounding and minimizing continue to preserve the session.
+- Add source regression tests for action registration, listener guard, metadata/position cleanup and artwork metadata.
+
+**Platform verification boundary:** Source tests can prove that handlers and metadata are wired, not that iOS Safari or Android displays or honours every Lock Screen/notification control. Physical-device tests remain mandatory. The web app still cannot guarantee uninterrupted background execution under every iOS/Android OS power or memory condition.

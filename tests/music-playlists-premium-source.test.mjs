@@ -135,7 +135,7 @@ test("Shared post video can minimize and restore through the existing Mini Playe
 
 test("Shared playlist deep links still expand the playlist in the existing Music library", () => {
   assert.match(html, /const sharedToken=new URLSearchParams\(location\.search\)\.get\("playlist"\)/);
-  assert.match(html, /if\(sharedToken\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);
+  assert.match(html, /if\(sharedToken&&active==="music"\)\{[\s\S]*?void openSharedMusicPlaylist\(sharedToken\)[\s\S]*?\}else\{/);
   assert.match(html, /async function openSharedMusicPlaylist\(token\)[\s\S]*?\/v1\/music\/playlists\/public\/[\s\S]*?musicSharedLinkPlaylist=\{\.\.\.p,visibility:"public",shareToken:p\.shareToken\|\|token\}[\s\S]*?renderMusicPlaylists\(\)/);
   assert.match(html, /root\.closest\("\.music-playlist-library"\)\?\.scrollIntoView\(\{behavior:"smooth",block:"start"\}\)/);
 });
@@ -253,4 +253,25 @@ test("Shared-post progress follows YouTube IFrame current time and duration with
   assert.ok(controller.includes('const tickProgress=()=>'));
   assert.ok(controller.includes('progressFrame=requestAnimationFrame(tickProgress)'));
   assert.ok(controller.includes('if(bar)bar.style.width="0%";startProgress()'));
+});
+
+ 
+test("Shared-post playback status is synchronized by track ID to the owning post", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/syncPlayback:\(trackId,playing\)=>\{if\(activeId&&musicCurrent\?\.id===trackId\)\{setPlaying\(activeId,playing\)/);
+  assert.match(controller,/setStatus\(id,"Starting playback…","loading"\)/);
+});
+
+test("Shared-post video repositions when its mount or YouTube player changes size", () => {
+  const controller=html.slice(html.indexOf("const postMusicAutoplayController=(()=>{"),html.indexOf("function postPrivacyMarkup("));
+  assert.match(controller,/new ResizeObserver\(\(\)=>scheduleInlineDockPosition\(\)\)/);
+  assert.match(controller,/observeInlineMount\(id\)/);
+  assert.match(html,/onReady:\(\)=>\{musicYouTubePlayerReady=true;if\(musicQueueMode==="shared-post"\)postMusicAutoplayController\.refreshInlinePosition\(\)/);
+  assert.match(html,/postMusicAutoplayController\.syncPlayback\(musicCurrent\.id,true\);postMusicAutoplayController\.refreshInlinePosition\(\)/);
+});
+
+test("Refreshing an existing home feed playlist post preserves the current page", () => {
+  assert.match(html,/requested=params\.get\("page"\);if\(requested&&\[[\s\S]*?return requested;try\{const saved=sessionStorage\.getItem\("gomogie-current-page"\)/);
+  assert.match(html,/return params\.has\("playlist"\)\?"music":"home"/);
+  assert.match(html,/function musicPlaylistShareUrl\(p\)\{return location\.origin\+location\.pathname\+"\?page=music&playlist="/);
 });

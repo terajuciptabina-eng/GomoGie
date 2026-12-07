@@ -287,3 +287,10 @@ test("Feed scrolling only prefetches playlist metadata and never starts or stops
   assert.match(controller,/const play=node=>/);
   assert.match(controller,/if\(playlist\)\{event\.preventDefault\(\);window\.gomogieFeedSoundEnabled=true;play\(playlist\);return\}/);
 });
+
+
+test("Shared-post video updates do not clear the fixed inline dock coordinates", () => {
+  const update=html.slice(html.indexOf("function updateMusicDock()"),html.indexOf("function musicPlayerMessage("));
+  assert.match(update,/if\(!musicDock\.classList\.contains\("post-inline-mode"\)\)\{musicDock\.style\.position=""/);
+  assert.doesNotMatch(update,/musicDock\.style\.position="";musicDock\.style\.left="";musicDock\.style\.top="";musicDock\.style\.width="";musicDock\.style\.opacity="";musicDock\.style\.pointerEvents="";musicDock\.querySelector/);
+});

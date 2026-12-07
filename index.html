@@ -2505,7 +2505,7 @@ document.addEventListener("click",event=>{
 
 // One shared Feed audio element handles both single-track soundtracks and Public playlist attachments.
 const postMusicAutoplayController=(()=>{
- let audio=null,activeId="",observer=null,domObserver=null,userEnabledPlayback=false,visiblePosts=new Map(),switchToken=0,activePlaylistTracks=[],activePlaylistIndex=0;
+ let audio=null,activeId="",observer=null,domObserver=null,userEnabledPlayback=false,visiblePosts=new Map(),switchToken=0,activePlaylistTracks=[],activePlaylistIndex=0,activePlaylistVerifiedAt=0;
 
  const getButton=id=>document.querySelector('[data-post-soundtrack="'+CSS.escape(id)+'"],[data-post-playlist-play="'+CSS.escape(id)+'"]');
  const getPost=id=>posts.find(item=>String(item?.id)===String(id))||findPostById(id);
@@ -2526,7 +2526,7 @@ const postMusicAutoplayController=(()=>{
  const stop=()=>{
   switchToken++;if(audio){audio.pause();audio.removeAttribute("src");audio.load()}
   if(activeId){setPlaying(activeId,false);const bar=document.querySelector('[data-post-playlist-progress="'+CSS.escape(activeId)+'"]');if(bar)bar.style.width="0%"}
-  activeId="";activePlaylistTracks=[];activePlaylistIndex=0;
+  activeId="";activePlaylistTracks=[];activePlaylistIndex=0;activePlaylistVerifiedAt=0;
  };
  const ensureAudio=()=>{
   if(audio)return audio;audio=new Audio();audio.preload="none";audio.playsInline=true;
@@ -2542,7 +2542,7 @@ const postMusicAutoplayController=(()=>{
  const startTrack=async(id,track,index=0,playlistTracks=[],automatic=false)=>{
   if(!track?.stream)return;stopMainMusic();const player=ensureAudio(),token=++switchToken;
   if(activeId&&activeId!==id)setPlaying(activeId,false);
-  player.pause();activeId=id;activePlaylistTracks=playlistTracks;activePlaylistIndex=index;updateTrack(id,track);
+  player.pause();activeId=id;activePlaylistTracks=playlistTracks;activePlaylistIndex=index;activePlaylistVerifiedAt=playlistTracks.length?Date.now():0;updateTrack(id,track);
   const bar=document.querySelector('[data-post-playlist-progress="'+CSS.escape(id)+'"]');if(bar)bar.style.width="0%";
   player.src=track.stream;player.load();
   try{await player.play();if(token===switchToken&&activeId===id)setPlaying(id,true)}
@@ -2559,6 +2559,7 @@ const postMusicAutoplayController=(()=>{
   const id=node?.dataset.postSoundtrack||node?.dataset.postPlaylistPlay;if(!id)return;
   const post=getPost(id),music=post?.music;if(!music)return;if(automatic&&!userEnabledPlayback)return;
   if(activeId===id&&audio&&!audio.paused){audio.pause();setPlaying(id,false);return}
+  if(music.type==="playlist"&&activeId===id&&audio?.paused&&activePlaylistTracks.length&&Date.now()-activePlaylistVerifiedAt<5000){try{await audio.play();setPlaying(id,true);return}catch{}}
   if(music.type==="playlist"){
    try{
     const tracks=await loadPlaylist(post);

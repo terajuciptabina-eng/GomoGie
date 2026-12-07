@@ -6778,7 +6778,7 @@ function listenTogetherSetStatus(title,detail,count){
  const modal=ensureListenTogetherModal();modal.querySelector("#listenTogetherStatus").textContent=title||"Listen Together";modal.querySelector("#listenTogetherDetail").textContent=detail||"";
  if(count!==undefined)modal.querySelector("#listenTogetherCount").textContent=count+" listening";
  modal.querySelector("#listenTogetherRoleLabel").textContent=listenTogetherRole==="host"?"Host controls":"Friends only · Host controls";
- const hostCanControl=listenTogetherRole!=="listener";musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext").forEach(button=>{button.disabled=!hostCanControl});const seek=musicDock?.querySelector("#musicDockSeek");if(seek)seek.disabled=!hostCanControl;
+ const hostCanControl=listenTogetherRole!=="listener";musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext,#musicDockShuffle,#musicDockRepeat,#musicDockSeek").forEach(button=>{button.disabled=!hostCanControl});musicReopen?.querySelectorAll("#musicMiniRepeat,#musicMiniShuffle,#musicMiniPrev,#musicMiniPlay,#musicMiniNext").forEach(button=>{button.disabled=!hostCanControl});const localVideo=musicDock?.querySelector("#musicDockVideo");if(localVideo)localVideo.controls=hostCanControl;const youtubeHost=musicDock?.querySelector("#musicDockYoutube");if(youtubeHost)youtubeHost.style.pointerEvents=hostCanControl?"auto":"none";
  modal.querySelector("#listenTogetherStart").hidden=true;modal.querySelector("#listenTogetherCopy").hidden=listenTogetherRole!=="host";modal.querySelector("#listenTogetherEnd").hidden=listenTogetherRole!=="host";
 }
 function listenTogetherSetRoomUrl(roomId){const url=new URL(location.href);if(roomId)url.searchParams.set("listenTogether",roomId);else url.searchParams.delete("listenTogether");history.replaceState(history.state,"",url.toString())}
@@ -6804,8 +6804,7 @@ async function listenTogetherApplyRoom(room){
    else musicAudio.pause();
   }
   updateMusicDock();
-  if(listenTogetherRole==="listener")musicDock?.querySelectorAll("#musicDockPrev,#musicDockPlay,#musicDockNext").forEach(button=>{button.disabled=true});
-  if(listenTogetherRole==="listener"){const seek=musicDock?.querySelector("#musicDockSeek");if(seek)seek.disabled=true}
+  if(listenTogetherRole==="listener")listenTogetherSetStatus(listenTogetherRoom?.playlistName||"Listen Together","Synchronized playback · Host controls",Number(room.onlineCount||1));
  }catch(error){console.warn("Listen Together playback sync failed",error);musicPlayerMessage("Shared playback could not sync on this device.")}
  finally{listenTogetherApplyingRemote=false}
 }

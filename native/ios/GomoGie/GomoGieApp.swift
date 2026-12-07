@@ -121,7 +121,7 @@ struct GomoGieWebView: UIViewRepresentable {
         if (!payload || typeof payload.action !== 'string') return false;
         const state = readMusicState();
         if (!state.current || state.role === 'listener') return false;
-        const names = { play: 'play', pause: 'pause', stop: 'stop', next: 'nexttrack', previous: 'previoustrack', seek: 'seekto' };
+        const names = { play: 'play', pause: 'pause', next: 'nexttrack', previous: 'previoustrack', seek: 'seekto' };
         const name = names[payload.action];
         const handler = name && nativeActionHandlers[name];
         if (typeof handler !== 'function') return false;
@@ -208,7 +208,6 @@ final class NativeMusicControls {
         let center = MPRemoteCommandCenter.shared()
         center.playCommand.addTarget { [weak self] _ in self?.send("play") ?? .commandFailed }
         center.pauseCommand.addTarget { [weak self] _ in self?.send("pause") ?? .commandFailed }
-        center.stopCommand.addTarget { [weak self] _ in self?.send("stop") ?? .commandFailed }
         center.nextTrackCommand.addTarget { [weak self] _ in self?.send("next") ?? .commandFailed }
         center.previousTrackCommand.addTarget { [weak self] _ in self?.send("previous") ?? .commandFailed }
         center.changePlaybackPositionCommand.addTarget { [weak self] event in
@@ -217,7 +216,6 @@ final class NativeMusicControls {
         }
         center.playCommand.isEnabled = false
         center.pauseCommand.isEnabled = false
-        center.stopCommand.isEnabled = false
         center.nextTrackCommand.isEnabled = false
         center.previousTrackCommand.isEnabled = false
         center.changePlaybackPositionCommand.isEnabled = false

@@ -50,7 +50,7 @@ test("native controls fail closed for Listen Together listeners", () => {
   assert.match(app, /canControlPlayback/);
   assert.match(app, /guard hasActiveTrack, canControlPlayback/);
   assert.match(app, /center\\.nextTrackCommand\\.isEnabled = enabled/);
-  assert.match(app, /window\\.listenTogetherRole/);
+  assert.match(app, /typeof listenTogetherRole !== 'undefined'/);
 });
 
 test("native shell loads production and does not create a second media engine", () => {
@@ -61,8 +61,8 @@ test("native shell loads production and does not create a second media engine", 
 
 
 test("native bridge reads Music Engine lexical state instead of window globals", () => {
-  assert.match(app, /typeof musicCurrent !== 'undefined' \\? musicCurrent/);
-  assert.match(app, /typeof listenTogetherRole !== 'undefined' \\? listenTogetherRole/);
+  assert.ok(app.includes("typeof musicCurrent !== 'undefined' ? musicCurrent"));
+  assert.ok(app.includes("typeof listenTogetherRole !== 'undefined' ? listenTogetherRole"));
   assert.match(app, /typeof getMusicSessionPosition === 'function'/);
   assert.doesNotMatch(app, /window\\.musicCurrent|window\\.listenTogetherRole/);
 });

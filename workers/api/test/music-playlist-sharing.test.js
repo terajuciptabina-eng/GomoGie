@@ -18,11 +18,11 @@ test("Music actions use the shared GomoGie icon registry", () => {
 
 test("Owned and other users' Public playlists expose the same Share and Copy actions", () => {
   assert.match(frontend, /isPublic\?'<button type="button" data-share-playlist=/);
-  assert.match(frontend, /data-share-playlist=\x27\+token\+\x27/);
+  assert.match(frontend, /data-share-playlist="'\+token\+'"/);
   assert.match(frontend, /gomogieIcon\("share"\)\+'Share'/);
   assert.match(frontend, /gomogieIcon\("copy"\)\+'Copy link'/);
-  assert.match(frontend, /data-public-playlist-play=\x27\+token\+\x27/);
-  assert.match(frontend, /data-toggle-playlist-menu=\x27\+token\x27/);
+  assert.match(frontend, /data-public-playlist-play="'\+token\+'"/);
+  assert.match(frontend, /data-toggle-playlist-menu="'\+token\+'"/);
   assert.doesNotMatch(frontend, /navIcon\("(?:external|copy|play|more)"\)/);
 });
 

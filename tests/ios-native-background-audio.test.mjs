@@ -16,7 +16,7 @@ test("native iOS target enables background audio", () => {
 test("AVAudioSession activates only after an actual playback event", () => {
   assert.ok(app.includes("try session.setCategory(.playback"));
   assert.ok(app.includes("try session.setActive(true)"));
-  assert.ok(app.includes('if type == "play"'));
+  assert.ok(app.includes('type == "play" || (type == "state" && isPlaying)'), "Audio session must activate on real playback state, not arbitrary bridge updates");
 });
 
 test("native Lock Screen actions enter the existing Music Engine bridge", () => {

@@ -7248,9 +7248,9 @@ async function shareMusicPlaylistToPost(idOrToken){
   showGomoToast("Playlist link added to your post draft. Add a caption, then publish.");
  });
 }
-async function copyMusicPlaylistLink(id){
- const p=musicPlaylists.find(item=>item.id===id);
- if(!p||!isMusicPlaylistOwner(p)){musicPlayerMessage("Only the original playlist owner can copy this playlist link.");return}
+async function copyMusicPlaylistLink(idOrToken){
+ const p=findShareableMusicPlaylist(idOrToken);
+ if(!p){musicPlayerMessage("Only Public playlists have a shareable link.");return}
  if(p.visibility!=="public"||!p.shareToken){musicPlayerMessage("Only Public playlists have a shareable link.");return}
  const url=musicPlaylistShareUrl(p);
  try{

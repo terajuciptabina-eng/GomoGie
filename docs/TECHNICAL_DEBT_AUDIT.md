@@ -179,3 +179,18 @@ Regression tests cover desktop/iPad call layout, composer visibility, Conference
 - Keep all playback starts delegated to the existing Mini Player engine; do not introduce a second media element or playback engine.
 
 **Verification required:** run all relevant GitHub Actions on this branch, then verify the exact failing playlist on iPhone Safari. The visible status should distinguish a player initialization failure from an unavailable/blocked YouTube video.
+
+## 11. Background Music playback lifecycle (8 December 2026)
+
+**Audit finding on `main`:** The Music player already owns one persistent `musicAudio` element, appends it to `document.body`, and registers Media Session metadata plus Play/Pause/Next/Previous/seek handlers. The normal playlist path therefore has the core browser primitives for background audio. However, the Public playlist Feed controller registered `visibilitychange` and `pagehide` directly to its destructive `stop()` method. That method paused the shared audio element, removed its source, called `load()`, detached the shared Mini Player and cleared the active queue. Switching apps or locking the screen could consequently terminate Feed-originated playlist playback even though the shared Music engine was still active.
+
+**Correction on `fix/music-background-playback-lifecycle`:**
+- Replace destructive background lifecycle handling with a view-only suspension: stop the Feed progress animation and pending inline-position frame while the document is hidden.
+- Keep the existing shared audio/video engine, source, queue, playback state and Media Session intact while backgrounded.
+- Resume progress rendering and inline dock positioning on visibility return and BFCache `pageshow`.
+- Preserve the explicit `stop()` path for user-driven transitions away from a shared Feed playlist; it remains responsible for stopping and clearing the shared-post session.
+- Add regression assertions that background lifecycle events cannot pause, unload or clear the active media source.
+
+**Platform boundary:** Direct HTML audio streams are the supported first target for background playback. Android Chrome/PWA and iOS Safari/Home Screen behaviour must be confirmed on physical devices. Embedded YouTube playback is not guaranteed to continue in the background on iOS and must not be represented as equivalent to a native audio stream. If the product requires guaranteed OS-level background playback across all iOS/Android states, a native media-session implementation will be a separate delivery layer; do not add a second web audio engine.
+
+**Verification still required:** GitHub Actions, production deployment, iPhone Safari (foreground → app switch → lock screen → Control Centre → return), Android Chrome/PWA (app switch and lock screen), direct audio tracks, playlist Next/Previous, Listen Together host/listener, and shared-post playback. CI does not establish device-level background playback.

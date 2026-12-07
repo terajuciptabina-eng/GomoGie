@@ -19,3 +19,12 @@ Before offline actions can synchronize like a mature social network, GomoGie nee
 - App shell and static assets: network-first with cached fallback.
 - Demo fixtures: network-first with cache fallback keyed independently of cache-busting query parameters.
 - User-generated production media: governed by explicit storage limits and privacy policy; do not cache all video automatically.
+
+## Background music playback
+
+- Music playback is owned by the single persistent Music engine and its existing Mini Player; do not create a second audio element for Feed, playlist sharing or Listen Together.
+- The audio element remains mounted under `document.body`. Hiding the document may suspend visual progress/position updates, but must not pause, unload or clear the active media source.
+- The Media Session integration publishes track metadata and supported transport/seek actions for operating-system media controls.
+- Background playback starts only after an explicit user gesture. Browser, OS, power-management and memory policies can still suspend web playback; validate on physical iPhone and Android devices.
+- Direct audio streams are the initial background-playback target. Embedded YouTube/video playback has separate provider and platform restrictions and is not guaranteed to continue when iOS is backgrounded or locked.
+- A requirement for guaranteed native OS background-audio behaviour across all supported devices requires a native media-session layer; it must continue to use the same product queue/state contract rather than introduce a competing web player.

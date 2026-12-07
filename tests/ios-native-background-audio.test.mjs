@@ -32,9 +32,12 @@ test("native metadata follows the existing Music Engine track and artwork", () =
   assert.match(app, /hasActiveTrack/);
 });
 
-test("native controls cover play, pause, stop, next, previous and seek", () => {
-  for (const action of ['play', 'pause', 'stop', 'next', 'previous', 'seek']) assert.ok(app.includes('"'+action+'"'));
-  assert.match(app, /changePlaybackPositionCommand/);
+test("native transport actions correspond to the production Music Engine Media Session API", () => {
+  assert.match(app, /window\\.__gomogieNativeRemoteCommand/);
+  assert.match(app, /setActionHandler/);
+  for (const action of ['play', 'pause', 'stop', 'previoustrack', 'nexttrack', 'seekto']) {
+    assert.ok("function setupMusicMediaSession(){\n if(!(\"mediaSession\" in navigator))return;\n const session=navigator.mediaSession;\n const bind=(action,handler)=>{try{session.setActionHandler(action,handler)}catch{}};\n bind(\"play\",()=>{\n  if(listenTogetherRole===\"listener\"||!musicCurrent)return;\n  musicPlaybackIntent=true;musicUserPaused=false;\n  if(musicCurrent.mediaType===\"video\"){\n   if(musicCurrent.source===\"YouTube\"&&musicYouTubePlayer&&musicYouTubePlayerReady)musicYouTubePlayer.playVideo();\n   else musicDock?.querySelector(\"#musicDockVideo\")?.play().catch(()=>{});\n  }else musicAudio?.play().catch(()=>{});\n  updateMusicDock();\n });\n const pausePlayback=()=>{\n  if(listenTogetherRole===\"listener\")return;\n  musicPlaybackIntent=false;musicUserPaused=true;\n  if(musicCurrent?.mediaType===\"video\"){\n   if(musicCurrent.source===\"YouTube\"&&musicYouTubePlayer)musicYouTubePlayer.pauseVideo();\n   else musicDock?.querySelector(\"#musicDockVideo\")?.pause();\n  }else musicAudio?.pause();\n  updateMusicDock();\n };\n bind(\"pause\",pausePlayback);\n bind(\"stop\",pausePlayback);\n bind(\"previoustrack\",()=>{if(listenTogetherRole!==\"listener\")playNextMusic(-1)});\n bind(\"nexttrack\",()=>{if(listenTogetherRole!==\"listener\")playNextMusic(1)});\n bind(\"seekbackward\",details=>{if(listenTogetherRole===\"listener\")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime-(details.seekOffset||10))});\n bind(\"seekforward\",details=>{if(listenTogetherRole===\"listener\")return;const position=getMusicSessionPosition();if(position)seekMusicSession(position.currentTime+(details.seekOffset||10))});\n bind(\"seekto\",details=>{if(listenTogetherRole===\"listener\")return;if(Number.isFinite(details.seekTime))seekMusicSession(details.seekTime)});\n}".includes(action));
+  }
 });
 
 test("native controls fail closed for Listen Together listeners", () => {

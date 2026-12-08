@@ -92,8 +92,12 @@ test("Resume Playback uses the user gesture to unmute and restart YouTube", () =
 test("YouTube pause lifecycle diagnostics are opt-in and capture app-issued pauses", () => {
   const instrumentation = section("function recordYouTubePlaybackDiagnostic(", "function onYouTubePlayerStateChange(");
   assert.match(instrumentation, /debugYouTubePlayback/);
-  assert.match(instrumentation, /pauseVideo-called/);
-  assert.match(instrumentation, /new Error\("pauseVideo call"\)\.stack/);
+  assert.match(instrumentation, /recordYouTubePlaybackDiagnostic\("player-command"/);
+  assert.match(instrumentation, /const methods=\["playVideo","pauseVideo","stopVideo","loadVideoById","cueVideoById","seekTo","mute","unMute","setVolume"\]/);
+  assert.match(instrumentation, /new Error\("YouTube "\+method\+" call"\)\.stack/);
+  assert.match(instrumentation, /window-\+name/);
+  assert.match(instrumentation, /document-\+name/);
+  assert.match(instrumentation, /iframe-\+name/);
   assert.match(instrumentation, /entries\.length>250/);
   const state = section("function onYouTubePlayerStateChange(", "async function playMusicVideo(");
   assert.match(state, /player-state-change/);

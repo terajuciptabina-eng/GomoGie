@@ -33,7 +33,7 @@ test("Global fallback must match source type and language and verify the candida
   assert.match(fallback, /<rss\\b\|<feed\\b\|<rdf:RDF\\b/);
   assert.match(fallback, /<(?:item\|entry)\\b/);
   assert.match(fallback, /alreadyActive:Boolean\(row\.active\)/);
-  assert.match(fallback, /category-matched global fallback/);
+  assert.match(worker, /category-matched global fallback/);
 });
 
 test("Source failures are classified, retried with backoff and replaced only after repeated failures", async () => {

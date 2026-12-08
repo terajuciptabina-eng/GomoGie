@@ -13,6 +13,7 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
     "developer-section-users",
     "developer-section-reports",
     "developer-section-pulse",
+    "developer-section-watch",
     "developer-section-analytics",
     "developer-section-audit",
     "developer-section-activity",
@@ -46,7 +47,13 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /let developerAuditOffset=0,developerAuditTotal=0,developerAuditRequest=0/);
   assert.match(html, /let developerNewsSourcesRequest=0/);
   assert.match(html, /if\(requestId!==developerNewsSourcesRequest\)return/);
-  assert.match(html, /if\(requestId===developerNewsSourcesRequest\)\{list\.setAttribute\("aria-busy","false"\);if\(refresh\)refresh\.disabled=false\}/);
+  assert.match(html, /const requestId=\+\+developerNewsSourcesRequest/);
+  assert.match(html, /if\(requestId===developerNewsSourcesRequest\)\{lists\.forEach\(list=>\{if\(list\)list\.setAttribute\("aria-busy","false"\)\}\);refreshButtons\.forEach/);
+  assert.match(html, /id="developerPulseSourcesList"/);
+  assert.match(html, /id="developerWatchSourcesList"/);
+  assert.match(html, /renderDeveloperNewsSourceGroup\("pulse",rows\.filter\(item=>item\.sourceType==="pulse"\)/);
+  assert.match(html, /renderDeveloperNewsSourceGroup\("watch",rows\.filter\(item=>item\.sourceType==="watch"\)/);
+  assert.match(html, /data-news-source-action/);
   assert.match(html, /let developerSystemRequest=0/);
   assert.match(html, /if\(requestId!==developerSystemRequest\)return/);
   assert.match(html, /if\(requestId===developerSystemRequest\)\{panel\.setAttribute\("aria-busy","false"\);if\(refresh\)refresh\.disabled=false\}/);

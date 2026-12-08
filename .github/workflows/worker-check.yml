@@ -325,7 +325,7 @@ jobs:
           assert 'status:"auto_replaced"' in worker, 'Automatic Pulse replacement status missing'
           assert 'status:"backoff"' in worker, 'Pulse retry backoff missing'
           assert 'isInactiveRecovery' in worker and 'status:isInactiveRecovery?"auto_reactivated"' in worker, 'Inactive Pulse source automatic recovery missing'
-          assert 'retired_at' in worker and '["429","503","TIMEOUT","FETCH_ERROR"].includes(String(lifecycleBefore?.last_failure_code||""))' in worker, 'Inactive recovery must be limited to transient, non-retired sources'
+          assert 'retired_at' in worker and '["408","425","429","500","502","503","504","TIMEOUT","FETCH_ERROR"].includes(String(lifecycleBefore?.last_failure_code||""))' in worker, 'Inactive recovery must be limited to transient, non-retired sources'
           assert 'SET active=1,last_checked_at=?,last_error=NULL WHERE id=?' in worker, 'Recovered Pulse sources must reactivate after a successful feed fetch'
           assert 'sourceRow.feed_url||feed.url' in worker, 'Pulse ingestion must use the persisted feed URL'
           assert 'id:"sinarharian-latest"' in worker and 'contentType:"article"' in worker, 'Sinar Harian article source must route to Pulse'

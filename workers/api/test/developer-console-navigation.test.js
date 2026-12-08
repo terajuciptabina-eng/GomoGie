@@ -85,6 +85,15 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /Risk-sensitive actions/);
   assert.match(html, /Failed actions are counted only when the server records a failure event/);
   assert.match(html, /id="developerAuditMore" class="secondary" hidden disabled/);
+  assert.match(html, /developer-insights-grid/);
+  assert.match(html, /Active user share/);
+  assert.match(html, /developer-activity-scroll/);
+  assert.match(html, /aria-label="Recent developer activity entries" tabindex="0"/);
+  assert.match(html, /max-height:340px;min-height:140px;overflow-y:auto/);
+  assert.match(html, /max-height:min\(42vh,320px\)/);
+  assert.match(html, /view\.insertAdjacentHTML\("beforeend",activityMarkup\)/);
+  assert.match(html, /if\(canLogs\)developerNavItems\.push\(\["developer-section-activity","Recent activity"\]\)/);
+  assert.match(html, /view\.insertAdjacentHTML\("beforeend",activityMarkup\);[\s\S]*?const developerNavItems/);
   assert.match(html, /const \[data,adminData,audit\]=await Promise\.all\(/);
   assert.match(html, /if\(canSettings&&developerSettingsResult\)/);
   assert.match(html, /if\(canSettings&&!developerSettingsResult\)/);

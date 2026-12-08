@@ -1218,7 +1218,7 @@ test("Conference remote media rendering preserves video elements and uses a dedi
     "participant tiles must create persistent video and audio elements once");
   assert.match(frontend, /if\(video\.srcObject!==stream\)video\.srcObject=stream[\s\S]*?if\(currentIds!==nextIds\)audio\.srcObject=audioTracks\.length\?new MediaStream\(audioTracks\):null/,
     "adding or unmuting another remote track must not replace the existing video element or restart the stream");
-  assert.match(frontend, /video\.muted=true;audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/,
+  assert.match(frontend, /video\.muted=true[\s\S]*?audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/,
     "remote video must remain muted while remote audio is played through its own controllable audio element");
   assert.match(frontend, /document\.querySelectorAll\("\.tile audio"\)/,
     "the explicit Enable audio control must unlock remote audio elements rather than unmuting video elements");

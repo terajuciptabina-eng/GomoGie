@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Developer Console uses a clear, role-aware section navigation", async () => {
+  const html = await read("../../../index.html");
+  for (const id of [
+    "developer-section-overview",
+    "developer-section-access",
+    "developer-section-qa",
+    "developer-section-users",
+    "developer-section-reports",
+    "developer-section-pulse",
+    "developer-section-analytics",
+    "developer-section-audit",
+    "developer-section-activity",
+    "developer-section-settings",
+    "developer-section-system"
+  ]) {
+    assert.ok(html.includes(id), `Missing Developer Console section anchor: ${id}`);
+  }
+
+  assert.match(html, /developer-console-nav/);
+  assert.match(html, /aria-label="Developer Console sections"/);
+  assert.match(html, /if\(developerRole==="super_admin"\)\{developerNavItems\.push/);
+  assert.match(html, /if\(canManageUsers\)developerNavItems\.push/);
+  assert.match(html, /if\(canModerate\)developerNavItems\.push/);
+  assert.match(html, /if\(canAnalytics\)developerNavItems\.push/);
+  assert.match(html, /if\(canLogs\)developerNavItems\.push/);
+  assert.match(html, /if\(canSettings\)developerNavItems\.push/);
+  assert.match(html, /if\(canSystem\)developerNavItems\.push/);
+  assert.doesNotMatch(html, /Music Services <small>Search and playback sources/);
+  assert.doesNotMatch(html, /Feature Flags <small>Module availability/);
+});
+
+test("Developer Console app-shell cache version is consistent across release checks", async () => {
+  const [worker, pagesWorkflow, workerWorkflow, unifiedReactions, messengerRealtime] = await Promise.all([
+    read("../../../sw.js"),
+    read("../../../.github/workflows/pages.yml"),
+    read("../../../.github/workflows/cloudflare-worker.yml"),
+    read("./unified-reactions.test.js"),
+    read("./messenger-realtime.test.js")
+  ]);
+
+  assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v80"/);
+  for (const [name, source] of [
+    ["Pages workflow", pagesWorkflow],
+    ["Cloudflare Worker workflow", workerWorkflow],
+    ["Unified reactions regression", unifiedReactions],
+    ["Messenger realtime regression", messengerRealtime]
+  ]) {
+    assert.ok(source.includes("v80"), `${name} is missing the v80 cache assertion`);
+    assert.ok(!source.includes("v79"), `${name} still contains a stale v79 cache assertion`);
+  }
+});

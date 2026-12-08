@@ -66,6 +66,15 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /const requestId=\+\+developerAuditRequest/);
   assert.match(html, /if\(requestId!==developerAuditRequest\)return/);
   assert.match(html, /finally\{if\(requestId===developerAuditRequest&&more\)more\.disabled=false\}/);
+  assert.match(html, /developerAuditMetrics/);
+  assert.match(html, /developerAuditRole/);
+  assert.match(html, /developerAuditTarget/);
+  assert.match(html, /developerAuditFrom/);
+  assert.match(html, /developerAuditTo/);
+  assert.match(html, /developerAuditExport/);
+  assert.match(html, /actor_username/);
+  assert.match(html, /Risk-sensitive actions/);
+  assert.match(html, /Failed actions are counted only when the server records a failure event/);
   assert.match(html, /id="developerAuditMore" class="secondary" hidden disabled/);
   assert.match(html, /const \[data,adminData,audit\]=await Promise\.all\(/);
   assert.match(html, /if\(canSettings&&developerSettingsResult\)/);
@@ -95,4 +104,21 @@ test("Developer Console app-shell cache version is consistent across release che
     assert.ok(source.includes("v80"), `${name} is missing the v80 cache assertion`);
     assert.ok(!source.includes("v79"), `${name} still contains a stale v79 cache assertion`);
   }
+});
+
+test("Audit Logs API supports validated filters, actor context, summary metrics and bounded CSV export", async () => {
+  const worker = await read("../src/index.js");
+  const route = worker.slice(worker.indexOf('path === "/v1/developer/audit"'), worker.indexOf('path === "/v1/developer/admins"'));
+  assert.match(route, /url\.searchParams\.get\("from"\)/);
+  assert.match(route, /url\.searchParams\.get\("to"\)/);
+  assert.match(route, /url\.searchParams\.get\("role"\)/);
+  assert.match(route, /url\.searchParams\.get\("targetType"\)/);
+  assert.match(route, /COALESCE\(u\.username,'Unknown account'\) AS actor_username/);
+  assert.match(route, /da\.role AS actor_role/);
+  assert.match(route, /actorsToday/);
+  assert.match(route, /riskyToday/);
+  assert.match(route, /failedToday/);
+  assert.match(route, /LIMIT 5000/);
+  assert.match(route, /ORDER BY a\.created_at DESC,a\.id DESC/);
+  assert.doesNotMatch(route, /DELETE FROM developer_audit_logs|UPDATE developer_audit_logs/);
 });

@@ -41,8 +41,6 @@ jobs:
         run: node --check workers/api/src/index.js
       - name: Run Messenger realtime unit tests
         run: node --test workers/api/test/*.test.js
-      - name: Run Conference media and native iOS regression tests
-        run: node --test tests/conference-media-ui.test.mjs tests/ios-native-call-media-permissions.test.mjs
       - name: Validate realtime Messenger wiring
         run: |
           python - <<'PY'

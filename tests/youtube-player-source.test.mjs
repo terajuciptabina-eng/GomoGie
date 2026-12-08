@@ -26,6 +26,23 @@ test("YouTube track startup keeps audio setup and loadVideoById executable", () 
   );
 });
 
+test("YouTube async startup does not issue a second playVideo after loadVideoById", () => {
+  const play = section("async function playMusicVideo(", "async function searchPublicMusic(");
+  const asyncReadyPath = play.slice(
+    play.indexOf("await ensureYouTubeIframeApi();"),
+    play.indexOf("prepareYouTubePlayer().then(")
+  );
+  assert.match(
+    asyncReadyPath,
+    /musicYouTubePlayer\.loadVideoById\(\{videoId:track\.videoId,startSeconds:0\}\);\s*\/\/ loadVideoById starts playback/
+  );
+  assert.doesNotMatch(
+    asyncReadyPath,
+    /loadVideoById\(\{videoId:track\.videoId,startSeconds:0\}\);\s*musicYouTubePlayer\.playVideo\(\)/,
+    "Do not interrupt YouTube startup with a duplicate playVideo command"
+  );
+});
+
 test("YouTube track-switch PAUSED guard remains executable JavaScript", () => {
   const state = section("function onYouTubePlayerStateChange(", "async function playMusicVideo(");
   assert.match(state, /^\s*if\(musicYouTubeTrackSwitching\)return;$/m);

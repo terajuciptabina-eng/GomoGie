@@ -35,6 +35,8 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /_developerConsoleObserver\.disconnect\(\)/);
   assert.match(html, /loadDeveloperAudit\(false,audit\)/);
   assert.match(html, /developerSettingsResult\|\|await apiRequest\("\/v1\/developer\/settings"\)/);
+  assert.match(html, /if\(adminMarkup\|\|qaMarkup\)view\.insertAdjacentHTML\("beforeend",adminMarkup\+qaMarkup\)/);
+  assert.match(html, /if\(canLogs\)developerNavItems\.push\(\["developer-section-activity","Recent activity"\]\)/);
   assert.doesNotMatch(html, /Music Services <small>Search and playback sources/);
   assert.doesNotMatch(html, /Feature Flags <small>Module availability/);
 });

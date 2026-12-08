@@ -34,6 +34,10 @@ struct GomoGieWebView: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = .audio
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
+        // WebRTC camera/microphone capture in WKWebView requires the UI delegate
+        // permission callback. Without it, getUserMedia() can report that calling
+        // is unsupported even though the device and WebKit support WebRTC.
+        webView.uiDelegate = context.coordinator
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.isOpaque = false
         webView.backgroundColor = UIColor(red: 16/255, green: 32/255, blue: 45/255, alpha: 1)
@@ -162,11 +166,33 @@ struct GomoGieWebView: UIViewRepresentable {
     """
 }
 
-final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "gomogieAudio", let payload = message.body as? [String: Any] else { return }
         NativeMusicControls.shared.receive(payload)
     }
+
+    // Allow WebRTC capture only for GomoGie's HTTPS origin. Returning .prompt
+    // lets WebKit and iOS present their normal per-site / OS camera-microphone
+    // consent flow; untrusted frames are denied rather than silently granted.
+    @available(iOS 15.0, *)
+    func webView(
+        _ webView: WKWebView,
+        requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+        initiatedByFrame frame: WKFrameInfo,
+        type: WKMediaCaptureType,
+        decisionHandler: @escaping (WKPermissionDecision) -> Void
+    ) {
+        let host = origin.host.lowercased()
+        let isTrustedHost = host == "hellogomogie.com" || host.hasSuffix(".hellogomogie.com")
+        let isSecureOrigin = origin.protocol.lowercased() == "https"
+        guard isTrustedHost, isSecureOrigin else {
+            decisionHandler(.deny)
+            return
+        }
+        decisionHandler(.prompt)
+    }
+
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
 
@@ -198,7 +224,7 @@ final class NativeMusicControls {
     // WKScriptMessageHandler callbacks arrive on the main thread. Serialize
     // AVAudioSession configuration/activation away from the UI thread and
     // avoid re-activating it for every MutationObserver state update.
-    private let audioSessionQueue = DispatchQueue(label: "com.terajuciptabina.gomogie.audio-session", qos: .userInitiated)
+    private let audioSessionQueue = DispatchQueue(label: "com.terajucipabina.gomogie.audio-session", qos: .userInitiated)
     private var audioSessionActivationRequested = false
     private var hasActiveTrack = false
     private var isPlaying = false

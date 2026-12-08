@@ -1211,6 +1211,14 @@ test("Standalone Conference always negotiates bidirectional audio and video tran
 });
 
 
+test("Conference control label updates never overwrite SVG icon containers", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(frontend, /<span class="control-icon" data-conference-icon="mic"><\/span><span class="control-label">Mute mic<\/span>/);
+  assert.match(frontend, /querySelector\("\\.control-label"\)\.textContent/);
+  assert.doesNotMatch(frontend, /querySelector\("span"\)\.textContent/);
+});
+
 test("Conference remote media rendering preserves video elements and uses a dedicated audio playback element", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");

@@ -66,6 +66,15 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /const requestId=\+\+developerAuditRequest/);
   assert.match(html, /if\(requestId!==developerAuditRequest\)return/);
   assert.match(html, /finally\{if\(requestId===developerAuditRequest\)\{list\.setAttribute\("aria-busy","false"\);if\(more\)more\.disabled=false\}\}/);
+  assert.match(html, /id="developerAuditScroll" class="developer-audit-scroll" role="region" aria-label="Audit log events" tabindex="0"/);
+  assert.match(html, /\.developer-audit-scroll\{max-height:500px;min-height:180px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain/);
+  assert.match(html, /scrollbar-gutter:stable/);
+  assert.match(html, /-webkit-overflow-scrolling:touch/);
+  assert.match(html, /@media\(max-width:640px\)\{\.developer-audit-scroll\{max-height:min\(52vh,420px\);min-height:160px\}/);
+  const auditScrollMarkup = html.slice(html.indexOf('id="developerAuditScroll"'), html.indexOf('id="developerAuditMore"'));
+  assert.match(auditScrollMarkup, /id="developerAuditList"/);
+  assert.doesNotMatch(auditScrollMarkup, /developerAuditMore/);
+  assert.match(html, /id="developerAuditMore" class="secondary" hidden disabled/);
   assert.match(html, /developerAuditMetrics/);
   assert.match(html, /developerAuditRole/);
   assert.match(html, /developerAuditTarget/);

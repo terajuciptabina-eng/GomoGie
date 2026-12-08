@@ -7321,18 +7321,41 @@ function revealYouTubeDockAfterAutomaticPause(trackId){
 function recordYouTubePlaybackDiagnostic(type,details={}){
  if(!new URLSearchParams(window.location.search).has("debugYouTubePlayback"))return;
  const entries=window.__gomogieYouTubeDiagnostics||(window.__gomogieYouTubeDiagnostics=[]);
- const record={time:new Date().toISOString(),type,trackId:musicCurrent?.id||null,videoId:musicCurrent?.videoId||null,playerVideoId:(()=>{try{return musicYouTubePlayer?.getVideoData?.()?.video_id||null}catch{return null}})(),queueMode:musicQueueMode,playbackIntent:musicPlaybackIntent,userPaused:musicUserPaused,trackSwitching:musicYouTubeTrackSwitching,...details};
+ const frame=(()=>{try{return musicYouTubePlayer?.getIframe?.()||null}catch{return null}})();
+ const record={time:new Date().toISOString(),type,trackId:musicCurrent?.id||null,videoId:musicCurrent?.videoId||null,playerVideoId:(()=>{try{return musicYouTubePlayer?.getVideoData?.()?.video_id||null}catch{return null}})(),queueMode:musicQueueMode,playbackIntent:musicPlaybackIntent,userPaused:musicUserPaused,trackSwitching:musicYouTubeTrackSwitching,visibilityState:document.visibilityState,documentHasFocus:document.hasFocus?.()??null,userActivationActive:navigator.userActivation?.isActive??null,playerInstanceId:musicYouTubePlayer?.__gomogieDiagnosticInstanceId||null,iframeConnected:!!frame?.isConnected,iframeSrc:frame?.getAttribute?.("src")||null,...details};
  entries.push(record);if(entries.length>250)entries.splice(0,entries.length-250);
  console.info("[GomoGie YouTube diagnostics]",record);
 }
+let gomogieYouTubeDiagnosticPlayerSequence=0;
+function installYouTubeLifecycleDiagnostics(){
+ if(window.__gomogieYouTubeLifecycleDiagnosticsInstalled)return;
+ window.__gomogieYouTubeLifecycleDiagnosticsInstalled=true;
+ ["visibilitychange"].forEach(name=>document.addEventListener(name,()=>recordYouTubePlaybackDiagnostic("document-"+name,{hidden:document.hidden,visibilityState:document.visibilityState})));
+ ["focus","blur","pagehide","pageshow","freeze","resume"].forEach(name=>window.addEventListener(name,event=>recordYouTubePlaybackDiagnostic("window-"+name,{persisted:event?.persisted??null})));
+}
 function instrumentYouTubePauseCalls(player){
  if(!player||player.__gomogiePauseInstrumented||typeof player.pauseVideo!=="function")return;
- const originalPauseVideo=player.pauseVideo;
- player.pauseVideo=function(...args){recordYouTubePlaybackDiagnostic("pauseVideo-called",{stack:new Error("pauseVideo call").stack});return originalPauseVideo.apply(this,args)};
+ const instanceId=++gomogieYouTubeDiagnosticPlayerSequence;
+ try{Object.defineProperty(player,"__gomogieDiagnosticInstanceId",{value:instanceId,configurable:false})}catch{}
+ const methods=["playVideo","pauseVideo","stopVideo","loadVideoById","cueVideoById","seekTo","mute","unMute","setVolume"];
+ methods.forEach(method=>{
+  if(typeof player[method]!=="function")return;
+  const original=player[method];
+  try{player[method]=function(...args){
+   recordYouTubePlaybackDiagnostic("player-command",{command:method,args:args.map(value=>value&&typeof value==="object"?JSON.stringify(value):value),playerInstanceId:instanceId,stack:new Error("YouTube "+method+" call").stack});
+   return original.apply(this,args);
+  }}catch(error){recordYouTubePlaybackDiagnostic("player-command-instrumentation-failed",{command:method,playerInstanceId:instanceId,message:String(error)})}
+ });
+ const frame=player.getIframe?.();
+ if(frame&&!frame.dataset.gomogieDiagnosticObserved){
+  frame.dataset.gomogieDiagnosticObserved="1";
+  ["load","error"].forEach(name=>frame.addEventListener(name,event=>recordYouTubePlaybackDiagnostic("iframe-"+name,{playerInstanceId:instanceId,iframeConnected:frame.isConnected,iframeSrc:frame.getAttribute("src")||null})));
+ }
+ installYouTubeLifecycleDiagnostics();
  Object.defineProperty(player,"__gomogiePauseInstrumented",{value:true,configurable:false});
 }
 function onYouTubePlayerStateChange(event){
-  recordYouTubePlaybackDiagnostic("player-state-change",{state:event?.data});
+  recordYouTubePlaybackDiagnostic("player-state-change",{state:event?.data,playerInstanceId:event?.target?.__gomogieDiagnosticInstanceId||null,iframeConnected:!!event?.target?.getIframe?.()?.isConnected,iframeSrc:event?.target?.getIframe?.()?.getAttribute?.("src")||null});
  if(event.target!==musicYouTubePlayer||!musicCurrent||musicCurrent.id!==musicYouTubeCurrentTrackId)return;
  if(event.data===0){
   if(musicRepeat==="one"){try{event.target.seekTo(0,true);event.target.playVideo()}catch{musicResumeNeeded=true;musicPlayerMessage("Video ended. Tap Resume Playback to replay.")};return}

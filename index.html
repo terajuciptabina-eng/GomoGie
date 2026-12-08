@@ -6236,7 +6236,7 @@ async function developerPage(){
     const columns=["id","created_at","actor_username","actor_user_id","actor_role","action","target_type","target_id","details_json"];
     const quote=value=>'"'+String(value??"").replaceAll('"','""')+'"';
     const csv=[columns.join(","),...(result.items||[]).map(item=>columns.map(key=>quote(item[key])).join(","))].join("\r\n");
-    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+    const blob=new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="gomogie-audit-logs-"+new Date().toISOString().slice(0,10)+".csv";document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
     showGomoNotice((result.items||[]).length+" audit events exported"+(Number(result.total||0)>5000?" (first 5,000 of "+Number(result.total).toLocaleString()+")":"."));
    }catch(error){showGomoNotice(error.message||"Unable to export audit logs.")}

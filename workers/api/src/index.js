@@ -1949,18 +1949,18 @@ stage = "create_call_and_participants";
         outcome={...outcome,ok:true,feedUrl:inspected.feedUrl,itemCount:inspected.itemCount,message:"Verified alternative feed saved and source reactivated. Historical articles are preserved."};
       }else if(action==="test"){
         try{
-          const target=new URL(source.feed_url);if(!["http:","https:"].includes(target.protocol))throw new Error("Unsupported feed protocol");
-          const response=await fetch(target.href,{headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieSourceMonitor/1.0"},signal:AbortSignal.timeout(10000)});
-          const xml=(await response.text()).slice(0,1500000),items=(xml.match(/<(?:item|entry)\b/gi)||[]).length;
-          outcome={...outcome,ok:response.ok&&items>0,httpStatus:response.status,itemCount:items,message:!response.ok?"Feed HTTP "+response.status:items?"Feed is reachable and contains entries":"HTTP response contains no RSS/Atom entries"};
+          const inspected=await inspectPulseFeed(source.feed_url);
+          outcome={...outcome,ok:inspected.ok,httpStatus:inspected.httpStatus,itemCount:inspected.itemCount||0,feedUrl:inspected.feedUrl||source.feed_url,message:!inspected.httpStatus?"No HTTP response":!inspected.ok?"Response is not a valid RSS/Atom feed with entries":"Feed is reachable and contains valid RSS/Atom entries"};
         }catch(error){outcome={...outcome,ok:false,httpStatus:0,itemCount:0,message:String(error.message||error).slice(0,240)}}
       }else if(action==="deactivate"){
         await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(sourceId).run();
         outcome={...outcome,ok:true,message:"Source deactivated. Historical articles are preserved."};
       }else if(action==="activate"){
+        const inspected=await inspectPulseFeed(source.feed_url);
+        if(!inspected.ok)return json({error:"source_feed_not_valid",httpStatus:inspected.httpStatus,itemCount:inspected.itemCount||0,message:"Source remains inactive until a valid RSS/Atom feed with entries is verified."},422);
         await env.DB.prepare("UPDATE gomogie_news_sources SET active=1,last_error=NULL WHERE id=?").bind(sourceId).run();
-        await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,NULL,NULL,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=excluded.updated_at").bind(sourceId,now).run();
-        outcome={...outcome,ok:true,message:"Source activated. It will be checked on the next scheduled ingestion."};
+        await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,NULL,NULL,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_at=NULL,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=excluded.updated_at").bind(sourceId,now).run();
+        outcome={...outcome,ok:true,feedUrl:inspected.feedUrl,itemCount:inspected.itemCount,message:"Source activated after successful RSS/Atom verification."};
       }else if(action==="retire"){
         await env.DB.prepare("UPDATE gomogie_news_sources SET active=0 WHERE id=?").bind(sourceId).run();
         await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,?,?,?) ON CONFLICT(source_id) DO UPDATE SET retired_at=excluded.retired_at,retirement_reason=excluded.retirement_reason,updated_at=excluded.updated_at").bind(sourceId,now,String(input?.reason||"Retired by developer").slice(0,240),now).run();

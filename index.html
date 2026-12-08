@@ -6215,8 +6215,8 @@ async function developerPage(){
   };
   document.getElementById("developerAuditSearch")?.addEventListener("submit",event=>{event.preventDefault();loadDeveloperAudit()});
   document.getElementById("developerAuditMore")?.addEventListener("click",()=>loadDeveloperAudit(true));
-  if(canLogs)await loadDeveloperAudit(false,audit);
-  if(canManageUsers)await loadDeveloperUsers();
+  if(canLogs)loadDeveloperAudit(false,audit);
+  if(canManageUsers)loadDeveloperUsers();
   const loadDeveloperReports=async()=>{
    const list=document.getElementById("developerReportsList");if(!list)return;list.textContent="Loading reports…";
    try{const status=document.getElementById("developerReportFilter")?.value||"open",result=await apiRequest("/v1/developer/reports?status="+encodeURIComponent(status));
@@ -6225,7 +6225,7 @@ async function developerPage(){
    }catch(error){list.textContent=error.message||"Unable to load reports."}
   };
   document.getElementById("developerReportFilter")?.addEventListener("change",loadDeveloperReports);
-  if(canModerate)await loadDeveloperReports();
+  if(canModerate)loadDeveloperReports();
   const loadDeveloperNewsSources=async()=>{
    const list=document.getElementById("developerNewsSourcesList"),summary=document.getElementById("developerNewsSourceSummary"),refresh=document.getElementById("developerNewsSourcesRefresh");if(!list)return;
    if(refresh)refresh.disabled=true;list.textContent="Loading Pulse sources…";
@@ -6250,7 +6250,7 @@ async function developerPage(){
    }catch(error){list.textContent=error.message||"Unable to load Pulse source diagnostics.";if(summary)summary.textContent="Source diagnostics unavailable."}
    finally{if(refresh)refresh.disabled=false}
   };
-  if(canModerate)await loadDeveloperNewsSources();
+  if(canModerate)loadDeveloperNewsSources();
   document.getElementById("developerNewsSourcesRefresh")?.addEventListener("click",loadDeveloperNewsSources);
   document.getElementById("developerNewsSourcesList")?.addEventListener("click",async event=>{
    const button=event.target.closest("[data-pulse-source-action]");if(!button)return;
@@ -6274,7 +6274,7 @@ async function developerPage(){
    if(canSettings&&developerSettingsResult){const result=developerSettingsResult,auto=result.settings?.autoPosting||{},frequency=document.getElementById("developerAutoPostFrequency"),max=document.getElementById("developerAutoPostMax"),section=document.getElementById("developerAutoPostSection"),enabled=document.getElementById("developerAutoPostEnabled"),status=document.getElementById("developerAutoPostStatus"),history=document.getElementById("developerAutoPostHistory"),save=document.querySelector("#developerAutoPostForm button[type=submit]"),publish=document.getElementById("developerAutoPostNow");if(frequency)frequency.value=String(auto.intervalMinutes||60);if(max)max.value=String(auto.maxPosts||2);if(section)section.value=auto.sectionMode||"both";if(enabled)enabled.checked=!!auto.enabled;const paint=()=>{if(status)status.textContent=auto.enabled?"Automatic posting enabled":"Automatic posting paused";if(history)history.textContent="Frequency: "+(auto.intervalMinutes||60)+" minutes · Scope: "+(auto.sectionMode||"both").toUpperCase()+" · Max: "+(auto.maxPosts||2)+" per cycle · Last run: "+(auto.lastRunAt?new Date(auto.lastRunAt).toLocaleString():"Not yet run")+" · Last success: "+(auto.lastSuccessAt?new Date(auto.lastSuccessAt).toLocaleString():"Not yet successful")+" · Shared: "+Number(auto.lastSharedCount||0)+(auto.nextRunAt?" · Next run: "+new Date(auto.nextRunAt).toLocaleString():"")+(auto.lastError?" · Last error: "+auto.lastError:"")+(auto.history?.length?" · Recent activity: "+auto.history.slice(0,5).map(item=>String(item.action||"").replace("developer.auto_post.","").replaceAll("_"," ")+" ("+new Date(item.created_at).toLocaleString()+")").join(" | "):"")};paint();document.getElementById("developerAutoPostForm")?.addEventListener("submit",async event=>{event.preventDefault();if(save)save.disabled=true;if(status)status.textContent="Saving settings…";try{const saved=await apiRequest("/v1/developer/settings",{method:"PATCH",body:JSON.stringify({autoPosting:{enabled:!!enabled?.checked,intervalMinutes:Number(frequency?.value||60),maxPosts:Number(max?.value||2),sectionMode:section?.value||"both"}})});Object.assign(auto,saved.autoPosting||{});if(status)status.textContent="Settings saved.";paint()}catch(error){if(status)status.textContent=error.message||"Unable to save settings."}finally{if(save)save.disabled=false}});publish?.addEventListener("click",async()=>{publish.disabled=true;const label=publish.textContent;publish.textContent="Publishing…";if(status)status.textContent="Publishing latest eligible discovery posts…";try{const response=await apiRequest("/v1/developer/auto-post/publish-now",{method:"POST",body:JSON.stringify({})});if(status)status.textContent="Manual publish completed · "+Number(response.result?.shared||0)+" post(s) shared.";const refreshed=await apiRequest("/v1/developer/settings");Object.assign(auto,refreshed.settings?.autoPosting||{});paint()}catch(error){if(status)status.textContent=error.message||"Unable to publish now."}finally{publish.disabled=false;publish.textContent=label}})}
   if(canSettings&&!developerSettingsResult){const status=document.getElementById("developerAutoPostStatus"),save=document.querySelector("#developerAutoPostForm button[type=submit]"),publish=document.getElementById("developerAutoPostNow");if(status)status.textContent="Platform settings are unavailable. Refresh System Settings before making changes.";if(save)save.disabled=true;if(publish)publish.disabled=true}
   const loadDeveloperSystem=async()=>{const panel=document.getElementById("developerSystemChecks");if(!panel)return;panel.textContent="Checking services…";try{const result=await apiRequest("/v1/developer/system");panel.innerHTML=Object.entries(result.checks||{}).map(([key,value])=>'<div><strong>'+esc(key.replace(/[A-Z]/g,c=>" "+c).replace(/^./,c=>c.toUpperCase()))+'</strong><small>'+esc(value)+'</small></div>').join("")+'<small>Checked '+esc(new Date(result.checkedAt).toLocaleString())+' · '+esc(result.environment||"")+'</small>'}catch(error){panel.textContent=error.message||"Unable to check services."}};
-  if(canSystem)await loadDeveloperSystem();
+  if(canSystem)loadDeveloperSystem();
   document.getElementById("developerSystemRefresh")?.addEventListener("click",loadDeveloperSystem);
   const qaRoleSelect=document.getElementById("developerQaRole");
   const renderDeveloperQaPreview=()=>{

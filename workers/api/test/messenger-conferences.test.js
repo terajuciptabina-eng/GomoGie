@@ -228,3 +228,24 @@ test("Conference integrated remote track selection and camera recovery preserve 
   assert.ok(script);
   assert.doesNotThrow(() => new Function(script));
 });
+
+
+test("Conference answerer binds local tracks to offered media sections instead of creating orphan transceivers", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /if\(state\.user\.id\.localeCompare\(remoteId\)<0\)\{const localTracks=state\.stream\?\.getTracks\(\)\|\|\[\];for\(const kind of \["audio","video"\]\)/,
+    "only the deterministic offerer should create the initial media transceivers");
+  assert.match(page, /await pc\.setRemoteDescription\(\{type:"offer",sdp:m\.sdp\}\);await flushRemoteCandidates\(peer\);for\(const kind of \["audio","video"\]\)/,
+    "the answerer must bind tracks after remote offer media sections exist");
+  assert.match(page, /item\.mid!==null&&item\.receiver\?\.track\?\.kind===kind/);
+  assert.match(page, /transceiver\.direction="sendrecv";await transceiver\.sender\.replaceTrack\(track\)/,
+    "the answer SDP must advertise bidirectional media with the actual local track attached");
+});
+
+test("Conference iOS WebView restores remote video playback after app visibility and page lifecycle changes", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /function refreshConferenceVideoPlayback\(\)/);
+  assert.match(page, /document\.addEventListener\("visibilitychange"/);
+  assert.match(page, /window\.addEventListener\("pageshow"/);
+  assert.match(page, /window\.addEventListener\("focus"/);
+  assert.match(page, /video\.play\(\)\.catch/);
+});

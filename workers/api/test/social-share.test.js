@@ -236,3 +236,14 @@ test("Universal deep links open the exact Marketplace, Community, Post and Profi
  assert.ok(resolver.includes("await openCommunity(community)"));
  assert.ok(frontend.includes("await openIncomingGomoGieLink()"), "Login must resume the pending destination");
 });
+
+test("Share this Reel caption uses the shared mention autocomplete and inserts selected usernames", () => {
+  const shareStart=frontend.indexOf("async function showGomoShare");
+  const shareEnd=frontend.indexOf("\nfunction findPostById",shareStart);
+  assert.ok(shareStart>=0&&shareEnd>shareStart,"Share modal function must exist");
+  const share=frontend.slice(shareStart,shareEnd);
+  assert.ok(share.includes('id="gmShareMentionSuggestions"'),"Share caption must include its mention suggestions list");
+  assert.ok(share.includes('bindMentionAutocomplete(layer.querySelector("#gmShareCaption"),layer.querySelector("#gmShareMentionSuggestions"))'),"Share caption must use the same autocomplete as the main post composer");
+  assert.ok(share.includes('const payload={content,visibility:"public",shareFromPostId:post.id}'),"Mentioned caption must be submitted through the existing post API");
+  assert.ok(frontend.includes('function bindMentionAutocomplete(input,dropdown,options={})'),"Shared mention selection must use the canonical autocomplete implementation");
+});

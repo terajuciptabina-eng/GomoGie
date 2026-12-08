@@ -22,7 +22,7 @@ test("only Super Admin can change any account username through the Developer API
 
 test("Super Admin User Management exposes username change for every listed account", () => {
   assert.match(page, /developerRole==="super_admin"\?'<button type="button" data-user-username=/);
-  assert.match(page, /\/v1\/developer\/users\/"+encodeURIComponent\(button\.dataset\.userUsername\)+"\/username/);
+  assert.ok(page.includes('"/v1/developer/users/"+encodeURIComponent(button.dataset.userUsername)+"/username"'));
   assert.match(page, /showGomoPrompt\("Change member username"/);
   assert.match(page, /data-current-username/);
 });

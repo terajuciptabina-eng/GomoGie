@@ -1,0 +1,29 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const conference = readFileSync(new URL("../conference.html", import.meta.url), "utf8");
+
+test("Conference ignores ontrack events from a replaced peer connection", () => {
+  assert.ok(conference.includes('pc.ontrack=e=>{if(state.peers.get(remoteId)!==peer)return;'));
+});
+
+test("Conference clears cached remote tracks when a peer connection is replaced", () => {
+  assert.ok(conference.includes("state.peers.delete(remoteId);state.remoteStreams.delete(remoteId);state.remoteTrackCandidates.delete(remoteId);"));
+});
+
+test("Conference clears cached remote tracks after a participant goes offline", () => {
+  assert.ok(conference.includes("state.remoteStreams.delete(userId);state.remoteTrackCandidates.delete(userId);"));
+});
+
+test("Conference diagnostics expose transceiver direction and track lifecycle", () => {
+  for (const field of ["currentDirection:t.currentDirection", "senderReadyState:t.sender.track?.readyState", "receiverReadyState:t.receiver.track?.readyState", "receiverMuted:!!t.receiver.track?.muted"]) {
+    assert.ok(conference.includes(field), field);
+  }
+});
+
+test("Conference RTP diagnostics identify media sections and frame flow", () => {
+  for (const field of ["mid:x.mid??null", "ssrc:x.ssrc??null", "trackIdentifier:x.trackIdentifier||null", "framesDecoded:x.framesDecoded||0", "framesEncoded:x.framesEncoded||0", "framesSent:x.framesSent||0"]) {
+    assert.ok(conference.includes(field), field);
+  }
+});

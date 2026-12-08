@@ -249,6 +249,8 @@ jobs:
         run: node --test tests/music-playlists-premium-source.test.mjs
       - name: Run iOS call audio routing regression tests
         run: node --test tests/ios-call-audio-routing.test.mjs
+      - name: Run Developer Console regression tests
+        run: node --test workers/api/test/developer-console-navigation.test.js
 
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

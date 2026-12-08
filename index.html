@@ -7386,7 +7386,8 @@ async function playMusicVideo(track,preserveMinimized=false){
    if(musicCurrent?.id!==track.id||musicYouTubeCurrentTrackId!==track.id)return;
    if(musicYouTubePlayer&&musicYouTubePlayerReady&&typeof musicYouTubePlayer.loadVideoById==="function"){
     musicYouTubePlayer.loadVideoById({videoId:track.videoId,startSeconds:0});
-    musicYouTubePlayer.playVideo();
+    // loadVideoById starts playback. A second immediate playVideo() can
+    // interrupt YouTube's startup/ad transition, particularly on iOS Safari.
     return;
    }
    // The player is prewarmed at page load. If Safari has not finished initialising

@@ -34,6 +34,8 @@ struct GomoGieWebView: UIViewRepresentable {
         configuration.mediaTypesRequiringUserActionForPlayback = .audio
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
+        context.coordinator.webView = webView
+        context.coordinator.installApplicationLifecycleObserver()
         // WebRTC camera/microphone capture in WKWebView requires the UI delegate
         // permission callback. Without it, getUserMedia() can report that calling
         // is unsupported even though the device and WebKit support WebRTC.
@@ -167,6 +169,19 @@ struct GomoGieWebView: UIViewRepresentable {
 }
 
 final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+    weak var webView: WKWebView?
+    private var appActiveObserver: NSObjectProtocol?
+    func installApplicationLifecycleObserver() {
+        guard appActiveObserver == nil else { return }
+        appActiveObserver = NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let webView = self.webView else { return }
+            NativeMusicControls.shared.resumeConferenceAudioSession()
+            webView.evaluateJavaScript("window.gomogieConferenceResume && window.gomogieConferenceResume();") { _, error in
+                if let error { NSLog("GomoGie Conference foreground recovery failed: %@", error.localizedDescription) }
+            }
+        }
+    }
+    deinit { if let appActiveObserver { NotificationCenter.default.removeObserver(appActiveObserver) } }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard message.name == "gomogieAudio", let payload = message.body as? [String: Any] else { return }
         NativeMusicControls.shared.receive(payload)
@@ -239,6 +254,7 @@ final class NativeMusicControls {
     // avoid re-activating it for every MutationObserver state update.
     private let audioSessionQueue = DispatchQueue(label: "com.terajuciptabina.gomogie.audio-session", qos: .userInitiated)
     private var audioSessionActivationRequested = false
+    private var conferenceActive = false
     private var hasActiveTrack = false
     private var isPlaying = false
     private var canControlPlayback = true
@@ -264,6 +280,16 @@ final class NativeMusicControls {
         updateCommandAvailability()
     }
 
+    func resumeConferenceAudioSession() {
+        guard conferenceActive else { return }
+        audioSessionQueue.async {
+            let session = AVAudioSession.sharedInstance()
+            do {
+                try session.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth])
+                try session.setActive(true)
+            } catch { NSLog("GomoGie Conference audio session resume failed: %@", error.localizedDescription) }
+        }
+    }
     func receive(_ payload: [String: Any]) {
         let type = payload["type"] as? String ?? "state"
         hasActiveTrack = payload["hasActiveTrack"] as? Bool ?? (payload["hasTrack"] as? Bool ?? hasActiveTrack)
@@ -272,9 +298,32 @@ final class NativeMusicControls {
         // Music Engine. Missing permission state fails closed.
         canControlPlayback = payload["canControlPlayback"] as? Bool ?? false
 
-        if (type == "play" || (type == "state" && isPlaying)), !audioSessionActivationRequested {
+        if type == "conference-state" {
+            let active = payload["active"] as? Bool ?? false
+            conferenceActive = active
+            audioSessionQueue.async { [weak self] in
+                guard let self else { return }
+                let session = AVAudioSession.sharedInstance()
+                do {
+                    if active {
+                        try session.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth])
+                        try session.setActive(true)
+                    } else if self.isPlaying && self.hasActiveTrack {
+                        try session.setCategory(.playback, mode: .default, options: [])
+                        try session.setActive(true)
+                    } else {
+                        try session.setActive(false, options: .notifyOthersOnDeactivation)
+                    }
+                    DispatchQueue.main.async { self.audioSessionActivationRequested = !active && self.isPlaying && self.hasActiveTrack }
+                } catch { NSLog("GomoGie Conference audio session transition failed: %@", error.localizedDescription) }
+            }
+            return
+        }
+
+        if (type == "play" || (type == "state" && isPlaying)), !conferenceActive, !audioSessionActivationRequested {
             audioSessionActivationRequested = true
             audioSessionQueue.async { [weak self] in
+                guard let self, !self.conferenceActive else { return }
                 let session = AVAudioSession.sharedInstance()
                 do {
                     try session.setCategory(.playback, mode: .default, options: [])
@@ -282,7 +331,7 @@ final class NativeMusicControls {
                 } catch {
                     NSLog("GomoGie audio session activation failed: %@", error.localizedDescription)
                     DispatchQueue.main.async {
-                        self?.audioSessionActivationRequested = false
+                        self.audioSessionActivationRequested = false
                     }
                 }
             }

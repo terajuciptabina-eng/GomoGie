@@ -1216,10 +1216,12 @@ test("Conference remote media rendering preserves video elements and uses a dedi
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
   assert.match(frontend, /tile\.innerHTML='<div class="avatar"><\/div><video autoplay playsinline><\/video><audio autoplay playsinline><\/audio><span class="name"><\/span>'/,
     "participant tiles must create persistent video and audio elements once");
-  assert.match(frontend, /if\(video\.srcObject!==stream\)video\.srcObject=stream;if\(audio\.srcObject!==stream\)audio\.srcObject=stream/,
+  assert.match(frontend, /if\(video\.srcObject!==stream\)video\.srcObject=stream[\s\S]*?if\(currentIds!==nextIds\)audio\.srcObject=audioTracks\.length\?new MediaStream\(audioTracks\):null/,
     "adding or unmuting another remote track must not replace the existing video element or restart the stream");
-  assert.match(frontend, /video\.muted=true;audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/,
-    "remote video must remain muted while remote audio is played through its own controllable audio element");
+  assert.match(frontend, /video\.muted=true/,
+    "remote video must remain muted so its audio cannot duplicate the remote audio element");
+  assert.match(frontend, /audio\.muted=isLocal\|\|!state\.audioUnlocked\|\|state\.speakerMuted/,
+    "remote audio must remain controlled by the explicit sound-unlock and mute state");
   assert.match(frontend, /document\.querySelectorAll\("\.tile audio"\)/,
     "the explicit Enable audio control must unlock remote audio elements rather than unmuting video elements");
   assert.match(frontend, /e\.track\.onmute=\(\)=>\{console\.warn\("Conference remote media track muted"[\s\S]*?syncRemoteTracks\(remoteId\)\}/,

@@ -356,7 +356,7 @@ async function syncNewsFeeds(env){
    sourceResults.push({id:feed.id,name:feed.name,status:isInactiveRecovery?"auto_reactivated":"ok",httpStatus,feedItemCount,acceptedCount,upsertChanges});
   }catch(error){errors++;const message=String(error.message||error).slice(0,300);const failureCode=httpStatus>=400?String(httpStatus):httpStatus>=200&&httpStatus<300?"INVALID_FEED":(/timeout|abort/i.test(message)?"TIMEOUT":"FETCH_ERROR");await env.DB.prepare("UPDATE gomogie_news_sources SET last_checked_at=?,last_error=? WHERE id=?").bind(now,message,feed.id).run().catch(()=>{});await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,last_failure_at,last_failure_code,last_failure_message,updated_at) VALUES (?,1,?,?,?,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=CASE WHEN gomogie_news_source_lifecycle.last_failure_code=excluded.last_failure_code THEN gomogie_news_source_lifecycle.consecutive_failures+1 ELSE 1 END,last_failure_at=excluded.last_failure_at,last_failure_code=excluded.last_failure_code,last_failure_message=excluded.last_failure_message,updated_at=excluded.updated_at").bind(feed.id,now,failureCode,message,now).run().catch(()=>{});const lifecycle=await env.DB.prepare("SELECT consecutive_failures FROM gomogie_news_source_lifecycle WHERE source_id=?").bind(feed.id).first().catch(()=>null);const failureCount=Number(lifecycle?.consecutive_failures||0),permanentFailure=[400,401,403,404,410,422].includes(httpStatus)||failureCode==="INVALID_FEED",replacementThreshold=permanentFailure?2:5;
    if(failureCount>=replacementThreshold){
-    const replacement=permanentFailure?await discoverPulseFeedAlternativeAutomatically({name:feed.name,feed_url:effectiveFeed.url}).catch(()=>null):null;
+    const replacement=permanentFailure?await discoverPulseFeedAlternativeAutomatically({name:feed.name,feed_url:effectiveFeed.url,contentType:feed.contentType}).catch(()=>null):null;
     if(replacement){
      await env.DB.prepare("UPDATE gomogie_news_sources SET feed_url=?,active=1,last_error=NULL WHERE id=?").bind(replacement.url,feed.id).run();
      await env.DB.prepare("UPDATE gomogie_news_source_lifecycle SET consecutive_failures=0,last_failure_at=NULL,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=? WHERE source_id=?").bind(now,feed.id).run().catch(()=>{});
@@ -1885,7 +1885,7 @@ stage = "create_call_and_participants";
     if (path === "/v1/developer/me" && method === "GET") return json({ role:admin.role, capabilities: admin.role==="super_admin" ? ["system","users","content","analytics","settings","admins","logs"] : admin.role==="admin" ? ["users","content","analytics","logs"] : admin.role==="moderator" ? ["content"] : admin.role==="support" ? ["users"] : ["analytics","logs"] });
 
 
-    async function inspectPulseFeed(feedUrl){
+    async function inspectPulseFeed(feedUrl,expectedContentType="article"){
       const target=new URL(feedUrl);
       if(!["http:","https:"].includes(target.protocol)||target.username||target.password)throw new Error("Unsupported feed URL");
       const response=await fetch(target.href,{headers:{accept:"application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9","user-agent":"GomoGieSourceMonitor/1.0"},signal:AbortSignal.timeout(6000),redirect:"follow"});
@@ -1895,8 +1895,10 @@ stage = "create_call_and_participants";
       const xml=(await response.text()).slice(0,500000);
       const isFeed=/<rss\b|<feed\b|<rdf:RDF\b/i.test(xml);
       const itemCount=(xml.match(/<(?:item|entry)\b/gi)||[]).length;
+      const isVideoFeed=/<yt:videoId\b|<media:group\b|<media:content\b/i.test(xml)||/youtube\.com\/feeds\/videos\.xml/i.test(finalUrl.href);
+      const contentTypeMatches=expectedContentType==="article"?!isVideoFeed:isVideoFeed;
       const title=(xml.match(/<title(?:\s[^>]*)?>([\s\S]*?)<\/title>/i)?.[1]||"").replace(/<!\[CDATA\[|\]\]>/g,"").replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/\s+/g," ").trim().slice(0,120);
-      return {ok:isFeed&&itemCount>0,httpStatus:response.status,itemCount,title,feedUrl:finalUrl.href};
+      return {ok:isFeed&&itemCount>0&&contentTypeMatches,httpStatus:response.status,itemCount,title,feedUrl:finalUrl.href,contentType:expectedContentType};
     }
     async function discoverPulseFeedAlternatives(source){
       const current=new URL(source.feed_url),origin=current.origin;
@@ -1916,7 +1918,7 @@ stage = "create_call_and_participants";
       const ranked=[];
       for(const candidateUrl of [...candidates].slice(0,7)){
         try{
-          const inspected=await inspectPulseFeed(candidateUrl);
+          const inspected=await inspectPulseFeed(candidateUrl,source.contentType||"article");
           if(!inspected.ok)continue;
           const tokens=source.name.toLowerCase().split(/[^a-z0-9]+/).filter(x=>x.length>2);
           const overlap=tokens.filter(token=>(inspected.title||"").toLowerCase().includes(token)).length;
@@ -1932,9 +1934,11 @@ stage = "create_call_and_participants";
       const sourceId=decodeURIComponent(newsSourceActionMatch[1]),input=await readJson(request,4096),action=String(input?.action||"");
       const source=await env.DB.prepare("SELECT id,name,feed_url,active FROM gomogie_news_sources WHERE id=?").bind(sourceId).first();
       if(!source)return json({error:"source_not_found"},404);
+      const sourceMeta=NEWS_FEEDS.find(feed=>feed.id===sourceId);
+      if(!sourceMeta)return json({error:"source_type_unknown"},422);
       const now=new Date().toISOString();let outcome={action,sourceId};
       if(action==="discover"){
-        const candidates=await discoverPulseFeedAlternatives(source);
+        const candidates=await discoverPulseFeedAlternatives({...source,contentType:sourceMeta.contentType});
         outcome={...outcome,ok:true,candidateCount:candidates.length,candidates,message:candidates.length?"Verified same-domain RSS/Atom alternatives found. Choose one to replace the feed.":"No verified RSS/Atom alternative found on this domain. No source was changed."};
       }else if(action==="replace"){
         const candidateUrl=String(input?.feedUrl||"").trim();
@@ -1943,14 +1947,14 @@ stage = "create_call_and_participants";
         try{candidateOrigin=new URL(candidateUrl).origin}catch{return json({error:"invalid_feed_url"},400)}
         if(candidateOrigin!==new URL(source.feed_url).origin)return json({error:"candidate_must_match_source_domain"},400);
         let inspected;
-        try{inspected=await inspectPulseFeed(candidateUrl)}catch(error){return json({error:"candidate_feed_invalid",message:String(error.message||error).slice(0,200)},400)}
+        try{inspected=await inspectPulseFeed(candidateUrl,sourceMeta.contentType)}catch(error){return json({error:"candidate_feed_invalid",message:String(error.message||error).slice(0,200)},400)}
         if(!inspected.ok)return json({error:"candidate_feed_not_valid",httpStatus:inspected.httpStatus,itemCount:inspected.itemCount},422);
         await env.DB.prepare("UPDATE gomogie_news_sources SET feed_url=?,active=1,last_error=NULL WHERE id=?").bind(inspected.feedUrl,sourceId).run();
         await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,retired_at,retirement_reason,updated_at) VALUES (?,0,NULL,NULL,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=excluded.updated_at").bind(sourceId,now).run();
         outcome={...outcome,ok:true,feedUrl:inspected.feedUrl,itemCount:inspected.itemCount,message:"Verified alternative feed saved and source reactivated. Historical articles are preserved."};
       }else if(action==="test"){
         try{
-          const inspected=await inspectPulseFeed(source.feed_url);
+          const inspected=await inspectPulseFeed(source.feed_url,sourceMeta.contentType);
           outcome={...outcome,ok:inspected.ok,httpStatus:inspected.httpStatus,itemCount:inspected.itemCount||0,feedUrl:inspected.feedUrl||source.feed_url,message:!inspected.httpStatus?"No HTTP response":!inspected.ok?"Response is not a valid RSS/Atom feed with entries":"Feed is reachable and contains valid RSS/Atom entries"};
         }catch(error){outcome={...outcome,ok:false,httpStatus:0,itemCount:0,message:String(error.message||error).slice(0,240)}}
       }else if(action==="deactivate"){

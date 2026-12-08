@@ -85,7 +85,7 @@ test("native shell loads production and retains one web-owned media engine", () 
 test("native iOS web content respects the device safe area", () => {
   assert.ok(app.includes("WindowGroup { GomoGieWebView().preferredColorScheme(.light) }"),
     "WKWebView must remain inside the SwiftUI safe-area bounds");
-  assert.ok(!/GomoGieWebView\\(\\)\\.ignoresSafeArea\\(/.test(app),
+  assert.ok(!app.includes("GomoGieWebView().ignoresSafeArea("),
     "The root WKWebView must not extend beneath the status bar or Home Indicator");
   assert.ok(app.includes("webView.scrollView.contentInsetAdjustmentBehavior = .never"),
     "Keep inset ownership explicit; do not combine UIKit automatic insets with web CSS insets");

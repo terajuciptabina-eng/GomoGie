@@ -344,8 +344,8 @@ test("YouTube diagnostics trace every player command and mobile document lifecyc
   assert.match(html, /stack:new Error\("YouTube "\+method\+" call"\)\.stack/);
   assert.match(html, /installYouTubeLifecycleDiagnostics\(\)/);
   assert.match(html, /\["focus","blur","pagehide","pageshow","freeze","resume"\]/);
-  assert.match(html, /document-\+name/);
+  assert.match(html, /document-"\+name/);
   assert.match(html, /playerInstanceId:musicYouTubePlayer\?\.__gomogieDiagnosticInstanceId/);
   assert.match(html, /iframeConnected:!!frame\?\.isConnected/);
-  assert.match(html, /iframe-\+name/);
+  assert.match(html, /iframe-"\+name/);
 });

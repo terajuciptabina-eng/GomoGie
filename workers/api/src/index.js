@@ -372,7 +372,10 @@ async function syncNewsFeeds(env){
      const globalFallback=await findGlobalPulseFallback(feed,effectiveFeed.url,activeSourceRows).catch(()=>null);
      if(globalFallback){
       await env.DB.prepare("UPDATE gomogie_news_sources SET active=0,last_error=? WHERE id=?").bind("Replaced by verified "+feed.contentType+" source "+globalFallback.name,feed.id).run();
-      if(!globalFallback.alreadyActive)await env.DB.prepare("UPDATE gomogie_news_sources SET active=1,last_error=NULL WHERE id=?").bind(globalFallback.id).run();
+      if(!globalFallback.alreadyActive){
+       await env.DB.prepare("UPDATE gomogie_news_sources SET active=1,last_error=NULL WHERE id=?").bind(globalFallback.id).run();
+       await recordNewsSourceEvent(env,{sourceId:globalFallback.id,sourceType:feed.contentType==="article"?"pulse":"watch",eventType:"activated",previousFeedUrl:globalFallback.url,newFeedUrl:globalFallback.url,failureCode:null,reason:"Activated as verified fallback for "+feed.name+" ("+feed.id+")",createdAt:now});
+      }
       await env.DB.prepare("INSERT INTO gomogie_news_source_lifecycle (source_id,consecutive_failures,updated_at) VALUES (?,0,?) ON CONFLICT(source_id) DO UPDATE SET consecutive_failures=0,last_failure_at=NULL,last_failure_code=NULL,last_failure_message=NULL,retired_at=NULL,retirement_reason=NULL,updated_at=excluded.updated_at").bind(globalFallback.id,now).run().catch(()=>{});
       const reason="Verified "+feed.contentType+" fallback "+(globalFallback.alreadyActive?"already active: ":"activated: ")+globalFallback.name+" ("+globalFallback.id+")";
       await env.DB.prepare("UPDATE gomogie_news_source_lifecycle SET retired_at=?,retirement_reason=?,updated_at=? WHERE source_id=?").bind(now,reason,now,feed.id).run().catch(()=>{});

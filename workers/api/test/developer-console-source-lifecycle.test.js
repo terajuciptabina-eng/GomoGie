@@ -10,14 +10,14 @@ test("Pulse and Watch source registries remain strictly separated", async () => 
     read("../../../index.html")
   ]);
 
-  assert.match(worker, /registryFeed\?\.contentType==="article"\?"pulse":registryFeed\?"watch":"unknown"/);
-  assert.match(worker, /sourceType,contentType:registryFeed\?\.contentType/);
-  assert.match(html, /id="developer-section-pulse"/);
-  assert.match(html, /id="developer-section-watch"/);
-  assert.match(html, /id="developerPulseSourcesList"/);
-  assert.match(html, /id="developerWatchSourcesList"/);
-  assert.match(html, /rows\.filter\(item=>item\.sourceType==="pulse"\)/);
-  assert.match(html, /rows\.filter\(item=>item\.sourceType==="watch"\)/);
+  assert.ok(worker.includes('registryFeed?.contentType==="article"?"pulse":registryFeed?"watch":"unknown"'));
+  assert.ok(worker.includes("sourceType,contentType:registryFeed?.contentType"));
+  assert.ok(html.includes('id="developer-section-pulse"'));
+  assert.ok(html.includes('id="developer-section-watch"'));
+  assert.ok(html.includes('id="developerPulseSourcesList"'));
+  assert.ok(html.includes('id="developerWatchSourcesList"'));
+  assert.ok(html.includes('rows.filter(item=>item.sourceType==="pulse")'));
+  assert.ok(html.includes('rows.filter(item=>item.sourceType==="watch")'));
 });
 
 test("Global fallback must match source type and language and verify the candidate feed", async () => {
@@ -27,37 +27,39 @@ test("Global fallback must match source type and language and verify the candida
   assert.ok(fallbackStart >= 0 && fallbackEnd > fallbackStart);
   const fallback = worker.slice(fallbackStart, fallbackEnd);
 
-  assert.match(fallback, /candidate\.language!==sourceLanguage/);
-  assert.match(fallback, /candidate\.contentType!==sourceKind/);
-  assert.match(fallback, /if\(!response\.ok\)continue/);
-  assert.match(fallback, /<rss\\b\|<feed\\b\|<rdf:RDF\\b/);
-  assert.match(fallback, /<(?:item\|entry)\\b/);
-  assert.match(fallback, /alreadyActive:Boolean\(row\.active\)/);
-  assert.match(worker, /category-matched global fallback/);
+  assert.ok(fallback.includes("candidate.language!==sourceLanguage"));
+  assert.ok(fallback.includes("candidate.contentType!==sourceKind"));
+  assert.ok(fallback.includes("if(!response.ok)continue"));
+  assert.ok(fallback.includes("!/<rss\\b|<feed\\b|<rdf:RDF\\b/i.test(xml)"));
+  assert.ok(fallback.includes("!/<(?:item|entry)\\b/i.test(xml)"));
+  assert.ok(fallback.includes("alreadyActive:Boolean(row.active)"));
+  assert.ok(worker.includes("category-matched global fallback"));
 });
 
 test("Source failures are classified, retried with backoff and replaced only after repeated failures", async () => {
   const worker = await read("../src/index.js");
-  assert.match(worker, /httpStatus>=400\?String\(httpStatus\):httpStatus>=200&&httpStatus<300\?"INVALID_FEED"/);
-  assert.match(worker, /permanentFailure=\[400,401,403,404,410,422\]\.includes\(httpStatus\)\|\|failureCode==="INVALID_FEED"/);
-  assert.match(worker, /replacementThreshold=permanentFailure\?2:5/);
-  assert.match(worker, /"408","425","429","500","502","503","504","TIMEOUT","FETCH_ERROR"/);
-  assert.match(worker, /status:"degraded_retrying"/);
-  assert.match(worker, /status:"failed_no_verified_replacement"/);
-  assert.match(worker, /status:"auto_replaced"/);
-  assert.match(worker, /status:globalFallback\.alreadyActive\?"fallback_covered":"global_fallback_activated"/);
-  assert.match(worker, /Keep archived Pulse articles/);
+  assert.ok(worker.includes('httpStatus>=400?String(httpStatus):httpStatus>=200&&httpStatus<300?"INVALID_FEED"'));
+  assert.ok(worker.includes('permanentFailure=[400,401,403,404,410,422].includes(httpStatus)||failureCode==="INVALID_FEED"'));
+  assert.ok(worker.includes("replacementThreshold=permanentFailure?2:5"));
+  assert.ok(worker.includes('"408","425","429","500","502","503","504","TIMEOUT","FETCH_ERROR"'));
+  assert.ok(worker.includes('status:"degraded_retrying"'));
+  assert.ok(worker.includes('status:"failed_no_verified_replacement"'));
+  assert.ok(worker.includes('status:"auto_replaced"'));
+  assert.ok(worker.includes('status:globalFallback.alreadyActive?"fallback_covered":"global_fallback_activated"'));
+  assert.ok(worker.includes("Keep archived Pulse articles"));
 });
 
 test("Manual activation and feed tests require a valid RSS or Atom feed with entries", async () => {
   const worker = await read("../src/index.js");
-  assert.match(worker, /const inspected=await inspectPulseFeed\(source\.feed_url\);\s*if\(!inspected\.ok\)return json\(\{error:"source_feed_not_valid"/);
-  assert.match(worker, /ok:inspected\.ok,httpStatus:inspected\.httpStatus,itemCount:inspected\.itemCount/);
-  assert.match(worker, /"Source activated after successful RSS\/Atom verification\."/);
+  assert.ok(worker.includes('const inspected=await inspectPulseFeed(source.feed_url,sourceMeta.contentType);'));
+  assert.ok(worker.includes('if(!inspected.ok)return json({error:"source_feed_not_valid"'));
+  assert.ok(worker.includes('ok:inspected.ok,httpStatus:inspected.httpStatus,itemCount:inspected.itemCount'));
+  assert.ok(worker.includes("Source activated after successful RSS/Atom verification."));
+  assert.ok(worker.includes("contentTypeMatches=expectedContentType==="));
 });
 
 test("Source action audit records the correct Pulse or Watch target type", async () => {
   const worker = await read("../src/index.js");
-  assert.match(worker, /"developer\.\+\(\(NEWS_FEEDS\.find\(feed=>feed\.id===sourceId\)/);
-  assert.match(worker, /"pulse":"watch"\)\+"_source"/);
+  assert.ok(worker.includes('"developer."+((NEWS_FEEDS.find(feed=>feed.id===sourceId)'));
+  assert.ok(worker.includes('"pulse":"watch")+"_source"'));
 });

@@ -46,6 +46,17 @@ test("iOS Conference screen sharing remains explicitly disabled rather than expo
 });
 
 
+test("native WKWebView resumes active Conference media when app returns to foreground", () => {
+  assert.ok(app.includes("UIApplication.didBecomeActiveNotification"));
+  assert.ok(app.includes("window.gomogieConferenceResume && window.gomogieConferenceResume()"));
+  assert.ok(conference.includes("window.gomogieConferenceResume=()=>"));
+});
+test("native Conference protects communication audio session from Music playback", () => {
+  assert.ok(app.includes('if type == "conference-state"'));
+  assert.ok(app.includes("conferenceActive = active"));
+  assert.ok(app.includes("!conferenceActive, !audioSessionActivationRequested"));
+  assert.ok(conference.includes('messageHandlers?.gomogieAudio?.postMessage({type:"conference-state",active:!!active})'));
+});
 test("native WebRTC capture switches AVAudioSession from music playback to communication mode", () => {
   assert.ok(app.includes("setCategory(.playAndRecord, mode: .videoChat"));
   assert.ok(app.includes("setActive(true)"));

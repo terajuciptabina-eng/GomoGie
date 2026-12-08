@@ -224,7 +224,7 @@ final class NativeMusicControls {
     // WKScriptMessageHandler callbacks arrive on the main thread. Serialize
     // AVAudioSession configuration/activation away from the UI thread and
     // avoid re-activating it for every MutationObserver state update.
-    private let audioSessionQueue = DispatchQueue(label: "com.terajucipabina.gomogie.audio-session", qos: .userInitiated)
+    private let audioSessionQueue = DispatchQueue(label: "com.terajuciptabina.gomogie.audio-session", qos: .userInitiated)
     private var audioSessionActivationRequested = false
     private var hasActiveTrack = false
     private var isPlaying = false

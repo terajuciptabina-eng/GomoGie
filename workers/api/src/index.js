@@ -2023,6 +2023,30 @@ stage = "create_call_and_participants";
       ).bind(q,q,q,status,status).first();
       return json({items:(rows.results||[]).map(u=>({...u,is_developer:Boolean(u.is_developer),post_count:Number(u.post_count||0)})),total:Number(total?.total||0),limit,offset});
     }
+    const userUsernameMatch=path.match(/^\/v1\/developer\/users\/([0-9a-f-]+)\/username$/i);
+    if(userUsernameMatch&&method==="PATCH"){
+      if(admin.role!=="super_admin")return json({error:"insufficient_permissions"},403);
+      let targetId;try{targetId=decodeURIComponent(userUsernameMatch[1])}catch{return json({error:"validation_error"},400)}
+      const input=await readJson(request,4096);
+      const username=typeof input?.username==="string"?input.username.trim():"";
+      if(!/^[A-Za-z0-9_]{3,24}$/.test(username))return json({error:"validation_error",message:"Username must be 3–24 characters and use only letters, numbers or underscores."},400);
+      const target=await env.DB.prepare("SELECT id,username FROM users WHERE id=?").bind(targetId).first();
+      if(!target)return json({error:"user_not_found"},404);
+      if(target.username===username)return json({ok:true,unchanged:true,userId:targetId,username,previousUsername:target.username});
+      const duplicate=await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND id<>?").bind(username,targetId).first();
+      if(duplicate)return json({error:"username_taken",message:"That username is already in use."},409);
+      const now=new Date().toISOString();
+      try{
+        await env.DB.batch([
+          env.DB.prepare("UPDATE users SET username=?,updated_at=? WHERE id=?").bind(username,now,targetId),
+          env.DB.prepare("INSERT INTO developer_audit_logs(id,actor_user_id,action,target_type,target_id,details_json,created_at) VALUES(?,?,?,?,?,?,?)").bind(crypto.randomUUID(),auth.sub,"developer.user.username_changed","account",targetId,JSON.stringify({from:target.username,to:username}),now)
+        ]);
+      }catch(error){
+        if(/unique constraint|constraint failed/i.test(String(error?.message||error)))return json({error:"username_taken",message:"That username is already in use."},409);
+        throw error;
+      }
+      return json({ok:true,userId:targetId,username,previousUsername:target.username,updatedAt:now});
+    }
     const userStatusMatch=path.match(/^\/v1\/developer\/users\/([0-9a-f-]+)\/status$/i);
     if(userStatusMatch&&method==="PATCH"){
       if(!["super_admin","admin"].includes(admin.role))return json({error:"insufficient_permissions"},403);

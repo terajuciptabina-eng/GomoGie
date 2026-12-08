@@ -4394,7 +4394,7 @@ async function notifyPushDevices(env,userId,notification){
   message_request:{title:"Message request from "+name,body:preview||"You received a message request."},
   message_request_accepted:{title:"Message request accepted",body:name+" accepted your message request."},
   call:{title:"Incoming "+(notification.mediaType==="video"?"video":"voice")+" call",body:name+" is calling you on GomoGie. Tap to open and answer."},
-  conference_invite:{title:"GomoGie Conference invitation",body:name+" invited you to a meeting. Open GomoGie Conference to join."},
+  conference_invite:{title:"Incoming GomoGie Conference",body:name+" invited you to a meeting. Tap Accept to join or Decline to dismiss."},
   listen_together_invite:{title:"Listen Together invitation",body:name+" invited you to listen to a playlist together on GomoGie Music."},
   call_answered:{title:"Call answered",body:name+" answered your call."},
   call_declined:{title:"Call declined",body:name+" declined your call."},
@@ -4427,7 +4427,7 @@ async function notifyPushDevices(env,userId,notification){
   marketplace_live_auction_ended:{title:"Your Live Auction has ended",body:"The Live Auction for "+(preview||"your listing")+" has ended. Review the result in Marketplace."}
  };
  const copy=messages[notification.type]||{title:"GomoGie",body:name+" has an update for you."};
- for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,type:notification.type||"notification",callId:notification.type==="call"?(notification.callId||String(notification.id||"").replace(/^call-/,"")||null):null,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",ttl:notification.ttl,urgency:notification.urgency,actions:notification.type==="call"?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
+ for(const row of rows.results||[]){try{const result=await sendWebPush(row,{title:copy.title,body:copy.body,type:notification.type||"notification",callId:notification.type==="call"?(notification.callId||String(notification.id||"").replace(/^call-/,"")||null):null,conferenceId:notification.type==="conference_invite"?(notification.conferenceId||notification.groupCallId||null):null,url:notification.url||notificationDeepLink(notification),tag:notification.id||"gomogie",ttl:notification.ttl,urgency:notification.urgency,actions:["call","conference_invite"].includes(notification.type)?[{action:"answer",title:"Accept"},{action:"decline",title:"Decline"}]:[]},env);if(result==="expired")await env.DB.prepare("DELETE FROM gomogie_push_subscriptions WHERE id=?").bind(row.id).run()}catch(error){console.error("Push delivery failed",row.id,error)}}
 }
 
 function validPostMusic(input){

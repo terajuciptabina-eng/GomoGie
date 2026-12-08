@@ -5,6 +5,8 @@ import vm from "node:vm";
 
 const frontend = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+const swSource = readFileSync(new URL("../../../sw.js", import.meta.url), "utf8");
+const conferenceSource = readFileSync(new URL("../../../conference.html", import.meta.url), "utf8");
 
 function extract(source, startMarker, endMarker) {
   const start = source.indexOf(startMarker);
@@ -156,4 +158,24 @@ test("Conference invitation notifications open the exact meeting instead of Mess
     conferenceId: "meeting-123",
   });
   assert.match(frontend, /destination\.kind==="conference"\)\{window\.location\.href="\.\/conference\.html\?meeting="/);
+});
+
+
+test("Incoming Conference push carries an actionable meeting identity", () => {
+  const sender = extract(worker, "async function notifyPushDevices(", "\nfunction validPostMusic(");
+  assert.match(sender, /conferenceId:notification\.type==="conference_invite"\?\(notification\.conferenceId\|\|notification\.groupCallId\|\|null\):null/);
+  assert.match(sender, /\["call","conference_invite"\]\.includes\(notification\.type\)/);
+  assert.match(sender, /action:"answer",title:"Accept"/);
+  assert.match(sender, /action:"decline",title:"Decline"/);
+  assert.match(swSource, /data\.conferenceId\|\|null/);
+  assert.match(swSource, /targetUrl\.searchParams\.set\("meeting",notificationData\.conferenceId\)/);
+  assert.match(swSource, /targetUrl\.searchParams\.set\("gomogieCallAction",event\.action\)/);
+  assert.match(conferenceSource, /action==="answer"\?fromUrl/);
+  assert.match(conferenceSource, /body:\{action:"decline"\}/);
+});
+
+test("Push alerts request vibration for ordinary notifications and stronger vibration for calls", () => {
+  assert.match(swSource, /vibrate:isCall\?\[250,120,250,120,500\]:\[120,70,120\]/);
+  assert.match(swSource, /silent:false/);
+  assert.match(swSource, /requireInteraction:isCall/);
 });

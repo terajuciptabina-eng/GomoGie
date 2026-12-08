@@ -73,19 +73,19 @@ self.addEventListener("fetch",event=>{
 self.addEventListener("push",event=>{
  let data={title:"GomoGie",body:"You have a new notification.",url:"./",type:"notification"};
  try{if(event.data)data={...data,...event.data.json()}}catch{}
- const isCall=data.type==="call"||String(data.tag||"").startsWith("call-")||String(data.title||"").startsWith("Incoming ");
+ const isCall=data.type==="call"||data.type==="conference_invite"||String(data.tag||"").startsWith("call-")||String(data.title||"").startsWith("Incoming ");
  const notificationTag=isCall?(String(data.tag||"").startsWith("call-")?String(data.tag):"call-"+crypto.randomUUID()):(data.tag||"gomogie-notification");
  const options={
   body:data.body||"You have a new notification.",
   icon:"./assets/brand/icon-192.png",
   badge:"./assets/brand/icon-192.png",
-  data:{url:data.url||"./",type:data.type||"notification",callId:data.callId||null},
+  data:{url:data.url||"./",type:data.type||"notification",callId:data.callId||null,conferenceId:data.conferenceId||null},
   tag:notificationTag,
   silent:false,
   requireInteraction:isCall,
   renotify:isCall,
   timestamp:Date.now(),
-  vibrate:isCall?[250,120,250,120,500]:[],
+  vibrate:isCall?[250,120,250,120,500]:[120,70,120],
   actions:Array.isArray(data.actions)?data.actions.slice(0,2):[]
  };
  event.waitUntil(self.registration.showNotification(data.title||"GomoGie",options));
@@ -95,8 +95,10 @@ self.addEventListener("notificationclick",event=>{
  const targetUrl=new URL(event.notification.data?.url||"./",self.registration.scope);
  const notificationData=event.notification.data||{};
  const isCall=notificationData.type==="call"||String(event.notification.tag||"").startsWith("call-");
+ const isConferenceInvite=notificationData.type==="conference_invite"&&!!notificationData.conferenceId;
  if(isCall&&notificationData.callId)targetUrl.searchParams.set("gomogieCallId",notificationData.callId);
- if(event.action==="decline"||event.action==="answer")targetUrl.searchParams.set("gomogieCallAction",event.action);
+ if(isConferenceInvite)targetUrl.searchParams.set("meeting",notificationData.conferenceId);
+ if((event.action==="decline"||event.action==="answer")&&(isCall||isConferenceInvite))targetUrl.searchParams.set("gomogieCallAction",event.action);
  const target=targetUrl.href;
  event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(async clients=>{
   const existing=clients.find(client=>client.url.startsWith(self.location.origin)&&typeof client.navigate==="function");

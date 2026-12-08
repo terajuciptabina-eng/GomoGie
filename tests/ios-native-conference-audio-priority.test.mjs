@@ -20,6 +20,6 @@ test("native iOS prioritizes WebRTC communication audio over music playback", ()
 
 test("Conference activates and releases native audio-session priority with meeting lifecycle", () => {
   assert.ok(conference.includes('state.joined=true;notifyNativeConferenceState(true);'));
-  assert.ok(conference.includes('async function leaveMeeting(){notifyNativeConferenceState(false);'));
+  assert.ok(conference.includes('async function leaveMeeting(){clearActiveConference();state.closed=true;state.joined=false;notifyNativeConferenceState(false);'));
   assert.ok(conference.includes('notifyNativeConferenceState(false);clearActiveConference();state.closed=true;state.joined=false;'));
 });

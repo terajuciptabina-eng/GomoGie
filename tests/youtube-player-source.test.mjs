@@ -87,3 +87,18 @@ test("Resume Playback uses the user gesture to unmute and restart YouTube", () =
   assert.match(resume, /musicDock\.style\.position=""/);
   assert.match(resume, /musicResumeNeeded=true/);
 });
+
+
+test("YouTube pause lifecycle diagnostics are opt-in and capture app-issued pauses", () => {
+  const instrumentation = section("function recordYouTubePlaybackDiagnostic(", "function onYouTubePlayerStateChange(");
+  assert.match(instrumentation, /debugYouTubePlayback/);
+  assert.match(instrumentation, /pauseVideo-called/);
+  assert.match(instrumentation, /new Error\("pauseVideo call"\)\.stack/);
+  assert.match(instrumentation, /entries\.length>250/);
+  const state = section("function onYouTubePlayerStateChange(", "async function playMusicVideo(");
+  assert.match(state, /player-state-change/);
+  const media = section("function setupMusicMediaSession(", "function clearMusicMediaSession(");
+  assert.match(media, /media-session-pause-action/);
+  const ready = section("function prepareYouTubePlayer(", "// Load and initialise the official player");
+  assert.match(ready, /instrumentYouTubePauseCalls\(musicYouTubePlayer\)/);
+});

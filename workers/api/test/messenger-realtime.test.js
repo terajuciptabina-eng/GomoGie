@@ -1226,7 +1226,7 @@ test("Conference remote media rendering preserves video elements and uses a dedi
     "remote track mute transitions must be observable and trigger remote track reselection");
   assert.doesNotMatch(frontend, /tile\.innerHTML='<div class="avatar">'.*?if\(stream\)\{const video=document\.createElement\("video"\)/,
     "remote track events must not destroy and recreate the participant video element");
-  assert.match(frontend, /state\.remoteStreams\.delete\(remoteId\);const participant=state\.participants\.find\(item=>item\.userId===remoteId\);addTile\(remoteId,participant\?\.displayName\|\|participant\?\.username\|\|"Participant",null\);const next=makePeer\(remoteId\)/,
+  assert.match(frontend, /state\.remoteStreams\.delete\(remoteId\);state\.remoteTrackCandidates\.delete\(remoteId\);const participant=state\.participants\.find\(item=>item\.userId===remoteId\);addTile\(remoteId,participant\?\.displayName\|\|participant\?\.username\|\|"Participant",null\);const next=makePeer\(remoteId\)/,
     "rebuilding a failed peer must keep its participant tile visible as a waiting avatar until fresh remote tracks arrive");
 });
 

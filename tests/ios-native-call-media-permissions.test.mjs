@@ -50,5 +50,5 @@ test("native WebRTC capture switches AVAudioSession from music playback to commu
   assert.ok(app.includes("setCategory(.playAndRecord, mode: .videoChat"));
   assert.ok(app.includes("setActive(true)"));
   assert.ok(app.includes("options: [.allowBluetooth]"));
-  assert.match(app, /setCategory\\(\\.playAndRecord, mode: \\.videoChat, options: \\[\\.allowBluetooth\\]\\)/);
+  assert.ok(app.includes("setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth])"));
 });

@@ -337,3 +337,15 @@ test("Media Session clears stale metadata on close without exposing unsupported 
   assert.match(html, /session\.metadata=new MediaMetadata\(\{title:musicCurrent\.title/);
   assert.match(html, /sizes:"512x512"/);
 });
+
+test("YouTube diagnostics trace every player command and mobile document lifecycle transition", () => {
+  assert.match(html, /const methods=\["playVideo","pauseVideo","stopVideo","loadVideoById","cueVideoById","seekTo","mute","unMute","setVolume"\]/);
+  assert.match(html, /recordYouTubePlaybackDiagnostic\("player-command"/);
+  assert.match(html, /stack:new Error\("YouTube "\+method\+" call"\)\.stack/);
+  assert.match(html, /installYouTubeLifecycleDiagnostics\(\)/);
+  assert.match(html, /\["focus","blur","pagehide","pageshow","freeze","resume"\]/);
+  assert.match(html, /document-\+name/);
+  assert.match(html, /playerInstanceId:musicYouTubePlayer\?\.__gomogieDiagnosticInstanceId/);
+  assert.match(html, /iframeConnected:!!frame\?\.isConnected/);
+  assert.match(html, /iframe-\+name/);
+});

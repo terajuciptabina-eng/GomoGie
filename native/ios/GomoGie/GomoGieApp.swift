@@ -275,6 +275,7 @@ final class NativeMusicControls {
 
         if type == "conference-state" {
             let active = payload["active"] as? Bool ?? false
+            conferenceActive = active
             audioSessionQueue.async { [weak self] in
                 guard let self else { return }
                 let session = AVAudioSession.sharedInstance()
@@ -289,7 +290,6 @@ final class NativeMusicControls {
                         try session.setActive(false, options: .notifyOthersOnDeactivation)
                     }
                     DispatchQueue.main.async {
-                        self.conferenceActive = active
                         self.audioSessionActivationRequested = !active && self.isPlaying && self.hasActiveTrack
                     }
                 } catch {

@@ -65,7 +65,7 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /id="developerReportsList" class="developer-admin-list" role="status" aria-live="polite" aria-busy="true"/);
   assert.match(html, /const requestId=\+\+developerAuditRequest/);
   assert.match(html, /if\(requestId!==developerAuditRequest\)return/);
-  assert.match(html, /finally\{if\(requestId===developerAuditRequest&&more\)more\.disabled=false\}/);
+  assert.match(html, /finally\{if\(requestId===developerAuditRequest\)\{list\.setAttribute\("aria-busy","false"\);if\(more\)more\.disabled=false\}\}/);
   assert.match(html, /developerAuditMetrics/);
   assert.match(html, /developerAuditRole/);
   assert.match(html, /developerAuditTarget/);

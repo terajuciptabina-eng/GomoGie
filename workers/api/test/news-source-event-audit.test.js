@@ -29,7 +29,7 @@ test("Source diagnostics expose the latest event for each source", async () => {
   assert.ok(worker.includes("eventsBySource"));
   assert.ok(worker.includes("lastEvent:event?{eventType:event.event_type"));
   assert.ok(html.includes('const event=item.lastEvent||null'));
-  assert.ok(html.includes('replacementPending?"Replaced":item.retiredAt?"Retired"'));
+  assert.ok(html.includes('replacementPending?"Replaced":activationPending?"Waiting":item.retiredAt?"Retired"'));
   assert.ok(html.includes("Last event: "));
   assert.ok(html.includes("Items in last 30 days"));
 });

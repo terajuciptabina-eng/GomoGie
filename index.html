@@ -2327,7 +2327,7 @@ function openStoryComposer(){
    const url=URL.createObjectURL(file),probe=document.createElement("video");probe.preload="metadata";probe.src=url;
    await new Promise((resolve,reject)=>{probe.onloadedmetadata=resolve;probe.onerror=()=>reject(new Error("Video tidak dapat dibaca."))});
    const duration=Number(probe.duration);probe.removeAttribute("src");probe.load();
-   if(!Number.isFinite(duration)||duration<=0||duration>15){URL.revokeObjectURL(url);toast("Video Story mesti 15 saat atau kurang.");return}
+   if(!Number.isFinite(duration)||duration<=0||duration>15){setTimeout(()=>URL.revokeObjectURL(url),1000);toast("Video Story mesti 15 saat atau kurang.");return}
    if(selectedVideo)revokeFile(selectedVideo);selectedVideo={file,url,duration};const preview=q(".story-video-preview video");preview.src=url;q(".story-video-preview span").hidden=true;setMode("video");
   }catch(error){toast(error.message||"Video tidak dapat dibaca.")}
  };
@@ -6202,7 +6202,7 @@ async function developerPage(){
   const developerAuditParams=(filters,extra={})=>new URLSearchParams({...filters,limit:"50",offset:String(developerAuditOffset),...extra});
   const renderDeveloperAuditSummary=summary=>{
    const panel=document.getElementById("developerAuditMetrics");if(!panel)return;
-   const values=[["Events today",summary?.today],["Administrators active",summary?.actorsToday],["Risk-sensitive actions",summary?.riskyToday],["Recorded failures",summary?.failedToday]];
+   const values=[["Events today",summary?.today],["Actors today",summary?.actorsToday],["Risk-sensitive actions",summary?.riskyToday],["Recorded failures",summary?.failedToday]];
    panel.innerHTML=values.map(([label,value])=>'<div class="person-card"><small>'+esc(label)+'</small><strong>'+Number(value||0).toLocaleString()+'</strong></div>').join("");
   };
   const loadDeveloperAudit=async(append=false,initialResult=null)=>{

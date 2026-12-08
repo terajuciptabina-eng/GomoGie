@@ -24,7 +24,7 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
 
   assert.match(html, /developer-console-nav/);
   assert.match(html, /aria-label="Developer Console sections"/);
-  assert.match(html, /if\(developerRole==="super_admin"\)\{developerNavItems\.push/);
+  assert.match(html, /if\(developerRole==="super_admin"\)developerNavItems\.push/);
   assert.match(html, /if\(canManageUsers\)developerNavItems\.push/);
   assert.match(html, /if\(canModerate\)developerNavItems\.push/);
   assert.match(html, /if\(canAnalytics\)developerNavItems\.push/);

@@ -44,3 +44,11 @@ test("Conference voice and video capture use the same native WKWebView permissio
 test("iOS Conference screen sharing remains explicitly disabled rather than exposing a broken control", () => {
   assert.ok(conference.includes("screenSupported=!!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia)&&!iosDevice"));
 });
+
+
+test("native WebRTC capture switches AVAudioSession from music playback to communication mode", () => {
+  assert.ok(app.includes("setCategory(.playAndRecord, mode: .videoChat"));
+  assert.ok(app.includes("setActive(true)"));
+  assert.ok(app.includes("options: [.allowBluetooth]"));
+  assert.ok(app.includes("setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth])"));
+});

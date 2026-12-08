@@ -190,6 +190,19 @@ final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptM
             decisionHandler(.deny)
             return
         }
+
+        // WKWebView WebRTC capture shares the app's AVAudioSession. The music
+        // player configures .playback, which is output-only; switch to a
+        // communication-capable session before prompting for camera/mic access.
+        // Do not use .defaultToSpeaker: calls should retain the normal receiver
+        // route unless the user explicitly enables speaker in the web UI.
+        do {
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth])
+            try session.setActive(true)
+        } catch {
+            NSLog("GomoGie Conference audio session setup failed: %@", error.localizedDescription)
+        }
         decisionHandler(.prompt)
     }
 

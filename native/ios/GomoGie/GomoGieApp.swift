@@ -239,6 +239,7 @@ final class NativeMusicControls {
     // avoid re-activating it for every MutationObserver state update.
     private let audioSessionQueue = DispatchQueue(label: "com.terajuciptabina.gomogie.audio-session", qos: .userInitiated)
     private var audioSessionActivationRequested = false
+    private var conferenceActive = false
     private var hasActiveTrack = false
     private var isPlaying = false
     private var canControlPlayback = true
@@ -272,9 +273,37 @@ final class NativeMusicControls {
         // Music Engine. Missing permission state fails closed.
         canControlPlayback = payload["canControlPlayback"] as? Bool ?? false
 
-        if (type == "play" || (type == "state" && isPlaying)), !audioSessionActivationRequested {
+        if type == "conference-state" {
+            let active = payload["active"] as? Bool ?? false
+            audioSessionQueue.async { [weak self] in
+                guard let self else { return }
+                let session = AVAudioSession.sharedInstance()
+                do {
+                    if active {
+                        try session.setCategory(.playAndRecord, mode: .videoChat, options: [.allowBluetooth])
+                        try session.setActive(true)
+                    } else if self.isPlaying && self.hasActiveTrack {
+                        try session.setCategory(.playback, mode: .default, options: [])
+                        try session.setActive(true)
+                    } else {
+                        try session.setActive(false, options: .notifyOthersOnDeactivation)
+                    }
+                    DispatchQueue.main.async {
+                        self.conferenceActive = active
+                        self.audioSessionActivationRequested = !active && self.isPlaying && self.hasActiveTrack
+                    }
+                } catch {
+                    NSLog("GomoGie Conference audio session transition failed: %@", error.localizedDescription)
+                }
+            }
+            return
+        }
+
+        if (type == "play" || (type == "state" && isPlaying)),
+           !conferenceActive, !audioSessionActivationRequested {
             audioSessionActivationRequested = true
             audioSessionQueue.async { [weak self] in
+                guard let self, !self.conferenceActive else { return }
                 let session = AVAudioSession.sharedInstance()
                 do {
                     try session.setCategory(.playback, mode: .default, options: [])
@@ -282,7 +311,7 @@ final class NativeMusicControls {
                 } catch {
                     NSLog("GomoGie audio session activation failed: %@", error.localizedDescription)
                     DispatchQueue.main.async {
-                        self?.audioSessionActivationRequested = false
+                        self.audioSessionActivationRequested = false
                     }
                 }
             }

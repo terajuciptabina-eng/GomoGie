@@ -34,8 +34,8 @@ test("Conference roster refresh never re-broadcasts join as a media retry", () =
   assert.ok(start >= 0 && end > start, "refreshParticipants source must be present");
   const refresh = conference.slice(start, end);
   assert.match(refresh, /if\(pc\.connectionState!==\"connected\"\|\|!mediaReceived\)\{waiting\.push\(name\);/);
-  assert.doesNotMatch(refresh, /signal\(\"group\.call\.join\"/,
-    "roster polling must not repeatedly emit join while a connected peer has muted/no inbound media");
+  assert.match(refresh, /pc\\.connectionState!==\"connected\"&&state\\.socket\\?\\.readyState===WebSocket\\.OPEN&&Date\\.now\\(\\)-\\(peer\\.lastJoinSignalAt\\|\\|0\\)>=5000[\\s\\S]*?signal\\(\"group\\.call\\.join\",participant\\.userId\\)/,
+    "join retries remain available only while the peer connection is not connected");
   assert.match(refresh, /pc\.signalingState===\"stable\"&&pc\.connectionState!==\"connected\"/,
     "only the designated offerer may start the initial offer while the peer is not connected");
 });

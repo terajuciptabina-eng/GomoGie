@@ -8,7 +8,10 @@ import UIKit
 struct GomoGieApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     var body: some Scene {
-        WindowGroup { GomoGieWebView().ignoresSafeArea().preferredColorScheme(.light) }
+        // Keep the WKWebView inside the device's safe area. The web app owns its
+        // responsive layout and must not render the global header under the status bar
+        // or the bottom navigation under the Home Indicator.
+        WindowGroup { GomoGieWebView().preferredColorScheme(.light) }
     }
 }
 

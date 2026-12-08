@@ -80,3 +80,18 @@ test("native shell loads production and retains one web-owned media engine", () 
   assert.equal((app.match(/WKWebView\(/g) || []).length, 1);
   assert.ok(!app.includes("AVPlayer("));
 });
+
+
+test("native iOS web content respects the device safe area", () => {
+  assert.ok(app.includes("WindowGroup { GomoGieWebView().preferredColorScheme(.light) }"),
+    "WKWebView must remain inside the SwiftUI safe-area bounds");
+  assert.ok(!app.includes("GomoGieWebView().ignoresSafeArea("),
+    "The root WKWebView must not extend beneath the status bar or Home Indicator");
+  assert.ok(app.includes("webView.scrollView.contentInsetAdjustmentBehavior = .never"),
+    "Keep inset ownership explicit; do not combine UIKit automatic insets with web CSS insets");
+  assert.ok(web.includes("viewport-fit=cover"), "The web viewport must retain its existing safe-area-aware configuration");
+  assert.ok(web.includes("padding-top:env(safe-area-inset-top)"),
+    "The mobile header must retain its existing top safe-area handling");
+  assert.ok(web.includes("bottom:calc(10px + env(safe-area-inset-bottom))"),
+    "The floating mobile navigation must retain its existing bottom safe-area handling");
+});

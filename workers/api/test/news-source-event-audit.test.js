@@ -38,3 +38,14 @@ test("Watch manual activation verifies a Watch feed rather than defaulting to ar
   const worker = await read("../src/index.js");
   assert.ok(worker.includes('const inspected=await inspectPulseFeed(source.feed_url,sourceMeta.contentType);'));
 });
+
+test("Both production deployment workflows apply the source event migration before Worker deployment", async () => {
+  const [workerCheck, workerDeploy] = await Promise.all([
+    read("../../../.github/workflows/worker-check.yml"),
+    read("../../../.github/workflows/cloudflare-worker.yml")
+  ]);
+  assert.ok(workerCheck.includes("Create Pulse and Watch source event audit history"));
+  assert.ok(workerDeploy.includes("Create Pulse and Watch source event audit history"));
+  assert.ok(workerCheck.indexOf("Create Pulse and Watch source event audit history") < workerCheck.indexOf("Deploy Worker to Cloudflare"));
+  assert.ok(workerDeploy.indexOf("Create Pulse and Watch source event audit history") < workerDeploy.indexOf("Deploy Worker with Push configuration"));
+});

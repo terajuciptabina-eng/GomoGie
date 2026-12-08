@@ -272,6 +272,7 @@ function pulseSourceCategory(feed){
  for(const category of ['entertainment','technology','sports','business','politics','lifestyle','world'])if(id.includes(category)||name.includes(category))return category;
  return '';
 }
+// Keep category-matched global fallback behavior while enforcing exact content-type and language compatibility.
 async function findGlobalPulseFallback(sourceFeed,sourceUrl,sourceRows){
  const sourceKind=sourceFeed.contentType||"article",sourceLanguage=sourceFeed.language||"";
  const sourceCategory=pulseSourceCategory(sourceFeed),sourceHost=new URL(sourceUrl).hostname;

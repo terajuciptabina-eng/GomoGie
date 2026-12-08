@@ -18,6 +18,14 @@ test("Pulse and Watch source registries remain strictly separated", async () => 
   assert.ok(html.includes('id="developerWatchSourcesList"'));
   assert.ok(html.includes('rows.filter(item=>item.sourceType==="pulse")'));
   assert.ok(html.includes('rows.filter(item=>item.sourceType==="watch")'));
+  assert.ok(html.includes('const isArchived=item=>Boolean(item.retiredAt||item.lastEvent?.eventType==="replaced"||item.lastEvent?.eventType==="retired")'));
+  assert.ok(html.includes('const isFailed=item=>!isArchived(item)&&!item.active'));
+  assert.ok(html.includes('section("Active sources",active'));
+  assert.ok(html.includes('section("Failed sources",failed'));
+  assert.ok(html.includes('section("Archived · Replaced & retired",archived'));
+  assert.ok(html.includes('class="developer-source-group-scroll"'));
+  assert.ok(html.includes('max-height:430px'));
+
 });
 
 test("Global fallback must match source type and language and verify the candidate feed", async () => {

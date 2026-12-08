@@ -331,7 +331,7 @@ final class NativeMusicControls {
                 } catch {
                     NSLog("GomoGie audio session activation failed: %@", error.localizedDescription)
                     DispatchQueue.main.async {
-                        self?.audioSessionActivationRequested = false
+                        self.audioSessionActivationRequested = false
                     }
                 }
             }

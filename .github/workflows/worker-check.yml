@@ -206,6 +206,18 @@ jobs:
             exit 1
           fi
 
+      - name: Apply Feed embedded Public playlist attachment schema
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          playlist_music_schema_state="$(npx wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_post_music') WHERE name IN ('music_type','playlist_share_token','playlist_title','playlist_owner_username','playlist_cover_url','playlist_track_count');" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$playlist_music_schema_state" = "0" ]; then
+            npx wrangler d1 execute gomogie-db --remote --file=sql/0061_post_playlist_attachments.sql
+          elif [ "$playlist_music_schema_state" = "6" ]; then
+            echo "Feed embedded Public playlist attachment schema is already applied."
+          else
+            echo "Feed embedded playlist schema is partially applied ($playlist_music_schema_state/6); refusing an unsafe retry."
+            exit 1
+          fi
       - name: Deploy Worker to Cloudflare
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != '' }}
         uses: cloudflare/wrangler-action@v3

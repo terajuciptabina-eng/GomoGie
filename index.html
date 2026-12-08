@@ -6767,6 +6767,7 @@ function setupMusicMediaSession(){
   updateMusicDock();
  });
  const pausePlayback=()=>{
+   recordYouTubePlaybackDiagnostic("media-session-pause-action");
   if(listenTogetherRole==="listener")return;
   musicPlaybackIntent=false;musicUserPaused=true;
   if(musicCurrent?.mediaType==="video"){
@@ -7279,7 +7280,7 @@ function prepareYouTubePlayer(){
   musicYouTubePlayer=new YT.Player(frame,{
    playerVars:{autoplay:0,controls:1,playsinline:1,rel:0,enablejsapi:1,origin:window.location.origin},
    events:{
-    onReady:()=>{musicYouTubePlayerReady=true;if(musicQueueMode==="shared-post")postMusicAutoplayController.refreshInlinePosition();const playerFrame=musicYouTubePlayer?.getIframe?.();if(playerFrame){playerFrame.referrerPolicy="strict-origin-when-cross-origin";playerFrame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");playerFrame.style.display="block";playerFrame.style.width="100%";playerFrame.style.height="100%";playerFrame.style.border="0"}if(musicCurrent?.mediaType!=="video")mediaStage.hidden=true;resolve(musicYouTubePlayer)},
+    onReady:()=>{instrumentYouTubePauseCalls(musicYouTubePlayer);recordYouTubePlaybackDiagnostic("player-ready");musicYouTubePlayerReady=true;if(musicQueueMode==="shared-post")postMusicAutoplayController.refreshInlinePosition();const playerFrame=musicYouTubePlayer?.getIframe?.();if(playerFrame){playerFrame.referrerPolicy="strict-origin-when-cross-origin";playerFrame.setAttribute("referrerpolicy","strict-origin-when-cross-origin");playerFrame.style.display="block";playerFrame.style.width="100%";playerFrame.style.height="100%";playerFrame.style.border="0"}if(musicCurrent?.mediaType!=="video")mediaStage.hidden=true;resolve(musicYouTubePlayer)},
     onStateChange:onYouTubePlayerStateChange,
     onAutoplayBlocked:()=>{if(musicCurrent?.source==="YouTube"){musicResumeNeeded=true;if(musicQueueMode==="shared-post"){postMusicAutoplayController.syncPlayback(musicCurrent.id,false);postMusicAutoplayController.syncStatus(musicCurrent.id,"Safari blocked automatic playback. Tap Play once to resume with sound.","error");showGomoToast("Tap Play on the playlist to start this video with sound.")}musicPlayerMessage("Safari blocked autoplay. Tap Play on the playlist to resume with sound.")}},
     onError:event=>{if(musicCurrent?.source==="YouTube"){const code=Number(event?.data)||0;musicResumeNeeded=true;const reasons={2:"Invalid YouTube video ID (error 2).",5:"YouTube HTML5 playback error (error 5).",100:"This YouTube video is private or unavailable (error 100).",101:"This video owner does not allow embedded playback (error 101).",150:"This video owner does not allow embedded playback (error 150).",153:"YouTube did not receive the site Referer identity (error 153)."};const reason=reasons[code]||("YouTube player error "+code+". Open the video on YouTube to check availability.");musicPlayerMessage(reason);if(musicQueueMode==="shared-post")postMusicAutoplayController.syncStatus(musicCurrent.id,reason+" (code "+code+")","error");console.warn("GomoGie YouTube player error",code,{trackId:musicCurrent?.id,videoId:musicCurrent?.videoId,origin:window.location.origin})}}
@@ -7315,7 +7316,23 @@ function revealYouTubeDockAfterAutomaticPause(trackId){
  if(musicReopen)musicReopen.hidden=true;updateMusicDock();musicDock.hidden=false;
  musicPlayerMessage("YouTube playback paused automatically. Check the video player.");
 }
+// Opt-in diagnostics for the YouTube pause lifecycle. No diagnostics are collected unless
+// the page is opened with ?debugYouTubePlayback=1.
+function recordYouTubePlaybackDiagnostic(type,details={}){
+ if(!new URLSearchParams(window.location.search).has("debugYouTubePlayback"))return;
+ const entries=window.__gomogieYouTubeDiagnostics||(window.__gomogieYouTubeDiagnostics=[]);
+ const record={time:new Date().toISOString(),type,trackId:musicCurrent?.id||null,videoId:musicCurrent?.videoId||null,playerVideoId:(()=>{try{return musicYouTubePlayer?.getVideoData?.()?.video_id||null}catch{return null}})(),queueMode:musicQueueMode,playbackIntent:musicPlaybackIntent,userPaused:musicUserPaused,trackSwitching:musicYouTubeTrackSwitching,...details};
+ entries.push(record);if(entries.length>250)entries.splice(0,entries.length-250);
+ console.info("[GomoGie YouTube diagnostics]",record);
+}
+function instrumentYouTubePauseCalls(player){
+ if(!player||player.__gomogiePauseInstrumented||typeof player.pauseVideo!=="function")return;
+ const originalPauseVideo=player.pauseVideo;
+ player.pauseVideo=function(...args){recordYouTubePlaybackDiagnostic("pauseVideo-called",{stack:new Error("pauseVideo call").stack});return originalPauseVideo.apply(this,args)};
+ Object.defineProperty(player,"__gomogiePauseInstrumented",{value:true,configurable:false});
+}
 function onYouTubePlayerStateChange(event){
+  recordYouTubePlaybackDiagnostic("player-state-change",{state:event?.data});
  if(event.target!==musicYouTubePlayer||!musicCurrent||musicCurrent.id!==musicYouTubeCurrentTrackId)return;
  if(event.data===0){
   if(musicRepeat==="one"){try{event.target.seekTo(0,true);event.target.playVideo()}catch{musicResumeNeeded=true;musicPlayerMessage("Video ended. Tap Resume Playback to replay.")};return}

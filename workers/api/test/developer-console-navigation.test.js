@@ -34,6 +34,11 @@ test("Developer Console uses a clear, role-aware section navigation", async () =
   assert.match(html, /IntersectionObserver/);
   assert.match(html, /_developerConsoleObserver\.disconnect\(\)/);
   assert.match(html, /loadDeveloperAudit\(false,audit\)/);
+  assert.match(html, /let developerAuditOffset=0,developerAuditTotal=0,developerAuditRequest=0/);
+  assert.match(html, /const requestId=\+\+developerAuditRequest/);
+  assert.match(html, /if\(requestId!==developerAuditRequest\)return/);
+  assert.match(html, /finally\{if\(requestId===developerAuditRequest&&more\)more\.disabled=false\}/);
+  assert.match(html, /id="developerAuditMore" class="secondary" hidden disabled/);
   assert.match(html, /const \[data,adminData,audit\]=await Promise\.all\(/);
   assert.match(html, /if\(canSettings&&developerSettingsResult\)/);
   assert.match(html, /if\(canSettings&&!developerSettingsResult\)/);

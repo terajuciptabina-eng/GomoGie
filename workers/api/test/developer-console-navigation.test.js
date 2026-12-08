@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Developer Console uses a clear, role-aware section navigation", async () => {
+  const html = await read("../../../index.html");
+  for (const id of [
+    "developer-section-overview",
+    "developer-section-access",
+    "developer-section-qa",
+    "developer-section-users",
+    "developer-section-reports",
+    "developer-section-pulse",
+    "developer-section-analytics",
+    "developer-section-audit",
+    "developer-section-activity",
+    "developer-section-settings",
+    "developer-section-system"
+  ]) {
+    assert.ok(html.includes(id), `Missing Developer Console section anchor: ${id}`);
+  }
+
+  assert.match(html, /developer-console-nav/);
+  assert.match(html, /aria-label="Developer Console sections"/);
+  assert.match(html, /if\(developerRole==="super_admin"\)developerNavItems\.push/);
+  assert.match(html, /if\(canManageUsers\)developerNavItems\.push/);
+  assert.match(html, /if\(canModerate\)developerNavItems\.push/);
+  assert.match(html, /if\(canAnalytics\)developerNavItems\.push/);
+  assert.match(html, /if\(canLogs\)developerNavItems\.push/);
+  assert.match(html, /if\(canSettings\)developerNavItems\.push/);
+  assert.match(html, /if\(canSystem\)developerNavItems\.push/);
+  assert.match(html, /IntersectionObserver/);
+  assert.match(html, /_developerConsoleObserver\.disconnect\(\)/);
+  assert.match(html, /loadDeveloperAudit\(false,audit\)/);
+  assert.match(html, /if\(canLogs\)loadDeveloperAudit\(false,audit\)/);
+  assert.match(html, /if\(canManageUsers\)loadDeveloperUsers\(\)/);
+  assert.match(html, /if\(canModerate\)loadDeveloperReports\(\)/);
+  assert.match(html, /if\(canModerate\)loadDeveloperNewsSources\(\)/);
+  assert.match(html, /if\(canSystem\)loadDeveloperSystem\(\)/);
+  assert.doesNotMatch(html, /if\(canLogs\)await loadDeveloperAudit/);
+  assert.doesNotMatch(html, /if\(canManageUsers\)await loadDeveloperUsers/);
+  assert.doesNotMatch(html, /if\(canModerate\)await loadDeveloperReports/);
+  assert.doesNotMatch(html, /if\(canModerate\)await loadDeveloperNewsSources/);
+  assert.match(html, /let developerAuditOffset=0,developerAuditTotal=0,developerAuditRequest=0/);
+  assert.match(html, /let developerNewsSourcesRequest=0/);
+  assert.match(html, /if\(requestId!==developerNewsSourcesRequest\)return/);
+  assert.match(html, /if\(requestId===developerNewsSourcesRequest\)\{list\.setAttribute\("aria-busy","false"\);if\(refresh\)refresh\.disabled=false\}/);
+  assert.match(html, /let developerSystemRequest=0/);
+  assert.match(html, /if\(requestId!==developerSystemRequest\)return/);
+  assert.match(html, /if\(requestId===developerSystemRequest\)\{panel\.setAttribute\("aria-busy","false"\);if\(refresh\)refresh\.disabled=false\}/);
+  assert.match(html, /id="developerSystemChecks" class="developer-modules"/);
+  assert.match(html, /let developerReportsRequest=0/);
+  assert.match(html, /const requestId=\+\+developerReportsRequest/);
+  assert.match(html, /if\(requestId!==developerReportsRequest\)return/);
+  assert.match(html, /if\(requestId===developerReportsRequest\)list\.setAttribute\("aria-busy","false"\)/);
+  assert.match(html, /id="developerReportsList" class="developer-admin-list" role="status" aria-live="polite" aria-busy="true"/);
+  assert.match(html, /const requestId=\+\+developerAuditRequest/);
+  assert.match(html, /if\(requestId!==developerAuditRequest\)return/);
+  assert.match(html, /finally\{if\(requestId===developerAuditRequest&&more\)more\.disabled=false\}/);
+  assert.match(html, /id="developerAuditMore" class="secondary" hidden disabled/);
+  assert.match(html, /const \[data,adminData,audit\]=await Promise\.all\(/);
+  assert.match(html, /if\(canSettings&&developerSettingsResult\)/);
+  assert.match(html, /if\(canSettings&&!developerSettingsResult\)/);
+  assert.match(html, /if\(adminMarkup\|\|qaMarkup\)view\.insertAdjacentHTML\("beforeend",adminMarkup\+qaMarkup\)/);
+  assert.match(html, /if\(canLogs\)developerNavItems\.push\(\["developer-section-activity","Recent activity"\]\)/);
+  assert.doesNotMatch(html, /Music Services <small>Search and playback sources/);
+  assert.doesNotMatch(html, /Feature Flags <small>Module availability/);
+});
+
+test("Developer Console app-shell cache version is consistent across release checks", async () => {
+  const [worker, pagesWorkflow, workerWorkflow, unifiedReactions, messengerRealtime] = await Promise.all([
+    read("../../../sw.js"),
+    read("../../../.github/workflows/pages.yml"),
+    read("../../../.github/workflows/cloudflare-worker.yml"),
+    read("./unified-reactions.test.js"),
+    read("./messenger-realtime.test.js")
+  ]);
+
+  assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v80"/);
+  for (const [name, source] of [
+    ["Pages workflow", pagesWorkflow],
+    ["Cloudflare Worker workflow", workerWorkflow],
+    ["Unified reactions regression", unifiedReactions],
+    ["Messenger realtime regression", messengerRealtime]
+  ]) {
+    assert.ok(source.includes("v80"), `${name} is missing the v80 cache assertion`);
+    assert.ok(!source.includes("v79"), `${name} still contains a stale v79 cache assertion`);
+  }
+});

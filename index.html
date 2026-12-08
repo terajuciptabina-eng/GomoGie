@@ -6242,7 +6242,7 @@ async function developerPage(){
    const prefix=kind==="pulse"?"Pulse":"Watch",list=document.getElementById(kind==="pulse"?"developerPulseSourcesList":"developerWatchSourcesList"),summary=document.getElementById(kind==="pulse"?"developerPulseSourceSummary":"developerWatchSourceSummary");
    if(!list)return;
    const isArchived=item=>Boolean(item.retiredAt||item.lastEvent?.eventType==="replaced"||item.lastEvent?.eventType==="retired");
-   const isFailed=item=>!isArchived(item)&&(Number(item.consecutiveFailures)>0||Boolean(item.runError||item.lastError)||(!item.active&&Number(item.consecutiveFailures)>0));
+   const isFailed=item=>!isArchived(item)&&!item.active&&(Number(item.consecutiveFailures)>0||Boolean(item.runError||item.lastError));
    const active=rows.filter(item=>item.active&&!isArchived(item)&&!isFailed(item)),failed=rows.filter(isFailed),archived=rows.filter(isArchived);
    const healthy=active.filter(item=>item.lastSuccessAt&&!item.runError&&!item.lastError),waiting=active.filter(item=>!item.lastSuccessAt&&!item.runError&&!item.lastError);
    if(summary)summary.innerHTML='<div class="developer-metrics">'+[["Total",rows.length,""],["Active",active.length,""],["Healthy",healthy.length,"is-healthy"],["Failed",failed.length,"is-error"],["Archived",archived.length,""] ,["Waiting",waiting.length,"is-waiting"]].map(([label,value,tone])=>'<div class="person-card '+tone+'"><strong>'+Number(value).toLocaleString()+'</strong><small>'+label+'</small></div>').join("")+'</div><small class="developer-source-meta">15-minute ingestion · Last checked: '+esc(new Date(result.checkedAt).toLocaleString())+'</small>';

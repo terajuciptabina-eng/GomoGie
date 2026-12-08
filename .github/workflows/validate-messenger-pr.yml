@@ -41,7 +41,7 @@ jobs:
         run: node --check workers/api/src/index.js
       - name: Run Messenger realtime unit tests
         run: node --test workers/api/test/*.test.js
-      - name: Validate realtime Messenger wiring
+      - name: Run Conference media and native iOS regression tests\n        run: node --test tests/conference-media-ui.test.mjs tests/ios-native-call-media-permissions.test.mjs\n      - name: Validate realtime Messenger wiring
         run: |
           python - <<'PY'
           from pathlib import Path

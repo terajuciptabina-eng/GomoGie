@@ -2161,12 +2161,28 @@ stage = "create_call_and_participants";
       if (!["super_admin","admin","analyst"].includes(admin.role)) return json({error:"insufficient_permissions"},403);
       const q=(url.searchParams.get("q")||"").trim().slice(0,100);
       const action=(url.searchParams.get("action")||"").trim().slice(0,80);
+      const actorRole=(url.searchParams.get("role")||"").trim();
+      const targetType=(url.searchParams.get("targetType")||"").trim().slice(0,60);
+      const from=(url.searchParams.get("from")||"").trim();
+      const to=(url.searchParams.get("to")||"").trim();
+      const validDate=value=>{if(!value)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;const parsed=new Date(value+"T00:00:00Z");return !Number.isNaN(parsed.getTime())&&parsed.toISOString().slice(0,10)===value};
+      if(!validDate(from)||!validDate(to)||from&&to&&from>to||actorRole&&!["super_admin","admin","moderator","support","analyst","none"].includes(actorRole))return json({error:"validation_error",message:"Choose a valid date range and administrator role."},400);
       const limit=Math.max(1,Math.min(100,Number(url.searchParams.get("limit")||50)||50));
       const offset=Math.max(0,Math.min(10000,Number(url.searchParams.get("offset")||0)||0));
-      const where="WHERE (?='' OR action LIKE '%'||?||'%' OR target_type LIKE '%'||?||'%' OR target_id LIKE '%'||?||'%' OR actor_user_id LIKE '%'||?||'%') AND (?='' OR action LIKE '%'||?||'%')";
-      const rows=await env.DB.prepare("SELECT id,actor_user_id,action,target_type,target_id,details_json,created_at FROM developer_audit_logs "+where+" ORDER BY created_at DESC LIMIT ? OFFSET ?").bind(q,q,q,q,q,action,action,limit,offset).all();
-      const total=await env.DB.prepare("SELECT COUNT(*) AS total FROM developer_audit_logs "+where).bind(q,q,q,q,q,action,action).first();
-      return json({items:rows.results||[],total:Number(total?.total||0),limit,offset});
+      const clauses=["(?='' OR a.action LIKE '%'||?||'%' OR a.target_type LIKE '%'||?||'%' OR a.target_id LIKE '%'||?||'%' OR a.actor_user_id LIKE '%'||?||'%' OR u.username LIKE '%'||?||'%')","(?='' OR a.action LIKE '%'||?||'%')","(?='' OR a.target_type=?)","(?='' OR date(a.created_at)>=date(?))","(?='' OR date(a.created_at)<=date(?))","(?=' ' OR ?=' ' OR (?='none' AND da.role IS NULL) OR da.role=?)"];
+      const where="WHERE "+clauses.join(" AND ");
+      const binds=[q,q,q,q,q,q,action,action,targetType,targetType,from,from,to,to,actorRole||" ",actorRole||" ",actorRole||" ",actorRole||" "];
+      const join=" FROM developer_audit_logs a LEFT JOIN users u ON u.id=a.actor_user_id LEFT JOIN developer_admins da ON da.user_id=a.actor_user_id ";
+      const rows=await env.DB.prepare("SELECT a.id,a.actor_user_id,COALESCE(u.username,'Unknown account') AS actor_username,da.role AS actor_role,a.action,a.target_type,a.target_id,a.details_json,a.created_at"+join+where+" ORDER BY a.created_at DESC,a.id DESC LIMIT ? OFFSET ?").bind(...binds,limit,offset).all();
+      const total=await env.DB.prepare("SELECT COUNT(*) AS total"+join+where).bind(...binds).first();
+      const today=await env.DB.prepare("SELECT COUNT(*) AS total,COUNT(DISTINCT actor_user_id) AS actors,COUNT(CASE WHEN action LIKE '%.failed%' OR action LIKE '%.denied%' OR action LIKE '%.blocked%' OR action LIKE '%.rejected%' THEN 1 END) AS failed,COUNT(CASE WHEN action LIKE 'developer.admin.%' OR action LIKE '%status_changed%' OR action LIKE '%username%' OR action LIKE '%revok%' OR action LIKE '%grant%' OR action LIKE '%settings_updated%' OR action LIKE '%manual_publish%' THEN 1 END) AS risky FROM developer_audit_logs WHERE date(created_at)=date('now')").first();
+      const summary=today||{};
+      const exportAll=url.searchParams.get("export")==="1";
+      if(exportAll){
+        const exported=await env.DB.prepare("SELECT a.id,a.actor_user_id,COALESCE(u.username,'Unknown account') AS actor_username,da.role AS actor_role,a.action,a.target_type,a.target_id,a.details_json,a.created_at"+join+where+" ORDER BY a.created_at DESC,a.id DESC LIMIT 5000").bind(...binds).all();
+        return json({items:exported.results||[],total:Number(total?.total||0),exportLimit:5000,summary:{today:Number(summary.total||0),actorsToday:Number(summary.actors||0),failedToday:Number(summary.failed||0),riskyToday:Number(summary.risky||0)}});
+      }
+      return json({items:rows.results||[],total:Number(total?.total||0),limit,offset,summary:{today:Number(summary.total||0),actorsToday:Number(summary.actors||0),failedToday:Number(summary.failed||0),riskyToday:Number(summary.risky||0)}});
     }
     if (path === "/v1/developer/admins" && method === "GET") {
       if (admin.role !== "super_admin") return json({error:"insufficient_permissions"},403);

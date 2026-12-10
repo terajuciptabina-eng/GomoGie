@@ -1,0 +1,244 @@
+name: Cloudflare technical administration
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: "Choose one allowlisted Cloudflare operation"
+        required: true
+        type: choice
+        options:
+          - inventory
+          - dns_upsert
+          - dns_delete
+          - worker_deploy
+          - d1_apply_migrations
+          - r2_create_bucket
+          - kv_create_namespace
+      confirmation:
+        description: "For every write operation, enter exactly I_APPROVE_PRODUCTION_CHANGE"
+        required: false
+        type: string
+      dns_type:
+        description: "DNS record type for dns_upsert (A, AAAA, CNAME, TXT, MX, etc.)"
+        required: false
+        type: string
+      dns_name:
+        description: "DNS record name, e.g. api.hellogomogie.com"
+        required: false
+        type: string
+      dns_content:
+        description: "DNS record content. Do not put credentials or private data here."
+        required: false
+        type: string
+      dns_ttl:
+        description: "DNS TTL (1 means automatic)"
+        required: false
+        type: string
+        default: "1"
+      dns_proxied:
+        description: "Enable Cloudflare proxy for supported record types"
+        required: false
+        type: boolean
+        default: false
+      dns_record_id:
+        description: "Exact DNS record ID required for dns_delete"
+        required: false
+        type: string
+      bucket_name:
+        description: "New R2 bucket name for r2_create_bucket"
+        required: false
+        type: string
+      kv_namespace_title:
+        description: "New KV namespace title for kv_create_namespace"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gomogie-cloudflare-admin
+  cancel-in-progress: false
+
+jobs:
+  administer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_READ_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ZONE_NAME: hellogomogie.com
+      OPERATION: ${{ inputs.operation }}
+      CONFIRMATION: ${{ inputs.confirmation }}
+    steps:
+      - name: Validate credentials and write approval
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_ADMIN_READ_TOKEN."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID."; exit 1; }
+          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
+          case "$OPERATION" in
+            inventory) ;;
+            dns_upsert|dns_delete|worker_deploy|d1_apply_migrations|r2_create_bucket|kv_create_namespace)
+              [[ "$CONFIRMATION" == "I_APPROVE_PRODUCTION_CHANGE" ]] || {
+                echo "::error::Write operation blocked. Re-run and enter the exact production approval phrase."
+                exit 1
+              } ;;
+            *) echo "::error::Unsupported operation."; exit 1 ;;
+          esac
+
+      - name: Checkout source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        if: ${{ inputs.operation == 'worker_deploy' || inputs.operation == 'd1_apply_migrations' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        if: ${{ inputs.operation == 'worker_deploy' || inputs.operation == 'd1_apply_migrations' || inputs.operation == 'r2_create_bucket' || inputs.operation == 'kv_create_namespace' }}
+        run: npm install --global wrangler@4
+
+      - name: Read-only inventory
+        if: ${{ inputs.operation == 'inventory' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4"
+          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          list_count() {
+            local label="$1" path="$2" file="$RUNNER_TEMP/cf.json" status count
+            status="$(curl --silent --show-error --connect-timeout 10 --max-time 30 -o "$file" -w "%{http_code}" "$api$path" "${headers[@]}")"
+            if [[ "$status" =~ ^2[0-9][0-9]$ ]] && jq -e '.success == true and (.result | type == "array")' "$file" >/dev/null; then
+              count="$(jq -r '.result | length' "$file")"
+              echo "- $label: accessible ($count item(s))" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "- $label: not readable (HTTP $status)" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          }
+          echo "## Cloudflare inventory" >> "$GITHUB_STEP_SUMMARY"
+          list_count "Workers" "/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          list_count "D1 databases" "/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database"
+          list_count "R2 buckets" "/accounts/$CLOUDFLARE_ACCOUNT_ID/r2/buckets"
+          list_count "Pages projects" "/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          list_count "KV namespaces" "/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          zone_file="$RUNNER_TEMP/zone.json"
+          zone_status="$(curl --silent --show-error --connect-timeout 10 --max-time 30 -o "$zone_file" -w "%{http_code}" "$api/zones?name=$CLOUDFLARE_ZONE_NAME" "${headers[@]}")"
+          if [[ "$zone_status" =~ ^2[0-9][0-9]$ ]] && jq -e '.success == true' "$zone_file" >/dev/null; then
+            zone_id="$(jq -r '.result[0].id // empty' "$zone_file")"
+            if [[ -n "$zone_id" ]]; then
+              echo "- Zone $CLOUDFLARE_ZONE_NAME: accessible" >> "$GITHUB_STEP_SUMMARY"
+              list_count "DNS records" "/zones/$zone_id/dns_records?per_page=100"
+            else
+              echo "- Zone $CLOUDFLARE_ZONE_NAME: not found in this account" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "- Zone lookup: not readable (HTTP $zone_status)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Inventory is read-only. No resource was modified." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Create or update DNS record
+        if: ${{ inputs.operation == 'dns_upsert' }}
+        shell: bash
+        env:
+          DNS_TYPE: ${{ inputs.dns_type }}
+          DNS_NAME: ${{ inputs.dns_name }}
+          DNS_CONTENT: ${{ inputs.dns_content }}
+          DNS_TTL: ${{ inputs.dns_ttl }}
+          DNS_PROXIED: ${{ inputs.dns_proxied }}
+        run: |
+          set -euo pipefail
+          [[ -n "$DNS_TYPE" && -n "$DNS_NAME" && -n "$DNS_CONTENT" ]] || { echo "::error::dns_type, dns_name and dns_content are required."; exit 1; }
+          [[ "$DNS_NAME" == "$CLOUDFLARE_ZONE_NAME" || "$DNS_NAME" == *".$CLOUDFLARE_ZONE_NAME" ]] || { echo "::error::DNS name must be inside hellogomogie.com."; exit 1; }
+          [[ "$DNS_TTL" =~ ^[0-9]+$ ]] || { echo "::error::DNS TTL must be numeric."; exit 1; }
+          case "$DNS_TYPE" in A|AAAA|CNAME|TXT|MX|SRV|CAA|NS) ;; *) echo "::error::Unsupported DNS record type."; exit 1 ;; esac
+          api="https://api.cloudflare.com/client/v4"
+          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          zone_json="$RUNNER_TEMP/zone.json"
+          curl --silent --show-error --fail "$api/zones?name=$CLOUDFLARE_ZONE_NAME" "${headers[@]}" -o "$zone_json"
+          zone_id="$(jq -r '.result[0].id // empty' "$zone_json")"
+          [[ -n "$zone_id" ]] || { echo "::error::Zone not found."; exit 1; }
+          body="$(jq -cn --arg type "$DNS_TYPE" --arg name "$DNS_NAME" --arg content "$DNS_CONTENT" --argjson ttl "$DNS_TTL" --argjson proxied "$DNS_PROXIED" '{type:$type,name:$name,content:$content,ttl:$ttl,proxied:$proxied}')"
+          encoded_name="$(jq -rn --arg v "$DNS_NAME" '$v|@uri')"
+          existing="$RUNNER_TEMP/existing.json"
+          curl --silent --show-error --fail "$api/zones/$zone_id/dns_records?type=$DNS_TYPE&name=$encoded_name" "${headers[@]}" -o "$existing"
+          record_id="$(jq -r '.result[0].id // empty' "$existing")"
+          if [[ -n "$record_id" ]]; then
+            response="$RUNNER_TEMP/result.json"
+            curl --silent --show-error --fail -X PUT "$api/zones/$zone_id/dns_records/$record_id" "${headers[@]}" --data "$body" -o "$response"
+            action="updated"
+          else
+            response="$RUNNER_TEMP/result.json"
+            curl --silent --show-error --fail -X POST "$api/zones/$zone_id/dns_records" "${headers[@]}" --data "$body" -o "$response"
+            action="created"
+          fi
+          jq -e '.success == true' "$response" >/dev/null
+          echo "DNS record $action successfully: $DNS_TYPE $DNS_NAME" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Delete exact DNS record
+        if: ${{ inputs.operation == 'dns_delete' }}
+        shell: bash
+        env:
+          DNS_RECORD_ID: ${{ inputs.dns_record_id }}
+        run: |
+          set -euo pipefail
+          [[ "$DNS_RECORD_ID" =~ ^[a-f0-9]{32}$ ]] || { echo "::error::Provide the exact 32-character DNS record ID."; exit 1; }
+          api="https://api.cloudflare.com/client/v4"
+          headers=(-H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H "Content-Type: application/json")
+          zone_json="$RUNNER_TEMP/zone.json"
+          curl --silent --show-error --fail "$api/zones?name=$CLOUDFLARE_ZONE_NAME" "${headers[@]}" -o "$zone_json"
+          zone_id="$(jq -r '.result[0].id // empty' "$zone_json")"
+          [[ -n "$zone_id" ]] || { echo "::error::Zone not found."; exit 1; }
+          response="$RUNNER_TEMP/result.json"
+          curl --silent --show-error --fail -X DELETE "$api/zones/$zone_id/dns_records/$DNS_RECORD_ID" "${headers[@]}" -o "$response"
+          jq -e '.success == true' "$response" >/dev/null
+          echo "The specified DNS record ID was deleted from hellogomogie.com." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy production Worker
+        if: ${{ inputs.operation == 'worker_deploy' }}
+        working-directory: workers/api
+        run: npx wrangler deploy
+
+      - name: Apply pending additive D1 migrations
+        if: ${{ inputs.operation == 'd1_apply_migrations' }}
+        working-directory: workers/api
+        run: npx wrangler d1 migrations apply gomogie-db --remote
+
+      - name: Create R2 bucket
+        if: ${{ inputs.operation == 'r2_create_bucket' }}
+        env:
+          BUCKET_NAME: ${{ inputs.bucket_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUCKET_NAME" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "::error::Invalid R2 bucket name."; exit 1; }
+          npx wrangler r2 bucket create "$BUCKET_NAME"
+
+      - name: Create KV namespace
+        if: ${{ inputs.operation == 'kv_create_namespace' }}
+        env:
+          KV_TITLE: ${{ inputs.kv_namespace_title }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ -n "$KV_TITLE" && "${#KV_TITLE}" -le 64 ]] || { echo "::error::Provide a KV namespace title up to 64 characters."; exit 1; }
+          npx wrangler kv namespace create "$KV_TITLE"
+
+      - name: Write operation audit summary
+        if: ${{ inputs.operation != 'inventory' }}
+        shell: bash
+        run: |
+          {
+            echo ""
+            echo "### Operation record"
+            echo "- Operation: `$OPERATION`"
+            echo "- Repository ref: `main`"
+            echo "- Production approval phrase was checked before execution."
+            echo "- No arbitrary API URL or shell command input is accepted."
+          } >> "$GITHUB_STEP_SUMMARY"

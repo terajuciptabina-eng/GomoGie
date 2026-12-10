@@ -12,7 +12,6 @@ on:
           - dns_upsert
           - dns_delete
           - worker_deploy
-          - d1_apply_migrations
           - r2_create_bucket
           - kv_create_namespace
       confirmation:
@@ -81,7 +80,7 @@ jobs:
           echo "::add-mask::$CLOUDFLARE_API_TOKEN"
           case "$OPERATION" in
             inventory) ;;
-            dns_upsert|dns_delete|worker_deploy|d1_apply_migrations|r2_create_bucket|kv_create_namespace)
+            dns_upsert|dns_delete|worker_deploy|r2_create_bucket|kv_create_namespace)
               [[ "$CONFIRMATION" == "I_APPROVE_PRODUCTION_CHANGE" ]] || {
                 echo "::error::Write operation blocked. Re-run and enter the exact production approval phrase."
                 exit 1
@@ -95,13 +94,13 @@ jobs:
           ref: main
 
       - name: Set up Node.js
-        if: ${{ inputs.operation == 'worker_deploy' || inputs.operation == 'd1_apply_migrations' }}
+        if: ${{ inputs.operation == 'worker_deploy' }}
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
       - name: Install Wrangler
-        if: ${{ inputs.operation == 'worker_deploy' || inputs.operation == 'd1_apply_migrations' || inputs.operation == 'r2_create_bucket' || inputs.operation == 'kv_create_namespace' }}
+        if: ${{ inputs.operation == 'worker_deploy' || inputs.operation == 'r2_create_bucket' || inputs.operation == 'kv_create_namespace' }}
         run: npm install --global wrangler@4
 
       - name: Read-only inventory
@@ -204,11 +203,6 @@ jobs:
         if: ${{ inputs.operation == 'worker_deploy' }}
         working-directory: workers/api
         run: npx wrangler deploy
-
-      - name: Apply pending additive D1 migrations
-        if: ${{ inputs.operation == 'd1_apply_migrations' }}
-        working-directory: workers/api
-        run: npx wrangler d1 migrations apply gomogie-db --remote
 
       - name: Create R2 bucket
         if: ${{ inputs.operation == 'r2_create_bucket' }}

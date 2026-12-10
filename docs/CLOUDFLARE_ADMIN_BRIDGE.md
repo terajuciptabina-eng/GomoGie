@@ -51,11 +51,12 @@ The manual-only `.github/workflows/cloudflare-admin.yml` workflow adds a narrow 
 - `dns_upsert`: create or update one DNS record inside `hellogomogie.com`.
 - `dns_delete`: delete only the exact DNS record ID supplied at dispatch.
 - `worker_deploy`: deploy the repository's existing `workers/api` Worker configuration.
-- `d1_apply_migrations`: apply the repository's pending Wrangler D1 migrations to `gomogie-db`.
 - `r2_create_bucket`: create a new R2 bucket; it does not delete or overwrite a bucket.
 - `kv_create_namespace`: create a new KV namespace; it does not delete or overwrite a namespace.
 
-Every write operation requires the exact approval phrase `I_APPROVE_PRODUCTION_CHANGE` in the workflow input. The workflow does not accept arbitrary API URLs, arbitrary shell commands, credential values, or arbitrary D1 SQL. It does not expose billing, account ownership, membership, token management, database deletion, R2 deletion, KV deletion or Worker deletion operations.
+Every write operation requires the exact approval phrase `I_APPROVE_PRODUCTION_CHANGE` in the workflow input. The workflow does not accept arbitrary API URLs, arbitrary shell commands, credential values, or arbitrary D1 SQL. It does not expose billing, account ownership, membership, token management, database migration, database deletion, R2 deletion, KV deletion or Worker deletion operations.
+
+D1 migration execution is intentionally disabled in this bridge pending a complete audit of all migration SQL, migration ordering, and production-applied migration state. Do not add a blanket `wrangler d1 migrations apply --remote` operation until that audit is complete.
 
 The Cloudflare token stored in `CLOUDFLARE_ADMIN_READ_TOKEN` must actually have the relevant **Edit/Write** permissions for whichever write operation is selected. The GitHub secret name is only a label; it does not grant or restrict Cloudflare permissions. A token with Read-only permissions will allow inventory where scoped correctly but write jobs will fail. Review the token's actual Cloudflare permission list; never paste its value into chat or workflow inputs.
 

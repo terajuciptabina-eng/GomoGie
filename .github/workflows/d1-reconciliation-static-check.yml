@@ -38,6 +38,7 @@ jobs:
               'application_row_values_exported: false',
               '83f2911c-59e7-42aa-8e60-2c2db361cff1',
               'SELECT type, name, tbl_name, sql FROM sqlite_master',
+              'Prefer the inner result rows even when there is exactly one row',
               'PRAGMA table_xinfo',
               'PRAGMA index_list',
               'PRAGMA foreign_key_list',

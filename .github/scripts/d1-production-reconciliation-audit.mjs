@@ -80,13 +80,15 @@ for (const table of tables) {
   });
 }
 
-const countSql = tables.length
-  ? tables.map((table, index) =>
-      "SELECT " + index + " AS ordinal, '" + table.replaceAll("'", "''") +
-      "' AS table_name, COUNT(*) AS row_count FROM " + quoteIdentifier(table)
-    ).join(" UNION ALL ")
-  : "SELECT 0 AS ordinal, '' AS table_name, 0 AS row_count WHERE 0";
-const rowCounts = query(countSql);
+const countStatements = tables.map((table, index) =>
+  "SELECT " + index + " AS ordinal, '" + table.replaceAll("'", "''") +
+  "' AS table_name, COUNT(*) AS row_count FROM " + quoteIdentifier(table)
+);
+const rowCounts = [];
+// Keep each compound SELECT comfortably below D1's compound-term limit.
+for (let offset = 0; offset < countStatements.length; offset += 20) {
+  rowCounts.push(...query(countStatements.slice(offset, offset + 20).join(" UNION ALL ")));
+}
 const foreignKeyViolations = query("SELECT COUNT(*) AS violation_count FROM pragma_foreign_key_check");
 const migrationLedgerExists = tables.includes("d1_migrations");
 const migrationLedger = migrationLedgerExists

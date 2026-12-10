@@ -1143,6 +1143,13 @@ async function route(request, env) {
     } else if (user.status !== "active") {
       return json({ error: "account_unavailable", message: "Akaun ini tidak tersedia." }, 403);
     }
+    // Keep the designated admin relationship authoritative for every active account.
+    // This also repairs legacy accounts that were reactivated or previously unfollowed.
+    const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'").bind("GomoGie").first();
+    if (admin && admin.id !== user.id) {
+      await env.DB.prepare("INSERT INTO follows (follower_id,following_id,status,created_at) VALUES (?,?, 'accepted', ?) ON CONFLICT(follower_id,following_id) DO UPDATE SET status='accepted'")
+        .bind(user.id, admin.id, new Date().toISOString()).run();
+    }
     return json({ user: { id: user.id, email: user.email, username: user.username }, accessToken: await signToken(user, env, 2592000), tokenType: "Bearer", expiresIn: 2592000, accountRestored });
   }
 
@@ -3982,8 +3989,16 @@ stage = "create_call_and_participants";
     return json({ following: true, status });
   }
   if (followMatch && method === "DELETE") {
-    await env.DB.prepare("DELETE FROM follows WHERE follower_id=? AND following_id=(SELECT id FROM users WHERE username=? COLLATE NOCASE)")
-      .bind(auth.sub, followMatch[1]).run();
+    const target = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'")
+      .bind(followMatch[1]).first();
+    if (!target) return new Response(null, { status: 204 });
+    const admin = await env.DB.prepare("SELECT id FROM users WHERE username=? COLLATE NOCASE AND status='active'")
+      .bind("GomoGie").first();
+    if (admin && target.id === admin.id) {
+      return json({ error: "protected_follow", message: "You cannot unfollow the official GomoGie account." }, 403);
+    }
+    await env.DB.prepare("DELETE FROM follows WHERE follower_id=? AND following_id=?")
+      .bind(auth.sub, target.id).run();
     return new Response(null, { status: 204 });
   }
 

@@ -43,8 +43,22 @@ Each resource group reports whether its list endpoint was accessible and, if so,
 
 A successful audit proves only that the selected list endpoints are readable. It does not prove every Cloudflare API operation is permitted or that production has been changed.
 
-## Next phase: controlled write operations
+## Controlled technical administration
 
-Do not add a generic arbitrary-URL/API executor. After the read-only audit is successful, add narrowly defined operations with explicit inputs, allowlisted API paths, confirmation gates for production changes, before/after snapshots, and an audit trail. Keep billing, account ownership, membership management, token management, destructive database operations and resource deletion out of scope unless separately approved.
+The manual-only `.github/workflows/cloudflare-admin.yml` workflow adds a narrow allowlist of operations:
+
+- `inventory`: read-only inventory of Workers, D1, R2, Pages, KV and the `hellogomogie.com` zone/DNS list.
+- `dns_upsert`: create or update one DNS record inside `hellogomogie.com`.
+- `dns_delete`: delete only the exact DNS record ID supplied at dispatch.
+- `worker_deploy`: deploy the repository's existing `workers/api` Worker configuration.
+- `d1_apply_migrations`: apply the repository's pending Wrangler D1 migrations to `gomogie-db`.
+- `r2_create_bucket`: create a new R2 bucket; it does not delete or overwrite a bucket.
+- `kv_create_namespace`: create a new KV namespace; it does not delete or overwrite a namespace.
+
+Every write operation requires the exact approval phrase `I_APPROVE_PRODUCTION_CHANGE` in the workflow input. The workflow does not accept arbitrary API URLs, arbitrary shell commands, credential values, or arbitrary D1 SQL. It does not expose billing, account ownership, membership, token management, database deletion, R2 deletion, KV deletion or Worker deletion operations.
+
+The Cloudflare token stored in `CLOUDFLARE_ADMIN_READ_TOKEN` must actually have the relevant **Edit/Write** permissions for whichever write operation is selected. The GitHub secret name is only a label; it does not grant or restrict Cloudflare permissions. A token with Read-only permissions will allow inventory where scoped correctly but write jobs will fail. Review the token's actual Cloudflare permission list; never paste its value into chat or workflow inputs.
+
+The workflow checks for the approval phrase before performing a write. It is manual-only and uses the repository `main` branch as the source for Worker deployment and D1 migrations. Existing production deployment workflows remain unchanged. Run the read-only inventory first, then use only the operation required for an approved task.
 
 For GomoGie, GitHub `main` remains the source of truth. Cloudflare changes must be traceable to reviewed repository changes or a narrowly scoped approved operation. Fix the source rather than stacking patches, and never alter production just to test an unverified assumption.

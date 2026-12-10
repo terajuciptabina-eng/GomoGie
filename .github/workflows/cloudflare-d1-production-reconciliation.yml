@@ -40,6 +40,9 @@ jobs:
       - name: Install Wrangler
         run: npm install --global wrangler@4
 
+      - name: Validate audit script syntax
+        run: node --check .github/scripts/d1-production-reconciliation-audit.mjs
+
       - name: Confirm production migration ledger (read-only)
         working-directory: workers/api
         shell: bash
@@ -63,7 +66,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/d1-production-reconciliation-audit.mjs | tee "$RUNNER_TEMP/d1-reconciliation-summary.txt"
+          node ../../.github/scripts/d1-production-reconciliation-audit.mjs | tee "$RUNNER_TEMP/d1-reconciliation-summary.txt"
           cat "$RUNNER_TEMP/d1-reconciliation-summary.txt" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload reconciliation report

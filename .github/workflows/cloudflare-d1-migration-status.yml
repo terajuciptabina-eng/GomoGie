@@ -1,0 +1,61 @@
+name: Cloudflare D1 production migration status (read-only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gomogie-d1-migration-status
+  cancel-in-progress: false
+
+jobs:
+  migration-status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: workers/api
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_READ_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Validate credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_ADMIN_READ_TOKEN."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID."; exit 1; }
+          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
+
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: List production migration state (read-only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "## Production D1 migration status" >> "$GITHUB_STEP_SUMMARY"
+          echo 'Database: `gomogie-db`' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Command: `wrangler d1 migrations list gomogie-db --remote`' >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          npx wrangler d1 migrations list gomogie-db --remote 2>&1 | tee "$RUNNER_TEMP/d1-migrations.txt"
+          {
+            echo '### Wrangler output'
+            echo '~~~text'
+            cat "$RUNNER_TEMP/d1-migrations.txt"
+            echo '~~~'
+            echo ""
+            echo "This workflow only lists migration status. It does not execute SQL, apply migrations, or modify D1."
+          } >> "$GITHUB_STEP_SUMMARY"

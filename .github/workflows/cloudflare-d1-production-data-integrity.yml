@@ -1,0 +1,95 @@
+name: Cloudflare D1 production data integrity audit (read-only)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/scripts/d1-production-data-integrity-audit.mjs"
+      - ".github/workflows/cloudflare-d1-production-data-integrity.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gomogie-d1-production-data-integrity
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate aggregate audit safety
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout proposed source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: node --check .github/scripts/d1-production-data-integrity-audit.mjs
+      - name: Verify read-only SQL and manual-only production execution
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          script = Path(".github/scripts/d1-production-data-integrity-audit.mjs").read_text()
+          workflow = Path(".github/workflows/cloudflare-d1-production-data-integrity.yml").read_text()
+          assert 'if (!/^(SELECT|WITH)\\b/i.test(normalized))' in script
+          assert 'INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|ATTACH|DETACH|VACUUM|PRAGMA' in script
+          assert '"d1", "execute", DB_NAME, "--remote", "--command", sql, "--json"' in script
+          assert 'migration_apply_executed: false' in script
+          assert 'ddl_executed: false' in script and 'dml_executed: false' in script
+          assert 'raw_application_rows_exported: false' in script
+          assert 'workflow_dispatch:' in workflow
+          assert "if: github.event_name == 'workflow_dispatch'" in workflow
+          assert '--file=' not in script and 'd1 migrations apply' not in script
+          print("PASS: audit SQL is read-only and production execution is manual-only.")
+          PY
+
+  audit:
+    name: Aggregate-only production D1 checks
+    needs: validate
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_ADMIN_READ_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Validate read-only credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_ADMIN_READ_TOKEN."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID."; exit 1; }
+          echo "::add-mask::$CLOUDFLARE_API_TOKEN"
+
+      - name: Checkout selected source ref
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+
+      - name: Run aggregate-only read-only production checks
+        working-directory: workers/api
+        shell: bash
+        run: |
+          set -euo pipefail
+          node ../../.github/scripts/d1-production-data-integrity-audit.mjs | tee "$RUNNER_TEMP/d1-data-integrity-summary.txt"
+          cat "$RUNNER_TEMP/d1-data-integrity-summary.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload aggregate-only audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: gomogie-production-d1-data-integrity
+          path: artifacts/d1-data-integrity/
+          if-no-files-found: error
+          retention-days: 30

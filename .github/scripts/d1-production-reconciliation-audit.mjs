@@ -65,7 +65,7 @@ mkdirSync(OUTPUT_DIR, { recursive: true });
 const startedAt = new Date().toISOString();
 const objects = query(
   "SELECT type, name, tbl_name, sql FROM sqlite_master " +
-  "WHERE name NOT LIKE 'sqlite_%' ORDER BY CASE type WHEN 'table' THEN 1 WHEN 'index' THEN 2 WHEN 'trigger' THEN 3 WHEN 'view' THEN 4 ELSE 5 END, name"
+  "WHERE name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY CASE type WHEN 'table' THEN 1 WHEN 'index' THEN 2 WHEN 'trigger' THEN 3 WHEN 'view' THEN 4 ELSE 5 END, name"
 );
 const tables = objects.filter(row => row.type === "table").map(row => String(row.name));
 const schema = [];

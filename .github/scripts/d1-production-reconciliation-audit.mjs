@@ -23,15 +23,31 @@ function assertReadOnly(sql) {
   }
 }
 
-function collectRows(value, candidates = []) {
-  if (!value || typeof value !== "object") return candidates;
+function collectRows(value) {
+  if (!value || typeof value !== "object") return [];
   if (Array.isArray(value)) {
-    if (value.length && value.every(item => item && typeof item === "object" && !Array.isArray(item))) candidates.push(value);
-    for (const item of value) collectRows(item, candidates);
-    return candidates;
+    // Wrangler --json wraps each statement result as { results, success, meta }.
+    // Prefer the inner result rows even when there is exactly one row; otherwise
+    // a one-element outer wrapper is mistaken for the SQL result itself.
+    const wrappedRows = value.flatMap(item =>
+      item && typeof item === "object" && Array.isArray(item.results) ? item.results : []
+    );
+    if (wrappedRows.length || value.some(item => item && typeof item === "object" && Array.isArray(item?.results))) {
+      return wrappedRows;
+    }
+    if (value.every(item => item && typeof item === "object" && !Array.isArray(item))) return value;
+    for (const item of value) {
+      const rows = collectRows(item);
+      if (rows.length) return rows;
+    }
+    return [];
   }
-  for (const child of Object.values(value)) collectRows(child, candidates);
-  return candidates;
+  if (Array.isArray(value.results)) return value.results;
+  for (const child of Object.values(value)) {
+    const rows = collectRows(child);
+    if (rows.length) return rows;
+  }
+  return [];
 }
 
 function query(sql) {

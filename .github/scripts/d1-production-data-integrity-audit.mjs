@@ -93,6 +93,25 @@ const checks = {
     (SELECT COUNT(*) FROM privacy_summary WHERE owner_count>1) AS duplicate_privacy_playlist_ids,
     (SELECT COUNT(*) FROM music_playlist_privacy WHERE visibility='public') AS public_privacy_rows,
     (SELECT COUNT(*) FROM music_playlist_privacy WHERE visibility='private') AS private_privacy_rows`),
+  playlist_ownership_diagnostics: query(`WITH candidate_rows AS (
+    SELECT mp.user_id, json_extract(entry.value,'$.id') AS playlist_id
+    FROM music_playlists mp, json_each(CASE WHEN json_valid(mp.playlists_json) THEN mp.playlists_json ELSE '[]' END) AS entry
+    WHERE typeof(json_extract(entry.value,'$.id'))='text'
+      AND length(json_extract(entry.value,'$.id')) BETWEEN 1 AND 80
+  ), candidate_summary AS (
+    SELECT playlist_id, COUNT(DISTINCT user_id) AS owner_count
+    FROM candidate_rows GROUP BY playlist_id
+  )
+  SELECT o.ownership_status,
+    COUNT(*) AS ownership_rows,
+    SUM(CASE WHEN o.owner_user_id IS NULL THEN 1 ELSE 0 END) AS null_owner_rows,
+    SUM(CASE WHEN c.playlist_id IS NOT NULL THEN 1 ELSE 0 END) AS rows_with_snapshot,
+    SUM(CASE WHEN p.playlist_id IS NOT NULL THEN 1 ELSE 0 END) AS rows_with_privacy_record,
+    SUM(CASE WHEN p.playlist_id IS NOT NULL AND p.user_id=o.owner_user_id THEN 1 ELSE 0 END) AS rows_with_matching_privacy_owner
+  FROM music_playlist_ownership o
+  LEFT JOIN candidate_summary c ON c.playlist_id=o.playlist_id
+  LEFT JOIN music_playlist_privacy p ON p.playlist_id=o.playlist_id AND p.user_id=o.owner_user_id
+  GROUP BY o.ownership_status`),
   admin_follow_integrity: query(`WITH admin AS (
     SELECT id FROM users WHERE lower(username)='gomogie' AND status='active'
   ), active_users AS (
@@ -107,6 +126,18 @@ const checks = {
       SELECT 1 FROM follows f WHERE f.follower_id=u.id AND f.following_id=a.id AND f.status='accepted'
     )) AS active_users_missing_admin_follow,
     (SELECT COUNT(*) FROM follows f JOIN admin a ON a.id=f.following_id WHERE f.follower_id=f.following_id) AS admin_self_follow_rows`),
+  admin_follow_missing_cohorts: query(`WITH admin AS (
+    SELECT id FROM users WHERE lower(username)='gomogie' AND status='active'
+  )
+  SELECT substr(u.created_at,1,7) AS account_created_month, COUNT(*) AS missing_follow_accounts
+  FROM users u CROSS JOIN admin a
+  WHERE u.status='active' AND u.id<>a.id
+    AND NOT EXISTS (
+      SELECT 1 FROM follows f
+      WHERE f.follower_id=u.id AND f.following_id=a.id AND f.status='accepted'
+    )
+  GROUP BY substr(u.created_at,1,7)
+  ORDER BY account_created_month`),
   community_seed_integrity: query(`WITH expected(slug) AS (VALUES
     ('rumah-renovasi-malaysia'),('bina-rumah-atas-tanah-sendiri'),('archicad-bim-malaysia'),
     ('fotografi-malaysia'),('muzik-santai-malaysia'),('usahawan-malaysia'),
@@ -130,6 +161,14 @@ const checks = {
     (SELECT COUNT(*) FROM gomogie_marketplace_orders WHERE order_source='auction_winner') AS auction_winner_orders,
     (SELECT COUNT(*) FROM gomogie_marketplace_orders WHERE order_source='auction_second_chance') AS second_chance_orders,
     (SELECT COUNT(*) FROM gomogie_marketplace_auction_offers WHERE status='pending') AS pending_auction_offers`),
+  marketplace_lifecycle_diagnostics: query(`SELECT status AS order_status,
+    payment_status, delivery_status, COALESCE(fulfillment_method,'(null)') AS fulfillment_method,
+    COUNT(*) AS order_count,
+    SUM(CASE WHEN payment_confirmed_at IS NULL THEN 1 ELSE 0 END) AS missing_payment_timestamp,
+    SUM(CASE WHEN received_at IS NULL THEN 1 ELSE 0 END) AS missing_received_timestamp
+  FROM gomogie_marketplace_orders
+  GROUP BY status,payment_status,delivery_status,fulfillment_method
+  ORDER BY status,payment_status,delivery_status`),
   marketplace_status_distribution: query(`SELECT 'listing_status' AS group_name,status AS group_value,COUNT(*) AS row_count
     FROM gomogie_marketplace_listings GROUP BY status
     UNION ALL

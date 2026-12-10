@@ -42,7 +42,19 @@ function collectRows(value) {
     }
     return [];
   }
-  if (Array.isArray(value.results)) return value.results;
+  if (Array.isArray(value.results)) {
+    // Wrangler's top-level object contains a results array of statement wrappers.
+    // Unwrap those wrappers before returning SQL rows, including one-row and zero-row results.
+    const nestedResults = value.results.filter(
+      item => item && typeof item === "object" && Array.isArray(item.results)
+    );
+    if (nestedResults.length || value.results.some(
+      item => item && typeof item === "object" && Array.isArray(item?.results)
+    )) {
+      return nestedResults.flatMap(item => item.results);
+    }
+    return value.results;
+  }
   for (const child of Object.values(value)) {
     const rows = collectRows(child);
     if (rows.length) return rows;

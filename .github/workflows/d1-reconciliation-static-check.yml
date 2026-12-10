@@ -1,0 +1,55 @@
+name: D1 reconciliation audit static checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/scripts/d1-production-reconciliation-audit.mjs"
+      - ".github/workflows/cloudflare-d1-production-reconciliation.yml"
+      - ".github/workflows/d1-reconciliation-static-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate JavaScript syntax
+        run: node --check .github/scripts/d1-production-reconciliation-audit.mjs
+      - name: Verify read-only SQL guard and production identity lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          script = Path(".github/scripts/d1-production-reconciliation-audit.mjs").read_text()
+          workflow = Path(".github/workflows/cloudflare-d1-production-reconciliation.yml").read_text()
+          required_script = [
+              'if (!/^(SELECT|PRAGMA)\\b/i.test(normalized))',
+              'INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|ATTACH|DETACH|VACUUM',
+              'migration_apply_executed: false',
+              'ddl_executed: false',
+              'dml_executed: false',
+              'application_row_values_exported: false',
+              '83f2911c-59e7-42aa-8e60-2c2db361cff1',
+              'SELECT type, name, tbl_name, sql FROM sqlite_master',
+              'PRAGMA table_xinfo',
+              'PRAGMA index_list',
+              'PRAGMA foreign_key_list',
+              'pragma_foreign_key_check',
+          ]
+          for marker in required_script:
+              assert marker in script, f"Missing audit safety/inventory marker: {marker}"
+          assert "wrangler d1 migrations apply" not in script
+          assert "--file=" not in script
+          assert "CLOUDFLARE_ADMIN_READ_TOKEN" in workflow
+          assert "workflow_dispatch:" in workflow
+          assert "wrangler d1 migrations list gomogie-db --remote" in workflow
+          assert "d1-production-reconciliation-audit.mjs" in workflow
+          print("PASS: D1 reconciliation audit is syntax-valid and configured for read-only inventory only.")
+          PY

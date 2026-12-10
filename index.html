@@ -5514,6 +5514,7 @@ let discoverBookstoreRefreshTimer=null;
 async function loadDiscoverBookstoreHighlights(){
  const row=document.getElementById("discoverBookCards"),status=document.getElementById("discoverBookStatus");
  if(!row)return;
+ row.onclick=event=>{if(event.target.closest("[data-discover-bookstore-retry]"))void loadDiscoverBookstoreHighlights();};
  row.setAttribute("aria-busy","true");
  try{
   const response=await fetch("https://ilmu365.hellogomogie.com/api/books?limit=12&offset=0",{headers:{accept:"application/json"},cache:"no-store"});
@@ -5526,7 +5527,7 @@ async function loadDiscoverBookstoreHighlights(){
    const title=String(book.title||"Untitled book"),author=String(book.author||book.category||"ILMU 365");
    const coverUrl=String(book.cover_url||"");
    const validCover=/^https:\/\/ilmu365\.hellogomogie\.com\/api\/books\/[a-zA-Z0-9-]+\/cover(?:\?|$)/.test(coverUrl);
-   const cover=validCover?'<img src="'+esc(coverUrl)+'" alt="Cover of '+esc(title)+'" loading="lazy" decoding="async" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement("div"),{className:"discover-book-cover-fallback",innerHTML:"<small>ILMU 365 · E-BOOK</small><strong>'+esc(title)+'</strong>"}))">':'<div class="discover-book-cover-fallback"><small>ILMU 365 · E-BOOK</small><strong>'+esc(title)+'</strong></div>';
+   const cover=validCover?'<img src="'+esc(coverUrl)+'" alt="Cover of '+esc(title)+'" loading="lazy" decoding="async">':'<div class="discover-book-cover-fallback"><small>ILMU 365 · E-BOOK</small><strong>'+esc(title)+'</strong></div>';
    const amount=Math.max(0,Number(book.price_minor||0))/100;
    const currency=String(book.currency||"MYR").toUpperCase();
    let priceLabel;
@@ -5535,6 +5536,7 @@ async function loadDiscoverBookstoreHighlights(){
    return '<a class="discover-book-card" href="https://ilmu365.hellogomogie.com/#catalog" target="_blank" rel="noopener noreferrer" aria-label="View '+esc(title)+' in ILMU 365"><div class="discover-book-cover">'+cover+'<span class="discover-book-cover-label">ILMU 365</span></div><div class="discover-book-card-copy"><strong>'+esc(title)+'</strong><small>'+esc(author)+'</small><span class="discover-book-card-price">'+esc(priceLabel)+'</span><span class="discover-book-card-cta">View bookstore ↗</span></div></a>';
   });
   row.innerHTML=cards.length?cards.join(""):'<div class="discover-bookstore-empty">No published books are available in the ILMU 365 catalogue yet.</div>';
+  row.querySelectorAll(".discover-book-cover>img").forEach(image=>image.addEventListener("error",()=>{const fallback=document.createElement("div");fallback.className="discover-book-cover-fallback";const label=document.createElement("small");label.textContent="ILMU 365 · E-BOOK";const titleNode=document.createElement("strong");titleNode.textContent=String(image.alt||"").replace(/^Cover of /,"");fallback.append(label,titleNode);image.replaceWith(fallback);},{once:true}));
   if(status)status.textContent=books.length+" published "+(books.length===1?"book":"books")+" · Synced with ILMU 365.";
   row.dataset.bookCount=String(books.length);
  }catch(error){

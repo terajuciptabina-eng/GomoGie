@@ -42,7 +42,7 @@ jobs:
           assert 'ddl_executed: false' in script and 'dml_executed: false' in script
           assert 'raw_application_rows_exported: false' in script
           assert 'workflow_dispatch:' in workflow
-          assert 'if: github.event_name == \\'workflow_dispatch\\'' in workflow
+          assert "if: github.event_name == 'workflow_dispatch'" in workflow
           assert '--file=' not in script and 'd1 migrations apply' not in script
           print("PASS: audit SQL is read-only and production execution is manual-only.")
           PY

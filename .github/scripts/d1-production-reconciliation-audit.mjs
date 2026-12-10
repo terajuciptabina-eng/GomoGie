@@ -70,9 +70,9 @@ function query(sql) {
   let parsed;
   try { parsed = JSON.parse(stdout); }
   catch { throw new Error("Wrangler returned non-JSON output for a read-only query."); }
-  const arrays = collectRows(parsed);
-  if (!arrays.length) return [];
-  return arrays.sort((a, b) => b.length - a.length)[0];
+  // collectRows already returns the complete SQL row array. Do not sort it
+  // and select its first row: callers expect an array (e.g. sqlite_master objects).
+  return collectRows(parsed);
 }
 
 function quoteIdentifier(value) {

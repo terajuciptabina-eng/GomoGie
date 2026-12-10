@@ -52,10 +52,20 @@ jobs:
             local status
             status="$(curl --silent --show-error --connect-timeout 10 --max-time 30 \
               -o "$output" -w "%{http_code}" "${api}${path}" "${headers[@]}")" || status="000"
-            if [[ "$status" =~ ^2[0-9][0-9]$ ]] && jq -e '.success == true and (.result | type == "array")' "$output" >/dev/null 2>&1; then
+            if [[ "$status" =~ ^2[0-9][0-9]$ ]] && jq -e '.success == true' "$output" >/dev/null 2>&1; then
               local count
-              count="$(jq -r '.result | length' "$output")"
-              echo "- **${label}:** accessible — ${count} item(s) listed."
+              count="$(jq -r '
+                if (.result | type) == "array" then (.result | length)
+                elif (.result.buckets | type) == "array" then (.result.buckets | length)
+                elif (.result.namespaces | type) == "array" then (.result.namespaces | length)
+                elif (.result.projects | type) == "array" then (.result.projects | length)
+                else "unsupported-response-shape"
+                end' "$output")"
+              if [[ "$count" != "unsupported-response-shape" ]]; then
+                echo "- **${label}:** accessible — ${count} item(s) listed."
+                return 0
+              fi
+              echo "- **${label}:** HTTP ${status}, but the response format was not recognized; inspect the endpoint schema."
               return 0
             fi
             echo "- **${label}:** not readable (HTTP ${status}); check the token's read permission and resource scope."

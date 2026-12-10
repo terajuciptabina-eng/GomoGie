@@ -26,7 +26,7 @@ test("users cannot remove their follow relationship to the official GomoGie admi
   assert.match(route, /bind\("GomoGie"\)/);
   assert.match(route, /target\.id === admin\.id/);
   assert.match(route, /error: "protected_follow"/);
-  assert.match(route, /status: 403/);
+  assert.match(route, /}, 403\)/);
   assert.match(route, /DELETE FROM follows WHERE follower_id=\? AND following_id=\?/);
   assert.doesNotMatch(route, /DELETE FROM follows[\s\S]*?WHERE follower_id=\? AND following_id=\? COLLATE NOCASE/);
 });

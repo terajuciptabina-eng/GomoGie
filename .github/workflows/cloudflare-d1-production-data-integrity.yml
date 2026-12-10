@@ -35,7 +35,7 @@ jobs:
           from pathlib import Path
           script = Path(".github/scripts/d1-production-data-integrity-audit.mjs").read_text()
           workflow = Path(".github/workflows/cloudflare-d1-production-data-integrity.yml").read_text()
-          assert 'if (!/^(SELECT|WITH)\\\\b/i.test(normalized))' in script
+          assert 'if (!/^(SELECT|WITH)\\b/i.test(normalized))' in script
           assert 'INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|ATTACH|DETACH|VACUUM|PRAGMA' in script
           assert '"d1", "execute", DB_NAME, "--remote", "--command", sql, "--json"' in script
           assert 'migration_apply_executed: false' in script

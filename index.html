@@ -5510,6 +5510,41 @@ function marketplacePage(){
  void load();
  filter(marketplaceFilter);
 }
+let discoverBookstoreRefreshTimer=null;
+async function loadDiscoverBookstoreHighlights(){
+ const row=document.getElementById("discoverBookCards"),status=document.getElementById("discoverBookStatus");
+ if(!row)return;
+ row.setAttribute("aria-busy","true");
+ try{
+  const response=await fetch("https://ilmu365.hellogomogie.com/api/books?limit=12&offset=0",{headers:{accept:"application/json"},cache:"no-store"});
+  if(!response.ok)throw new Error("ILMU 365 catalogue returned HTTP "+response.status+".");
+  const payload=await response.json();
+  if(!Array.isArray(payload?.books))throw new Error("ILMU 365 returned an invalid book catalogue.");
+  const books=payload.books.filter(book=>book&&book.id&&book.title).sort((a,b)=>Date.parse(b.published_at||0)-Date.parse(a.published_at||0)).slice(0,12);
+  if(!row.isConnected)return;
+  const cards=books.map(book=>{
+   const title=String(book.title||"Untitled book"),author=String(book.author||book.category||"ILMU 365");
+   const coverUrl=String(book.cover_url||"");
+   const validCover=/^https:\/\/ilmu365\.hellogomogie\.com\/api\/books\/[a-zA-Z0-9-]+\/cover(?:\?|$)/.test(coverUrl);
+   const cover=validCover?'<img src="'+esc(coverUrl)+'" alt="Cover of '+esc(title)+'" loading="lazy" decoding="async" onerror="this.onerror=null;this.replaceWith(Object.assign(document.createElement("div"),{className:"discover-book-cover-fallback",innerHTML:"<small>ILMU 365 · E-BOOK</small><strong>'+esc(title)+'</strong>"}))">':'<div class="discover-book-cover-fallback"><small>ILMU 365 · E-BOOK</small><strong>'+esc(title)+'</strong></div>';
+   const amount=Math.max(0,Number(book.price_minor||0))/100;
+   const currency=String(book.currency||"MYR").toUpperCase();
+   let priceLabel;
+   try{priceLabel=amount===0?"Free":book.availability==="available"?new Intl.NumberFormat("en-MY",{style:"currency",currency}).format(amount):"Not available yet";}
+   catch{priceLabel=amount===0?"Free":book.availability==="available"?"RM"+amount.toFixed(2):"Not available yet";}
+   return '<a class="discover-book-card" href="https://ilmu365.hellogomogie.com/#catalog" target="_blank" rel="noopener noreferrer" aria-label="View '+esc(title)+' in ILMU 365"><div class="discover-book-cover">'+cover+'<span class="discover-book-cover-label">ILMU 365</span></div><div class="discover-book-card-copy"><strong>'+esc(title)+'</strong><small>'+esc(author)+'</small><span class="discover-book-card-price">'+esc(priceLabel)+'</span><span class="discover-book-card-cta">View bookstore ↗</span></div></a>';
+  });
+  row.innerHTML=cards.length?cards.join(""):'<div class="discover-bookstore-empty">No published books are available in the ILMU 365 catalogue yet.</div>';
+  if(status)status.textContent=books.length+" published "+(books.length===1?"book":"books")+" · Synced with ILMU 365.";
+  row.dataset.bookCount=String(books.length);
+ }catch(error){
+  console.error("GomoGie Discover ILMU 365 bookstore load failed:",{message:String(error?.message||error)});
+  if(row.isConnected)row.innerHTML='<div class="discover-bookstore-empty" role="status">Bookstore is temporarily unavailable. <button type="button" data-discover-bookstore-retry>Try again</button></div>';
+  if(status)status.textContent="Could not sync the ILMU 365 catalogue.";
+ }finally{
+  if(row.isConnected)row.removeAttribute("aria-busy");
+ }
+}
 async function loadDiscoverCommunityHighlights(){
  const container=document.getElementById("discoverCommunityCards");if(!container)return;
  container.setAttribute("aria-busy","true");
@@ -5534,7 +5569,7 @@ async function loadDiscoverCommunityHighlights(){
 function discoverPage(){
  const tabs=[["people","People"],["friends","Friends"],["followers","Followers"],["following","Following"]];
  const connectionTab=discoverSection!=="people";
- view.innerHTML='<section class="discover-page"><header class="discover-header"><div class="discovery-heading-copy"><h1 class="discovery-title">Discover</h1><p class="discovery-description">Explore products, communities and people across GomoGie.</p></div></header><section class="discover-market-highlights" aria-label="Marketplace highlights"><div class="discover-market-section-head"><strong>Marketplace Highlights</strong><button type="button" data-market-see-all>See all <span aria-hidden="true">›</span></button></div><div class="discover-market-card-row" id="discoverMarketCards"><div class="discover-community-loading">Loading latest marketplace listings…</div></div><p class="discover-market-demo-note" id="discoverMarketDemoNote" role="status" aria-live="polite">Latest community listings · Updated automatically when Discover opens.</p></section><section class="discover-community-highlights" aria-label="Explore communities highlights"><div class="discover-market-section-head"><strong>Explore Communities</strong><button type="button" id="discoverCommunitiesSeeAll">See all <span aria-hidden="true">›</span></button></div><div class="discover-community-card-row" id="discoverCommunityCards"><div class="discover-community-loading">Loading communities…</div></div></section><nav class="discover-tabs" aria-label="Discover connections">'+tabs.map(([key,label])=>'<button type="button" class="discover-tab '+(discoverSection===key?'active':'')+'" data-discover-tab="'+key+'" aria-pressed="'+(discoverSection===key?'true':'false')+'">'+label+'</button>').join("")+'</nav>'+(connectionTab?'<div class="discover-connection-tools"><input id="discoverConnectionSearch" type="search" placeholder="Search '+discoverSection+' by name or username" value="'+esc(discoverConnectionQuery)+'" autocomplete="off"><button type="button" id="discoverConnectionRefresh" aria-label="Refresh '+discoverSection+'">↻</button></div><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+({friends:"Your friends",followers:"Your followers",following:"People you follow"}[discoverSection])+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span></div><div id="discoverResults"></div></section>':'<form class="discover-connection-tools" id="discoverSearchForm"><input id="discoverSearchInput" name="q" type="search" maxlength="60" value="'+esc(discoverQuery)+'" placeholder="Search by name or username" autocomplete="off"><button type="submit" class="discover-search-submit" aria-label="Search members"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m15.5 15.5 4.2 4.2"></path></svg></button></form><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+(discoverQuery?'Search results':'Suggested members')+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span><button type="button" id="discoverRefresh" class="discover-refresh">Refresh suggestions</button></div><div id="discoverResults"></div><button type="button" class="discover-more" id="discoverMore" hidden>Load more people</button></section>')+'</section>';
+ view.innerHTML='<section class="discover-page"><header class="discover-header"><div class="discovery-heading-copy"><h1 class="discovery-title">Discover</h1><p class="discovery-description">Explore products, communities and people across GomoGie.</p></div></header><section class="discover-bookstore-highlights" aria-label="ILMU 365 bookstore highlights"><div class="discover-market-section-head"><strong>Bookstore Highlights</strong><a href="https://ilmu365.hellogomogie.com/#catalog" target="_blank" rel="noopener noreferrer">Visit ILMU 365 <span aria-hidden="true">›</span></a></div><div class="discover-bookstore-card-row" id="discoverBookCards" aria-live="polite"><div class="discover-community-loading">Loading published books from ILMU 365…</div></div><p class="discover-bookstore-status" id="discoverBookStatus" role="status" aria-live="polite">Live ILMU 365 catalogue · Refreshes automatically.</p></section><section class="discover-market-highlights" aria-label="Marketplace highlights"><div class="discover-market-section-head"><strong>Marketplace Highlights</strong><button type="button" data-market-see-all>See all <span aria-hidden="true">›</span></button></div><div class="discover-market-card-row" id="discoverMarketCards"><div class="discover-community-loading">Loading latest marketplace listings…</div></div><p class="discover-market-demo-note" id="discoverMarketDemoNote" role="status" aria-live="polite">Latest community listings · Updated automatically when Discover opens.</p></section><section class="discover-community-highlights" aria-label="Explore communities highlights"><div class="discover-market-section-head"><strong>Explore Communities</strong><button type="button" id="discoverCommunitiesSeeAll">See all <span aria-hidden="true">›</span></button></div><div class="discover-community-card-row" id="discoverCommunityCards"><div class="discover-community-loading">Loading communities…</div></div></section><nav class="discover-tabs" aria-label="Discover connections">'+tabs.map(([key,label])=>'<button type="button" class="discover-tab '+(discoverSection===key?'active':'')+'" data-discover-tab="'+key+'" aria-pressed="'+(discoverSection===key?'true':'false')+'">'+label+'</button>').join("")+'</nav>'+(connectionTab?'<div class="discover-connection-tools"><input id="discoverConnectionSearch" type="search" placeholder="Search '+discoverSection+' by name or username" value="'+esc(discoverConnectionQuery)+'" autocomplete="off"><button type="button" id="discoverConnectionRefresh" aria-label="Refresh '+discoverSection+'">↻</button></div><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+({friends:"Your friends",followers:"Your followers",following:"People you follow"}[discoverSection])+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span></div><div id="discoverResults"></div></section>':'<form class="discover-connection-tools" id="discoverSearchForm"><input id="discoverSearchInput" name="q" type="search" maxlength="60" value="'+esc(discoverQuery)+'" placeholder="Search by name or username" autocomplete="off"><button type="submit" class="discover-search-submit" aria-label="Search members"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.3"></circle><path d="m15.5 15.5 4.2 4.2"></path></svg></button></form><section class="discover-list-panel"><div class="discover-results-heading"><strong>'+(discoverQuery?'Search results':'Suggested members')+'</strong><span id="discoverStatus" role="status" aria-live="polite"></span><button type="button" id="discoverRefresh" class="discover-refresh">Refresh suggestions</button></div><div id="discoverResults"></div><button type="button" class="discover-more" id="discoverMore" hidden>Load more people</button></section>')+'</section>';
  document.querySelectorAll("[data-discover-tab]").forEach(button=>button.addEventListener("click",()=>{
   discoverSection=button.dataset.discoverTab;discoverConnectionQuery="";discoverPage();
  }));
@@ -5547,6 +5582,11 @@ function discoverPage(){
  document.getElementById("discoverCommunityCards")?.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const card=event.target.closest("[data-community-card-slug]");if(!card)return;event.preventDefault();active="communities";render();openCommunity(card.dataset.communityCardSlug)});
  loadDiscoverCommunityHighlights();
  bindDiscoverMarketplaceHighlights();
+ loadDiscoverBookstoreHighlights();
+ if(discoverBookstoreRefreshTimer)clearInterval(discoverBookstoreRefreshTimer);
+ discoverBookstoreRefreshTimer=setInterval(()=>{
+  if(document.getElementById("discoverBookCards"))void loadDiscoverBookstoreHighlights();
+ },300000);
  if(connectionTab){
   const search=document.getElementById("discoverConnectionSearch");
   search?.addEventListener("input",()=>{discoverConnectionQuery=search.value;renderDiscoverConnections(discoverSection)});
@@ -9552,6 +9592,31 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 @media(max-width:700px){.community-page-nav{margin-bottom:10px}.community-detail-navigation{align-items:center}.community-detail-navigation button{min-height:36px}}
 
 
+
+
+.discover-bookstore-highlights{display:grid;gap:9px;margin:0;min-width:0}
+.discover-bookstore-highlights .discover-market-section-head>a{display:inline-flex;align-items:center;gap:5px;color:#008f80;text-decoration:none;font-size:13px;font-weight:850;white-space:nowrap}
+.discover-bookstore-highlights .discover-market-section-head>a span{width:17px;height:17px;display:inline-grid;place-items:center;border-radius:50%;background:#dff4f0;font-size:17px;line-height:1}
+.discover-bookstore-card-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(145px,19%);gap:11px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;overscroll-behavior-inline:contain;scroll-snap-type:x mandatory;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.discover-book-card{display:flex;min-width:0;flex-direction:column;overflow:hidden;scroll-snap-align:start;border:1px solid #e3ebed;border-radius:16px;background:#fff;color:inherit;text-decoration:none;box-shadow:0 4px 14px rgba(16,32,45,.045);transition:transform .16s ease,box-shadow .16s ease}
+.discover-book-card:active{transform:scale(.985)}
+.discover-book-card:focus-visible{outline:3px solid rgba(0,174,156,.35);outline-offset:2px}
+.discover-book-cover{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:3/4;overflow:hidden;background:linear-gradient(145deg,#0e3440,#087f73 65%,#0d2734);color:#fff}
+.discover-book-cover:after{position:absolute;inset:0;content:"";background:linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.24));pointer-events:none}
+.discover-book-cover>img{display:block;width:100%;height:100%;object-fit:cover}
+.discover-book-cover-fallback{position:relative;z-index:1;display:flex;width:78%;height:84%;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px;border:1px solid rgba(255,255,255,.42);text-align:center;background:rgba(255,255,255,.08);box-shadow:0 8px 22px rgba(0,0,0,.15)}
+.discover-book-cover-fallback small{font-size:8px;font-weight:900;letter-spacing:.16em;color:#a9f1e4}
+.discover-book-cover-fallback strong{display:-webkit-box;overflow:hidden;-webkit-line-clamp:5;-webkit-box-orient:vertical;font-family:Georgia,serif;font-size:clamp(12px,1.7vw,18px);line-height:1.25}
+.discover-book-cover-label{position:absolute;z-index:2;top:8px;left:7px;padding:4px 7px;border-radius:20px;background:#00a58e;color:#fff;font-size:8px;font-weight:900;letter-spacing:.04em}
+.discover-book-card-copy{display:flex;min-height:112px;flex:1;flex-direction:column;gap:5px;padding:9px}
+.discover-book-card-copy>strong{display:-webkit-box;min-height:32px;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;color:#14222d;font-size:11px;font-weight:850;line-height:1.35}
+.discover-book-card-copy>small{display:-webkit-box;overflow:hidden;-webkit-line-clamp:1;-webkit-box-orient:vertical;color:#778792;font-size:9px;line-height:1.3}
+.discover-book-card-price{margin-top:auto;color:#078b78;font-size:13px;font-weight:950;line-height:1.2}
+.discover-book-card-cta{color:#078f80;font-size:9px;font-weight:850}
+.discover-bookstore-status{min-height:14px;margin:0;color:#7b8991;font-size:10px;line-height:1.4}
+.discover-bookstore-empty{grid-column:1/-1;padding:18px;border:1px dashed #dce7e8;border-radius:14px;background:#fff;color:#71808c;font-size:12px;text-align:center}
+.discover-bookstore-empty button{margin-left:6px;border:0;background:transparent;color:#078f80;font:inherit;font-weight:850;cursor:pointer}
+@media(max-width:700px){.discover-bookstore-card-row{grid-auto-columns:minmax(138px,42%);gap:9px}.discover-book-card-copy{min-height:104px;padding:8px}.discover-book-card-copy>strong{font-size:10px}.discover-book-card-price{font-size:12px}}
 
 .discover-community-highlights{display:grid;gap:9px;margin:0;min-width:0}
 .discover-community-card-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;align-items:stretch}

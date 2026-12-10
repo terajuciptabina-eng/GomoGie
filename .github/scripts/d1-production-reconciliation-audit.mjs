@@ -36,8 +36,8 @@ function collectRows(value, candidates = []) {
 
 function query(sql) {
   assertReadOnly(sql);
-  const stdout = execFileSync("npx", [
-    "wrangler", "d1", "execute", EXPECTED_DATABASE_NAME, "--remote", "--command", sql, "--json"
+  const stdout = execFileSync("wrangler", [
+    "d1", "execute", EXPECTED_DATABASE_NAME, "--remote", "--command", sql, "--json"
   ], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 20 * 1024 * 1024 });
   let parsed;
   try { parsed = JSON.parse(stdout); }

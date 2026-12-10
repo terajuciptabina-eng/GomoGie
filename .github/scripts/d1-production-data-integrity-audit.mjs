@@ -138,6 +138,19 @@ const checks = {
     )
   GROUP BY substr(u.created_at,1,7)
   ORDER BY account_created_month`),
+  admin_follow_missing_days: query(`WITH admin AS (
+    SELECT id FROM users WHERE lower(username)='gomogie' AND status='active'
+  )
+  SELECT substr(u.created_at,1,10) AS account_created_day,
+    COUNT(*) AS missing_follow_accounts
+  FROM users u CROSS JOIN admin a
+  WHERE u.status='active' AND u.id<>a.id
+    AND NOT EXISTS (
+      SELECT 1 FROM follows f
+      WHERE f.follower_id=u.id AND f.following_id=a.id AND f.status='accepted'
+    )
+  GROUP BY substr(u.created_at,1,10)
+  ORDER BY account_created_day`),
   community_seed_integrity: query(`WITH expected(slug) AS (VALUES
     ('rumah-renovasi-malaysia'),('bina-rumah-atas-tanah-sendiri'),('archicad-bim-malaysia'),
     ('fotografi-malaysia'),('muzik-santai-malaysia'),('usahawan-malaysia'),
@@ -169,6 +182,19 @@ const checks = {
   FROM gomogie_marketplace_orders
   GROUP BY status,payment_status,delivery_status,fulfillment_method
   ORDER BY status,payment_status,delivery_status`),
+  marketplace_legacy_completed_order_days: query(`SELECT
+    substr(created_at,1,10) AS order_created_day,
+    substr(updated_at,1,10) AS order_last_updated_day,
+    COUNT(*) AS legacy_completed_orders
+  FROM gomogie_marketplace_orders
+  WHERE status='completed'
+    AND payment_status='not_started'
+    AND delivery_status='not_started'
+    AND fulfillment_method IS NULL
+    AND payment_confirmed_at IS NULL
+    AND received_at IS NULL
+  GROUP BY substr(created_at,1,10),substr(updated_at,1,10)
+  ORDER BY order_created_day,order_last_updated_day`),
   marketplace_status_distribution: query(`SELECT 'listing_status' AS group_name,status AS group_value,COUNT(*) AS row_count
     FROM gomogie_marketplace_listings GROUP BY status
     UNION ALL

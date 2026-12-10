@@ -14,9 +14,6 @@ jobs:
   migration-status:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: workers/api
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_ADMIN_READ_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -43,6 +40,7 @@ jobs:
         run: npm install --global wrangler@4
 
       - name: List production migration state (read-only)
+        working-directory: workers/api
         shell: bash
         run: |
           set -euo pipefail

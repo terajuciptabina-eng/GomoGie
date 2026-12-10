@@ -16,7 +16,7 @@ const DB_ID = "83f2911c-59e7-42aa-8e60-2c2db361cff1";
 
 function assertReadOnly(sql) {
   const normalized = sql.trim().replace(/^\uFEFF/, "");
-  if (!/^SELECT\b/i.test(normalized)) throw new Error("Blocked non-SELECT SQL.");
+  if (!/^(SELECT|WITH)\b/i.test(normalized)) throw new Error("Blocked non-read-only SQL.");
   if (/(;[\s\S]*\S)|\b(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|ATTACH|DETACH|VACUUM|PRAGMA)\b/i.test(normalized)) {
     throw new Error("Blocked multiple statements or a write/DDL keyword.");
   }

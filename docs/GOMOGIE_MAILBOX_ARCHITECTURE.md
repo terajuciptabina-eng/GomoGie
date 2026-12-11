@@ -15,13 +15,13 @@ The initial Cloudflare Email Routing + Workers + D1/R2 design is retained only a
 
 ### Inbound path
 
-1. An external sender delivers to the domain MX records managed by Cloudflare Email Routing.
-2. A dedicated mail Worker receives the email event.
-3. Resolve the full recipient address against the public mailbox registry (including active, suspended, reserved, and deleted/tombstoned states); never create an inbox merely because an arbitrary address receives mail.
-4. Accept mail through the dedicated mail server and deliver it to the recipient's mailbox store; if Cloudflare Email Routing is used as an inbound gateway, forward/process the raw message safely without making it the permanent mailbox store by default.
-5. Apply spam, malware, abuse and idempotency checks.
-6. Return controlled SMTP rejection codes for unknown recipients or disallowed messages; never silently discard accepted mail.
-7. Record processing outcomes without logging message bodies, credentials, or private content.
+1. An external sender delivers to the domain MX records pointing to the dedicated mail server.
+2. The mail server validates the recipient against the public mailbox registry (active, suspended, reserved, deleted/tombstoned); an arbitrary address must never create a mailbox automatically.
+3. Apply spam, malware, abuse and idempotency checks before accepting/delivering.
+4. Deliver accepted messages to the correct user's mailbox store.
+5. Return controlled SMTP rejection codes for unknown recipients or disallowed messages; never silently discard accepted mail.
+6. Record processing outcomes without logging message bodies, credentials, or private content.
+7. Cloudflare Email Routing may be evaluated as an optional gateway, but only if it can safely hand off to the actual mail server without compromising SMTP delivery semantics.
 
 ### Outbound path
 
@@ -72,7 +72,7 @@ Cloudflare Email Service is explicitly documented as transactional email only. I
 - The public user-registration and mailbox-claim flow is in scope; public launch is blocked until abuse prevention, account recovery, moderation, quotas and deliverability gates pass.
 - No claim that Cloudflare Workers or Email Routing alone constitute a full mailbox server.
 - No compatibility with Apple Mail, Outlook, or Thunderbird through IMAP/SMTP in v1.
-- No DNS changes, MX cutover, or production mail routing until existing DNS records, current Cloudflare Email Service eligibility, and account sending limits are verified.
+- No DNS changes, MX cutover, or production mail routing until existing DNS records, mail-server hosting/network eligibility, outbound TCP 25, static IP and reverse-DNS/PTR support are verified.
 - No changes to the production GomoGie D1 database until a separate migration review and explicit approval.
 
 A production mail-server layer requires a VPS or dedicated host, static public IP, provider permission for inbound/outbound TCP 25, configurable reverse DNS/PTR, TLS, SPF, DKIM, DMARC, backups, monitoring, spam/malware controls and ongoing IP-reputation operations. Mailcow's documented baseline is at least 6 GiB RAM plus swap and 20 GiB disk before mailbox storage. This is not a zero-cost Cloudflare Workers deployment. If we cannot accept these operational costs and responsibilities, choose a managed provider that contractually supports a multi-user hosted-mail product rather than pretending transactional email is a mailbox service.

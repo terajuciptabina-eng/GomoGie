@@ -5,7 +5,7 @@ Date: 2026-12-11
 
 ## Goal
 
-Build a first-party GomoGie webmail application for mailboxes on `@hellogomogie.com`, starting with a small owner-managed set of addresses (for example `admin@`, `support@`, and `info@`). Members must be able to receive, read, compose, reply to, forward, search, archive, and delete messages through a responsive web interface.
+Build a public, multi-user GomoGie email platform in the style of Gmail. Anyone who passes registration and anti-abuse checks can create a personal mailbox such as `ali@hellogomogie.com`, `siti@hellogomogie.com`, or `ahmad@hellogomogie.com`. Users can check address availability, claim one unique address, sign in securely, and manage their own inbox. Owner-managed role mailboxes such as `admin@`, `support@`, and `info@` are reserved and cannot be claimed by public users. Users must be able to receive, read, compose, reply to, forward, search, archive, and delete messages through a responsive web interface.
 
 ## Architecture decision
 
@@ -17,7 +17,7 @@ This means GomoGie owns the mailbox application, mailbox records, access rules, 
 
 1. An external sender delivers to the domain MX records managed by Cloudflare Email Routing.
 2. A dedicated mail Worker receives the email event.
-3. Validate the recipient against provisioned mailbox/alias records.
+3. Resolve the full recipient address against the public mailbox registry (including active, suspended, reserved, and deleted/tombstoned states); never create an inbox merely because an arbitrary address receives mail.
 4. Apply basic abuse checks and idempotency using the RFC Message-ID plus recipient (with a safe fallback when Message-ID is absent).
 5. Store the original raw MIME stream in R2 and message metadata/index fields in D1.
 6. Return a controlled rejection for unknown recipients or disallowed messages; never silently discard accepted mail.
@@ -25,7 +25,7 @@ This means GomoGie owns the mailbox application, mailbox records, access rules, 
 
 ### Outbound path
 
-1. An authenticated mailbox user submits a compose/reply request to the mail API.
+1. A registered and verified user submits a compose/reply request to the mail API from a mailbox they own.
 2. Validate sender mailbox ownership, recipient syntax, message size, attachment ownership, and abuse/rate limits.
 3. Send through Cloudflare Email Sending.
 4. Store the sent MIME/message record and provider message ID, and track queued/delivered/bounced/rejected outcomes where available.
@@ -53,16 +53,22 @@ Cloudflare's current documentation states that Workers Free with a sending domai
 
 ## First release scope
 
-- Owner/admin provisioned mailboxes and aliases.
+- Public self-service registration with email/phone/abuse verification appropriate to launch risk.
+- Address availability checker and atomic reservation/claim flow; unique case-insensitive mailbox names.
+- Reserved-name policy for system, admin, support, abuse, postmaster, security and other protected addresses.
+- Owner/admin provisioned role mailboxes and aliases.
 - Inbox, Sent, Drafts, Archive, Spam, Trash.
 - Read/unread, search, compose, reply, reply-all, forward, attachments.
 - Responsive desktop/iPad/iPhone webmail.
 - Delivery status and clear failure states.
 - Basic spam controls and mailbox quotas.
-- No public self-service mailbox registration in the first release.
+- No user-created custom domains in the first release; all public mailboxes use `@hellogomogie.com`.
+- No automatic unlimited storage: define transparent per-account storage, attachment, sending and receiving limits before launch.
+- No anonymous mass account creation; require rate limits, abuse detection, account verification, suspension and appeal workflows.
 
 ## Explicit non-goals for v1
 
+- The public user-registration and mailbox-claim flow is in scope; public launch is blocked until abuse prevention, account recovery, moderation, quotas and deliverability gates pass.
 - No self-hosted SMTP/IMAP/POP3 server.
 - No compatibility with Apple Mail, Outlook, or Thunderbird through IMAP/SMTP in v1.
 - No DNS changes, MX cutover, or production mail routing until existing DNS records, current Cloudflare Email Service eligibility, and account sending limits are verified.
@@ -84,8 +90,9 @@ If native mail-client compatibility becomes a requirement, evaluate a separate m
 1. DNS/MX/SPF/DKIM/DMARC baseline captured before changes.
 2. Inbound test from an unrelated external sender is stored once and appears in the correct mailbox.
 3. Unknown-recipient and duplicate-delivery tests behave safely.
-4. Authenticated mailbox isolation tests prove one mailbox cannot read another mailbox's messages or attachments.
-5. Outbound tests establish actual account entitlement, quota, and delivery outcome to external providers.
-6. Threading, attachments, spam/quarantine, rate limits, and retry behaviour have regression tests.
-7. Desktop, iPad Safari, and iPhone Safari flows are verified.
-8. No production DNS or D1 changes occur before their separate review/approval.
+4. Registration tests prove address uniqueness, reserved-name protection, race-safe claiming, verification and safe recovery.
+5. Authenticated mailbox isolation tests prove one mailbox cannot read another mailbox's messages or attachments.
+6. Outbound tests establish actual account entitlement, quota, and delivery outcome to external providers; confirm that the chosen sending service permits user-generated person-to-person mailbox traffic, not only transactional messages.
+7. Threading, attachments, spam/quarantine, rate limits, sending quotas, abuse response and retry behaviour have regression tests.
+8. Desktop, iPad Safari, and iPhone Safari flows are verified.
+9. No production DNS or D1 changes occur before their separate review/approval.

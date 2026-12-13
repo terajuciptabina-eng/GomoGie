@@ -374,6 +374,18 @@ test("legacy multi-photo Moments group by adjacent same-owner upload timestamps 
   assert.equal(rows[0].story_group_id, "a", "legacy recovery must not mutate stored source rows");
 });
 
+test("Home Moment previews auto-slide through each user's own image group", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(frontend, /story-card-slide\.is-active\{opacity:1\}/);
+  assert.match(frontend, /story-card-slide-back/);
+  assert.match(frontend, /function startStoryCardAutoSlides\(root=view\)/);
+  assert.match(frontend, /setInterval\(async\(\)=>[\s\S]*?\},3000\)/);
+  assert.match(frontend, /storyMediaObjectUrl\(item\)/);
+  assert.match(frontend, /document\.querySelector\("\.story-viewer-layer"\)/);
+  assert.match(frontend, /startStoryCardAutoSlides\(view\)/);
+});
+
 test("Stories enforce authenticated MP4/MOV media, audience checks and licensed music metadata", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");

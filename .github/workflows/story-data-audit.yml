@@ -1,0 +1,29 @@
+name: Read-only GomoGie Stories data audit
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/story-data-audit.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Wrangler
+        run: npm install --global wrangler@4
+      - name: Audit Story records and linked media in production D1
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN"
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          wrangler d1 execute gomogie-db --remote --command "SELECT s.id, s.created_at, s.media_type, s.media_id, s.video_id, s.expires_at, ma.status AS image_status, ma.object_key AS image_object_key, va.status AS video_status, va.object_key AS video_object_key FROM gomogie_user_stories s LEFT JOIN gomogie_media_assets ma ON ma.id=s.media_id LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id ORDER BY s.created_at ASC LIMIT 200;"

@@ -2534,7 +2534,21 @@ function openStoryViewer(userId,selectedStoryId,selectedGroupId){
    storyMediaObjectUrl(item).then(src=>{if(items[index]?.id===requestedStoryId){image.src=src;image.alt="Moment";schedule()}}).catch(error=>{if(items[index]?.id===requestedStoryId){image.alt="Moment unavailable";panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this Moment. Please try again.";console.warn("Moment viewer media could not load:",error);schedule()}});
   }
   panel.querySelector(".story-viewer-delete").hidden=item.userId!==currentUser?.id;
-  panel.querySelector(".story-viewer-delete").onclick=async()=>{if(!await showGomoConfirm("Delete this Moment?"))return;try{await apiRequest("/v1/stories/"+encodeURIComponent(item.id),{method:"DELETE"});storyItems=storyItems.filter(story=>story.id!==item.id);items.splice(index,1);if(!items.length){close();render()}else{index=Math.min(index,items.length-1);renderItem()}}catch(error){showGomoToast(error.message||"Unable to delete Moment.","error")}};
+  panel.querySelector(".story-viewer-delete").textContent="Delete Moment";
+  panel.querySelector(".story-viewer-delete").setAttribute("aria-label","Delete entire Moment publication");
+  panel.querySelector(".story-viewer-delete").onclick=async()=>{
+   if(!await showGomoConfirm("Delete this entire Moment and all "+items.length+" photo/video items? This cannot be undone.",{title:"Delete Moment",confirmLabel:"Delete Moment",danger:true}))return;
+   const deleteButton=panel.querySelector(".story-viewer-delete");deleteButton.disabled=true;deleteButton.textContent="Deleting…";
+   try{
+    const storyIds=items.map(story=>story.id);
+    const result=await apiRequest("/v1/stories/batch",{method:"DELETE",body:{storyIds}});
+    const deletedIds=new Set(storyIds);storyItems=storyItems.filter(story=>!deletedIds.has(story.id));
+    close();render();showGomoToast("Moment deleted ("+Number(result.deletedCount||storyIds.length)+" items).","success");
+   }catch(error){
+    deleteButton.disabled=false;deleteButton.textContent="Delete Moment";
+    showGomoToast(error.message||"Unable to delete Moment. Please try again.","error");
+   }
+  };
   setProgress();
  };
  const advance=direction=>{

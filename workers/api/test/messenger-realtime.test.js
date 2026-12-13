@@ -343,6 +343,37 @@ test("video-call self-view uses one authoritative full-frame CSS rule and refres
 });
 
 
+
+test("legacy multi-photo Moments group by adjacent same-owner upload timestamps only", async () => {
+  const { assignLegacyMomentGroups } = await import("../src/index.js");
+  const base = Date.parse("2026-12-13T10:00:00.000Z");
+  const row = (id, user_id, seconds, overrides = {}) => ({
+    id, user_id, visibility: "public", media_type: "image",
+    story_group_id: id, created_at: new Date(base + seconds * 1000).toISOString(),
+    media_created_at: new Date(base + seconds * 1000).toISOString(), ...overrides
+  });
+  const rows = [
+    row("a", "member-1", 0),
+    row("b", "member-1", 30),
+    row("c", "member-1", 75),
+    row("other-user", "member-2", 20),
+    row("later", "member-1", 400),
+    row("private", "member-1", 80, { visibility: "friends" }),
+    row("modern-1", "member-1", 90, { story_group_id: "explicit-batch" }),
+    row("modern-2", "member-1", 100, { story_group_id: "explicit-batch" })
+  ];
+  const grouped = assignLegacyMomentGroups(rows);
+  assert.equal(grouped[0].resolvedStoryGroupId, "legacy-a");
+  assert.equal(grouped[1].resolvedStoryGroupId, "legacy-a");
+  assert.equal(grouped[2].resolvedStoryGroupId, "legacy-a");
+  assert.equal(grouped[3].resolvedStoryGroupId, "other-user");
+  assert.equal(grouped[4].resolvedStoryGroupId, "later");
+  assert.equal(grouped[5].resolvedStoryGroupId, "private");
+  assert.equal(grouped[6].resolvedStoryGroupId, "explicit-batch");
+  assert.equal(grouped[7].resolvedStoryGroupId, "explicit-batch");
+  assert.equal(rows[0].story_group_id, "a", "legacy recovery must not mutate stored source rows");
+});
+
 test("Stories enforce authenticated MP4/MOV media, audience checks and licensed music metadata", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");

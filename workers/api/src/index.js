@@ -138,6 +138,48 @@ function detectImageType(bytes) {
 function mediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/media/" + encodeURIComponent(id); }
 function storyMediaUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/media/" + encodeURIComponent(id); }
 function storyVideoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/stories/video/" + encodeURIComponent(id); }
+
+/**
+ * Recover likely legacy multi-photo Moments without changing stored records.
+ * Older rows have story_group_id === id because their original publish-session
+ * boundary was never stored. Only adjacent legacy image uploads by the same
+ * member and audience are grouped, using the linked media upload timestamps.
+ * Explicit modern groups are never altered.
+ */
+export function assignLegacyMomentGroups(rows, { maxGapMs = 120000, maxSpanMs = 600000 } = {}) {
+  const output = rows.map(row => ({
+    ...row,
+    resolvedStoryGroupId: row.story_group_id || row.id
+  }));
+  const buckets = new Map();
+  output.forEach((row, index) => {
+    const isLegacy = !row.story_group_id || row.story_group_id === row.id;
+    if (!isLegacy || (row.media_type || "image") !== "image") return;
+    const key = [row.user_id, row.visibility || "public"].join("|");
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key).push({ row, index, timestamp: Date.parse(row.media_created_at || row.created_at) });
+  });
+  for (const bucket of buckets.values()) {
+    bucket.sort((a, b) => a.timestamp - b.timestamp);
+    let cluster = [];
+    const flush = () => {
+      if (cluster.length > 1) {
+        const groupId = "legacy-" + cluster[0].row.id;
+        for (const entry of cluster) output[entry.index].resolvedStoryGroupId = groupId;
+      }
+      cluster = [];
+    };
+    for (const entry of bucket) {
+      if (!Number.isFinite(entry.timestamp)) { flush(); continue; }
+      const first = cluster[0];
+      const previous = cluster[cluster.length - 1];
+      if (first && (entry.timestamp - previous.timestamp > maxGapMs || entry.timestamp - first.timestamp > maxSpanMs)) flush();
+      cluster.push(entry);
+    }
+    flush();
+  }
+  return output;
+}
 function videoUrl(id) { return "https://gomogie-api.terajuciptabina.workers.dev/v1/videos/" + encodeURIComponent(id); }
 function isMp4(bytes) { return bytes.length >= 12 && String.fromCharCode(...bytes.slice(4,8)) === "ftyp"; }
 const VIDEO_LIMIT = 50 * 1024 * 1024;
@@ -2358,7 +2400,7 @@ stage = "create_call_and_participants";
   if (path === "/v1/stories" && method === "GET") {
     const now = new Date().toISOString();
     const rows = await env.DB.prepare(
-      "SELECT s.id,s.user_id,s.media_id,s.story_group_id,s.caption,s.visibility,s.media_type,s.video_id,s.music_json,s.created_at,s.expires_at,u.username,p.display_name,p.avatar_url " +
+      "SELECT s.id,s.user_id,s.media_id,s.story_group_id,s.caption,s.visibility,s.media_type,s.video_id,s.music_json,s.created_at,s.expires_at,ma.created_at AS media_created_at,u.username,p.display_name,p.avatar_url " +
       "FROM gomogie_user_stories s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id " +
       "JOIN gomogie_media_assets ma ON ma.id=s.media_id LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id " +
       "WHERE u.status='active' AND ma.status='ready' AND (s.media_type='image' OR (s.media_type='video' AND va.status='ready')) AND (" +
@@ -2367,8 +2409,8 @@ stage = "create_call_and_participants";
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
       ") ORDER BY s.created_at ASC LIMIT 200"
     ).bind(auth.sub,auth.sub,auth.sub,auth.sub).all();
-    return json({items:(rows.results||[]).map(row=>({
-      id:row.id,storyGroupId:row.story_group_id||row.id,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
+    return json({items:assignLegacyMomentGroups(rows.results||[]).map(row=>({
+      id:row.id,storyGroupId:row.resolvedStoryGroupId,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
       mediaType:row.media_type||"image",videoId:row.video_id||null,videoUrl:row.video_id?storyVideoUrl(row.video_id):null,
       music:(()=>{try{return JSON.parse(row.music_json||"{}")}catch{return null}})(),
       caption:row.caption||"",visibility:row.visibility,createdAt:row.created_at,expiresAt:row.expires_at,

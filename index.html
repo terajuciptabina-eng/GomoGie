@@ -2354,7 +2354,7 @@ function openStoryComposer(){
   root.querySelectorAll("[data-story-music-select]").forEach(button=>button.onclick=()=>{
    const t=valid[Number(button.dataset.storyMusicSelect)];if(!t)return;selectedMusic=t;stopMusicPreview();
    q(".story-music-selected").hidden=false;q(".story-music-selected").textContent="♫ "+t.title+" — "+t.artist+" · "+t.license+" · Tap to remove";q(".story-music-selected").onclick=()=>{selectedMusic=null;q(".story-music-selected").hidden=true;draw()};
-   q(".story-music-status").textContent="Selected soundtrack. It will play with this Story.";if(mode==="music"&&(files.length||selectedVideo||textArea.value.trim()))setMode(returnMode==="music"?"photos":returnMode);draw();
+   q(".story-music-status").textContent="Selected soundtrack. It will play with this Moment.";if(mode==="music"&&(files.length||selectedVideo||textArea.value.trim()))setMode(returnMode==="music"?"photos":returnMode);draw();
   });
  };
  q(".story-music-search-button").onclick=async()=>{

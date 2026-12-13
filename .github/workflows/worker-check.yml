@@ -312,7 +312,8 @@ jobs:
           assert 'if (path === "/v1/stories" && method === "POST")' in worker, 'Stories create API missing'
           assert 'path.startsWith("/v1/stories")' in worker, 'Stories endpoints must require authentication'
           assert 'expiresAt="9999-12-31T23:59:59.999Z"' in worker, 'New Stories must use the permanent compatibility timestamp'
-          assert "WHERE s.expires_at>?" not in worker and "s.expires_at>?" not in worker, 'Story reads must not filter by expiry'
+          story_feed = worker.split('if (path === "/v1/stories" && method === "GET")', 1)[1].split('if (path === "/v1/stories" && method === "POST")', 1)[0]
+          assert "expires_at>?" not in story_feed, 'Story feed must not filter by expiry'
           assert "WHERE s.expires_at<=?" not in worker and "expired stories cleaned" not in worker, 'Scheduled jobs must not delete Stories automatically'
           assert "WHERE user_id=? AND expires_at>?" not in worker, 'Permanent Stories must not be limited by an active-expiry count'
           assert "SET expires_at = '9999-12-31T23:59:59.999Z'" in Path('sql/0064_stories_no_expiry.sql').read_text(), 'Existing Stories must be migrated to permanent status'

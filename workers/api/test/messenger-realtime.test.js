@@ -386,6 +386,20 @@ test("Home Moment previews auto-slide through each user's own image group", asyn
   assert.match(frontend, /startStoryCardAutoSlides\(view\)/);
 });
 
+test("Moment deletion removes the full selected publication and preserves media used elsewhere", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const frontend = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  assert.match(worker, /path === "\/v1\/stories\/batch" && method === "DELETE"/);
+  assert.match(worker, /storyIds\.length > 30/);
+  assert.match(worker, /other\.media_id=m\.id AND other\.id NOT IN/);
+  assert.match(worker, /other\.video_id=v\.id AND other\.id NOT IN/);
+  assert.match(worker, /NOT EXISTS \(SELECT 1 FROM gomogie_post_media pm WHERE pm\.media_id=gomogie_media_assets\.id\)/);
+  assert.match(frontend, /apiRequest\("\/v1\/stories\/batch",\{method:"DELETE",body:\{storyIds\}\}\)/);
+  assert.match(frontend, /Delete this entire Moment and all /);
+  assert.doesNotMatch(frontend, /apiRequest\("\/v1\/stories\/"\+encodeURIComponent\(item\.id\),\{method:"DELETE"\}\)/);
+});
+
 test("Stories enforce authenticated MP4/MOV media, audience checks and licensed music metadata", async () => {
   const { readFile } = await import("node:fs/promises");
   const source = await readFile(new URL("../src/index.js", import.meta.url), "utf8");

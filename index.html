@@ -1900,7 +1900,7 @@ async function uploadStoryVideo(file,onProgress=()=>{}){
   xhr.open("POST",API_BASE+"/v1/stories/video",true);xhr.setRequestHeader("accept","application/json");xhr.setRequestHeader("authorization","Bearer "+token);xhr.timeout=180000;
   xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.min(100,Math.round(event.loaded/event.total*100)),"Uploading Story video…")};
   xhr.onload=()=>{let payload={};try{payload=JSON.parse(xhr.responseText||"{}")}catch{}if(xhr.status>=200&&xhr.status<300&&payload.video){onProgress(100,"Video uploaded.");resolve(payload.video);return}reject(new Error(payload.message||payload.error||( "Moment video upload failed (HTTP "+xhr.status+").")))};
-  xhr.onerror=()=>reject(new Error("Network error while uploading Story video."));xhr.ontimeout=()=>reject(new Error("Story video upload timed out."));xhr.send(body);
+  xhr.onerror=()=>reject(new Error("Network error while uploading Moment video."));xhr.ontimeout=()=>reject(new Error("Moment video upload timed out."));xhr.send(body);
  });
 }
 async function uploadVideo(file,onProgress=()=>{}){
@@ -2179,13 +2179,13 @@ function stories(){
     const item=group.items[0],author=item.author||{};
     return '<button type="button" class="story-card" data-story-user="'+esc(item.userId)+'" data-story-group-id="'+esc(group.groupId)+'" data-story-id="'+esc(item.id)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+', '+group.items.length+' media items"><img class="story-card-cover" data-story-media-id="'+esc(item.mediaId||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+(group.items.length>1?' · '+group.items.length:'')+'</span></button>';
   }).join("");
-  const retry=storyLoadError?'<span class="story-load-error" role="status">Unable to load Stories. '+esc(storyLoadError)+' <button type="button" data-story-retry>Retry</button></span>':'';
-  return '<div class="stories" aria-label="Stories">'+add+cards+retry+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
+  const retry=storyLoadError?'<span class="story-load-error" role="status">Unable to load Moments. '+esc(storyLoadError)+' <button type="button" data-story-retry>Retry</button></span>':'';
+  return '<div class="stories" aria-label="Moments">'+add+cards+retry+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
  }
 
 async function storyMediaObjectUrl(item){
  const mediaId=item?.mediaId||"";
- if(!mediaId)throw new Error("Story media ID is missing.");
+ if(!mediaId)throw new Error("Moment media ID is missing.");
  const cacheKey=String(currentUser?.id||"guest")+":"+mediaId;
  if(storyMediaObjectUrls.has(cacheKey))return storyMediaObjectUrls.get(cacheKey);
  if(storyMediaObjectLoads.has(cacheKey))return storyMediaObjectLoads.get(cacheKey);
@@ -2193,9 +2193,9 @@ async function storyMediaObjectUrl(item){
   const token=await getToken();
   if(!token)throw new Error("Log masuk semula untuk melihat Moment.");
   const response=await fetch(API_BASE+"/v1/stories/media/"+encodeURIComponent(mediaId),{method:"GET",headers:{accept:"image/*",authorization:"Bearer "+token},cache:"no-store"});
-  if(!response.ok){const errorData=await response.json().catch(()=>({}));throw new Error(errorData.message||errorData.error||("Story image request failed ("+response.status+")."))}
+  if(!response.ok){const errorData=await response.json().catch(()=>({}));throw new Error(errorData.message||errorData.error||("Moment image request failed ("+response.status+")."))}
   const blob=await response.blob();
-  if(!blob.type.startsWith("image/"))throw new Error("Story media response is not an image.");
+  if(!blob.type.startsWith("image/"))throw new Error("Moment media response is not an image.");
   const objectUrl=URL.createObjectURL(blob);
   storyMediaObjectUrls.set(cacheKey,objectUrl);
   while(storyMediaObjectUrls.size>120){const oldest=storyMediaObjectUrls.keys().next().value;URL.revokeObjectURL(storyMediaObjectUrls.get(oldest));storyMediaObjectUrls.delete(oldest)}
@@ -2206,12 +2206,12 @@ async function storyMediaObjectUrl(item){
 }
 async function storyVideoObjectUrl(item){
  const videoId=item?.videoId||"";
- if(!videoId)throw new Error("Story video ID is missing.");
+ if(!videoId)throw new Error("Moment video ID is missing.");
  const cacheKey=String(currentUser?.id||"guest")+":"+videoId;
  if(storyVideoObjectUrls.has(cacheKey))return storyVideoObjectUrls.get(cacheKey);
  if(storyVideoObjectLoads.has(cacheKey))return storyVideoObjectLoads.get(cacheKey);
  const pending=(async()=>{
-  const token=await getToken();if(!token)throw new Error("Log masuk semula untuk melihat video Story.");
+  const token=await getToken();if(!token)throw new Error("Log masuk semula untuk melihat video Moment.");
   const response=await fetch(API_BASE+"/v1/stories/video/"+encodeURIComponent(videoId),{headers:{accept:"video/mp4,video/quicktime",authorization:"Bearer "+token},cache:"no-store"});
   if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.message||payload.error||("Moment video request failed ("+response.status+")."))}
   const blob=await response.blob();if(!["video/mp4","video/quicktime"].includes(blob.type))throw new Error("Moment video response is not MP4/MOV.");
@@ -2379,14 +2379,14 @@ function openStoryComposer(){
   return new File([blob],(file.name.replace(/\.[^.]+$/,"")||"story")+".jpg",{type:"image/jpeg"});
  };
  const textImage=(text,track=null)=>new Promise((resolve,reject)=>{
-  const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)return reject(new Error("Text Story tidak disokong."));
+  const c=document.createElement("canvas");c.width=1080;c.height=1920;const x=c.getContext("2d");if(!x)return reject(new Error("Text Moment tidak disokong."));
   const colors={teal:["#00a995","#075b79"],purple:["#8e44ad","#e84393"],sunset:["#f39c12","#e74c3c"],dark:["#172b4d","#09111d"]}[bg],g=x.createLinearGradient(0,0,1080,1920);g.addColorStop(0,colors[0]);g.addColorStop(1,colors[1]);x.fillStyle=g;x.fillRect(0,0,1080,1920);
   x.fillStyle="#fff";x.font="bold 68px Arial";x.textAlign="center";x.textBaseline="middle";
   const words=String(text||"").trim().split(/\s+/).filter(Boolean),lines=[];let line="";
   for(const word of words){const candidate=line?line+" "+word:word;if(x.measureText(candidate).width>880&&line){lines.push(line);line=word}else line=candidate}if(line)lines.push(line);
   lines.forEach((v,i)=>x.fillText(v,540,900+(i-(lines.length-1)/2)*94,920));
   if(track){x.fillStyle="#ffffffdd";x.font="bold 38px Arial";x.fillText("♫ "+track.title,540,1560,900);x.font="28px Arial";x.fillText(track.artist||"",540,1610,900)}
-  c.toBlob(blob=>blob?resolve(new File([blob],"gomogie-story-text.jpg",{type:"image/jpeg"})):reject(new Error("Tidak dapat menyediakan Text Story.")),"image/jpeg",.9);
+  c.toBlob(blob=>blob?resolve(new File([blob],"gomogie-story-text.jpg",{type:"image/jpeg"})):reject(new Error("Tidak dapat menyediakan Text Moment.")),"image/jpeg",.9);
  });
  const generateStoryVideoPoster=async file=>{
   const url=URL.createObjectURL(file),video=document.createElement("video");video.muted=true;video.playsInline=true;video.preload="auto";video.src=url;

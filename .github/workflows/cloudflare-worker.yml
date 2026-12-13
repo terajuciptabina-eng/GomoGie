@@ -523,6 +523,21 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: wrangler d1 execute gomogie-db --remote --file=sql/0064_stories_no_expiry.sql
+      - name: Ensure Story post grouping schema
+        working-directory: workers/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          column_count="$(wrangler d1 execute gomogie-db --remote --command="SELECT COUNT(*) AS found FROM pragma_table_info('gomogie_user_stories') WHERE name='story_group_id';" --json | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const x=JSON.parse(s);const r=(Array.isArray(x)?x:[]).flatMap(v=>v.results||[]).find(v=>v.found!==undefined);if(!r)process.exit(2);process.stdout.write(String(r.found));});')"
+          if [ "$column_count" = "0" ]; then
+            wrangler d1 execute gomogie-db --remote --file=sql/0065_story_post_groups.sql
+          elif [ "$column_count" = "1" ]; then
+            echo "Story post grouping schema is already applied."
+          else
+            echo "Unexpected Story grouping schema state ($column_count columns); refusing an unsafe migration."
+            exit 1
+          fi
       - name: Ensure Marketplace order lifecycle D1 schema
         working-directory: workers/api
         env:

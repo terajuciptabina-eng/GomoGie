@@ -1899,7 +1899,7 @@ async function uploadStoryVideo(file,onProgress=()=>{}){
   const xhr=new XMLHttpRequest(),body=new FormData();body.append("file",file,file.name);
   xhr.open("POST",API_BASE+"/v1/stories/video",true);xhr.setRequestHeader("accept","application/json");xhr.setRequestHeader("authorization","Bearer "+token);xhr.timeout=180000;
   xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.min(100,Math.round(event.loaded/event.total*100)),"Uploading Story video…")};
-  xhr.onload=()=>{let payload={};try{payload=JSON.parse(xhr.responseText||"{}")}catch{}if(xhr.status>=200&&xhr.status<300&&payload.video){onProgress(100,"Video uploaded.");resolve(payload.video);return}reject(new Error(payload.message||payload.error||("Story video upload failed (HTTP "+xhr.status+").")))};
+  xhr.onload=()=>{let payload={};try{payload=JSON.parse(xhr.responseText||"{}")}catch{}if(xhr.status>=200&&xhr.status<300&&payload.video){onProgress(100,"Video uploaded.");resolve(payload.video);return}reject(new Error(payload.message||payload.error||( "Moment video upload failed (HTTP "+xhr.status+").")))};
   xhr.onerror=()=>reject(new Error("Network error while uploading Story video."));xhr.ontimeout=()=>reject(new Error("Story video upload timed out."));xhr.send(body);
  });
 }
@@ -2172,7 +2172,7 @@ function nav(){
 function stories(){
   if(currentUser)void loadStories();
   const own=currentUser&&accounts.find(account=>account.id===currentUser.id);
-  const add='<button type="button" class="story-card story-add-card" data-story-create aria-label="Add a Story"><span class="story-card-photo">'+(own?.avatarUrl?'<img src="'+esc(own.avatarUrl)+'" alt="">':'<span class="story-card-avatar-fallback">G</span>')+'</span><span class="story-add-plus">+</span><span class="story-card-name">Add Story</span></button>';
+  const add='<button type="button" class="story-card story-add-card" data-story-create aria-label="Add a Moment"><span class="story-card-photo">'+(own?.avatarUrl?'<img src="'+esc(own.avatarUrl)+'" alt="">':'<span class="story-card-avatar-fallback">G</span>')+'</span><span class="story-add-plus">+</span><span class="story-card-name">Add Moment</span></button>';
   const storyGroups=new Map();
   [...storyItems].forEach(item=>{const key=item.storyGroupId||item.id;if(!storyGroups.has(key))storyGroups.set(key,[]);storyGroups.get(key).push(item)});
   const cards=[...storyGroups.entries()].map(([groupId,items])=>({groupId,items:items.sort((a,b)=>(Date.parse(a.createdAt)||0)-(Date.parse(b.createdAt)||0))})).sort((a,b)=>(Date.parse(b.items[b.items.length-1]?.createdAt)||0)-(Date.parse(a.items[a.items.length-1]?.createdAt)||0)).map(group=>{
@@ -2191,7 +2191,7 @@ async function storyMediaObjectUrl(item){
  if(storyMediaObjectLoads.has(cacheKey))return storyMediaObjectLoads.get(cacheKey);
  const pending=(async()=>{
   const token=await getToken();
-  if(!token)throw new Error("Log masuk semula untuk melihat Story.");
+  if(!token)throw new Error("Log masuk semula untuk melihat Moment.");
   const response=await fetch(API_BASE+"/v1/stories/media/"+encodeURIComponent(mediaId),{method:"GET",headers:{accept:"image/*",authorization:"Bearer "+token},cache:"no-store"});
   if(!response.ok){const errorData=await response.json().catch(()=>({}));throw new Error(errorData.message||errorData.error||("Story image request failed ("+response.status+")."))}
   const blob=await response.blob();
@@ -2213,8 +2213,8 @@ async function storyVideoObjectUrl(item){
  const pending=(async()=>{
   const token=await getToken();if(!token)throw new Error("Log masuk semula untuk melihat video Story.");
   const response=await fetch(API_BASE+"/v1/stories/video/"+encodeURIComponent(videoId),{headers:{accept:"video/mp4,video/quicktime",authorization:"Bearer "+token},cache:"no-store"});
-  if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.message||payload.error||("Story video request failed ("+response.status+")."))}
-  const blob=await response.blob();if(!["video/mp4","video/quicktime"].includes(blob.type))throw new Error("Story video response is not MP4/MOV.");
+  if(!response.ok){const payload=await response.json().catch(()=>({}));throw new Error(payload.message||payload.error||("Moment video request failed ("+response.status+")."))}
+  const blob=await response.blob();if(!["video/mp4","video/quicktime"].includes(blob.type))throw new Error("Moment video response is not MP4/MOV.");
   const objectUrl=URL.createObjectURL(blob);storyVideoObjectUrls.set(cacheKey,objectUrl);
   while(storyVideoObjectUrls.size>2){const oldest=storyVideoObjectUrls.keys().next().value;URL.revokeObjectURL(storyVideoObjectUrls.get(oldest));storyVideoObjectUrls.delete(oldest)}
   return objectUrl;
@@ -2228,7 +2228,7 @@ async function hydrateStoryMedia(root=document){
   const mediaId=image.dataset.storyMediaId,item=storyItems.find(story=>story.mediaId===mediaId);
   if(!item)return;
   try{const src=await storyMediaObjectUrl(item);if(image.isConnected&&image.dataset.storyMediaId===mediaId)image.src=src}
-  catch(error){if(image.isConnected)image.classList.add("story-media-unavailable");console.warn("Story thumbnail could not load:",error)}
+  catch(error){if(image.isConnected)image.classList.add("story-media-unavailable");console.warn("Moment thumbnail could not load:",error)}
  }));
 }
 async function loadStories(force=false){
@@ -2260,8 +2260,8 @@ async function loadStories(force=false){
 function openStoryComposer(){
  if(!currentUser){openAuth();return}
  const layer=document.createElement("div");layer.className="story-compose-layer story-create-screen";
- layer.innerHTML=`<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Story">
- <header class="story-create-header"><button type="button" class="story-create-close" aria-label="Close">×</button><strong>Create story</strong><button type="button" class="story-camera-button" aria-label="Take photo">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header>
+ layer.innerHTML=`<div class="story-create-app" role="dialog" aria-modal="true" aria-label="Create Moment">
+ <header class="story-create-header"><button type="button" class="story-create-close" aria-label="Close">×</button><strong>Create Moment</strong><button type="button" class="story-camera-button" aria-label="Take photo">▣</button><button type="button" class="story-audience-button" aria-label="Audience">⚙</button></header>
  <div class="story-create-tools">
   <button class="story-tool active" type="button" data-story-mode="photos"><span>▧</span><b>Photo</b></button>
   <button class="story-tool" type="button" data-story-mode="video"><span>▣</span><b>Video</b></button>
@@ -2274,8 +2274,8 @@ function openStoryComposer(){
  <section class="story-video-panel" hidden><div class="story-video-preview"><video playsinline muted controls></video><span>Select an MP4 video (maximum 15 seconds)</span></div><button type="button" class="story-video-choose">Choose video</button><button type="button" class="story-video-clear" hidden>Remove video</button></section>
  <section class="story-text-editor" hidden><div class="story-text-canvas"><textarea maxlength="500" placeholder="Start typing..."></textarea></div><div class="story-template-swatches"><button data-story-bg="teal" aria-label="Teal"></button><button data-story-bg="purple" aria-label="Purple"></button><button data-story-bg="sunset" aria-label="Sunset"></button><button data-story-bg="dark" aria-label="Dark"></button></div><label class="story-overlay-label">Text on photo (optional)<textarea class="story-photo-overlay" maxlength="120" placeholder="Add text to your photo..."></textarea></label></section>
  <section class="story-music-panel" hidden><div class="story-music-search"><input type="search" class="story-music-query" placeholder="Search songs or artists" maxlength="80"><button type="button" class="story-music-search-button">Search</button></div><p class="story-music-status">Search the open-licence music catalogue. Only tracks with an eligible licence can be attached.</p><div class="story-music-results"></div><div class="story-music-selected" hidden></div></section>
- <select class="story-audience-select" aria-label="Story audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select>
- <footer class="story-create-footer"><span class="story-selected-count">No media selected</span><button type="button" class="story-next-button" disabled>Share Story</button></footer>
+ <select class="story-audience-select" aria-label="Moment audience"><option value="public">Public</option><option value="followers">Followers</option><option value="friends">Friends</option></select>
+ <footer class="story-create-footer"><span class="story-selected-count">No media selected</span><button type="button" class="story-next-button" disabled>Share Moment</button></footer>
  <input class="story-library-input" type="file" accept="image/*" multiple hidden><input class="story-camera-input" type="file" accept="image/*" capture="environment" hidden><input class="story-video-input" data-story-video-input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" capture="environment" hidden>
  </div>`;
  document.body.appendChild(layer);
@@ -2292,10 +2292,10 @@ function openStoryComposer(){
   grid.innerHTML=files.map((x,i)=>'<button type="button" class="story-selection-item" data-remove="'+i+'"><img src="'+x.url+'" alt=""><span>'+(i+1)+'</span><i>×</i></button>').join("");
   grid.hidden=!files.length;empty.hidden=!!files.length;
   const hasMedia=mode==="photos"?files.length>0:mode==="video"?!!selectedVideo:mode==="text"||mode==="templates"?!!textArea.value.trim():mode==="music"?!!selectedMusic:!!selectedVideo;
-  const storyCountLabel=mode==="photos"?(files.length?files.length+" photos selected · 1 Story · 24 hours":"No photos selected"):mode==="video"?(selectedVideo?"Video selected · 24 hours":"No video selected"):mode==="music"?(selectedMusic?selectedMusic.title+" · Music Story":"Choose a licensed track"):"Story · Visible for 24 hours";
+  const storyCountLabel=mode==="photos"?(files.length?files.length+" photos selected · 1 Moment · 24 hours":"No photos selected"):mode==="video"?(selectedVideo?"Video selected · 24 hours":"No video selected"):mode==="music"?(selectedMusic?selectedMusic.title+" · Music Moment":"Choose a licensed track") :"Moment · Visible for 24 hours";
   q(".story-selected-count").textContent=storyCountLabel+(selectedMusic&&mode!=="music"?" · ♫ "+selectedMusic.title:"");
   next.disabled=busy||!hasMedia;
-  next.textContent=busy?"Sharing…":mode==="photos"&&files.length>1?"Share 1 Story · "+files.length+" photos":"Share Story";
+  next.textContent=busy?"Sharing…":mode==="photos"&&files.length>1?"Publish 1 Moment · "+files.length+" photos" :"Publish Moment";
   q(".story-video-clear").hidden=!selectedVideo;
  };
  const choose=()=>lib.click();
@@ -2308,12 +2308,12 @@ function openStoryComposer(){
   const picked=Array.from(input.files||[]);input.value="";
   const room=Math.max(0,Math.min(20-storyItems.filter(x=>x.userId===currentUser.id).length,20)-files.length);
   for(const file of picked.slice(0,room)){
-   if(!file.type.startsWith("image/")){toast("Pilih gambar untuk Photo Story atau MP4 untuk Video Story.");continue}
+   if(!file.type.startsWith("image/")){toast("Pilih gambar untuk Photo Moment atau MP4 untuk Video Moment.");continue}
    if(file.size>8*1024*1024){toast(file.name+" melebihi had 8 MB.");continue}
    if(!/^image\/(jpeg|png|webp|gif|heic|heif|avif)$/.test(file.type)){toast("Format gambar tidak disokong: "+file.name);continue}
    files.push({file,url:URL.createObjectURL(file)});
   }
-  if(picked.length>room)toast("Had maksimum ialah 20 Story aktif. Baki slot: "+room+".");draw();
+  if(picked.length>room)toast( "Had maksimum ialah 20 Moments aktif. Baki slot: "+room+".");draw();
  });
  grid.onclick=e=>{const b=e.target.closest("[data-remove]");if(!b)return;const x=files.splice(Number(b.dataset.remove),1)[0];revokeFile(x);draw()};
  const swatches={teal:"linear-gradient(145deg,#00a995,#075b79)",purple:"linear-gradient(145deg,#8e44ad,#e84393)",sunset:"linear-gradient(145deg,#f39c12,#e74c3c)",dark:"linear-gradient(145deg,#172b4d,#09111d)"};
@@ -2341,7 +2341,7 @@ function openStoryComposer(){
    const url=URL.createObjectURL(file),probe=document.createElement("video");probe.preload="metadata";probe.src=url;
    await new Promise((resolve,reject)=>{probe.onloadedmetadata=resolve;probe.onerror=()=>reject(new Error("Video tidak dapat dibaca."))});
    const duration=Number(probe.duration);probe.removeAttribute("src");probe.load();
-   if(!Number.isFinite(duration)||duration<=0||duration>15){URL.revokeObjectURL(url);toast("Video Story mesti 15 saat atau kurang.");return}
+   if(!Number.isFinite(duration)||duration<=0||duration>15){URL.revokeObjectURL(url);toast("Video Moment mesti 15 saat atau kurang.");return}
    if(selectedVideo)revokeFile(selectedVideo);selectedVideo={file,url,duration};const preview=q(".story-video-preview video");preview.src=url;q(".story-video-preview span").hidden=true;setMode("video");
   }catch(error){toast(error.message||"Video tidak dapat dibaca.")}
  };
@@ -2448,11 +2448,11 @@ function openStoryComposer(){
     poster=await prepareStoryImage(poster);
     const media=await uploadImage(poster,"post");
     const response=await apiRequest("/v1/stories",{method:"POST",body:JSON.stringify({mediaId:media.id,videoId,mediaType,storyGroupId:storyBatchId,caption:"",music:selectedMusic?{id:selectedMusic.id,title:selectedMusic.title,artist:selectedMusic.artist,stream:selectedMusic.stream,art:selectedMusic.art||"",license:selectedMusic.license,source:selectedMusic.source||"",sourceUrl:selectedMusic.sourceUrl}:null,visibility:q(".story-audience-select").value})});
-    if(!response.story)throw new Error("Story "+(i+1)+" gagal diterbitkan.");
+    if(!response.story)throw new Error("Moment "+(i+1)+" gagal diterbitkan.");
     storyItems.push(response.story);published=i+1;
    }
-   storyLastLoad=Date.now();busy=false;release();layer.remove();if(active==="home")render();showGomoToast(batch.length>1?"1 Story published with "+batch.length+" photos.":"Story shared.","success");
-  }catch(error){busy=false;draw();toast(error.message||"Unable to publish Story.");}
+   storyLastLoad=Date.now();busy=false;release();layer.remove();if(active==="home")render();showGomoToast(batch.length>1?"1 Moment published with "+batch.length+" photos.":"Moment published.","success");
+  }catch(error){busy=false;draw();toast(error.message||"Unable to publish Moment.");}
  };
  draw();
 }
@@ -2466,7 +2466,7 @@ function openStoryViewer(userId,selectedStoryId,selectedGroupId){
  let index=Math.max(0,items.findIndex(item=>item.id===selectedStoryId)),timer=null,started=0,remaining=5000,paused=false,touchStartX=0,touchStartY=0,audio=null;
  const storyScrollY=window.scrollY||document.documentElement.scrollTop||0,storyBodyStyle={position:document.body.style.position,top:document.body.style.top,width:document.body.style.width,overflow:document.body.style.overflow},storyHtmlOverflow=document.documentElement.style.overflow;document.body.style.position="fixed";document.body.style.top="-"+storyScrollY+"px";document.body.style.width="100%";document.body.style.overflow="hidden";document.documentElement.style.overflow="hidden";
  const layer=document.createElement("div");layer.className="story-viewer-layer";
- layer.innerHTML='<div class="story-viewer" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="story-viewer-progress"></div><header class="story-viewer-header"><img class="story-viewer-avatar" alt=""><div class="story-viewer-author"><strong></strong><small></small></div><button type="button" class="story-viewer-delete" hidden>Delete</button><button type="button" class="story-viewer-close" aria-label="Close Story">×</button></header><img class="story-viewer-image" alt="Story"><video class="story-viewer-video" playsinline muted hidden></video><button type="button" class="story-viewer-play" hidden>▶ Tap to play video</button><button type="button" class="story-viewer-sound" hidden>🔇 Sound off</button><small class="story-viewer-music-credit" hidden></small><button type="button" class="story-viewer-music" hidden>♫ Music</button><p class="story-viewer-caption"></p><button type="button" class="story-viewer-prev" aria-label="Previous Story">‹</button><button type="button" class="story-viewer-next" aria-label="Next Story">›</button></div>';
+ layer.innerHTML='<div class="story-viewer" role="dialog" aria-modal="true" aria-label="Moment viewer"><div class="story-viewer-progress"></div><header class="story-viewer-header"><img class="story-viewer-avatar" alt=""><div class="story-viewer-author"><strong></strong><small></small></div><button type="button" class="story-viewer-delete" hidden>Delete</button><button type="button" class="story-viewer-close" aria-label="Close Moment">×</button></header><img class="story-viewer-image" alt="Moment"><video class="story-viewer-video" playsinline muted hidden></video><button type="button" class="story-viewer-play" hidden>▶ Tap to play video</button><button type="button" class="story-viewer-sound" hidden>🔇 Sound off</button><small class="story-viewer-music-credit" hidden></small><button type="button" class="story-viewer-music" hidden>♫ Music</button><p class="story-viewer-caption"></p><button type="button" class="story-viewer-prev" aria-label="Previous Moment">‹</button><button type="button" class="story-viewer-next" aria-label="Next Moment">›</button></div>';
  document.body.appendChild(layer);
  const panel=layer.querySelector(".story-viewer"),progress=layer.querySelector(".story-viewer-progress"),image=panel.querySelector(".story-viewer-image"),video=panel.querySelector(".story-viewer-video"),playButton=panel.querySelector(".story-viewer-play"),musicButton=panel.querySelector(".story-viewer-music"),musicCredit=panel.querySelector(".story-viewer-music-credit"),soundButton=panel.querySelector(".story-viewer-sound");
  const clear=()=>{if(timer)clearTimeout(timer);timer=null};
@@ -2481,7 +2481,7 @@ function openStoryViewer(userId,selectedStoryId,selectedGroupId){
   panel.querySelector(".story-viewer-author strong").textContent=author.displayName||author.username||"Member";
   panel.querySelector(".story-viewer-author small").textContent=notificationRelativeTime(item.createdAt)+" · "+({public:"Public",followers:"Followers",friends:"Friends"}[item.visibility]||"Public");
   panel.querySelector(".story-viewer-caption").textContent=item.caption||"";
-  image.hidden=item.mediaType==="video";video.hidden=item.mediaType!=="video";playButton.hidden=true;soundButton.hidden=item.mediaType!=="video"||!!item.music?.stream;soundButton.textContent="🔇 Sound off";video.muted=true;image.removeAttribute("src");image.alt="Loading Story";video.removeAttribute("src");
+  image.hidden=item.mediaType==="video";video.hidden=item.mediaType!=="video";playButton.hidden=true;soundButton.hidden=item.mediaType!=="video"||!!item.music?.stream;soundButton.textContent="🔇 Sound off";video.muted=true;image.removeAttribute("src");image.alt="Loading Moment";video.removeAttribute("src");
   const requestedStoryId=item.id;remaining=item.mediaType==="video"?15000:item.music?.stream?10000:5000;
   const music=item.music&&/^https:\/\//i.test(item.music.stream||"")?item.music:null;
   musicButton.hidden=!music;musicButton.textContent=music?"♫ "+(music.title||"Music")+" · "+(music.artist||"Artist"):"";musicButton.title=music?.sourceUrl||"";musicCredit.hidden=!music;musicCredit.textContent=music?[music.license,music.source].filter(Boolean).join(" · "):"";
@@ -2495,12 +2495,12 @@ function openStoryViewer(userId,selectedStoryId,selectedGroupId){
     if(items[index]?.id!==requestedStoryId)return;
     video.src=src;video.loop=false;video.load();video.onloadedmetadata=()=>{remaining=Math.min(15000,Math.max(4000,Number(video.duration||15)*1000));setProgress();schedule()};video.play().catch(()=>{playButton.hidden=false;});
     video.onended=()=>advance(1);if(video.readyState>=1){remaining=Math.min(15000,Math.max(4000,Number(video.duration||15)*1000));setProgress();schedule()}
-   }).catch(error=>{if(items[index]?.id===requestedStoryId){panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this video Story.";console.warn("Story video could not load:",error);schedule()}});
+   }).catch(error=>{if(items[index]?.id===requestedStoryId){panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this Moment video.";console.warn("Moment video could not load:",error);schedule()}});
   }else{
-   storyMediaObjectUrl(item).then(src=>{if(items[index]?.id===requestedStoryId){image.src=src;image.alt="Story";schedule()}}).catch(error=>{if(items[index]?.id===requestedStoryId){image.alt="Story unavailable";panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this Story. Please try again.";console.warn("Story viewer media could not load:",error);schedule()}});
+   storyMediaObjectUrl(item).then(src=>{if(items[index]?.id===requestedStoryId){image.src=src;image.alt="Moment";schedule()}}).catch(error=>{if(items[index]?.id===requestedStoryId){image.alt="Moment unavailable";panel.querySelector(".story-viewer-caption").textContent=item.caption||"Unable to load this Moment. Please try again.";console.warn("Moment viewer media could not load:",error);schedule()}});
   }
   panel.querySelector(".story-viewer-delete").hidden=item.userId!==currentUser?.id;
-  panel.querySelector(".story-viewer-delete").onclick=async()=>{if(!await showGomoConfirm("Delete this Story?"))return;try{await apiRequest("/v1/stories/"+encodeURIComponent(item.id),{method:"DELETE"});storyItems=storyItems.filter(story=>story.id!==item.id);items.splice(index,1);if(!items.length){close();render()}else{index=Math.min(index,items.length-1);renderItem()}}catch(error){showGomoToast(error.message||"Unable to delete Story.","error")}};
+  panel.querySelector(".story-viewer-delete").onclick=async()=>{if(!await showGomoConfirm("Delete this Moment?"))return;try{await apiRequest("/v1/stories/"+encodeURIComponent(item.id),{method:"DELETE"});storyItems=storyItems.filter(story=>story.id!==item.id);items.splice(index,1);if(!items.length){close();render()}else{index=Math.min(index,items.length-1);renderItem()}}catch(error){showGomoToast(error.message||"Unable to delete Moment.","error")}};
   setProgress();
  };
  const advance=direction=>{

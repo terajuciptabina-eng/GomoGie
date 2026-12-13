@@ -1818,7 +1818,7 @@ function profileAvatarSource(value){
  }catch{return ""}
 }
  const SHARE_BASE="https://share.hellogomogie.com";
-let storyItems=[],storyLoadPromise=null,storyLastLoad=0;const storyMediaObjectUrls=new Map(),storyMediaObjectLoads=new Map(),storyVideoObjectUrls=new Map(),storyVideoObjectLoads=new Map();let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
+let storyItems=[],storyLoadPromise=null,storyLastLoad=0,storyLoadError="";const storyMediaObjectUrls=new Map(),storyMediaObjectLoads=new Map(),storyVideoObjectUrls=new Map(),storyVideoObjectLoads=new Map();let currentUser=null,backendDegraded=false,feedLoadState="loading",feedLoadError="";
 const TOKEN_KEY="gomogie-access-token";
 const USER_KEY="gomogie-remembered-user";
 function validAccessToken(value){return typeof value==="string"&&value.split(".").length===3&&value.length>80}
@@ -2179,7 +2179,8 @@ function stories(){
     const author=items[0]?.author||{},latest=items[items.length-1];
     return '<button type="button" class="story-card" data-story-user="'+esc(userId)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+'"><img class="story-card-cover" data-story-media-id="'+esc(latest?.mediaId||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+'</span><span class="story-card-count">'+items.length+'</span></button>';
   }).join("");
-  return '<div class="stories" aria-label="Stories">'+add+cards+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
+  const retry=storyLoadError?'<span class="story-load-error" role="status">Unable to load Stories. '+esc(storyLoadError)+' <button type="button" data-story-retry>Retry</button></span>':'';
+  return '<div class="stories" aria-label="Stories">'+add+cards+retry+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
  }
 
 async function storyMediaObjectUrl(item){
@@ -2233,14 +2234,26 @@ async function hydrateStoryMedia(root=document){
 async function loadStories(force=false){
  if(!currentUser)return;
  if(storyLoadPromise)return storyLoadPromise;
+ if(force){storyLastLoad=0;storyLoadError="";API_READ_CACHE.delete(String(currentUser.id)+"|/v1/stories")}
  if(!force&&Date.now()-storyLastLoad<20000)return;
  storyLoadPromise=(async()=>{
   try{
-   const data=await apiRequest("/v1/stories",{cacheTtlMs:10000});
+   const data=await apiRequest("/v1/stories");
    storyItems=Array.isArray(data.items)?data.items:[];
+   storyLoadError="";
    storyLastLoad=Date.now();
-   if(active==="home"&&lastRenderedPage==="home"){const node=view.querySelector(".stories");if(node){node.outerHTML=stories();void hydrateStoryMedia(view)}}
-  }catch(error){console.warn("Stories refresh deferred:",error)}
+  }catch(error){
+   storyLoadError=String(error?.message||"Connection problem. Please try again.");
+   console.warn("Stories refresh failed:",error);
+  }
+  if(active==="home"){
+   if(lastRenderedPage==="home"){
+    const node=view.querySelector(".stories");
+    if(node)node.outerHTML=stories();
+    else render();
+   }else if(!lastRenderedPage)render();
+   void hydrateStoryMedia(view);
+  }
  })().finally(()=>{storyLoadPromise=null});
  return storyLoadPromise;
 }
@@ -2510,6 +2523,7 @@ function openStoryViewer(userId){
  document.addEventListener("keydown",keyHandler);renderItem();
 }
 document.addEventListener("click",event=>{
+ const retry=event.target.closest("[data-story-retry]");if(retry){event.preventDefault();void loadStories(true);return}
  const add=event.target.closest("[data-story-create]");if(add){event.preventDefault();openStoryComposer();return}
  const tile=event.target.closest("[data-story-user]");if(tile){event.preventDefault();openStoryViewer(tile.dataset.storyUser)}
 });

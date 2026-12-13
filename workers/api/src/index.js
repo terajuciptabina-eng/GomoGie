@@ -2441,6 +2441,54 @@ stage = "create_call_and_participants";
     const user=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
     return json({story:{id,storyGroupId,userId:auth.sub,mediaId,url:storyMediaUrl(mediaId),mediaType,videoId:videoId||null,videoUrl:videoId?storyVideoUrl(videoId):null,music:validMusic?JSON.parse(musicJson):null,caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
   }
+  if (path === "/v1/stories/batch" && method === "DELETE") {
+    const input = await readJson(request,8192);
+    const rawIds = Array.isArray(input?.storyIds) ? input.storyIds : [];
+    const storyIds = [...new Set(rawIds.filter(id => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))];
+    if (!storyIds.length || storyIds.length > 30 || storyIds.length !== rawIds.length) {
+      return json({error:"validation_error",message:"Senarai gambar Moment tidak sah."},400);
+    }
+    const placeholders = storyIds.map(() => "?").join(",");
+    const rows = await env.DB.prepare(
+      "SELECT id,media_id,video_id FROM gomogie_user_stories WHERE user_id=? AND id IN (" + placeholders + ")"
+    ).bind(auth.sub,...storyIds).all();
+    const stories = rows.results || [];
+    if (stories.length !== storyIds.length) return json({error:"story_not_found",message:"Satu atau lebih gambar Moment tidak ditemui atau bukan milik anda."},404);
+    const mediaIds = [...new Set(stories.map(row => row.media_id).filter(Boolean))];
+    const videoIds = [...new Set(stories.map(row => row.video_id).filter(Boolean))];
+    const mediaRows = mediaIds.length ? await env.DB.prepare(
+      "SELECT m.id,m.object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post," +
+      "EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.media_id=m.id AND other.id NOT IN (" + placeholders + ")) AS other_story_refs " +
+      "FROM gomogie_media_assets m WHERE m.id IN (" + mediaIds.map(() => "?").join(",") + ")"
+    ).bind(...storyIds,...mediaIds).all() : {results:[]};
+    const videoRows = videoIds.length ? await env.DB.prepare(
+      "SELECT v.id,v.object_key,EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=v.id AND other.id NOT IN (" + placeholders + ")) AS other_story_refs " +
+      "FROM gomogie_story_video_assets v WHERE v.id IN (" + videoIds.map(() => "?").join(",") + ")"
+    ).bind(...storyIds,...videoIds).all() : {results:[]};
+    const statements = [
+      env.DB.prepare("DELETE FROM gomogie_user_stories WHERE user_id=? AND id IN (" + placeholders + ")").bind(auth.sub,...storyIds)
+    ];
+    if (mediaIds.length) statements.push(
+      env.DB.prepare("DELETE FROM gomogie_media_assets WHERE owner_id=? AND media_context='post' AND id IN (" + mediaIds.map(() => "?").join(",") + ") AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id) AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.media_id=gomogie_media_assets.id)").bind(auth.sub,...mediaIds)
+    );
+    if (videoIds.length) statements.push(
+      env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE owner_id=? AND id IN (" + videoIds.map(() => "?").join(",") + ") AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(auth.sub,...videoIds)
+    );
+    await env.DB.batch(statements);
+    for (const media of mediaRows.results || []) {
+      if (env.MEDIA_BUCKET && media.object_key && !media.image_attached_to_post && !media.other_story_refs) {
+        try { await env.MEDIA_BUCKET.delete(media.object_key); }
+        catch (error) { console.warn("GomoGie Moment image cleanup deferred",String(error?.message||error)); }
+      }
+    }
+    for (const video of videoRows.results || []) {
+      if (env.MEDIA_BUCKET && video.object_key && !video.other_story_refs) {
+        try { await env.MEDIA_BUCKET.delete(video.object_key); }
+        catch (error) { console.warn("GomoGie Moment video cleanup deferred",String(error?.message||error)); }
+      }
+    }
+    return json({success:true,deletedCount:stories.length});
+  }
   const storyMatch=path.match(/^\/v1\/stories\/([0-9a-f-]{36})$/i);
   if (storyMatch && method === "DELETE") {
     const story=await env.DB.prepare("SELECT s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.id=? AND s.user_id=?").bind(storyMatch[1],auth.sub).first();

@@ -2358,7 +2358,7 @@ stage = "create_call_and_participants";
   if (path === "/v1/stories" && method === "GET") {
     const now = new Date().toISOString();
     const rows = await env.DB.prepare(
-      "SELECT s.id,s.user_id,s.media_id,s.caption,s.visibility,s.media_type,s.video_id,s.music_json,s.created_at,s.expires_at,u.username,p.display_name,p.avatar_url " +
+      "SELECT s.id,s.user_id,s.media_id,s.story_group_id,s.caption,s.visibility,s.media_type,s.video_id,s.music_json,s.created_at,s.expires_at,u.username,p.display_name,p.avatar_url " +
       "FROM gomogie_user_stories s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id " +
       "JOIN gomogie_media_assets ma ON ma.id=s.media_id LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id " +
       "WHERE u.status='active' AND ma.status='ready' AND (s.media_type='image' OR (s.media_type='video' AND va.status='ready')) AND (" +
@@ -2368,7 +2368,7 @@ stage = "create_call_and_participants";
       ") ORDER BY s.created_at ASC LIMIT 200"
     ).bind(auth.sub,auth.sub,auth.sub,auth.sub).all();
     return json({items:(rows.results||[]).map(row=>({
-      id:row.id,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
+      id:row.id,storyGroupId:row.story_group_id||row.id,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
       mediaType:row.media_type||"image",videoId:row.video_id||null,videoUrl:row.video_id?storyVideoUrl(row.video_id):null,
       music:(()=>{try{return JSON.parse(row.music_json||"{}")}catch{return null}})(),
       caption:row.caption||"",visibility:row.visibility,createdAt:row.created_at,expiresAt:row.expires_at,
@@ -2383,6 +2383,7 @@ stage = "create_call_and_participants";
     const mediaType = input?.mediaType === "video" ? "video" : "image";
     const caption = typeof input?.caption === "string" ? input.caption.trim() : "";
     const visibility = ["public","followers","friends"].includes(input?.visibility) ? input.visibility : "public";
+    const storyGroupId = typeof input?.storyGroupId === "string" && /^[0-9a-f-]{36}$/i.test(input.storyGroupId) ? input.storyGroupId : uuid();
     const rawMusic=input?.music&&typeof input.music==="object"&&!Array.isArray(input.music)?input.music:null;
     const musicStream=typeof rawMusic?.stream==="string"?rawMusic.stream:"";
     const musicSourceUrl=typeof rawMusic?.sourceUrl==="string"?rawMusic.sourceUrl:"";
@@ -2394,9 +2395,9 @@ stage = "create_call_and_participants";
     if (!media) return json({error:"media_not_available",message:"Gambar atau poster Story tidak tersedia atau bukan milik akaun anda."},404);
     if(videoId){const video=await env.DB.prepare("SELECT id FROM gomogie_story_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(videoId,auth.sub).first();if(!video)return json({error:"video_not_available",message:"Video Story tidak tersedia atau bukan milik akaun anda."},404)}
     const id=uuid(),createdAt=new Date().toISOString(),expiresAt="9999-12-31T23:59:59.999Z",musicJson=validMusic?JSON.stringify({id:rawMusic.id,title:rawMusic.title.trim(),artist:rawMusic.artist.trim(),stream:musicStream,art:typeof rawMusic.art==="string"&&/^https:\/\//i.test(rawMusic.art)?rawMusic.art:"",license:musicLicense,source:typeof rawMusic.source==="string"?rawMusic.source.slice(0,80):"",sourceUrl:musicSourceUrl}):"{}";
-    await env.DB.prepare("INSERT INTO gomogie_user_stories (id,user_id,media_id,video_id,media_type,music_json,caption,visibility,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,mediaId,videoId||null,mediaType,musicJson,caption,visibility,createdAt,expiresAt).run();
+    await env.DB.prepare("INSERT INTO gomogie_user_stories (id,user_id,media_id,video_id,media_type,music_json,caption,visibility,created_at,expires_at,story_group_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,mediaId,videoId||null,mediaType,musicJson,caption,visibility,createdAt,expiresAt,storyGroupId).run();
     const user=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
-    return json({story:{id,userId:auth.sub,mediaId,url:storyMediaUrl(mediaId),mediaType,videoId:videoId||null,videoUrl:videoId?storyVideoUrl(videoId):null,music:validMusic?JSON.parse(musicJson):null,caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
+    return json({story:{id,storyGroupId,userId:auth.sub,mediaId,url:storyMediaUrl(mediaId),mediaType,videoId:videoId||null,videoUrl:videoId?storyVideoUrl(videoId):null,music:validMusic?JSON.parse(musicJson):null,caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
   }
   const storyMatch=path.match(/^\/v1\/stories\/([0-9a-f-]{36})$/i);
   if (storyMatch && method === "DELETE") {

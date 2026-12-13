@@ -2375,6 +2375,7 @@ stage = "create_call_and_participants";
       author:{id:row.user_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||""}
     }))});
   }
+  // Stories have no automatic expiry; only the owner DELETE route removes them.
   if (path === "/v1/stories" && method === "POST") {
     const input = await readJson(request,4096);
     const mediaId = typeof input?.mediaId === "string" && /^[0-9a-f-]{36}$/i.test(input.mediaId) ? input.mediaId : "";

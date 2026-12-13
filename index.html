@@ -2525,7 +2525,7 @@ function openStoryViewer(userId,selectedStoryId,selectedGroupId){
 document.addEventListener("click",event=>{
  const retry=event.target.closest("[data-story-retry]");if(retry){event.preventDefault();void loadStories(true);return}
  const add=event.target.closest("[data-story-create]");if(add){event.preventDefault();openStoryComposer();return}
- const tile=event.target.closest("[data-story-user]");if(tile){event.preventDefault();openStoryViewer(tile.dataset.storyUser,tile.dataset.storyId)}
+ const tile=event.target.closest("[data-story-user]");if(tile){event.preventDefault();openStoryViewer(tile.dataset.storyUser,tile.dataset.storyId,tile.dataset.storyGroupId)}
 });
 
 // One shared Feed audio element handles both single-track soundtracks and Public playlist attachments.

@@ -1898,7 +1898,7 @@ async function uploadStoryVideo(file,onProgress=()=>{}){
  return await new Promise((resolve,reject)=>{
   const xhr=new XMLHttpRequest(),body=new FormData();body.append("file",file,file.name);
   xhr.open("POST",API_BASE+"/v1/stories/video",true);xhr.setRequestHeader("accept","application/json");xhr.setRequestHeader("authorization","Bearer "+token);xhr.timeout=180000;
-  xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.min(100,Math.round(event.loaded/event.total*100)),"Uploading Story video…")};
+  xhr.upload.onprogress=event=>{if(event.lengthComputable)onProgress(Math.min(100,Math.round(event.loaded/event.total*100)),"Uploading Moment video…")};
   xhr.onload=()=>{let payload={};try{payload=JSON.parse(xhr.responseText||"{}")}catch{}if(xhr.status>=200&&xhr.status<300&&payload.video){onProgress(100,"Video uploaded.");resolve(payload.video);return}reject(new Error(payload.message||payload.error||( "Moment video upload failed (HTTP "+xhr.status+").")))};
   xhr.onerror=()=>reject(new Error("Network error while uploading Moment video."));xhr.ontimeout=()=>reject(new Error("Moment video upload timed out."));xhr.send(body);
  });

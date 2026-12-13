@@ -2323,14 +2323,13 @@ stage = "create_call_and_participants";
   const storyVideoMatch=path.match(/^\/v1\/stories\/video\/([0-9a-f-]{36})$/i);
   if(storyVideoMatch&&method==="GET"){
     if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable"},503);
-    const now=new Date().toISOString();
     const asset=await env.DB.prepare(
-      "SELECT v.object_key,v.size_bytes,v.mime_type FROM gomogie_user_stories s JOIN gomogie_story_video_assets v ON v.id=s.video_id JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.video_id=? AND s.media_type='video' AND s.expires_at>? AND v.status='ready' AND u.status='active' AND (" +
+      "SELECT v.object_key,v.size_bytes,v.mime_type FROM gomogie_user_stories s JOIN gomogie_story_video_assets v ON v.id=s.video_id JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.video_id=? AND s.media_type='video' AND v.status='ready' AND u.status='active' AND (" +
       "s.user_id=? OR (s.visibility='public' AND COALESCE(p.is_private,0)=0) OR " +
       "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
       ")"
-    ).bind(storyVideoMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub).first();
+    ).bind(storyVideoMatch[1],auth.sub,auth.sub,auth.sub,auth.sub).first();
     if(!asset)return json({error:"story_video_not_found"},404);
     const object=await env.MEDIA_BUCKET.get(asset.object_key);
     if(!object)return json({error:"story_video_not_found"},404);
@@ -2340,17 +2339,16 @@ stage = "create_call_and_participants";
   const storyMediaMatch=path.match(/^\/v1\/stories\/media\/([0-9a-f-]{36})$/i);
   if(storyMediaMatch&&method==="GET"){
     if(!env.MEDIA_BUCKET)return json({error:"media_storage_unavailable"},503);
-    const now=new Date().toISOString();
     const asset=await env.DB.prepare(
       "SELECT m.object_key,m.mime_type,m.size_bytes FROM gomogie_user_stories s " +
       "JOIN gomogie_media_assets m ON m.id=s.media_id JOIN users u ON u.id=s.user_id " +
-      "LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.media_id=? AND s.expires_at>? " +
+      "LEFT JOIN profiles p ON p.user_id=s.user_id WHERE s.media_id=? " +
       "AND m.status='ready' AND u.status='active' AND (" +
       "s.user_id=? OR (s.visibility='public' AND COALESCE(p.is_private,0)=0) OR " +
       "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
       ")"
-    ).bind(storyMediaMatch[1],now,auth.sub,auth.sub,auth.sub,auth.sub).first();
+    ).bind(storyMediaMatch[1],auth.sub,auth.sub,auth.sub,auth.sub).first();
     if(!asset)return json({error:"story_media_not_found"},404);
     const object=await env.MEDIA_BUCKET.get(asset.object_key);
     if(!object)return json({error:"story_media_not_found"},404);
@@ -2363,12 +2361,12 @@ stage = "create_call_and_participants";
       "SELECT s.id,s.user_id,s.media_id,s.caption,s.visibility,s.media_type,s.video_id,s.music_json,s.created_at,s.expires_at,u.username,p.display_name,p.avatar_url " +
       "FROM gomogie_user_stories s JOIN users u ON u.id=s.user_id LEFT JOIN profiles p ON p.user_id=s.user_id " +
       "JOIN gomogie_media_assets ma ON ma.id=s.media_id LEFT JOIN gomogie_story_video_assets va ON va.id=s.video_id " +
-      "WHERE s.expires_at>? AND u.status='active' AND ma.status='ready' AND (s.media_type='image' OR (s.media_type='video' AND va.status='ready')) AND (" +
+      "WHERE u.status='active' AND ma.status='ready' AND (s.media_type='image' OR (s.media_type='video' AND va.status='ready')) AND (" +
       "s.user_id=? OR (s.visibility='public' AND COALESCE(p.is_private,0)=0) OR " +
       "(s.visibility='followers' AND EXISTS (SELECT 1 FROM follows f WHERE f.follower_id=? AND f.following_id=s.user_id AND f.status='accepted')) OR " +
       "(s.visibility='friends' AND EXISTS (SELECT 1 FROM friend_requests fr WHERE fr.status='accepted' AND ((fr.requester_id=? AND fr.recipient_id=s.user_id) OR (fr.recipient_id=? AND fr.requester_id=s.user_id))))" +
       ") ORDER BY s.created_at ASC LIMIT 200"
-    ).bind(now,auth.sub,auth.sub,auth.sub,auth.sub).all();
+    ).bind(auth.sub,auth.sub,auth.sub,auth.sub).all();
     return json({items:(rows.results||[]).map(row=>({
       id:row.id,userId:row.user_id,mediaId:row.media_id,url:storyMediaUrl(row.media_id),
       mediaType:row.media_type||"image",videoId:row.video_id||null,videoUrl:row.video_id?storyVideoUrl(row.video_id):null,
@@ -2377,6 +2375,7 @@ stage = "create_call_and_participants";
       author:{id:row.user_id,username:row.username,displayName:row.display_name||row.username,avatarUrl:row.avatar_url||""}
     }))});
   }
+  // Stories have no automatic expiry; only the owner DELETE route removes them.
   if (path === "/v1/stories" && method === "POST") {
     const input = await readJson(request,4096);
     const mediaId = typeof input?.mediaId === "string" && /^[0-9a-f-]{36}$/i.test(input.mediaId) ? input.mediaId : "";
@@ -2391,12 +2390,10 @@ stage = "create_call_and_participants";
     const musicHostAllowed=value=>{try{const host=new URL(value).hostname.toLowerCase();return ["archive.org","wikimedia.org","jamendo.com","freesound.org","freemusicarchive.org","ccmixter.org"].some(domain=>host===domain||host.endsWith("."+domain))}catch{return false}};
     const validMusic=!!rawMusic&&typeof rawMusic.id==="string"&&rawMusic.id.length<=120&&typeof rawMusic.title==="string"&&rawMusic.title.trim().length>0&&rawMusic.title.length<=160&&typeof rawMusic.artist==="string"&&rawMusic.artist.length<=160&&musicHostAllowed(musicStream)&&musicHostAllowed(musicSourceUrl)&&/^(CC BY|CC BY-SA|CC0|Public domain)(?:\s|$)/i.test(musicLicense)&&!/by-nc|non.?commercial/i.test(musicLicense);
     if (!mediaId || caption.length > 500 || (mediaType==="video"&&!videoId) || (mediaType==="image"&&videoId) || (rawMusic&&!validMusic)) return json({error:"validation_error",message:"Media Story, video atau maklumat muzik tidak sah. Muzik mesti daripada katalog berlesen terbuka."},400);
-    const activeCount = await env.DB.prepare("SELECT COUNT(*) AS total FROM gomogie_user_stories WHERE user_id=? AND expires_at>?").bind(auth.sub,new Date().toISOString()).first();
-    if (Number(activeCount?.total||0) >= 20) return json({error:"story_limit_reached",message:"Maksimum 20 Story aktif pada satu masa."},429);
     const media = await env.DB.prepare("SELECT id FROM gomogie_media_assets WHERE id=? AND owner_id=? AND purpose='post' AND media_context='post' AND status='ready'").bind(mediaId,auth.sub).first();
     if (!media) return json({error:"media_not_available",message:"Gambar atau poster Story tidak tersedia atau bukan milik akaun anda."},404);
     if(videoId){const video=await env.DB.prepare("SELECT id FROM gomogie_story_video_assets WHERE id=? AND owner_id=? AND status='ready'").bind(videoId,auth.sub).first();if(!video)return json({error:"video_not_available",message:"Video Story tidak tersedia atau bukan milik akaun anda."},404)}
-    const id=uuid(),createdAt=new Date().toISOString(),expiresAt=new Date(Date.now()+24*60*60*1000).toISOString(),musicJson=validMusic?JSON.stringify({id:rawMusic.id,title:rawMusic.title.trim(),artist:rawMusic.artist.trim(),stream:musicStream,art:typeof rawMusic.art==="string"&&/^https:\/\//i.test(rawMusic.art)?rawMusic.art:"",license:musicLicense,source:typeof rawMusic.source==="string"?rawMusic.source.slice(0,80):"",sourceUrl:musicSourceUrl}):"{}";
+    const id=uuid(),createdAt=new Date().toISOString(),expiresAt="9999-12-31T23:59:59.999Z",musicJson=validMusic?JSON.stringify({id:rawMusic.id,title:rawMusic.title.trim(),artist:rawMusic.artist.trim(),stream:musicStream,art:typeof rawMusic.art==="string"&&/^https:\/\//i.test(rawMusic.art)?rawMusic.art:"",license:musicLicense,source:typeof rawMusic.source==="string"?rawMusic.source.slice(0,80):"",sourceUrl:musicSourceUrl}):"{}";
     await env.DB.prepare("INSERT INTO gomogie_user_stories (id,user_id,media_id,video_id,media_type,music_json,caption,visibility,created_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)").bind(id,auth.sub,mediaId,videoId||null,mediaType,musicJson,caption,visibility,createdAt,expiresAt).run();
     const user=await env.DB.prepare("SELECT u.id,u.username,p.display_name,p.avatar_url FROM users u LEFT JOIN profiles p ON p.user_id=u.id WHERE u.id=?").bind(auth.sub).first();
     return json({story:{id,userId:auth.sub,mediaId,url:storyMediaUrl(mediaId),mediaType,videoId:videoId||null,videoUrl:videoId?storyVideoUrl(videoId):null,music:validMusic?JSON.parse(musicJson):null,caption,visibility,createdAt,expiresAt,author:{id:auth.sub,username:user?.username||"",displayName:user?.display_name||user?.username||"Member",avatarUrl:user?.avatar_url||""}}},201);
@@ -5006,7 +5003,7 @@ async function processMarketplaceAuctionPaymentReminders(env){
 }
 
 export default {
-  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const auctions=await processMarketplaceAuctionClosures(env);console.log("GomoGie marketplace auction closures",auctions)}catch(error){console.error("GomoGie marketplace auction closure failed",error)}try{const reminders=await processMarketplaceAuctionPaymentReminders(env);console.log("GomoGie marketplace auction payment reminders",reminders)}catch(error){console.error("GomoGie marketplace auction payment reminder processing failed",error)}if(controller.cron==="* * * * *"){try{const autoPosts=await runAdminAutoPost(env);if(autoPosts.shared)console.log("GomoGie scheduled admin discovery posts",JSON.stringify(autoPosts))}catch(error){console.error("GomoGie scheduled admin discovery publishing failed",error)}return}try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}try{const expired=await env.DB.prepare("SELECT s.id,s.media_id,s.video_id,m.object_key AS image_object_key,v.object_key AS video_object_key,EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=m.id) AS image_attached_to_post,(SELECT COUNT(*) FROM gomogie_user_stories other WHERE other.video_id=s.video_id AND other.id<>s.id) AS other_video_story_refs FROM gomogie_user_stories s JOIN gomogie_media_assets m ON m.id=s.media_id LEFT JOIN gomogie_story_video_assets v ON v.id=s.video_id WHERE s.expires_at<=?").bind(new Date().toISOString()).all();for(const row of expired.results||[]){if(env.MEDIA_BUCKET&&row.image_object_key&&!row.image_attached_to_post)await env.MEDIA_BUCKET.delete(row.image_object_key);if(env.MEDIA_BUCKET&&row.video_object_key&&!Number(row.other_video_story_refs||0))await env.MEDIA_BUCKET.delete(row.video_object_key);await env.DB.batch([env.DB.prepare("DELETE FROM gomogie_user_stories WHERE id=?").bind(row.id),env.DB.prepare("DELETE FROM gomogie_media_assets WHERE id=? AND media_context='post' AND NOT EXISTS (SELECT 1 FROM gomogie_post_media pm WHERE pm.media_id=gomogie_media_assets.id)").bind(row.media_id),env.DB.prepare("DELETE FROM gomogie_story_video_assets WHERE id=? AND NOT EXISTS (SELECT 1 FROM gomogie_user_stories other WHERE other.video_id=gomogie_story_video_assets.id)").bind(row.video_id||"")])}if((expired.results||[]).length)console.log("GomoGie expired stories cleaned",(expired.results||[]).length)}catch(error){console.error("GomoGie story expiry cleanup failed",error)}})()); },
+  async scheduled(controller, env, ctx) { ctx.waitUntil((async()=>{try{const auctions=await processMarketplaceAuctionClosures(env);console.log("GomoGie marketplace auction closures",auctions)}catch(error){console.error("GomoGie marketplace auction closure failed",error)}try{const reminders=await processMarketplaceAuctionPaymentReminders(env);console.log("GomoGie marketplace auction payment reminders",reminders)}catch(error){console.error("GomoGie marketplace auction payment reminder processing failed",error)}if(controller.cron==="* * * * *"){try{const autoPosts=await runAdminAutoPost(env);if(autoPosts.shared)console.log("GomoGie scheduled admin discovery posts",JSON.stringify(autoPosts))}catch(error){console.error("GomoGie scheduled admin discovery publishing failed",error)}return}try{const sync=await syncNewsFeeds(env);console.log("GomoGie scheduled news sync",JSON.stringify(sync))}catch(error){console.error("GomoGie news sync failed",error)}try{const images=await hydrateRecentNewsImages(env,12);console.log("GomoGie scheduled news image hydration",images)}catch(error){console.error("GomoGie news image hydration failed",error)}try{const deletions=await processAccountDeletionQueue(env);console.log("GomoGie account deletion processing",deletions)}catch(error){console.error("GomoGie account deletion processing failed",error)}/* Stories do not expire. They remain until the owner deletes them. */})()); },
   async fetch(request, env) {
     const headers = corsHeaders(request, env);
     if (request.method === "OPTIONS") {

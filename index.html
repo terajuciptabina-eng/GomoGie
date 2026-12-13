@@ -2171,13 +2171,11 @@ function nav(){
 }
 function stories(){
   if(currentUser)void loadStories();
-  const groups=new Map();
-  for(const item of storyItems){if(!groups.has(item.userId))groups.set(item.userId,[]);groups.get(item.userId).push(item)}
   const own=currentUser&&accounts.find(account=>account.id===currentUser.id);
   const add='<button type="button" class="story-card story-add-card" data-story-create aria-label="Add a Story"><span class="story-card-photo">'+(own?.avatarUrl?'<img src="'+esc(own.avatarUrl)+'" alt="">':'<span class="story-card-avatar-fallback">G</span>')+'</span><span class="story-add-plus">+</span><span class="story-card-name">Add Story</span></button>';
-  const cards=[...groups.entries()].sort((a,b)=>new Date(b[1][b[1].length-1]?.createdAt||0)-new Date(a[1][a[1].length-1]?.createdAt||0)).map(([userId,items])=>{
-    const author=items[0]?.author||{},latest=items[items.length-1];
-    return '<button type="button" class="story-card" data-story-user="'+esc(userId)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+'"><img class="story-card-cover" data-story-media-id="'+esc(latest?.mediaId||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+'</span><span class="story-card-count">'+items.length+'</span></button>';
+  const cards=[...storyItems].sort((a,b)=>(Date.parse(b.createdAt)||0)-(Date.parse(a.createdAt)||0)).map(item=>{
+    const author=item.author||{};
+    return '<button type="button" class="story-card" data-story-user="'+esc(item.userId)+'" data-story-id="'+esc(item.id)+'" aria-label="View Story by '+esc(author.displayName||author.username||"Member")+'"><img class="story-card-cover" data-story-media-id="'+esc(item.mediaId||"")+'" alt="" loading="lazy" decoding="async"><span class="story-card-ring"><img src="'+esc(author.avatarUrl||"")+'" alt=""></span><span class="story-card-name">'+esc((author.displayName||author.username||"Member").split(" ")[0])+'</span></button>';
   }).join("");
   const retry=storyLoadError?'<span class="story-load-error" role="status">Unable to load Stories. '+esc(storyLoadError)+' <button type="button" data-story-retry>Retry</button></span>':'';
   return '<div class="stories" aria-label="Stories">'+add+cards+retry+'<input id="storyFileInput" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden></div>';
@@ -2455,7 +2453,7 @@ function openStoryComposer(){
  };
  draw();
 }
-function openStoryViewer(userId){
+function openStoryViewer(userId,selectedStoryId){
  const userIds=[...new Set(storyItems.map(item=>item.userId))].sort((a,b)=>{
   const latest=id=>Math.max(0,...storyItems.filter(item=>item.userId===id).map(item=>Date.parse(item.createdAt)||0));
   return latest(b)-latest(a);
@@ -2525,7 +2523,7 @@ function openStoryViewer(userId){
 document.addEventListener("click",event=>{
  const retry=event.target.closest("[data-story-retry]");if(retry){event.preventDefault();void loadStories(true);return}
  const add=event.target.closest("[data-story-create]");if(add){event.preventDefault();openStoryComposer();return}
- const tile=event.target.closest("[data-story-user]");if(tile){event.preventDefault();openStoryViewer(tile.dataset.storyUser)}
+ const tile=event.target.closest("[data-story-user]");if(tile){event.preventDefault();openStoryViewer(tile.dataset.storyUser,tile.dataset.storyId)}
 });
 
 // One shared Feed audio element handles both single-track soundtracks and Public playlist attachments.

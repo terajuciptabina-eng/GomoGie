@@ -1512,8 +1512,8 @@ async function route(request, env) {
         env.DB.prepare("UPDATE gomogie_group_calls SET status='ended',ended_at=? WHERE call_id=? AND status='active'").bind(now,conferenceId),
         env.DB.prepare("UPDATE gomogie_group_call_participants SET status=CASE WHEN status='invited' THEN 'missed' ELSE 'ended' END,left_at=? WHERE call_id=? AND status IN ('invited','joined')").bind(now,conferenceId)
       ]);
-      try{await broadcastConversationEvent(env,"conference-"+conferenceId,{type:"group.call.end",callId:conferenceId,userId:auth.sub,conferenceId})}
-      catch(error){console.warn("Conference termination broadcast deferred",conferenceId,error)}
+      try{if(env.MESSAGE_ROOMS){const room=env.MESSAGE_ROOMS.get(env.MESSAGE_ROOMS.idFromName("conference-"+conferenceId));await room.fetch(new Request("https://message-room/conference/end",{method:"POST",headers:{"content-type":"application/json","x-gomogie-conference-id":conferenceId},body:JSON.stringify({conferenceId,endedBy:auth.sub})}))}}
+      catch(error){console.warn("Conference termination realtime close deferred",conferenceId,error)}
       return json({updated:true,status:"ended"});
     }
     if(action==="accept"){
@@ -4753,6 +4753,15 @@ export class GomoGieMessageRoom {
       server.serializeAttachment({ userId, conversationId });
       server.send(JSON.stringify({ type: "realtime.ready", channel: "public-music-playlists", at: new Date().toISOString() }));
       return new Response(null, { status: 101, webSocket: client });
+    }
+    if(url.pathname==="/conference/end"&&request.method==="POST"){
+      const conferenceId=request.headers.get("x-gomogie-conference-id")||"";
+      if(!text(conferenceId,64))return new Response("Invalid conference", {status:400});
+      const payload=JSON.stringify({type:"conference.ended",conferenceId,at:new Date().toISOString()});
+      const sockets=this.state.getWebSockets().filter(peer=>peer.deserializeAttachment()?.conferenceId===conferenceId);
+      for(const peer of sockets){try{peer.send(payload)}catch{}}
+      for(const peer of sockets){try{peer.close(1000,"conference_ended")}catch{}}
+      return Response.json({ended:true,notified:sockets.length});
     }
     if(url.pathname==="/conference"&&request.method==="GET"&&request.headers.get("Upgrade")?.toLowerCase()==="websocket"){
       const userId=request.headers.get("x-gomogie-user-id")||"",conversationId=request.headers.get("x-gomogie-conversation-id")||"",conferenceId=request.headers.get("x-gomogie-conference-id")||"";

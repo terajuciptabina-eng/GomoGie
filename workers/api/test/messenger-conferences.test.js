@@ -84,7 +84,7 @@ test("standalone Conference browser client provides responsive meeting, screen-s
   assert.match(page, /navigator\.maxTouchPoints>1/);
   assert.match(page, /env\(safe-area-inset-top\)/);
   assert.match(page, /env\(safe-area-inset-bottom\)/);
-  assert.match(page, /Screen sharing is unavailable/);
+  assert.match(page, /Screen broadcasting is not available in this iPhone\/iPad browser session/);
   assert.match(page, /conference\.chat\.message/);
   assert.match(page, /v1\/conferences\/.*\/messages/);
   assert.match(page, /v1\/realtime\/turn-credentials/);
@@ -248,4 +248,27 @@ test("Conference iOS WebView restores remote video playback after app visibility
   assert.match(page, /window\.addEventListener\("pageshow"/);
   assert.match(page, /window\.addEventListener\("focus"/);
   assert.match(page, /video\.play\(\)\.catch/);
+});
+
+
+test("Conference mobile screen sharing is capability-detected and stops cleanly without corrupting the icon", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /typeof navigator\.mediaDevices\.getDisplayMedia===\"function\"/);
+  assert.doesNotMatch(page, /getDisplayMedia\)\&\&!iosDevice/);
+  assert.match(page, /function setScreenShareButtonState\(active\)/);
+  assert.match(page, /button\.querySelector\(\"\.control-label\"\)/);
+  assert.doesNotMatch(page, /querySelector\(\"span\"\)\.textContent=\"(?:Stop sharing|Share screen)\"/);
+  assert.match(page, /track\.addEventListener\(\"ended\",\(\)=>\{void stopScreen\(\"track-ended\"\)\}/);
+  assert.match(page, /state\.screen=null;const screenTracks=old\.getTracks\(\)/);
+  assert.match(page, /replaceTrack\(camera\)/);
+  assert.match(page, /setScreenShareButtonState\(false\)/);
+  assert.match(page, /screenStarting:false/);
+  assert.match(page, /ReplayKit integration/);
+});
+
+test("Conference mobile presenter focus uses a full-viewport grid and safe-area-aware controls", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /body\.presenter-focus \.stage\{display:grid;height:100%;min-height:0;grid-template-rows:minmax\(0,1fr\) auto/);
+  assert.match(page, /body\.presenter-focus main\{height:100dvh;height:100svh/);
+  assert.match(page, /body\.presenter-focus \.controls\{position:fixed;left:50%;bottom:calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
 });

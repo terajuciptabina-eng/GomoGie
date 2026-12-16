@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { GomoGieMessageRoom } from "../src/index.js";
 
 function createRoom(socketList = [], env = {}) {
@@ -1335,4 +1336,18 @@ test("Conference client recognises both TURN and secure TURNS relay URLs", async
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
   assert.match(frontend, /\^turns\?:\/i\.test\(url\)/);
   assert.doesNotMatch(frontend, /url\.toLowerCase\(\)\.startsWith\("turn:"\)/);
+});
+
+
+test("Post media gallery arrows and desktop mouse drag remain operable", async () => {
+  const html = await readFile(new URL("../../../index.html", import.meta.url), "utf8");
+  const clickHandler = html.match(/document\.addEventListener\("click",event=>\{[\s\S]*?\n\}\);/)?.[0] || "";
+  assert.match(clickHandler, /event\.target\.closest\("\.post-gallery-prev,\.post-gallery-next"\)/);
+  assert.match(clickHandler, /track\.scrollBy\(\{left:direction\*track\.clientWidth,behavior:"smooth"\}\)/);
+  assert.doesNotMatch(clickHandler, /closest\("\[data-post-gallery\]"\).*?return/);
+  assert.match(html, /document\.addEventListener\("pointerdown"/);
+  assert.match(html, /document\.addEventListener\("pointermove"/);
+  assert.match(html, /track\.scrollLeft=Number\(track\.dataset\.dragStartScroll\|\|0\)-delta/);
+  assert.match(html, /\.post-gallery-track\.is-pointer-dragging\{cursor:grabbing/);
+  assert.match(html, /document\.addEventListener\("pointerup",finishPostGalleryPointerDrag\)/);
 });

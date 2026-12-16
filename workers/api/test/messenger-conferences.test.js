@@ -272,3 +272,45 @@ test("Conference mobile presenter focus uses a full-viewport grid and safe-area-
   assert.match(page, /body\.presenter-focus main\{height:100dvh;height:100svh/);
   assert.match(page, /body\.presenter-focus \.controls\{position:fixed;left:50%;bottom:calc\(8px \+ env\(safe-area-inset-bottom\)\)/);
 });
+
+
+test("Conference account-free guest access is scoped, persisted, realtime-capable and isolated from account APIs", async () => {
+  const worker = await readFile(new URL("../src/index.js", import.meta.url), "utf8");
+  const migration = await readFile(new URL("../sql/0066_conference_guest_access.sql", import.meta.url), "utf8");
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
+
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_guest_invites/);
+  assert.match(migration, /token_hash TEXT NOT NULL UNIQUE/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_guests/);
+  assert.match(migration, /session_token_hash TEXT NOT NULL UNIQUE/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_guest_messages/);
+  assert.match(workflow, /0066_conference_guest_access\.sql/);
+
+  assert.match(worker, /guest-join/);
+  assert.match(worker, /guest-session/);
+  assert.match(worker, /guest-realtime-ticket/);
+  assert.match(worker, /guest-turn-credentials/);
+  assert.match(worker, /guest-messages/);
+  assert.match(worker, /guest-leave/);
+  assert.match(worker, /oauthSha256\(token\)/);
+  assert.match(worker, /oauthSha256\(bearer\)/);
+  assert.match(worker, /session\.status!==\"active\"/);
+  assert.match(worker, /conference_participant_limit/);
+  assert.match(worker, /conference-\"\+conferenceId/);
+  assert.match(worker, /guest\?\.status!==\"joined\"/);
+  assert.match(worker, /conference\.ended/);
+  assert.match(worker, /gomogie_conference_guest_messages/);
+  assert.match(worker, /gomogie_conference_guests WHERE conference_id=\? AND status='joined'/);
+
+  assert.match(page, /Join as guest/);
+  assert.match(page, /openGuestMeeting/);
+  assert.match(page, /guest-realtime-ticket/);
+  assert.match(page, /guest-turn-credentials/);
+  assert.match(page, /guest-messages/);
+  assert.match(page, /guest-leave/);
+  assert.match(page, /copyGuestInviteBtn/);
+  const script = page.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
+  assert.ok(script, "Conference guest client script must exist");
+  assert.doesNotThrow(() => new Function(script), "Conference guest client script must parse");
+});

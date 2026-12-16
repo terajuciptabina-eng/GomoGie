@@ -1263,7 +1263,7 @@ test("Standalone Conference always negotiates bidirectional audio and video tran
     "local tracks must attach to the pre-negotiated transceivers instead of conditionally creating media sections");
   assert.match(frontend, /getTransceivers\(\)\.find\(t=>t\.receiver\.track\?\.kind==="video"\)\?\.sender/,
     "screen sharing must reuse the negotiated video sender even when the local camera track is unavailable");
-  assert.match(frontend, /if\(sender\)await sender\.replaceTrack\(camera\)\.catch\(\(\)=>\{\}\)/,
+  assert.match(frontend, /if\(sender\)await sender\.replaceTrack\(camera\)\.catch\(error=>console\.warn\("Conference camera restore failed"/,
     "stopping screen sharing must restore the camera or clear the outgoing video sender");
 });
 

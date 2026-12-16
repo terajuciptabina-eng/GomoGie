@@ -927,8 +927,9 @@ async function route(request, env) {
     const row=await env.DB.prepare("DELETE FROM gomogie_conference_tickets WHERE token_hash=? AND conference_id=? AND expires_at>? RETURNING user_id").bind(await oauthSha256(ticket),conferenceId,now).first();
     if(!row)return json({error:"realtime_ticket_expired_or_used"},401);
     const participant=await env.DB.prepare("SELECT status FROM gomogie_group_call_participants WHERE call_id=? AND user_id=?").bind(conferenceId,row.user_id).first();
+    const guest=participant?null:await env.DB.prepare("SELECT status FROM gomogie_conference_guests WHERE conference_id=? AND guest_id=?").bind(conferenceId,row.user_id).first();
     const session=await env.DB.prepare("SELECT status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
-    if(!participant||!["invited","joined"].includes(participant.status)||session?.status!=="active"||session.expires_at<=now)return json({error:"conference_forbidden"},403);
+    if((!participant||!["invited","joined"].includes(participant.status))&&guest?.status!=="joined"||session?.status!=="active"||session.expires_at<=now)return json({error:"conference_forbidden"},403);
     if(!env.MESSAGE_ROOMS)return json({error:"realtime_unavailable"},503);
     const roomKey="conference-"+conferenceId,headers=new Headers(request.headers),requestId=crypto.randomUUID();
     headers.set("x-gomogie-user-id",row.user_id);headers.set("x-gomogie-conversation-id",roomKey);headers.set("x-gomogie-conference-id",conferenceId);headers.set("x-gomogie-request-id",requestId);
@@ -1225,7 +1226,9 @@ async function route(request, env) {
   // Public GET routes may inspect a supplied session for personalised fields, but an expired/invalid optional token must never turn public content into a login wall.
   const optionalAuthRequest = optionalProfileAuth || optionalCommentsAuth || optionalMarketplaceAuth || optionalPostAuth || optionalFeedAuth || optionalNewsAuth || optionalCommunityAuth;
   const listenTogetherRealtimeRequest=/^\/v1\/music\/listen-together\/realtime\/[0-9a-f-]{36}$/i.test(path)&&method==="GET";
-  const needsAuth = globalSearchRequest || (!listenTogetherRealtimeRequest && !publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || path.startsWith("/v1/conferences") || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path.startsWith("/v1/music/listen-together/") || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
+  const conferenceGuestJoinMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/guest-join$/i);
+  const conferenceGuestScopedMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/(guest-session|guest-realtime-ticket|guest-turn-credentials|guest-messages)$/i);
+  const needsAuth = globalSearchRequest || (!listenTogetherRealtimeRequest && !publicRelationshipRead && !publicProfileRead && !publicPostRead && !publicCommunityRead && !publicMarketplaceListRead && !publicMarketplaceDetailRead && (communityRequest || musicPlaylistVisibilityRequest || musicPlaylistRegistrationRequest || newsPreferencesRequest || followingFeedRequest || path === "/v1/auth/me" || (path === "/v1/auth/remember" && method === "POST") || ((path.startsWith("/v1/posts") && !publicCommentsRead) || path.startsWith("/v1/saved") || path.startsWith("/v1/marketplace")) || (path.startsWith("/v1/media") && !publicMediaRead) || (path.startsWith("/v1/videos") && !publicVideoRead) || path.startsWith("/v1/stories") || path.startsWith("/v1/developer/") || path.startsWith("/v1/analytics/") || path.startsWith("/v1/users/") || path.startsWith("/v1/account/") || path.startsWith("/v1/notifications") || (path.startsWith("/v1/push/") && !(path === "/v1/push/public-key" && method === "GET")) || path.startsWith("/v1/conversations") || (path.startsWith("/v1/conferences")&&!conferenceGuestJoinMatch&&!conferenceGuestScopedMatch) || path === "/v1/realtime/turn-credentials" || path.startsWith("/v1/message-files") || path === "/v1/music/playlists" || path.startsWith("/v1/music/listen-together/") || path === "/v1/friends" || path === "/v1/friend-requests" || path.startsWith("/v1/friend-requests/") || path === "/v1/message-requests"));
   const authDiagnostic = {};
   const auth = needsAuth || optionalAuthRequest ? await authenticate(request, env, authDiagnostic) : null;
   if (needsAuth && !auth) {
@@ -1357,6 +1360,77 @@ async function route(request, env) {
       return json({ticket:token,role:isHost?"host":"listener",websocketUrl:"/v1/music/listen-together/realtime/"+roomId+"?ticket="+encodeURIComponent(token)});
     }
     return json({error:"method_not_allowed"},405);
+  }
+
+  const conferenceGuestInviteMatch=path.match(/^\/v1\/conferences\/([0-9a-f-]+)\/guest-invite$/i);
+  if(auth&&conferenceGuestInviteMatch&&method==="POST"){
+    const conferenceId=conferenceGuestInviteMatch[1],now=new Date().toISOString();
+    const session=await env.DB.prepare("SELECT initiator_id,status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    if(!session||session.status!=="active"||session.expires_at<=now)return json({error:"conference_not_found"},404);
+    if(session.initiator_id!==auth.sub)return json({error:"conference_invite_forbidden"},403);
+    const token=oauthRandom(32),inviteId=uuid(),expiresAt=session.expires_at;
+    await env.DB.prepare("INSERT INTO gomogie_conference_guest_invites (invite_id,conference_id,token_hash,created_by,created_at,expires_at,max_uses,use_count) VALUES (?,?,?,?,?,?,5,0)").bind(inviteId,conferenceId,await oauthSha256(token),auth.sub,now,expiresAt).run();
+    return json({invite:{inviteId,expiresAt,maxUses:5},guestUrl:"https://hellogomogie.com/conference.html?meeting="+encodeURIComponent(conferenceId)+"&guest="+encodeURIComponent(token)},201);
+  }
+  if(conferenceGuestJoinMatch&&method==="POST"){
+    const conferenceId=conferenceGuestJoinMatch[1],input=await readJson(request,2048),token=typeof input?.inviteToken==="string"?input.inviteToken:"",displayName=typeof input?.displayName==="string"?input.displayName.trim().replace(/\s+/g," "):"";
+    if(!text(token,160)||!displayName||displayName.length>48||/[<>\u0000-\u001f]/.test(displayName))return json({error:"invalid_guest_join"},400);
+    const now=new Date().toISOString(),inviteHash=await oauthSha256(token);
+    const invite=await env.DB.prepare("SELECT invite_id,expires_at,max_uses,use_count FROM gomogie_conference_guest_invites WHERE conference_id=? AND token_hash=? AND revoked_at IS NULL AND expires_at>?").bind(conferenceId,inviteHash,now).first();
+    const session=await env.DB.prepare("SELECT status,expires_at FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+    if(!invite||!session||session.status!=="active"||session.expires_at<=now)return json({error:"guest_invite_invalid_or_expired"},404);
+    const count=await env.DB.prepare("SELECT (SELECT COUNT(*) FROM gomogie_group_call_participants WHERE call_id=? AND status IN ('invited','joined'))+(SELECT COUNT(*) FROM gomogie_conference_guests WHERE conference_id=? AND status='joined') AS count").bind(conferenceId,conferenceId).first();
+    if(Number(count?.count||0)>=6)return json({error:"conference_participant_limit",maxParticipants:6},409);
+    if(Number(invite.use_count||0)>=Number(invite.max_uses||0))return json({error:"guest_invite_limit_reached"},409);
+    const guestId="guest-"+uuid(),sessionToken=oauthRandom(32),sessionHash=await oauthSha256(sessionToken);
+    const results=await env.DB.batch([
+      env.DB.prepare("UPDATE gomogie_conference_guest_invites SET use_count=use_count+1 WHERE invite_id=? AND revoked_at IS NULL AND expires_at>? AND use_count<max_uses").bind(invite.invite_id,now),
+      env.DB.prepare("INSERT INTO gomogie_conference_guests (guest_id,conference_id,invite_id,display_name,session_token_hash,status,joined_at,left_at,last_seen_at) SELECT ?,?,?,?,?, 'joined',?,NULL,? WHERE (SELECT COUNT(*) FROM gomogie_group_call_participants WHERE call_id=? AND status IN ('invited','joined'))+(SELECT COUNT(*) FROM gomogie_conference_guests WHERE conference_id=? AND status='joined')<6").bind(guestId,conferenceId,invite.invite_id,displayName,sessionHash,now,now,conferenceId,conferenceId)
+    ]);
+    if(!Number(results?.[0]?.meta?.changes||0)||!Number(results?.[1]?.meta?.changes||0))return json({error:"conference_participant_limit_or_invite_exhausted"},409);
+    return json({joined:true,conferenceId,guest:{guestId,displayName,status:"joined"},sessionToken,expiresAt:session.expires_at},201);
+  }
+  if(conferenceGuestScopedMatch){
+    const conferenceId=conferenceGuestScopedMatch[1],action=conferenceGuestScopedMatch[2],bearer=(request.headers.get("Authorization")||"").match(/^Bearer\s+(.+)$/i)?.[1]||"";
+    const guest=text(bearer,160)?await env.DB.prepare("SELECT guest_id AS guestId,display_name AS displayName,status,expires_at FROM gomogie_conference_guests g JOIN gomogie_conference_sessions s ON s.conference_id=g.conference_id WHERE g.conference_id=? AND g.session_token_hash=? AND g.status='joined' AND s.status='active' AND s.expires_at>?").bind(conferenceId,await oauthSha256(bearer),new Date().toISOString()).first():null;
+    if(!guest)return json({error:"guest_session_invalid_or_expired"},401);
+    const now=new Date().toISOString();
+    await env.DB.prepare("UPDATE gomogie_conference_guests SET last_seen_at=? WHERE guest_id=?").bind(now,guest.guestId).run();
+    if(action==="guest-session"&&method==="GET"){
+      const session=await env.DB.prepare("SELECT conference_id AS conferenceId,initiator_id AS initiatorId,media_type AS mediaType,status,expires_at AS expiresAt FROM gomogie_conference_sessions WHERE conference_id=?").bind(conferenceId).first();
+      const accounts=await env.DB.prepare("SELECT p.user_id AS userId,p.status,u.username,COALESCE(pr.display_name,u.username) AS displayName,pr.avatar_url AS avatarUrl FROM gomogie_group_call_participants p JOIN users u ON u.id=p.user_id LEFT JOIN profiles pr ON pr.user_id=u.id WHERE p.call_id=? AND p.status IN ('invited','joined')").bind(conferenceId).all();
+      const guests=await env.DB.prepare("SELECT guest_id AS userId,display_name AS displayName,'Guest' AS username,NULL AS avatarUrl,status FROM gomogie_conference_guests WHERE conference_id=? AND status='joined'").bind(conferenceId).all();
+      return json({session,guest:{userId:guest.guestId,displayName:guest.displayName,status:guest.status},participants:[...(accounts.results||[]),...(guests.results||[])]});
+    }
+    if(action==="guest-realtime-ticket"&&method==="POST"){
+      const ticket=oauthRandom(32),expiresAt=new Date(Date.now()+60000).toISOString();
+      await env.DB.prepare("INSERT INTO gomogie_conference_tickets (token_hash,conference_id,user_id,expires_at,created_at) VALUES (?,?,?,?,?)").bind(await oauthSha256(ticket),conferenceId,guest.guestId,expiresAt,now).run();
+      return json({ticket,expiresAt,expiresIn:60},201);
+    }
+    if(action==="guest-turn-credentials"&&method==="POST"){
+      const turnKeyId=env.REALTIME_TURN_TOKEN_ID||"",turnApiToken=env.REALTIME_TURN_TOKEN_SECRET||"";
+      if(!turnKeyId||!turnApiToken)return json({error:"turn_not_configured"},503);
+      try{
+        const response=await fetch("https://rtc.live.cloudflare.com/v1/turn/keys/"+encodeURIComponent(turnKeyId)+"/credentials/generate-ice-servers",{method:"POST",headers:{authorization:"Bearer "+turnApiToken,"content-type":"application/json"},body:JSON.stringify({ttl:14400}),signal:AbortSignal.timeout(8000)});
+        if(!response.ok)return json({error:"turn_credentials_unavailable"},503);
+        const payload=await response.json(),iceServers=Array.isArray(payload?.iceServers)?payload.iceServers.filter(server=>server&&server.urls&&server.username&&server.credential):[];
+        if(!iceServers.some(server=>(Array.isArray(server.urls)?server.urls:[server.urls]).some(value=>typeof value==="string"&&/^turns?:/i.test(value))))return json({error:"turn_response_invalid"},502);
+        return json({iceServers,expiresIn:14400});
+      }catch{return json({error:"turn_credentials_unavailable"},503)}
+    }
+    if(action==="guest-messages"&&(method==="GET"||method==="POST")){
+      if(method==="GET"){
+        const rows=await env.DB.prepare("SELECT m.message_id AS messageId,m.guest_id AS senderId,m.body,m.created_at AS createdAt,g.display_name AS displayName,'Guest' AS username,NULL AS avatarUrl FROM gomogie_conference_guest_messages m JOIN gomogie_conference_guests g ON g.guest_id=m.guest_id WHERE m.conference_id=? UNION ALL SELECT m.message_id AS messageId,m.sender_id AS senderId,m.body,m.created_at AS createdAt,COALESCE(p.display_name,u.username) AS displayName,u.username,p.avatar_url AS avatarUrl FROM gomogie_conference_messages m JOIN users u ON u.id=m.sender_id LEFT JOIN profiles p ON p.user_id=u.id WHERE m.conference_id=? ORDER BY createdAt ASC LIMIT 100").bind(conferenceId,conferenceId).all();
+        return json({items:rows.results||[]});
+      }
+      const input=await readJson(request,8192),body=typeof input?.body==="string"?input.body.trim():"";
+      if(!body||body.length>4000)return json({error:"invalid_conference_message"},400);
+      const messageId=uuid(),createdAt=now;
+      await env.DB.prepare("INSERT INTO gomogie_conference_guest_messages (message_id,conference_id,guest_id,body,created_at) VALUES (?,?,?,?,?)").bind(messageId,conferenceId,guest.guestId,body,createdAt).run();
+      const room=env.MESSAGE_ROOMS?.get(env.MESSAGE_ROOMS.idFromName("conference-"+conferenceId));
+      if(room)await room.fetch(new Request("https://room.internal/broadcast",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"conference.chat.message",conversationId:"conference-"+conferenceId,conferenceId,messageId,senderId:guest.guestId,body,createdAt,displayName:guest.displayName})}));
+      return json({message:{messageId,conferenceId,senderId:guest.guestId,body,createdAt,displayName:guest.displayName,username:"Guest"},delivered:true},201);
+    }
   }
 
   const viewerId=auth?.sub||"";

@@ -279,6 +279,7 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   const migration = await readFile(new URL("../sql/0066_conference_guest_access.sql", import.meta.url), "utf8");
   const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
   const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
+  const deployWorkflow = await readFile(new URL("../../../.github/workflows/cloudflare-worker.yml", import.meta.url), "utf8");
 
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_guest_invites/);
   assert.match(migration, /token_hash TEXT NOT NULL UNIQUE/);
@@ -286,6 +287,8 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   assert.match(migration, /session_token_hash TEXT NOT NULL UNIQUE/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS gomogie_conference_guest_messages/);
   assert.match(workflow, /0066_conference_guest_access\.sql/);
+  assert.match(deployWorkflow, /0066_conference_guest_access\.sql/);
+  assert.ok(deployWorkflow.indexOf("0066_conference_guest_access.sql") < deployWorkflow.indexOf("Deploy Worker before checking existing Push keys"), "guest schema must be applied before Worker deploy");
 
   assert.match(worker, /guest-join/);
   assert.match(worker, /guest-session/);

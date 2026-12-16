@@ -1279,7 +1279,7 @@ test("Conference control label updates never overwrite SVG icon containers", asy
 test("Conference remote media rendering preserves video elements and uses a dedicated audio playback element", async () => {
   const { readFile } = await import("node:fs/promises");
   const frontend = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
-  assert.match(frontend, /tile\.innerHTML='<div class="avatar"><\/div><video autoplay playsinline><\/video><audio autoplay playsinline><\/audio><span class="name"><\/span>'/,
+  assert.match(frontend, /tile\.innerHTML='<div class="avatar"><\/div><video autoplay playsinline><\/video><audio autoplay playsinline><\/audio><span class="name"><\/span><button class="tile-view-toggle" type="button">Maximise<\/button>'/,
     "participant tiles must create persistent video and audio elements once");
   assert.match(frontend, /if\(!tile\)\{tile=document\.createElement\("div"\);[\s\S]*?\$\("videoTiles"\)\.append\(tile\)\}/,
     "new participant tiles must be appended to the visible video stage");

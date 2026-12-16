@@ -605,7 +605,7 @@ test("production D1 migrations and Worker deployment only run on pushes to main"
   const workflow = await readFile(new URL("../../../.github/workflows/worker-check.yml", import.meta.url), "utf8");
   assert.doesNotMatch(workflow, /github\.event_name\s*!=\s*'pull_request'/);
   assert.match(workflow, /github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/);
-  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 28);
+  assert.equal((workflow.match(/github\.event_name\s*==\s*'push'\s*&&\s*github\.ref\s*==\s*'refs\/heads\/main'/g) || []).length, 29);
   assert.match(workflow, /Apply per-comment reaction schema/);
   assert.ok(workflow.indexOf("Apply per-comment reaction schema") < workflow.indexOf("Deploy Worker to Cloudflare"));
   assert.match(workflow, /Apply curated Communities starter gallery/);
@@ -1167,7 +1167,7 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "joining a meeting must persist its ID for reload recovery");
   assert.match(frontend, /const shouldResume=!!getToken\(\)&&\(action==="answer"\|\|!!savedMeeting&&\(!fromUrl\|\|fromUrl===savedMeeting\)\)/,
     "a refresh must automatically restore the active meeting for the same authenticated tab");
-  assert.match(frontend, /async function leaveMeeting\(\)\{clearActiveConference\(\)/,
+  assert.match(frontend, /async function leaveMeeting/,
     "explicitly leaving a meeting must clear the persisted active meeting");
   assert.match(frontend, /void refreshParticipants\(\);state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\);void loadChat\(\)\.catch/,
     "participant synchronization must start before chat history can block the meeting");

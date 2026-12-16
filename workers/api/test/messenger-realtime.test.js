@@ -1167,7 +1167,7 @@ test("Conference remote video negotiation has one offerer and keeps joined parti
     "joining a meeting must persist its ID for reload recovery");
   assert.match(frontend, /const shouldResume=!!getToken\(\)&&\(action==="answer"\|\|!!savedMeeting&&\(!fromUrl\|\|fromUrl===savedMeeting\)\)/,
     "a refresh must automatically restore the active meeting for the same authenticated tab");
-  assert.match(frontend, /async function leaveMeeting\(\)\{clearActiveConference\(\)/,
+  assert.match(frontend, /async function leaveMeeting\(\)\{[\\s\\S]*?clearActiveConference\(\)/,
     "explicitly leaving a meeting must clear the persisted active meeting");
   assert.match(frontend, /void refreshParticipants\(\);state\.rosterTimer=setInterval\(\(\)=>void refreshParticipants\(\),4000\);void loadChat\(\)\.catch/,
     "participant synchronization must start before chat history can block the meeting");

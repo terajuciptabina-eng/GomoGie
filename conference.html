@@ -128,8 +128,8 @@ async function refreshParticipants(){if(!state.joined||state.closed)return;try{c
     if(state.pingTimer)clearInterval(state.pingTimer);state.pingTimer=null;
     try{
       if(state.screen)await stopScreen("conference-ended");
-      if(notifyServer){
-        for(const [id,peer] of state.peers){try{signal(state.host?"group.call.end":"group.call.leave",id)}catch{}}
+      if(notifyServer&&!state.host){
+        for(const [id,peer] of state.peers){try{signal("group.call.leave",id)}catch{}}
       }
       for(const peer of state.peers.values()){try{peer.pc.close()}catch{}}
       state.peers.clear();state.remoteStreams.clear();state.remoteTrackCandidates.clear();

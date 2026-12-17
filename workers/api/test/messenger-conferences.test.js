@@ -306,7 +306,13 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   assert.match(worker, /gomogie_conference_guest_messages/);
   assert.match(worker, /gomogie_conference_guests WHERE conference_id=\? AND status='joined'/);
 
-  assert.match(page, /Join as guest/);
+  assert.match(page, /guestJoinBox/);
+  assert.match(page, /Join conference/);
+  assert.match(page, /guestInviteDetected=!!fromUrl&&!!params\.get\("guest"\)/);
+  assert.match(page, /You are invited as a guest\. Enter your name to join — no GomoGie account is needed\./);
+  assert.match(page, /location\.replace\("\/"\)/);
+  assert.match(page, /href="\/">Back to GomoGie/);
+  assert.doesNotMatch(page, /location\.href="\.\/"/);
   assert.match(page, /openGuestMeeting/);
   assert.match(page, /guest-realtime-ticket/);
   assert.match(page, /guest-turn-credentials/);

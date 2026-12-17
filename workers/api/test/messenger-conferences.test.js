@@ -344,3 +344,22 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   assert.ok(script, "Conference guest client script must exist");
   assert.doesNotThrow(() => new Function(script), "Conference guest client script must parse");
 });
+
+
+test("Conference friend invitations always render a branded default avatar when profile media is missing or broken", async () => {
+  const page = await readFile(new URL("../../../conference.html", import.meta.url), "utf8");
+  assert.match(page, /function renderFriendAvatar\(person\)/);
+  assert.match(page, /class="friend-avatar-fallback"/);
+  assert.match(page, /<circle cx="12" cy="8" r="3\.5"><\/circle>/);
+  assert.match(page, /onerror="this\.hidden=true;this\.nextElementSibling\.hidden=false"/);
+  assert.match(page, /friend-avatar-fallback svg\{display:block;width:22px;height:22px/);
+  const invite = page.slice(page.indexOf("async function invitePeople()"), page.indexOf("\nasync function resumeGuestMeeting"));
+  assert.match(invite, /renderFriendAvatar\(p\)/);
+  assert.doesNotMatch(invite, /esc\(p\.avatarUrl\|\|""\)/,
+    "missing profile photos must not create an empty image source");
+  assert.doesNotMatch(invite, /onerror="this\.style\.display=/,
+    "failed profile photos must reveal the branded fallback instead of disappearing");
+  const script = page.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
+  assert.ok(script, "Conference client script must exist");
+  assert.doesNotThrow(() => new Function(script), "Conference avatar renderer must parse");
+});

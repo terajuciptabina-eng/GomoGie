@@ -322,6 +322,21 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   assert.match(page, /copyGuestInviteInModal/);
   assert.match(page, /Copy guest link · No account required/);
   assert.match(page, /function handleConferenceEnded\(\)/);
+  assert.match(page, /async function finishConference\(\{reason="host-ended",notifyServer=false,message=""\}=\{\}\)/,
+    "all conference exit paths must share one lifecycle function");
+  assert.match(page, /if\(state\.exitPromise\)return state\.exitPromise/,
+    "exit must be idempotent when the event and socket close race");
+  assert.match(page, /m\.type==="group\.call\.end"\)\{void finishConference\(\{reason:"host-ended",message:"The host has ended this conference\."\}\);return\}/,
+    "legacy host-end signaling must use the shared exit lifecycle");
+  assert.match(page, /message\.type==="conference\.ended"&&message\.conferenceId===state\.id\)\{handleConferenceEnded\(\);return\}/,
+    "authoritative server end event must use the same lifecycle");
+  assert.match(page, /event\.reason==="conference_ended"\)\{handleConferenceEnded\(\)/,
+    "WebSocket close reason must use the same lifecycle");
+  assert.match(page, /async function leaveMeeting\(\)\{return finishConference\(\{reason:state\.host\?"host-end":"participant-leave",notifyServer:true\}\)\}/,
+    "manual leave and host end must delegate to the same lifecycle");
+  assert.doesNotMatch(page, /Meeting ended by the host";\["micBtn","cameraBtn"/,
+    "do not retain a second inline host-end cleanup implementation");
+
   assert.match(page, /event\.reason===\"conference_ended\"/);
   assert.match(page, /handleConferenceEnded\(\);if\(!opened\)reject/);
   assert.match(page, /Conference ended by the host/);

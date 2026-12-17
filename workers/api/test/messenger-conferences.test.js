@@ -312,7 +312,13 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   assert.match(page, /guest-turn-credentials/);
   assert.match(page, /guest-messages/);
   assert.match(page, /guest-leave/);
-  assert.match(page, /copyGuestInviteBtn/);
+  assert.doesNotMatch(page, /copyGuestInviteBtn/);
+  assert.match(page, /copyGuestInviteInModal/);
+  assert.match(page, /Copy guest link · No account required/);
+  assert.match(page, /function handleConferenceEnded\(\)/);
+  assert.match(page, /event\.reason===\"conference_ended\"/);
+  assert.match(page, /handleConferenceEnded\(\);if\(!opened\)reject/);
+  assert.match(page, /Conference ended by the host/);
   const script = page.match(/<script>([\s\S]*?)<\/script>/i)?.[1];
   assert.ok(script, "Conference guest client script must exist");
   assert.doesNotThrow(() => new Function(script), "Conference guest client script must parse");

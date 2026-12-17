@@ -322,6 +322,7 @@ test("Conference account-free guest access is scoped, persisted, realtime-capabl
   assert.match(page, /copyGuestInviteInModal/);
   assert.match(page, /Copy guest link · No account required/);
   assert.match(page, /function handleConferenceEnded\(\)/);
+  assert.match(page, /if\(m\.type==="group\.call\.end"\)\{handleConferenceEnded\(\)\}/, "host end peer signal must use the same full cleanup and navigation handler");
   assert.match(page, /event\.reason===\"conference_ended\"/);
   assert.match(page, /handleConferenceEnded\(\);if\(!opened\)reject/);
   assert.match(page, /Conference ended by the host/);

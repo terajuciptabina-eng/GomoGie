@@ -63,3 +63,63 @@ html[data-theme="dark"] .settings-detail label{color:#dce6eb!important}
 html[data-theme="dark"] body:has(.install-card){background:radial-gradient(circle at 50% 0,#203b3b 0,transparent 42%),#0d151c!important;color:#e6edf2!important;border-color:#2b3b46!important}
 @media(max-width:420px){.settings-theme-options{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){html[data-theme] *,html[data-theme] *::before,html[data-theme] *::after{transition:none!important}}
+
+/* Music follows the selected app appearance. Keep media canvases themselves unchanged. */
+html[data-theme="light"] .music-hero{
+ background:linear-gradient(135deg,#f0faf8 0%,#dff4ef 58%,#eaf5fb 100%)!important;
+ color:#17343a!important;border:1px solid #d5e9e5!important;
+}
+html[data-theme="light"] .music-hero p{color:#536d72!important}
+html[data-theme="light"] .music-hero h1,
+html[data-theme="light"] .music-hero h2,
+html[data-theme="light"] .music-hero strong{color:#17343a!important}
+html[data-theme="light"] .music-search input,
+html[data-theme="light"] .music-sort-row select,
+html[data-theme="light"] .music-create-playlist input,
+html[data-theme="light"] .music-load-more,
+html[data-theme="light"] .music-playlist-card,
+html[data-theme="light"] .music-track,
+html[data-theme="light"] .music-playlist-picker-panel{
+ background-color:#fff!important;color:#243740!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-track strong,
+html[data-theme="light"] .music-playlist-card strong,
+html[data-theme="light"] .music-player-info strong{color:#243740!important}
+html[data-theme="light"] .music-track small,
+html[data-theme="light"] .music-playlist-card small,
+html[data-theme="light"] .music-player-info small{color:#718187!important}
+html[data-theme="light"] .music-chip{background:#fff!important;color:#33464b!important;border-color:#dce7e5!important}
+html[data-theme="light"] .music-player-dock,
+html[data-theme="light"] .music-player-reopen{
+ background:rgba(255,255,255,.98)!important;color:#183036!important;border-color:#d8e5e3!important;
+}
+html[data-theme="light"] .music-dock-top button,
+html[data-theme="light"] .music-dock-bottom button,
+html[data-theme="light"] .music-player-dock button{color:#234047!important}
+html[data-theme="light"] .music-mini-title,
+html[data-theme="light"] #musicMiniTitle{color:#183b3a!important}
+html[data-theme="light"] .listen-together-overlay{
+ background:rgba(19,39,46,.34)!important;backdrop-filter:blur(8px);
+}
+html[data-theme="light"] .listen-together-dialog{
+ background:linear-gradient(155deg,#ffffff 0%,#f1f8f7 100%)!important;
+ color:#20343b!important;border:1px solid #d9e8e5!important;
+ box-shadow:0 24px 70px rgba(24,55,62,.20)!important;
+}
+html[data-theme="light"] .listen-together-dialog h1,
+html[data-theme="light"] .listen-together-dialog h2,
+html[data-theme="light"] .listen-together-dialog h3,
+html[data-theme="light"] .listen-together-dialog strong{color:#20343b!important}
+html[data-theme="light"] .listen-together-dialog p,
+html[data-theme="light"] .listen-together-dialog small,
+html[data-theme="light"] .listen-together-dialog label{color:#61747a!important}
+html[data-theme="light"] .listen-together-close{
+ background:#edf3f3!important;color:#40565d!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .listen-together-body{
+ background:#f5faf9!important;border-color:#dce9e6!important;
+}
+html[data-theme="light"] .listen-together-art{
+ background:linear-gradient(145deg,#dcefeb,#e8f1f8)!important;color:#087f73!important;
+}
+

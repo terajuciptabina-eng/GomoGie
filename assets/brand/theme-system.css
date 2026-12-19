@@ -365,3 +365,55 @@ html[data-theme="dark"] .developer-console [id^="developer-section-"] .card,
 html[data-theme="dark"] .developer-console [id^="developer-section-"] .panel{
  background:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important;
 }
+
+
+/* Premium Dark appearance for the expanded Music player and collapsed mini-player. */
+html[data-theme="dark"] .music-player-dock,
+html[data-theme="dark"] .music-player-dock.video-mode,
+html[data-theme="dark"] .music-player-dock.youtube-compact-mode,
+html[data-theme="dark"] .music-player-reopen{
+ background:rgba(18,31,41,.98)!important;
+ color:#e6edf2!important;
+ border:1px solid #30434f!important;
+ box-shadow:0 16px 48px rgba(0,0,0,.42)!important;
+}
+html[data-theme="dark"] .music-player-dock .music-player-info strong,
+html[data-theme="dark"] .music-player-dock .music-mini-title,
+html[data-theme="dark"] .music-player-dock #musicMiniTitle,
+html[data-theme="dark"] .music-player-reopen .music-mini-title,
+html[data-theme="dark"] .music-player-reopen #musicMiniTitle{
+ color:#f1f6f8!important;
+}
+html[data-theme="dark"] .music-player-dock .music-player-info small,
+html[data-theme="dark"] .music-player-dock .music-mini-artist,
+html[data-theme="dark"] .music-player-reopen .music-mini-artist{
+ color:#a8bac4!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-top button,
+html[data-theme="dark"] .music-player-dock .music-dock-bottom button,
+html[data-theme="dark"] .music-player-dock .music-dock-controls button{
+ color:#dce8ed!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-top #musicDockMinimize,
+html[data-theme="dark"] .music-player-dock .music-dock-top #musicDockClose,
+html[data-theme="dark"] .music-player-reopen .music-mini-control,
+html[data-theme="dark"] .music-player-reopen .music-mini-indicator{
+ background:#263b47!important;color:#70d9ca!important;border-color:#3a5360!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-controls button:active,
+html[data-theme="dark"] .music-player-reopen .music-mini-control:active{
+ background:#31515a!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-bottom{
+ color:#a8bac4!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-bottom input{
+ background:linear-gradient(to right,#16c9b5 0%,#16c9b5 var(--music-progress,0%),#354b56 var(--music-progress,0%),#354b56 100%)!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-bottom input::-webkit-slider-thumb,
+html[data-theme="dark"] .music-player-dock .music-dock-bottom input::-moz-range-thumb{
+ border-color:#172630!important;background:#16c9b5!important;
+}
+html[data-theme="dark"] .music-player-dock .music-dock-media-stage{
+ background:#07131b!important;
+}

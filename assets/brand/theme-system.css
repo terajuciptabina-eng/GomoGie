@@ -248,3 +248,16 @@ html[data-theme="light"] .music-page .music-playlist-cover-placeholder,
 html[data-theme="light"] .music-page .music-playlist-track-art-placeholder{
  background:linear-gradient(145deg,#dff5ef,#b9e9df)!important;color:#087f73!important;
 }
+
+
+/* Keep the original GomoGie wordmark legible on both theme surfaces.
+   The transparent artwork uses navy lettering; the inverse artwork keeps
+   the same wordmark geometry with white lettering for dark headers. */
+html[data-theme="light"] .top .logo,
+html[data-theme="light"] .logo-trigger .logo{
+ content:url("assets/brand/GomoGie-wordmark-transparent.svg");
+}
+html[data-theme="dark"] .top .logo,
+html[data-theme="dark"] .logo-trigger .logo{
+ content:url("assets/brand/GomoGie-wordmark-inverse.svg");
+}

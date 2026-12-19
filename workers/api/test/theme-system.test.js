@@ -103,6 +103,13 @@ test("Every fixed-white application surface has an explicit Dark Mode counterpar
   assert.ok(checked > 100, "The surface audit must inspect the real application stylesheet");
 });
 
+test("Install guide follows the saved appearance preference", async () => {
+  const install = await read("../../../install.html");
+  assert.match(install, /theme-system\.css/);
+  assert.match(install, /theme-bootstrap\.js/);
+  assert.match(install, /theme-system\.js/);
+});
+
 test("Conference reads and shares the saved appearance preference", async () => {
   const conference = await read("../../../conference.html");
   assert.match(conference, /assets\/brand\/theme-system\.css/);

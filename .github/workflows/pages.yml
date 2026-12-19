@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'conference.html'
+      - 'theme-system.js'
+      - 'assets/brand/theme-system.css'
+      - 'workers/api/test/theme-system.test.js'
       - 'tests/music-playlists-premium-source.test.mjs'
       - 'sw.js'
       - 'workers/api/src/**'

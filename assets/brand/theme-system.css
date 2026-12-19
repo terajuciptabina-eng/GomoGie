@@ -96,3 +96,10 @@ html[data-theme="dark"] .settings-detail label{color:#dce6eb!important}
 html[data-theme="dark"] .discover-market-card-copy>strong,html[data-theme="dark"] .discover-book-card-copy>strong,html[data-theme="dark"] .discover-demo-product-content h2,html[data-theme="dark"] .marketplace-dialog-description{color:#e6edf2!important}
 html[data-theme="dark"] .story-overlay-label{background:#17232dcc!important;color:#fff!important}
 html[data-theme="dark"] .marketplace-image-preview-copy strong{color:#e6edf2!important}
+
+/* Standalone PWA install guide shares the selected appearance. */
+html[data-theme="dark"] body:has(.install-card),html[data-theme="dark"] .hero,html[data-theme="dark"] .install-card,html[data-theme="dark"] .steps-card,html[data-theme="dark"] .device,html[data-theme="dark"] .device-icon,html[data-theme="dark"] .install-action-note,html[data-theme="dark"] .secondary{background:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important}
+html[data-theme="dark"] body:has(.install-card){background:radial-gradient(circle at 50% 0,#203b3b 0,transparent 42%),#0d151c!important}
+html[data-theme="dark"] .lead,html[data-theme="dark"] .status,html[data-theme="dark"] .device p,html[data-theme="dark"] .device small{color:#9aaab6!important}
+html[data-theme="dark"] .open-link{color:#55d6c5!important}
+html[data-theme="dark"] .install-action-note{background:#203b3b!important;color:#bdebe3!important;border-color:#31534f!important}

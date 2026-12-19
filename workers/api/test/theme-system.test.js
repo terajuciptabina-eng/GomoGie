@@ -138,3 +138,19 @@ test("Music module and Listen Together surfaces follow Light appearance", async 
   assert.match(css, /html\[data-theme="light"\] \.music-track/);
   assert.doesNotMatch(css, /html\[data-theme="light"\] \.music-player-dock\.post-inline-mode\s*\{/);
 });
+
+
+test("Music page dedicated Premium Dark skin is fully reset in Light Mode", async () => {
+  const css = await read("../../../assets/brand/theme-system.css");
+  assert.match(css, /html\[data-theme="light"\] \.music-page\s*\{/);
+  for (const selector of [
+    ".music-page .music-section-title", ".music-page .music-chip",
+    ".music-page .music-chip.active", ".music-page .music-add-track",
+    ".music-page .music-search input", ".music-page .music-search button",
+    ".music-page .music-track", ".music-page .music-end-of-results",
+    ".music-page .music-load-more", ".music-page .music-official-links a"
+  ]) assert.ok(css.includes('html[data-theme="light"] ' + selector),
+    "Missing Light Mode override for " + selector);
+  assert.match(css, /--surface:#ffffff!important/);
+  assert.match(css, /background:linear-gradient\(155deg,#ffffff/);
+});

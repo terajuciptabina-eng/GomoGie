@@ -435,3 +435,14 @@ html[data-theme="dark"] .studio-trend-point{stroke:#1b2a34!important}
 html[data-theme="dark"] .studio-trend-empty{
  background:#111e27!important;color:#b9c8d0!important;border:1px solid #344651!important;
 }
+
+
+/* Arcade Sudoku surfaces need explicit Dark Mode counterparts; this also keeps the Pages surface audit green. */
+html[data-theme="dark"] .gomogie-sudoku-grid{background:#17232d!important;border-color:#6b8790!important}
+html[data-theme="dark"] .gomogie-sudoku-cell{background:#1d2b35!important;color:#e6edf2!important;border-color:#40535d!important}
+html[data-theme="dark"] .gomogie-sudoku-cell.given{background:#293b45!important;color:#f1f6f8!important}
+html[data-theme="dark"] .gomogie-sudoku-cell.selected{background:#174c49!important;color:#8ce5d9!important}
+html[data-theme="dark"] .gomogie-sudoku-toolbar button,html[data-theme="dark"] .gomogie-sudoku-numbers button{background:#243641!important;color:#e6edf2!important;border-color:#40535d!important}
+html[data-theme="dark"] .gomogie-pokemon-launch{background:linear-gradient(145deg,#17232d,#20343d)!important;color:#e6edf2!important;border-color:#40535d!important}
+html[data-theme="dark"] .gomogie-pokemon-launch h3{color:#f1f6f8!important}
+html[data-theme="dark"] .gomogie-pokemon-launch p,html[data-theme="dark"] .gomogie-pokemon-launch small{color:#a8b7c0!important}

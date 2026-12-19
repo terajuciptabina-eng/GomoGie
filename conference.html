@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#10232f">
+<meta name="theme-color" content="#10232f"><script>(()=>{try{const p=localStorage.getItem("gomogie-theme");const v=p==="dark"||p==="light"?p:(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");document.documentElement.dataset.theme=v;document.documentElement.dataset.themePreference=p||"system"}catch{document.documentElement.dataset.theme="light";document.documentElement.dataset.themePreference="system"}})();</script>
 <title>GomoGie Conference</title>
 <link rel="icon" href="/assets/brand/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./assets/brand/brand-tokens.css">
+<link rel="stylesheet" href="./assets/brand/brand-tokens.css"><link rel="stylesheet" href="./assets/brand/theme-system.css">
 <style>
 :root{color-scheme:light;--bg:#F5F7F8;--navy:#10202D;--teal:#00AE9C;--white:#FFFFFF;--text:#17232D;--muted:#71808C;--line:#E5EBEE;--surface:#FFFFFF;--surface-subtle:#F5F7F8;--focus:#087F73;--danger:#C94B59;--shadow:0 18px 50px rgba(16,32,45,.10)}
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text)}body{min-height:100dvh}button,input{font:inherit}button{border:0;cursor:pointer;transition:background .18s,border-color .18s,transform .18s,box-shadow .18s}button:disabled{opacity:.45;cursor:not-allowed;transform:none!important}button:not(:disabled):active{transform:scale(.98)}:where(a,button,input):focus-visible{outline:3px solid var(--focus);outline-offset:3px}
@@ -196,5 +196,6 @@ if(!screenSupported)$("capabilityNotice").textContent="Screen sharing is unavail
 $("copyDiagnosticsBtn")?.addEventListener("click",()=>void copyConferenceDiagnostics());
 })();
 </script>
+<script src="./theme-system.js"></script>
 </body>
 </html>

@@ -123,3 +123,54 @@ html[data-theme="light"] .listen-together-art{
  background:linear-gradient(145deg,#dcefeb,#e8f1f8)!important;color:#087f73!important;
 }
 
+
+
+/* The Music page has a dedicated Premium Dark skin in index.html.
+   Explicitly restore its container tokens and every hard-coded surface in Light Mode. */
+html[data-theme="light"] .music-page{
+ --surface:#ffffff!important;--bg:#f5faf9!important;--ink:#243740!important;
+ --muted:#718187!important;--line:#dce7e5!important;--teal:#00a995!important;
+ background:linear-gradient(155deg,#ffffff 0%,#f7fbfa 58%,#f2f8f7 100%)!important;
+ color:#243740!important;border:1px solid #dce7e5!important;
+ box-shadow:0 8px 28px rgba(24,55,62,.06)!important;
+}
+html[data-theme="light"] .music-page .music-section-title,
+html[data-theme="light"] .music-page .pulse-page-description,
+html[data-theme="light"] .music-page #musicStatus,
+html[data-theme="light"] .music-page .music-filter-row,
+html[data-theme="light"] .music-page .music-language-label,
+html[data-theme="light"] .music-page .music-sort-row{color:#536d72!important}
+html[data-theme="light"] .music-page .music-chip{
+ background:#ffffff!important;color:#33464b!important;border:1px solid #dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-chip.active{
+ background:#e5f7f3!important;color:#087f73!important;border-color:#9bded3!important;
+}
+html[data-theme="light"] .music-page .music-add-track{
+ background:#e5f7f3!important;color:#087f73!important;border-color:#9bded3!important;box-shadow:none!important;
+}
+html[data-theme="light"] .music-page .music-search input,
+html[data-theme="light"] .music-page .music-sort-row select,
+html[data-theme="light"] .music-page .music-create-playlist input{
+ background:#ffffff!important;color:#243740!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-search input::placeholder,
+html[data-theme="light"] .music-page .music-create-playlist input::placeholder{color:#87979b!important}
+html[data-theme="light"] .music-page .music-search button{
+ background:#16c9b5!important;color:#073c3b!important;border-color:#16c9b5!important;
+}
+html[data-theme="light"] .music-page .music-track,
+html[data-theme="light"] .music-page .music-end-of-results,
+html[data-theme="light"] .music-page .music-load-more,
+html[data-theme="light"] .music-page .music-official-links a{
+ background:#ffffff!important;color:#243740!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-track-copy small,
+html[data-theme="light"] .music-page .music-end-of-results span,
+html[data-theme="light"] .music-page .music-empty{color:#718187!important}
+html[data-theme="light"] .music-page .music-empty{
+ background:#f8fbfa!important;border-color:#cbded9!important;
+}
+html[data-theme="light"] .music-page .music-play{
+ background:#0aa895!important;color:#ffffff!important;
+}

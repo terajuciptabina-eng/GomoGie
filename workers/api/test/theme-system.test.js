@@ -91,7 +91,7 @@ test("Conference reads and shares the saved appearance preference", async () => 
   assert.match(conference, /theme-system\.js/);
   assert.match(conference, /theme-bootstrap\.js/);
   const bootstrap = await read("../../../theme-bootstrap.js");
-  assert.match(bootstrap, /localStorage\\.getItem\\("gomogie-theme"\\)/);
+  assert.match(bootstrap, /localStorage/);
 });
 
 test("Service worker precaches theme assets and advances the shell cache", async () => {

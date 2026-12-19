@@ -19,6 +19,8 @@
    button.setAttribute("aria-pressed",String(active));
    button.classList.toggle("is-selected",active);
   });
+  const status=document.getElementById("settingsThemeStatus");
+  if(status)status.textContent=preference==="system"?"Following your device appearance setting.":("Using "+(theme==="dark"?"Dark":"Light")+" appearance on this device.");
   document.dispatchEvent(new CustomEvent("gomogie:themechange",{detail:{theme,preference}}));
  }
  function setPreference(value){

@@ -174,3 +174,77 @@ html[data-theme="light"] .music-page .music-empty{
 html[data-theme="light"] .music-page .music-play{
  background:#0aa895!important;color:#ffffff!important;
 }
+
+
+/* Light Mode for the separately-scoped Premium Dark playlist library. */
+html[data-theme="light"] .music-page .music-playlist-library{
+ color:#243740!important;
+}
+html[data-theme="light"] .music-page .music-playlist-heading h2,
+html[data-theme="light"] .music-page .music-playlist-heading p{
+ color:#243740!important;
+}
+html[data-theme="light"] .music-page .music-playlist-search{
+ background:#ffffff!important;color:#718187!important;border-color:#dce7e5!important;
+ box-shadow:0 2px 8px rgba(24,55,62,.04)!important;
+}
+html[data-theme="light"] .music-page .music-playlist-search input{
+ background:transparent!important;color:#243740!important;
+}
+html[data-theme="light"] .music-page .music-playlist-search input::placeholder{color:#87979b!important}
+html[data-theme="light"] .music-page .music-playlist-create-panel{
+ background:#f8fbfa!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-create-panel input{
+ background:#ffffff!important;color:#243740!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-card{
+ background:#ffffff!important;color:#243740!important;border-color:#dce7e5!important;
+ box-shadow:0 5px 18px rgba(24,55,62,.07)!important;
+}
+html[data-theme="light"] .music-page .music-playlist-meta,
+html[data-theme="light"] .music-page .music-playlist-meta strong,
+html[data-theme="light"] .music-page .music-playlist-meta small,
+html[data-theme="light"] .music-page .music-playlist-track-count,
+html[data-theme="light"] .music-page .music-playlist-owner{
+ color:#334b50!important;
+}
+html[data-theme="light"] .music-page .music-playlist-visibility{
+ background:#e5f7f3!important;color:#087f73!important;border-color:#b8e8df!important;
+}
+html[data-theme="light"] .music-page .music-playlist-visibility.is-private{
+ background:#f1f4f4!important;color:#52666b!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-chevron{color:#087f73!important}
+html[data-theme="light"] .music-page .music-playlist-actions button,
+html[data-theme="light"] .music-page .music-playlist-actions .music-playlist-more{
+ background:#f5faf9!important;color:#334b50!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-actions button[data-play-playlist],
+html[data-theme="light"] .music-page .music-playlist-actions button[data-public-playlist-play]{
+ background:#e5f7f3!important;color:#087f73!important;border-color:#16b9a7!important;
+}
+html[data-theme="light"] .music-page .music-playlist-menu{
+ border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-menu button{
+ background:#f5faf9!important;color:#334b50!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-menu button[data-share-playlist],
+html[data-theme="light"] .music-page .music-playlist-menu button[data-copy-playlist]{
+ background:#e5f7f3!important;color:#087f73!important;
+}
+html[data-theme="light"] .music-page .music-playlist-track-list{
+ border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-track{
+ color:#334b50!important;border-color:#e4ecea!important;
+}
+html[data-theme="light"] .music-page .music-playlist-track span{color:#334b50!important}
+html[data-theme="light"] .music-page .music-playlist-track button{
+ background:#f5faf9!important;color:#087f73!important;border-color:#dce7e5!important;
+}
+html[data-theme="light"] .music-page .music-playlist-cover-placeholder,
+html[data-theme="light"] .music-page .music-playlist-track-art-placeholder{
+ background:linear-gradient(145deg,#dff5ef,#b9e9df)!important;color:#087f73!important;
+}

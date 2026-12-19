@@ -154,3 +154,19 @@ test("Music page dedicated Premium Dark skin is fully reset in Light Mode", asyn
   assert.match(css, /--surface:#ffffff!important/);
   assert.match(css, /background:linear-gradient\(155deg,#ffffff/);
 });
+
+
+test("Premium Dark playlist library components switch to Light Mode", async () => {
+  const css = await read("../../../assets/brand/theme-system.css");
+  for (const selector of [
+    ".music-playlist-library", ".music-playlist-heading h2",
+    ".music-playlist-search", ".music-playlist-create-panel",
+    ".music-playlist-card", ".music-playlist-meta strong",
+    ".music-playlist-meta small", ".music-playlist-visibility",
+    ".music-playlist-actions button", ".music-playlist-menu button",
+    ".music-playlist-track", ".music-playlist-track button"
+  ]) assert.ok(css.includes('html[data-theme="light"] .music-page ' + selector),
+    "Missing playlist Light Mode override for " + selector);
+  assert.match(css, /\.music-playlist-card\{\s*background:#ffffff!important;color:#243740!important/);
+  assert.match(css, /\.music-playlist-meta strong,\s*html\[data-theme="light"\] \.music-page \.music-playlist-meta small/);
+});

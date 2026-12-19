@@ -9,7 +9,6 @@
     { id: "whack", name: "Whack-a-Mole", genre: "Quick reflex", icon: "🐹", tone: "memory", description: "Tap the mole before it hides." },
     { id: "reaction", name: "Reaction Test", genre: "Brain game", icon: "⚡", tone: "snake", description: "Test how fast you can react." },
     { id: "sudoku", name: "Sudoku", genre: "Number puzzle", icon: "🔢", tone: "tiles", description: "Solve a complete 9×9 Sudoku with notes and hints." },
-    { id: "pokemon", name: "Pokémon Showdown", genre: "Pokémon battle", icon: "⚔️", tone: "memory", description: "Play Pokémon battles online without downloading ROMs." },
   ];
   let overlay = null, cleanup = () => {}, activeGame = null;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -62,7 +61,6 @@
     if (id === "whack") runWhack(stage, help);
     if (id === "reaction") runReaction(stage, help);
     if (id === "sudoku") runSudoku(stage, help);
-    if (id === "pokemon") runPokemon(stage, help);
   }
   function bindRestart(fn) {
     const listener = event => { if (event.detail === "restart") fn(); };
@@ -205,10 +203,7 @@
     window.addEventListener("keydown",key);load();help.textContent="Select a cell, then tap a number. Notes and Hint are available; keyboard arrows and 1–9 also work.";
     cleanup=()=>{window.removeEventListener("keydown",key);};
   }
-  function runPokemon(stage, help) {
-    stage.innerHTML='<div class="gomogie-pokemon-launch"><div class="gomogie-pokemon-mark">Pokémon</div><h3>Pokémon Showdown</h3><p>Build a team and battle other players or test teams. No ROM file, upload or emulator setup required.</p><a href="https://play.pokemonshowdown.com/" target="_blank" rel="noopener noreferrer">Play Pokémon Showdown ↗</a><small>Browser-based Pokémon battle simulator. Opens in a new tab.</small></div>';
-    help.textContent="Play Pokémon battles online without uploading a ROM. Main-series adventure ROMs are copyrighted and are not bundled.";
-  }
+
   function runHomebrew(stage, help) {
     const entries = [
       {name:"Lunar Lancer",system:"Game Boy · Shooter",creator:"Jonas Fischbach",url:"https://jonas-fischbach.itch.io/lunar-lancer",tag:"Free ROM",description:"A space shooter with five stages, boss battles and an original soundtrack."},

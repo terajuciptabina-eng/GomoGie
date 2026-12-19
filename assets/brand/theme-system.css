@@ -4,14 +4,7 @@
 .settings-theme-choice{min-height:44px;padding:10px 13px;border:1px solid #dce7e5;border-radius:12px;background:#fff;color:#243740;font-weight:750}
 .settings-theme-choice[aria-pressed="true"]{border-color:#00ae9c;background:#e5f7f3;color:#087f73;box-shadow:0 0 0 2px rgba(0,174,156,.10)}
 .settings-theme-help{margin:8px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
-/* Remaining fixed-light surfaces and native feature panels. */
-/* Final explicit overrides for audited fixed-white UI selectors. */
-/* Semantic selected, active and status surfaces across the app. */
-/* Remaining audited controls, placeholders and status badges. */
-/* Typography contrast pass for fixed light-palette text declarations. */
-/* Final module-specific text contrast: Profile, Story, Music and Marketplace. */
-/* Standalone PWA install guide shares the selected appearance. */
-/* Consolidated dark-theme semantic rules. */
+/* Dark palette tokens, component surfaces, status states and readable text. */
 html[data-theme="dark"]{color-scheme:dark;--navy:#0b1720;--teal:#35c8b5;--ink:#e6edf2;--muted:#9aaab6;--line:#2b3b46;--bg:#0d151c;--white:#17232d;--gomogie-text:#e6edf2;--gomogie-muted:#9aaab6;--gomogie-border:#2b3b46;--gomogie-surface:#17232d;--gomogie-surface-subtle:#0d151c;--gomogie-focus:#55d6c5;--surface:#17232d;--surface-2:#1d2b35;--text:#e6edf2;--set-ink:#e6edf2;--set-line:#2b3b46;--set-muted:#9aaab6}
 html[data-theme="dark"] body{background:var(--bg)!important;color:var(--ink)!important}
 html[data-theme="dark"] .top,html[data-theme="dark"] .mobile-nav,html[data-theme="dark"] .nav,html[data-theme="dark"] .stories,html[data-theme="dark"] .composer,html[data-theme="dark"] .card,html[data-theme="dark"] .profile-page,html[data-theme="dark"] .video-card,html[data-theme="dark"] .person-card,html[data-theme="dark"] .community-demo-card,html[data-theme="dark"] .community-detail,html[data-theme="dark"] .studio-metric,html[data-theme="dark"] .home-trending-mobile,html[data-theme="dark"] .discover-list-panel,html[data-theme="dark"] .music-track,html[data-theme="dark"] .music-playlist-card,html[data-theme="dark"] .connect-thread,html[data-theme="dark"] .chat-composer,html[data-theme="dark"] .notification-panel,html[data-theme="dark"] .thread-dialog,html[data-theme="dark"] .settings-dialog,html[data-theme="dark"] .settings-detail,html[data-theme="dark"] .settings-home-item,html[data-theme="dark"] .install-guide-card,html[data-theme="dark"] .video-editor,html[data-theme="dark"] .gomogie-dialog,html[data-theme="dark"] .chat-dialog,html[data-theme="dark"] .oauth-button,html[data-theme="dark"] .composer-music-picker-panel,html[data-theme="dark"] .composer-music-results,html[data-theme="dark"] .composer-music-result,html[data-theme="dark"] .mobile-more-sheet,html[data-theme="dark"] .story-create-app,html[data-theme="dark"] .story-compose-layer,html[data-theme="dark"] .story-tool,html[data-theme="dark"] .story-create-footer,html[data-theme="dark"] .gomogie-live-toast,html[data-theme="dark"] .gomogie-toast{background-color:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important}

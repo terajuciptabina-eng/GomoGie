@@ -174,8 +174,8 @@ test("Premium Dark playlist library components switch to Light Mode", async () =
 
 test("GomoGie header wordmark selects a high-contrast asset for each theme", async () => {
   const css = await read("../../../assets/brand/theme-system.css");
-  assert.match(css, /html\[data-theme="light"\] \.top \.logo[\s\S]*?content:url\("assets\/brand\/GomoGie-wordmark-transparent\.svg"\)/);
-  assert.match(css, /html\[data-theme="dark"\] \.top \.logo[\s\S]*?content:url\("assets\/brand\/GomoGie-wordmark-inverse\.svg"\)/);
+  assert.match(css, /html\[data-theme="light"\] \.top \.logo[\s\S]*?content:url\("\/assets\/brand\/GomoGie-wordmark-transparent\.svg"\)/);
+  assert.match(css, /html\[data-theme="dark"\] \.top \.logo[\s\S]*?content:url\("\/assets\/brand\/GomoGie-wordmark-inverse\.svg"\)/);
 });
 
 

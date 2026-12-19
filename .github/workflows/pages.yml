@@ -199,14 +199,12 @@ jobs:
           assert 'profileMentionsMatch' in api and 'instr(lower(p.content),lower(?))>0' in api, 'Mentions endpoint must query posts that mention the selected user'
           assert '(profile|mentions)' in api, 'Mentions endpoint must use the optional-auth profile read path'
           assert 'p.visibility=\'public\'' in api and 'p.visibility=\'friends\'' in api and 'p.visibility=\'followers\'' in api, 'Mentions feed must enforce post visibility rules'
-          assert 'id="discoverArcadeCards"' in html and 'GomoGie Arcade' in html, 'Discover must include the GomoGie Arcade carousel'
-          assert 'data-arcade-game="snake"' in html and 'data-arcade-game="2048"' in html and 'data-arcade-game="memory"' in html and 'data-arcade-game="breakout"' in html, 'Discover must expose the four instant-play arcade games'
-          assert 'id="discoverArcadeSeeAll"' in html, 'Discover Arcade must provide a See all entry point'
-          assert 'src="arcade.js"' in html, 'Arcade game engine must be loaded as a separate script'
-          print('Extracted application script and verified Cloudflare feed integration and Arcade carousel.')
+          assert 'id="discoverArcadeCards"' not in html and 'GomoGie Arcade' not in html, 'Discover must not include the removed Arcade carousel'
+          assert 'data-arcade-game=' not in html and 'id="discoverArcadeSeeAll"' not in html, 'Discover must not expose removed Arcade game controls'
+          assert 'src="arcade.js"' not in html, 'Removed Arcade game engine must not be loaded'
+          print('Extracted application script and verified Cloudflare feed integration and Arcade removal.')
           PY
           node -e 'const fs = require("node:fs"); const vm = require("node:vm"); new vm.Script(fs.readFileSync("/tmp/gomogie-inline.js", "utf8"), { filename: "gomogie-inline.js" }); console.log("Validated browser classic-script syntax.");'
-          node --check arcade.js
       - name: Validate PWA manifest and icons
         run: |
           python - <<'PY'

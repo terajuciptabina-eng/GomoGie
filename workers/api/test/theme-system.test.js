@@ -33,6 +33,7 @@ test("Theme preference persists and System follows the operating-system setting"
   const root = { dataset: {} };
   const document = {
     documentElement: root,
+    getElementById() { return null; },
     querySelector(selector) { return selector === 'meta[name="theme-color"]' ? meta : null; },
     querySelectorAll(selector) { return selector === "[data-theme-choice]" ? buttons : []; },
     addEventListener(name, callback) { listeners[name] = callback; },

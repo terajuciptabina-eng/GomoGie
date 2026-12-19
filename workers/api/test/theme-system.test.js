@@ -174,6 +174,15 @@ test("Premium Dark playlist library components switch to Light Mode", async () =
 
 test("GomoGie header wordmark selects a high-contrast asset for each theme", async () => {
   const css = await read("../../../assets/brand/theme-system.css");
-  assert.match(css, /html\[data-theme="light"\] \.top \.logo[\s\S]*?content:url\("assets\/brand\/GomoGie-wordmark-transparent\.svg"\)/);
-  assert.match(css, /html\[data-theme="dark"\] \.top \.logo[\s\S]*?content:url\("assets\/brand\/GomoGie-wordmark-inverse\.svg"\)/);
+  assert.match(css, /html\[data-theme="light"\] \.top \.logo[\s\S]*?content:url\("\/assets\/brand\/GomoGie-wordmark-transparent\.svg"\)/);
+  assert.match(css, /html\[data-theme="dark"\] \.top \.logo[\s\S]*?content:url\("\/assets\/brand\/GomoGie-wordmark-inverse\.svg"\)/);
+});
+
+
+test("notification cards remain readable in both appearance themes and logo assets resolve from site root", async () => {
+  const css = await read("../../../assets/brand/theme-system.css");
+  assert.match(css, /content:url\("\/assets\/brand\/GomoGie-wordmark-transparent\.svg"\)/);
+  assert.match(css, /content:url\("\/assets\/brand\/GomoGie-wordmark-inverse\.svg"\)/);
+  assert.match(css, /html\[data-theme="dark"\] \.notification-row,[\s\S]*?background:#1d2b35!important;color:#e6edf2!important/);
+  assert.match(css, /html\[data-theme="dark"\] \.notification-message,[\s\S]*?color:#e6edf2!important/);
 });

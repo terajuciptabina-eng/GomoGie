@@ -38,10 +38,10 @@ test("Settings icons reuse the canonical SVG registry with semantic parity", asy
   const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
   const registry = frontend.slice(frontend.indexOf("const NAV_ICON_PATHS="), frontend.indexOf("function navIcon("));
-  for (const key of ["user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
+  for (const key of ["appearance","user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
     assert.ok(registry.includes(key + ":") || registry.includes("\'" + key + "\':"), "Missing canonical icon: " + key);
   }
-  for (const key of ["profile","user","lock","devices","bell","volume","mail","shield","pause","trash"]) {
+  for (const key of ["appearance","profile","user","lock","devices","bell","volume","mail","shield","pause","trash"]) {
     assert.ok(frontend.includes('data-gomogie-icon="' + key + '"'), "Settings UI does not use canonical icon: " + key);
   }
   assert.match(navigation, /window\.navIcon\(key,"settings-icon-svg"\)/);
@@ -71,12 +71,12 @@ test("Settings icons reuse canonical SVG artwork in the single category navigati
   const navigation = await readFile(new URL("../../../settings-navigation-v2-final.js", import.meta.url), "utf8");
   const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
   const registry = frontend.slice(frontend.indexOf("const NAV_ICON_PATHS="), frontend.indexOf("function navIcon("));
-  for (const key of ["user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
+  for (const key of ["appearance","user","lock","devices","bell","volume","mail","shield","pause","trash","chevron","arrow-left","close","external"]) {
     assert.ok(registry.includes(key + ":") || registry.includes("'" + key + "':"), "Missing canonical icon: " + key);
   }
   const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-detail-panels"'));
   const homeItems = [...home.matchAll(/<button class="settings-home-item"[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.equal(homeItems.length, 10, "Every destination must have one home navigation item");
+  assert.equal(homeItems.length, 11, "Every destination must have one home navigation item");
   for (const item of homeItems) {
     assert.match(item[1], /data-gomogie-icon="[^"]+"/, "Each destination must use a canonical icon");
     assert.match(item[1], /class="settings-home-arrow" data-gomogie-icon="chevron"/, "Each destination must use the canonical chevron");
@@ -93,8 +93,8 @@ test("Settings uses one category navigation and one set of semantic content pane
   const styles = await readFile(new URL("../../../settings-navigation-v2.css", import.meta.url), "utf8");
   const home = frontend.slice(frontend.indexOf('id="settingsHome"'), frontend.indexOf('class="settings-detail-panels"'));
   const panels = frontend.slice(frontend.indexOf('class="settings-detail-panels"'), frontend.indexOf('id="settingsDeveloperConsole"'));
-  assert.equal((home.match(/data-settings-target=/g) || []).length, 10, "The home navigation must have exactly one entry per Settings destination");
-  assert.equal((panels.match(/<section class="settings-detail/g) || []).length, 10, "All ten destinations must map to one semantic content panel");
+  assert.equal((home.match(/data-settings-target=/g) || []).length, 11, "The home navigation must have exactly one entry per Settings destination");
+  assert.equal((panels.match(/<section class="settings-detail/g) || []).length, 11, "All eleven destinations must map to one semantic content panel");
   assert.doesNotMatch(panels, /<details|<summary|settings-detail-copy|settings-detail-chevron/, "Legacy duplicate disclosure rows must be removed from the content panels");
   assert.doesNotMatch(frontend, /class="settings-account-danger"/, "Account management content must live in the same panel collection");
   assert.match(panels, /id="settingsEditProfile"/);

@@ -126,3 +126,15 @@ test("Service worker precaches theme assets and advances the shell cache", async
   assert.match(worker, /theme-system\.js/);
   assert.match(worker, /theme-bootstrap\.js/);
 });
+
+test("Music module and Listen Together surfaces follow Light appearance", async () => {
+  const css = await read("../../../assets/brand/theme-system.css");
+  assert.match(css, /html\[data-theme="light"\] \.music-hero/);
+  assert.match(css, /html\[data-theme="light"\] \.music-player-dock/);
+  assert.match(css, /html\[data-theme="light"\] \.listen-together-dialog/);
+  assert.match(css, /html\[data-theme="light"\] \.listen-together-body/);
+  assert.match(css, /html\[data-theme="light"\] \.listen-together-close/);
+  assert.match(css, /html\[data-theme="light"\] \.music-playlist-card/);
+  assert.match(css, /html\[data-theme="light"\] \.music-track/);
+  assert.doesNotMatch(css, /html\[data-theme="light"\] \.music-player-dock\.post-inline-mode\s*\{/);
+});

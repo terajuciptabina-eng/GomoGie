@@ -288,3 +288,80 @@ html[data-theme="light"] .notification-row.unread{
 }
 html[data-theme="light"] .notification-message{color:#35464b!important}
 html[data-theme="light"] .notification-message strong{color:#15272d!important}
+
+
+/* Dark appearance parity: Studio analytics and account settings surfaces. */
+html[data-theme="dark"] .studio-metric,
+html[data-theme="dark"] .studio-analytics-panel,
+html[data-theme="dark"] .studio-analytics-unavailable,
+html[data-theme="dark"] .studio-content-filters button,
+html[data-theme="dark"] .studio-post-list>.card{
+ background:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important;
+ box-shadow:none!important;
+}
+html[data-theme="dark"] .studio-metric strong,
+html[data-theme="dark"] .studio-metric span,
+html[data-theme="dark"] .studio-section-heading h3,
+html[data-theme="dark"] .studio-analytics-unavailable strong,
+html[data-theme="dark"] .studio-content-section,
+html[data-theme="dark"] .studio-content-count{color:#e6edf2!important}
+html[data-theme="dark"] .studio-metric small,
+html[data-theme="dark"] .studio-analytics-unavailable span{color:#a8b7c0!important}
+html[data-theme="dark"] .studio-status{
+ background:#243641!important;color:#b8c8d0!important;border:1px solid #354b56!important;
+}
+html[data-theme="dark"] .settings-dialog{
+ background:#101c25!important;color:#e6edf2!important;border:1px solid #2b3b46!important;
+}
+html[data-theme="dark"] .settings-header{
+ background:linear-gradient(125deg,#172d36 0%,#14232d 56%,#182733 100%)!important;
+ border-color:#2b3b46!important;
+}
+html[data-theme="dark"] .settings-header h2,
+html[data-theme="dark"] .settings-header p,
+html[data-theme="dark"] .settings-profile-copy strong,
+html[data-theme="dark"] .settings-profile-copy span,
+html[data-theme="dark"] .settings-profile-copy small{color:#e6edf2!important}
+html[data-theme="dark"] .settings-header p{
+ background:#1d3a40!important;color:#71dfd0!important;border-color:#31565a!important;
+}
+html[data-theme="dark"] .settings-close{
+ background:#243641!important;color:#d7e3e8!important;border-color:#354b56!important;
+}
+html[data-theme="dark"] .settings-profile-card{
+ background:linear-gradient(135deg,#1a3038 0%,#172630 100%)!important;
+ border-color:#31505a!important;box-shadow:none!important;
+}
+html[data-theme="dark"] .settings-profile-copy span{color:#70d9ca!important}
+html[data-theme="dark"] .settings-profile-copy small{color:#a8b7c0!important}
+html[data-theme="dark"] .settings-item,
+html[data-theme="dark"] .settings-detail,
+html[data-theme="dark"] .settings-detail summary,
+html[data-theme="dark"] .settings-detail-panels{
+ background:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important;
+}
+html[data-theme="dark"] .settings-item:hover,
+html[data-theme="dark"] .settings-detail summary:hover{background:#20323c!important}
+html[data-theme="dark"] .settings-item strong,
+html[data-theme="dark"] .settings-detail summary,
+html[data-theme="dark"] .settings-detail-copy strong{color:#e6edf2!important}
+html[data-theme="dark"] .settings-item small,
+html[data-theme="dark"] .settings-detail-copy small{color:#a8b7c0!important}
+html[data-theme="dark"] .settings-detail-icon,
+html[data-theme="dark"] .settings-item-icon{
+ background:#24413f!important;color:#70d9ca!important;border-color:#315b56!important;
+}
+html[data-theme="dark"] .settings-logout{
+ background:#38252b!important;color:#ffb6bd!important;border-color:#65404a!important;
+}
+html[data-theme="dark"] .developer-console-nav{
+ background:rgba(23,35,45,.97)!important;border-color:#2b3b46!important;box-shadow:none!important;
+}
+html[data-theme="dark"] .developer-console-nav a:hover,
+html[data-theme="dark"] .developer-console-nav a[aria-current="location"]{
+ background:#24413f!important;color:#70d9ca!important;border-color:#315b56!important;
+}
+html[data-theme="dark"] .developer-console [id^="developer-section-"] .card,
+html[data-theme="dark"] .developer-console [id^="developer-section-"] .panel{
+ background:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important;
+}

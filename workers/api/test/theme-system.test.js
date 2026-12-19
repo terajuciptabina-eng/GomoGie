@@ -186,3 +186,14 @@ test("notification cards remain readable in both appearance themes and logo asse
   assert.match(css, /html\[data-theme="dark"\] \.notification-row,[\s\S]*?background:#1d2b35!important;color:#e6edf2!important/);
   assert.match(css, /html\[data-theme="dark"\] \.notification-message,[\s\S]*?color:#e6edf2!important/);
 });
+
+
+test("Studio analytics and Settings surfaces use readable Dark Mode colors", async () => {
+ const css = await read("../../../assets/brand/theme-system.css");
+ for (const selector of [".studio-metric", ".studio-analytics-panel", ".settings-dialog", ".settings-header", ".settings-profile-card", ".settings-item", ".settings-detail", ".developer-console-nav"]) {
+  assert.match(css, new RegExp('html\\[data-theme="dark"\\] ' + selector.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')));
+ }
+ assert.match(css, /html\[data-theme="dark"\] \.studio-metric,[\s\S]*?background:#17232d!important;color:#e6edf2!important/);
+ assert.match(css, /html\[data-theme="dark"\] \.settings-dialog\{[\s\S]*?background:#101c25!important;color:#e6edf2!important/);
+ assert.match(css, /html\[data-theme="dark"\] \.settings-profile-card\{[\s\S]*?background:linear-gradient/);
+});

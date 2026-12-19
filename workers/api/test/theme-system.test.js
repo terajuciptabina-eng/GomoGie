@@ -170,3 +170,10 @@ test("Premium Dark playlist library components switch to Light Mode", async () =
   assert.match(css, /\.music-playlist-card\{\s*background:#ffffff!important;color:#243740!important/);
   assert.match(css, /\.music-playlist-meta strong,\s*html\[data-theme="light"\] \.music-page \.music-playlist-meta small/);
 });
+
+
+test("GomoGie header wordmark selects a high-contrast asset for each theme", async () => {
+  const css = await read("../../../assets/brand/theme-system.css");
+  assert.match(css, /html\[data-theme="light"\] \.top \.logo[\s\S]*?content:url\("assets\/brand\/GomoGie-wordmark-transparent\.svg"\)/);
+  assert.match(css, /html\[data-theme="dark"\] \.top \.logo[\s\S]*?content:url\("assets\/brand\/GomoGie-wordmark-inverse\.svg"\)/);
+});

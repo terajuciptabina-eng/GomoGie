@@ -6,6 +6,8 @@ on:
     paths:
       - 'index.html'
       - 'conference.html'
+      - 'install.html'
+      - 'theme-bootstrap.js'
       - 'theme-system.js'
       - 'assets/brand/theme-system.css'
       - 'workers/api/test/theme-system.test.js'
@@ -119,6 +121,8 @@ jobs:
           assert 'assets/brand/brand-tokens.css' in html, 'Shared brand design tokens must be loaded'
           assert 'assets/brand/theme-system.css' in html and 'theme-system.js' in html, 'Shared Light/Dark theme assets must be loaded'
           assert 'theme-bootstrap.js' in html, 'Saved appearance must be applied before the first paint'
+          install = Path('install.html').read_text()
+          assert 'theme-system.css' in install and 'theme-bootstrap.js' in install and 'theme-system.js' in install, 'Install guide must share the saved appearance'
           assert 'data-theme-choice="system"' in html and 'id="settingsAppearance"' in html, 'Appearance controls must remain available in Settings'
           conference = Path('conference.html').read_text()
           assert 'assets/brand/theme-system.css' in conference and 'theme-system.js' in conference and 'theme-bootstrap.js' in conference, 'Conference must use the saved appearance preference'

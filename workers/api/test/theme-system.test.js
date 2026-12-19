@@ -86,6 +86,23 @@ test("Dark theme includes semantic surfaces and readable form controls without m
   assert.doesNotMatch(css, /filter:\s*(?:invert|brightness)\(/i);
 });
 
+test("Every fixed-white application surface has an explicit Dark Mode counterpart", async () => {
+  const html = await read("../../../index.html");
+  const css = await read("../../../assets/brand/theme-system.css");
+  const blocks = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style>/g)].map(match => match[1]).join("\\n");
+  let checked = 0;
+  for (const match of blocks.matchAll(/([^{}]+)\\{([^{}]*)\\}/g)) {
+    if (!/background(?:-color)?\\s*:\\s*(?:#fff(?:fff)?\\b|white\\b)/i.test(match[2])) continue;
+    for (const selector of match[1].trim().replace(/\\s+/g, " ").split(",")) {
+      const normalized = selector.trim();
+      if (!normalized) continue;
+      assert.ok(css.includes(normalized), "Missing Dark Mode mapping for fixed-white surface: " + normalized);
+      checked++;
+    }
+  }
+  assert.ok(checked > 100, "The surface audit must inspect the real application stylesheet");
+});
+
 test("Conference reads and shares the saved appearance preference", async () => {
   const conference = await read("../../../conference.html");
   assert.match(conference, /assets\/brand\/theme-system\.css/);

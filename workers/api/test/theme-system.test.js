@@ -205,3 +205,12 @@ test("expanded and collapsed Music players use dark surfaces in Dark Mode", asyn
  assert.match(css, /html\[data-theme="dark"\] \.music-player-reopen\{/);
  assert.match(css, /html\[data-theme="dark"\] \.music-player-dock \.music-player-info strong,[\s\S]*?color:#f1f6f8!important/);
 });
+
+
+test("Studio trend chart cards and chart labels use Dark Mode colors", async () => {
+ const css = await read("../../../assets/brand/theme-system.css");
+ assert.match(css, /html\[data-theme="dark"\] \.studio-trend-card\{/);
+ assert.match(css, /html\[data-theme="dark"\] \.studio-trend-card h4\{color:#edf4f6!important\}/);
+ assert.match(css, /html\[data-theme="dark"\] \.studio-trend-gridline\{stroke:#344651!important\}/);
+ assert.match(css, /html\[data-theme="dark"\] \.studio-trend-axis\{fill:#9aabb5!important\}/);
+});

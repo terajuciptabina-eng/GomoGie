@@ -197,3 +197,11 @@ test("Studio analytics and Settings surfaces use readable Dark Mode colors", asy
  assert.match(css, /html\[data-theme="dark"\] \.settings-dialog\{[\s\S]*?background:#101c25!important;color:#e6edf2!important/);
  assert.match(css, /html\[data-theme="dark"\] \.settings-profile-card\{[\s\S]*?background:linear-gradient/);
 });
+
+
+test("expanded and collapsed Music players use dark surfaces in Dark Mode", async () => {
+ const css = await read("../../../assets/brand/theme-system.css");
+ assert.match(css, /html\[data-theme="dark"\] \.music-player-dock,[\s\S]*?background:rgba\(18,31,41,.98\)!important/);
+ assert.match(css, /html\[data-theme="dark"\] \.music-player-reopen\{/);
+ assert.match(css, /html\[data-theme="dark"\] \.music-player-dock \.music-player-info strong,[\s\S]*?color:#f1f6f8!important/);
+});

@@ -89,11 +89,11 @@ test("Dark theme includes semantic surfaces and readable form controls without m
 test("Every fixed-white application surface has an explicit Dark Mode counterpart", async () => {
   const html = await read("../../../index.html");
   const css = await read("../../../assets/brand/theme-system.css");
-  const blocks = [...html.matchAll(/<style\\b[^>]*>([\\s\\S]*?)<\\/style>/g)].map(match => match[1]).join("\\n");
+  const blocks = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map(match => match[1]).join("\n");
   let checked = 0;
-  for (const match of blocks.matchAll(/([^{}]+)\\{([^{}]*)\\}/g)) {
-    if (!/background(?:-color)?\\s*:\\s*(?:#fff(?:fff)?\\b|white\\b)/i.test(match[2])) continue;
-    for (const selector of match[1].trim().replace(/\\s+/g, " ").split(",")) {
+  for (const match of blocks.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!/background(?:-color)?\s*:\s*(?:#fff(?:fff)?\b|white\b)/i.test(match[2])) continue;
+    for (const selector of match[1].trim().replace(/\s+/g, " ").split(",")) {
       const normalized = selector.trim();
       if (!normalized) continue;
       assert.ok(css.includes(normalized), "Missing Dark Mode mapping for fixed-white surface: " + normalized);

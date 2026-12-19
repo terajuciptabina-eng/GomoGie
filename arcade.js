@@ -3,7 +3,11 @@
     { id: "snake", name: "Snake", genre: "Classic arcade", icon: "🐍", tone: "snake", description: "Eat, grow and avoid your tail." },
     { id: "2048", name: "2048", genre: "Puzzle", icon: "🔢", tone: "tiles", description: "Merge matching tiles to reach 2048." },
     { id: "memory", name: "Memory Match", genre: "Brain game", icon: "🧠", tone: "memory", description: "Flip cards and find every pair." },
-    { id: "breakout", name: "Brick Breaker", genre: "Arcade", icon: "🧱", tone: "breakout", description: "Bounce the ball and clear the bricks." }
+    { id: "breakout", name: "Brick Breaker", genre: "Arcade", icon: "🧱", tone: "breakout", description: "Bounce the ball and clear the bricks." },
+    { id: "tictactoe", name: "Tic-Tac-Toe", genre: "Strategy", icon: "❎", tone: "tiles", description: "Challenge yourself or a friend." },
+    { id: "pong", name: "Pong", genre: "Classic arcade", icon: "🏓", tone: "breakout", description: "Keep the ball in play." },
+    { id: "whack", name: "Whack-a-Mole", genre: "Quick reflex", icon: "🐹", tone: "memory", description: "Tap the mole before it hides." },
+    { id: "reaction", name: "Reaction Test", genre: "Brain game", icon: "⚡", tone: "snake", description: "Test how fast you can react." }
   ];
   let overlay = null, cleanup = () => {}, activeGame = null;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -51,6 +55,10 @@
     if (id === "2048") run2048(stage, help);
     if (id === "memory") runMemory(stage, help);
     if (id === "breakout") runBreakout(stage, help);
+    if (id === "tictactoe") runTicTacToe(stage, help);
+    if (id === "pong") runPong(stage, help);
+    if (id === "whack") runWhack(stage, help);
+    if (id === "reaction") runReaction(stage, help);
   }
   function bindRestart(fn) {
     const listener = event => { if (event.detail === "restart") fn(); };
@@ -133,5 +141,48 @@
     function start(){cancelAnimationFrame(raf);reset();raf=requestAnimationFrame(tick);}
     reset();raf=requestAnimationFrame(tick);const unbind=bindRestart(start);cleanup=()=>{running=false;cancelAnimationFrame(raf);window.removeEventListener("keydown",key);window.removeEventListener("keyup",key);canvas.removeEventListener("pointermove",pointer);unbind();};
   }
+
+  function runTicTacToe(stage, help) {
+    let cells, turn, done, mode = "cpu";
+    stage.innerHTML = '<div class="gomogie-memory-stats"><span>Mode <strong data-mode>Vs computer</strong></span><span>Turn <strong data-turn>X</strong></span></div><div class="gomogie-ttt-board" data-board></div><div class="gomogie-ttt-modes"><button type="button" data-mode="cpu">Vs computer</button><button type="button" data-mode="two">2 players</button></div>';
+    const board=stage.querySelector("[data-board]");
+    const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    function result(){for(const line of wins){if(cells[line[0]]&&cells[line[0]]===cells[line[1]]&&cells[line[1]]===cells[line[2]])return cells[line[0]];}return cells.every(Boolean)?"draw":null;}
+    function draw(){board.innerHTML=cells.map((v,i)=>'<button type="button" class="gomogie-ttt-cell '+(v?"filled":"")+'" data-cell="'+i+'">'+(v||"")+'</button>').join("");stage.querySelector("[data-turn]").textContent=turn;stage.querySelector("[data-mode]").textContent=mode==="cpu"?"Vs computer":"2 players";}
+    function finish(){const r=result();if(!r)return false;done=true;help.textContent=r==="draw"?"It's a draw!":r+" wins!";return true;}
+    function play(i){if(done||cells[i])return;cells[i]=turn;if(finish()){draw();return;}turn=turn==="X"?"O":"X";draw();if(mode==="cpu"&&turn==="O"){const empty=cells.map((v,j)=>v?null:j).filter(v=>v!==null);const move=empty.find(j=>wins.some(line=>line.every(k=>cells[k]==="O")&&line.includes(j)))??empty.find(j=>wins.some(line=>line.every(k=>cells[k]==="X")&&line.includes(j)))??(cells[4]===null?4:empty[Math.floor(Math.random()*empty.length)]);if(move!==undefined){cells[move]="O";if(!finish())turn="X";draw();}}}
+    const click=e=>{const b=e.target.closest("[data-cell]");if(b)play(Number(b.dataset.cell));const m=e.target.closest("[data-mode]");if(m){mode=m.dataset.mode;reset();}};
+    function reset(){cells=Array(9).fill(null);turn="X";done=false;help.textContent="Get three in a row to win.";draw();}
+    stage.addEventListener("click",click);reset();const unbind=bindRestart(reset);cleanup=()=>{stage.removeEventListener("click",click);unbind();};
+  }
+  function runPong(stage, help) {
+    const canvas=document.createElement("canvas");canvas.width=420;canvas.height=320;canvas.className="gomogie-arcade-canvas";stage.innerHTML='<div class="gomogie-arcade-score"><span>You <strong data-you>0</strong></span><span>CPU <strong data-cpu>0</strong></span></div>';stage.appendChild(canvas);const ctx=canvas.getContext("2d");
+    let player, cpu, ball, scoreYou, scoreCpu, raf, keys={}, running=true;
+    function reset(){player=135;cpu=135;ball={x:210,y:160,dx:3.4,dy:2.4};scoreYou=0;scoreCpu=0;running=true;stage.querySelector("[data-you]").textContent="0";stage.querySelector("[data-cpu]").textContent="0";draw();}
+    function draw(){ctx.fillStyle="#091a23";ctx.fillRect(0,0,420,320);ctx.setLineDash([8,9]);ctx.strokeStyle="rgba(255,255,255,.3)";ctx.beginPath();ctx.moveTo(210,0);ctx.lineTo(210,320);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle="#7af2d7";ctx.fillRect(12,player,9,58);ctx.fillStyle="#ffbf70";ctx.fillRect(399,cpu,9,58);ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(ball.x,ball.y,7,0,Math.PI*2);ctx.fill();}
+    function tick(){if(!running)return;player=Math.max(0,Math.min(262,player+(keys.up?-5:0)+(keys.down?5:0)));cpu+=((ball.y-29)-cpu)*.055;cpu=Math.max(0,Math.min(262,cpu));ball.x+=ball.dx;ball.y+=ball.dy;if(ball.y<7||ball.y>313)ball.dy*=-1;if(ball.dx<0&&ball.x<29&&ball.y>player-4&&ball.y<player+62){ball.dx=Math.abs(ball.dx)*1.03;ball.dy+=(ball.y-(player+29))*.045;}if(ball.dx>0&&ball.x>391&&ball.y>cpu-4&&ball.y<cpu+62){ball.dx=-Math.abs(ball.dx)*1.03;ball.dy+=(ball.y-(cpu+29))*.045;}if(ball.x<0){scoreCpu++;stage.querySelector("[data-cpu]").textContent=scoreCpu;ball={x:210,y:160,dx:3,dy:2};}if(ball.x>420){scoreYou++;stage.querySelector("[data-you]").textContent=scoreYou;ball={x:210,y:160,dx:-3,dy:2};}draw();raf=requestAnimationFrame(tick);}
+    const key=e=>{if(["ArrowUp","ArrowDown","w","s"].includes(e.key)){keys.up=e.key==="ArrowUp"||e.key==="w"?e.type!=="keyup":keys.up;keys.down=e.key==="ArrowDown"||e.key==="s"?e.type!=="keyup":keys.down;e.preventDefault();}};window.addEventListener("keydown",key);window.addEventListener("keyup",key);
+    const pointer=e=>{const rect=canvas.getBoundingClientRect();player=Math.max(0,Math.min(262,(e.clientY-rect.top)/rect.height*320-29));};canvas.addEventListener("pointermove",pointer);
+    help.textContent="Move with ↑ ↓ or W/S. On touch screens, move your finger over the left side.";function start(){cancelAnimationFrame(raf);reset();raf=requestAnimationFrame(tick);}reset();raf=requestAnimationFrame(tick);const unbind=bindRestart(start);cleanup=()=>{running=false;cancelAnimationFrame(raf);window.removeEventListener("keydown",key);window.removeEventListener("keyup",key);canvas.removeEventListener("pointermove",pointer);unbind();};
+  }
+  function runWhack(stage, help) {
+    let score=0,time=20,active=-1,clock,spawn,locked=false;
+    stage.innerHTML='<div class="gomogie-memory-stats"><span>Score <strong data-score>0</strong></span><span>Time <strong data-time>20s</strong></span></div><div class="gomogie-mole-board" data-board></div>';
+    const board=stage.querySelector("[data-board]");
+    function draw(){board.innerHTML=Array.from({length:9},(_,i)=>'<button type="button" class="gomogie-mole-hole" data-hole="'+i+'">'+(active===i?"🐹":"")+'</button>').join("");stage.querySelector("[data-score]").textContent=score;stage.querySelector("[data-time]").textContent=time+"s";}
+    function step(){if(locked)return;active=Math.floor(Math.random()*9);draw();}
+    function end(){locked=true;clearInterval(clock);clearInterval(spawn);active=-1;draw();help.textContent="Time's up! Final score: "+score+". Press Restart to play again.";}
+    function reset(){clearInterval(clock);clearInterval(spawn);score=0;time=20;active=-1;locked=false;draw();help.textContent="Tap the mole as quickly as you can!";clock=setInterval(()=>{time--;draw();if(time<=0)end();},1000);spawn=setInterval(step,750);step();}
+    const click=e=>{const b=e.target.closest("[data-hole]");if(!b||locked)return;const i=Number(b.dataset.hole);if(i===active){score++;active=-1;draw();}};board.addEventListener("click",click);reset();const unbind=bindRestart(reset);cleanup=()=>{clearInterval(clock);clearInterval(spawn);board.removeEventListener("click",click);unbind();};
+  }
+  function runReaction(stage, help) {
+    let state="ready",startAt=0,timer=null,best=null;
+    stage.innerHTML='<div class="gomogie-reaction-panel"><div class="gomogie-reaction-message" data-message>Ready?</div><button type="button" class="gomogie-reaction-button" data-tap>Start test</button><div class="gomogie-reaction-best" data-best>Tap when the panel turns green.</div></div>';
+    const button=stage.querySelector("[data-tap]"),message=stage.querySelector("[data-message]"),bestEl=stage.querySelector("[data-best]");
+    function reset(){clearTimeout(timer);state="ready";message.textContent="Ready?";button.textContent="Start test";button.className="gomogie-reaction-button";bestEl.textContent=best===null?"Tap when the panel turns green.":"Best: "+best+" ms";help.textContent="Wait for green, then tap as quickly as possible.";}
+    const click=()=>{if(state==="ready"){state="waiting";message.textContent="Wait for green…";button.textContent="Wait…";button.className="gomogie-reaction-button waiting";timer=setTimeout(()=>{state="go";startAt=performance.now();message.textContent="TAP NOW!";button.textContent="TAP!";button.className="gomogie-reaction-button go";},900+Math.random()*2600);}else if(state==="waiting"){clearTimeout(timer);state="ready";message.textContent="Too soon!";button.textContent="Try again";button.className="gomogie-reaction-button";}else if(state==="go"){const ms=Math.round(performance.now()-startAt);best=best===null?ms:Math.min(best,ms);state="result";message.textContent=ms+" ms";button.textContent="Try again";button.className="gomogie-reaction-button";bestEl.textContent="Best: "+best+" ms";help.textContent=ms<220?"Lightning fast!":ms<320?"Nice reaction!":"Keep practising!";}else reset();};
+    button.addEventListener("click",click);reset();const unbind=bindRestart(reset);cleanup=()=>{clearTimeout(timer);button.removeEventListener("click",click);unbind();};
+  }
+
   window.GomoGieArcade = { open(game) { if(game) launch(game); else showLibrary(); }, close };
 })();

@@ -8,6 +8,8 @@
     { id: "pong", name: "Pong", genre: "Classic arcade", icon: "🏓", tone: "breakout", description: "Keep the ball in play." },
     { id: "whack", name: "Whack-a-Mole", genre: "Quick reflex", icon: "🐹", tone: "memory", description: "Tap the mole before it hides." },
     { id: "reaction", name: "Reaction Test", genre: "Brain game", icon: "⚡", tone: "snake", description: "Test how fast you can react." },
+    { id: "sudoku", name: "Sudoku", genre: "Number puzzle", icon: "🔢", tone: "tiles", description: "Solve a complete 9×9 Sudoku with notes and hints." },
+    { id: "pokemon", name: "Pokémon Showdown", genre: "Pokémon battle", icon: "⚔️", tone: "memory", description: "Play Pokémon battles online without downloading ROMs." },
     { id: "homebrew", name: "GB / GBC Homebrew", genre: "Retro library", icon: "🎮", tone: "tiles", description: "Discover independent Game Boy games." }
   ];
   let overlay = null, cleanup = () => {}, activeGame = null;
@@ -61,6 +63,8 @@
     if (id === "whack") runWhack(stage, help);
     if (id === "reaction") runReaction(stage, help);
     if (id === "homebrew") runHomebrew(stage, help);
+    if (id === "sudoku") runSudoku(stage, help);
+    if (id === "pokemon") runPokemon(stage, help);
   }
   function bindRestart(fn) {
     const listener = event => { if (event.detail === "restart") fn(); };
@@ -187,6 +191,26 @@
   }
 
 
+
+  function runSudoku(stage, help) {
+    const puzzle="530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+    const solution="534678912672195348198342567859761423426853791713924856961537284287419635345286179";
+    let board=[],selected=0,notes=false;
+    stage.innerHTML='<div class="gomogie-sudoku-toolbar"><span>Difficulty <strong>Easy</strong></span><button type="button" data-sudoku-notes>Notes: Off</button><button type="button" data-sudoku-hint>Hint</button><button type="button" data-sudoku-reset>New puzzle</button></div><div class="gomogie-sudoku-grid" data-sudoku-grid role="grid" aria-label="Sudoku board"></div><div class="gomogie-sudoku-numbers">'+Array.from({length:9},(_,i)=>'<button type="button" data-number="'+(i+1)+'">'+(i+1)+'</button>').join('')+'<button type="button" data-erase>⌫</button></div>';
+    const grid=stage.querySelector("[data-sudoku-grid]");
+    function load(){board=puzzle.split("").map((v,i)=>({v:v==="0"?0:Number(v),given:v!=="0",notes:[]}));selected=0;draw();}
+    function draw(){grid.innerHTML=board.map((c,i)=>'<button type="button" role="gridcell" class="gomogie-sudoku-cell '+(c.given?'given ':'')+(i===selected?'selected':'')+(c.v?'':' empty')+'" data-cell="'+i+'">'+(c.v|| (c.notes.length?'<small>'+c.notes.join('')+'</small>':''))+'</button>').join('');}
+    function valid(i,n){const r=Math.floor(i/9),c=i%9;for(let k=0;k<9;k++){if(board[r*9+k].v===n||board[k*9+c].v===n)return false;}const br=Math.floor(r/3)*3,bc=Math.floor(c/3)*3;for(let y=0;y<3;y++)for(let x=0;x<3;x++)if(board[(br+y)*9+bc+x].v===n)return false;return true;}
+    function put(n){const cell=board[selected];if(!cell||cell.given)return;if(notes&&!cell.v){cell.notes=cell.notes.includes(n)?cell.notes.filter(x=>x!==n):[...cell.notes,n].sort();}else{cell.v=n;cell.notes=[];}draw();if(board.every(c=>c.v)&&board.every((c,i)=>{const v=c.v;board[i].v=0;const ok=valid(i,v);board[i].v=v;return ok;}))help.textContent="Puzzle solved — excellent work!";}
+    stage.addEventListener("click",e=>{const cell=e.target.closest("[data-cell]");if(cell){selected=Number(cell.dataset.cell);draw();return;}const num=e.target.closest("[data-number]");if(num){put(Number(num.dataset.number));return;}if(e.target.closest("[data-erase]")){if(!board[selected].given){board[selected].v=0;board[selected].notes=[];draw();}return;}if(e.target.closest("[data-sudoku-notes]")){notes=!notes;e.target.textContent="Notes: "+(notes?"On":"Off");return;}if(e.target.closest("[data-sudoku-reset]")){load();help.textContent="New puzzle ready. Fill each row, column and 3×3 box with 1–9.";return;}if(e.target.closest("[data-sudoku-hint]")){const i=board.findIndex(c=>!c.given&&!c.v);if(i>=0){selected=i;board[i].v=Number(solution[i]);draw();}return;}});
+    const key=e=>{if(e.key>="1"&&e.key<="9")put(Number(e.key));else if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key)){e.preventDefault();selected=Math.max(0,Math.min(80,selected+({ArrowUp:-9,ArrowDown:9,ArrowLeft:-1,ArrowRight:1}[e.key])));draw();}};
+    window.addEventListener("keydown",key);load();help.textContent="Select a cell, then tap a number. Notes and Hint are available; keyboard arrows and 1–9 also work.";
+    cleanup=()=>{window.removeEventListener("keydown",key);};
+  }
+  function runPokemon(stage, help) {
+    stage.innerHTML='<div class="gomogie-pokemon-launch"><div class="gomogie-pokemon-mark">Pokémon</div><h3>Pokémon Showdown</h3><p>Build a team and battle other players or test teams. No ROM file, upload or emulator setup required.</p><a href="https://play.pokemonshowdown.com/" target="_blank" rel="noopener noreferrer">Play Pokémon Showdown ↗</a><small>Browser-based Pokémon battle simulator. Opens in a new tab.</small></div>';
+    help.textContent="Play Pokémon battles online without uploading a ROM. Main-series adventure ROMs are copyrighted and are not bundled.";
+  }
   function runHomebrew(stage, help) {
     const entries = [
       {name:"Lunar Lancer",system:"Game Boy · Shooter",creator:"Jonas Fischbach",url:"https://jonas-fischbach.itch.io/lunar-lancer",tag:"Free ROM",description:"A space shooter with five stages, boss battles and an original soundtrack."},

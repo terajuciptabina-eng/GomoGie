@@ -265,6 +265,8 @@ jobs:
           PY
       - name: Run YouTube player regression tests
         run: node --test tests/youtube-player-source.test.mjs
+      - name: Run Light/Dark theme regression tests
+        run: node --test workers/api/test/theme-system.test.js
       - name: Run Premium Dark playlist regression tests
         run: node --test tests/music-playlists-premium-source.test.mjs
       - name: Run iOS call audio routing regression tests

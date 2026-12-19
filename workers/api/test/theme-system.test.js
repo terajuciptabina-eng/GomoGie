@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import vm from "node:vm";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Light and Dark theme controls are connected to Settings & Privacy", async () => {
+  const html = await read("../../../index.html");
+  const navigation = await read("../../../settings-navigation-v2-final.js");
+  assert.match(html, /data-settings-target="appearance"/);
+  assert.match(html, /id="settingsAppearance"/);
+  for (const choice of ["light", "dark", "system"]) {
+    assert.match(html, new RegExp('data-theme-choice="' + choice + '"'));
+  }
+  assert.match(navigation, /appearance:\{selector:"#settingsAppearance"/);
+  assert.match(html, /assets\/brand\/theme-system\.css/);
+  assert.match(html, /theme-system\.js/);
+});
+
+test("Theme preference persists and System follows the operating-system setting", async () => {
+  const source = await read("../../../theme-system.js");
+  const store = new Map();
+  const buttons = ["light", "dark", "system"].map(choice => ({
+    dataset: { themeChoice: choice }, attributes: {}, classList: { toggle() {} },
+    setAttribute(name, value) { this.attributes[name] = value; }
+  }));
+  const listeners = {};
+  const mediaListeners = {};
+  const meta = { setAttribute(name, value) { this[name] = value; } };
+  const root = { dataset: {} };
+  const document = {
+    documentElement: root,
+    querySelector(selector) { return selector === 'meta[name="theme-color"]' ? meta : null; },
+    querySelectorAll(selector) { return selector === "[data-theme-choice]" ? buttons : []; },
+    addEventListener(name, callback) { listeners[name] = callback; },
+    dispatchEvent() {}
+  };
+  const media = {
+    matches: true,
+    addEventListener(name, callback) { mediaListeners[name] = callback; }
+  };
+  const window = { matchMedia: () => media };
+  const context = {
+    document, window, localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+    CustomEvent: class { constructor(type, options) { this.type = type; this.detail = options.detail; } }
+  };
+  vm.runInNewContext(source, context);
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(root.dataset.themePreference, "system");
+  assert.equal(meta.content, "#0d151c");
+
+  const darkButton = { dataset: { themeChoice: "dark" }, closest(selector) { return selector === "[data-theme-choice]" ? this : null; } };
+  let prevented = false;
+  listeners.click({ target: darkButton, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(store.get("gomogie-theme"), "dark");
+  assert.equal(root.dataset.theme, "dark");
+  assert.equal(buttons[1].attributes["aria-pressed"], "true");
+
+  const lightButton = { dataset: { themeChoice: "light" }, closest() { return this; } };
+  listeners.click({ target: lightButton, preventDefault() {} });
+  assert.equal(root.dataset.theme, "light");
+  assert.equal(meta.content, "#10202d");
+  assert.equal(store.get("gomogie-theme"), "light");
+
+  const systemButton = { dataset: { themeChoice: "system" }, closest() { return this; } };
+  listeners.click({ target: systemButton, preventDefault() {} });
+  assert.equal(root.dataset.theme, "dark");
+  media.matches = false;
+  mediaListeners.change();
+  assert.equal(root.dataset.theme, "light");
+  assert.equal(root.dataset.themePreference, "system");
+});
+
+test("Dark theme includes semantic surfaces and readable form controls without media filters", async () => {
+  const css = await read("../../../assets/brand/theme-system.css");
+  assert.match(css, /html\[data-theme="dark"\] body/);
+  for (const selector of [".top", ".card", ".panel", ".settings-dialog", ".thread-dialog", ".notification-panel", ".music-playlist-card", ".discover-market-card", ".chat-composer"]) {
+    assert.ok(css.includes(selector), "Dark theme coverage missing " + selector);
+  }
+  assert.match(css, /input::placeholder/);
+  assert.doesNotMatch(css, /filter:\s*(?:invert|brightness)\(/i);
+});
+
+test("Service worker precaches theme assets and advances the shell cache", async () => {
+  const worker = await read("../../../sw.js");
+  assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v81"/);
+  assert.match(worker, /theme-system\.css/);
+  assert.match(worker, /theme-system\.js/);
+});

@@ -7,7 +7,8 @@
     { id: "tictactoe", name: "Tic-Tac-Toe", genre: "Strategy", icon: "❎", tone: "tiles", description: "Challenge yourself or a friend." },
     { id: "pong", name: "Pong", genre: "Classic arcade", icon: "🏓", tone: "breakout", description: "Keep the ball in play." },
     { id: "whack", name: "Whack-a-Mole", genre: "Quick reflex", icon: "🐹", tone: "memory", description: "Tap the mole before it hides." },
-    { id: "reaction", name: "Reaction Test", genre: "Brain game", icon: "⚡", tone: "snake", description: "Test how fast you can react." }
+    { id: "reaction", name: "Reaction Test", genre: "Brain game", icon: "⚡", tone: "snake", description: "Test how fast you can react." },
+    { id: "homebrew", name: "GB / GBC Homebrew", genre: "Retro library", icon: "🎮", tone: "tiles", description: "Discover independent Game Boy games." }
   ];
   let overlay = null, cleanup = () => {}, activeGame = null;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -59,6 +60,7 @@
     if (id === "pong") runPong(stage, help);
     if (id === "whack") runWhack(stage, help);
     if (id === "reaction") runReaction(stage, help);
+    if (id === "homebrew") runHomebrew(stage, help);
   }
   function bindRestart(fn) {
     const listener = event => { if (event.detail === "restart") fn(); };
@@ -182,6 +184,18 @@
     function reset(){clearTimeout(timer);state="ready";message.textContent="Ready?";button.textContent="Start test";button.className="gomogie-reaction-button";bestEl.textContent=best===null?"Tap when the panel turns green.":"Best: "+best+" ms";help.textContent="Wait for green, then tap as quickly as possible.";}
     const click=()=>{if(state==="ready"){state="waiting";message.textContent="Wait for green…";button.textContent="Wait…";button.className="gomogie-reaction-button waiting";timer=setTimeout(()=>{state="go";startAt=performance.now();message.textContent="TAP NOW!";button.textContent="TAP!";button.className="gomogie-reaction-button go";},900+Math.random()*2600);}else if(state==="waiting"){clearTimeout(timer);state="ready";message.textContent="Too soon!";button.textContent="Try again";button.className="gomogie-reaction-button";}else if(state==="go"){const ms=Math.round(performance.now()-startAt);best=best===null?ms:Math.min(best,ms);state="result";message.textContent=ms+" ms";button.textContent="Try again";button.className="gomogie-reaction-button";bestEl.textContent="Best: "+best+" ms";help.textContent=ms<220?"Lightning fast!":ms<320?"Nice reaction!":"Keep practising!";}else reset();};
     button.addEventListener("click",click);reset();const unbind=bindRestart(reset);cleanup=()=>{clearTimeout(timer);button.removeEventListener("click",click);unbind();};
+  }
+
+
+  function runHomebrew(stage, help) {
+    const entries = [
+      {name:"Lunar Lancer",system:"Game Boy · Shooter",creator:"Jonas Fischbach",url:"https://jonas-fischbach.itch.io/lunar-lancer",tag:"Free ROM",description:"A space shooter with five stages, boss battles and an original soundtrack."},
+      {name:"Retroid",system:"Game Boy · Arcade",creator:"Jonas Fischbach",url:"https://jonas-fischbach.itch.io/retroid",tag:"Free ROM",description:"A Breakout-style game with 20 stages, power-ups and a boss battle."},
+      {name:"Into the Blue",system:"Game Boy · Puzzle",creator:"Jonas Fischbach",url:"https://jonas-fischbach.itch.io/into-the-blue",tag:"Free ROM",description:"A match-three puzzle game with multiple speed and difficulty levels."},
+      {name:"Tobu Tobu Girl Deluxe",system:"Game Boy Color · Platformer",creator:"Tangram Games",url:"https://tangramgames.itch.io/tobu-tobu-girl-deluxe",tag:"Open source",description:"A colourful platform adventure; code is MIT and assets are CC BY 4.0."}
+    ];
+    stage.innerHTML='<div class="gomogie-homebrew-heading"><div><span class="gomogie-arcade-kicker">INDEPENDENT RETRO GAMES</span><h3>Game Boy Homebrew Library</h3><p>Curated independent games for original Game Boy and Game Boy Color.</p></div><a href="https://hh.gbdev.io/" target="_blank" rel="noopener noreferrer">Browse Homebrew Hub ↗</a></div><div class="gomogie-homebrew-grid">'+entries.map((g,i)=>'<article class="gomogie-homebrew-card"><div class="gomogie-homebrew-art art-'+i+'"><span>'+(i===0?'🚀':i===1?'🧱':i===2?'🧩':'🐈')+'</span><small>'+g.system.split(" · ")[0]+'</small></div><div class="gomogie-homebrew-copy"><span class="gomogie-homebrew-tag">'+g.tag+'</span><h4>'+g.name+'</h4><small>'+g.system+' · '+g.creator+'</small><p>'+g.description+'</p><a href="'+g.url+'" target="_blank" rel="noopener noreferrer">Official game page ↗</a></div></article>').join("")+'</div>';
+    help.textContent="Choose a title to visit its creator's official page. ROM files remain hosted by their creators; GomoGie does not redistribute copyrighted game files.";
   }
 
   window.GomoGieArcade = { open(game) { if(game) launch(game); else showLibrary(); }, close };

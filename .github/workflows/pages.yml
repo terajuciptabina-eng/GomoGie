@@ -113,6 +113,10 @@ jobs:
           assert 'function showFeedRenderFailure(error)' in html and 'data-feed-retry' in html, 'Home feed rendering failures must show a recoverable error state'
           assert '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' in html, 'Mobile viewport must preserve user zoom and safe-area support'
           assert 'assets/brand/brand-tokens.css' in html, 'Shared brand design tokens must be loaded'
+          assert 'assets/brand/theme-system.css' in html and 'theme-system.js' in html, 'Shared Light/Dark theme assets must be loaded'
+          assert 'data-theme-choice="system"' in html and 'id="settingsAppearance"' in html, 'Appearance controls must remain available in Settings'
+          conference = Path('conference.html').read_text()
+          assert 'assets/brand/theme-system.css' in conference and 'theme-system.js' in conference, 'Conference must use the saved appearance preference'
           assert 'function navIcon(key' in html and 'const NAV_ICON_PATHS=' in html, 'Shared SVG navigation icon registry is required'
           assert 'navIcon(k,\'ico\')' in html and 'navIcon(k)' in html, 'Desktop sidebar and mobile bottom navigation must render the same SVG icon helper'
           assert 'navIcon(k,\'mobile-more-icon\')' in html and 'navIcon("marketplace"' in html and 'navIcon("bookstore"' in html, 'Mobile More menu must use the shared SVG icon registry for Marketplace and Bookstore'

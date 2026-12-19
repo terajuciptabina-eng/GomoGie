@@ -14,6 +14,7 @@ test("Light and Dark theme controls are connected to Settings & Privacy", async 
     assert.match(html, new RegExp('data-theme-choice="' + choice + '"'));
   }
   assert.match(navigation, /appearance:\{selector:"#settingsAppearance"/);
+  assert.match(html, /appearance:\'<circle cx="12" cy="12" r="4"/);
   assert.match(html, /assets\/brand\/theme-system\.css/);
   assert.match(html, /theme-system\.js/);
 });

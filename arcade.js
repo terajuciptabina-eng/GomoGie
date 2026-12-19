@@ -10,7 +10,6 @@
     { id: "reaction", name: "Reaction Test", genre: "Brain game", icon: "⚡", tone: "snake", description: "Test how fast you can react." },
     { id: "sudoku", name: "Sudoku", genre: "Number puzzle", icon: "🔢", tone: "tiles", description: "Solve a complete 9×9 Sudoku with notes and hints." },
     { id: "pokemon", name: "Pokémon Showdown", genre: "Pokémon battle", icon: "⚔️", tone: "memory", description: "Play Pokémon battles online without downloading ROMs." },
-    { id: "homebrew", name: "GB / GBC Homebrew", genre: "Retro library", icon: "🎮", tone: "tiles", description: "Discover independent Game Boy games." }
   ];
   let overlay = null, cleanup = () => {}, activeGame = null;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
@@ -62,7 +61,6 @@
     if (id === "pong") runPong(stage, help);
     if (id === "whack") runWhack(stage, help);
     if (id === "reaction") runReaction(stage, help);
-    if (id === "homebrew") runHomebrew(stage, help);
     if (id === "sudoku") runSudoku(stage, help);
     if (id === "pokemon") runPokemon(stage, help);
   }

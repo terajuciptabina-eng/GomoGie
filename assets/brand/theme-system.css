@@ -255,9 +255,36 @@ html[data-theme="light"] .music-page .music-playlist-track-art-placeholder{
    the same wordmark geometry with white lettering for dark headers. */
 html[data-theme="light"] .top .logo,
 html[data-theme="light"] .logo-trigger .logo{
- content:url("assets/brand/GomoGie-wordmark-transparent.svg");
+ content:url("/assets/brand/GomoGie-wordmark-transparent.svg");
 }
 html[data-theme="dark"] .top .logo,
 html[data-theme="dark"] .logo-trigger .logo{
- content:url("assets/brand/GomoGie-wordmark-inverse.svg");
+ content:url("/assets/brand/GomoGie-wordmark-inverse.svg");
 }
+
+
+/* Notification drawer surfaces and copy must follow the selected theme. */
+html[data-theme="dark"] .notification-panel,
+html[data-theme="dark"] .notification-header,
+html[data-theme="dark"] .notification-tabs,
+html[data-theme="dark"] .notification-list{
+ background:#17232d!important;color:#e6edf2!important;border-color:#2b3b46!important;
+}
+html[data-theme="dark"] .notification-row,
+html[data-theme="dark"] .notification-row.unread{
+ background:#1d2b35!important;color:#e6edf2!important;border:1px solid #2b3b46!important;
+}
+html[data-theme="dark"] .notification-row:hover{background:#243641!important}
+html[data-theme="dark"] .notification-message,
+html[data-theme="dark"] .notification-message strong,
+html[data-theme="dark"] .notification-heading h2{color:#e6edf2!important}
+html[data-theme="dark"] .notification-preview,
+html[data-theme="dark"] .notification-time{color:#a8b7c0!important}
+html[data-theme="dark"] .notification-clear-one{color:#a8b7c0!important}
+html[data-theme="dark"] .notification-type-icon{border-color:#1d2b35!important}
+html[data-theme="light"] .notification-row,
+html[data-theme="light"] .notification-row.unread{
+ background:#ffffff!important;color:#26363b!important;
+}
+html[data-theme="light"] .notification-message{color:#35464b!important}
+html[data-theme="light"] .notification-message strong{color:#15272d!important}

@@ -83,6 +83,13 @@ test("Dark theme includes semantic surfaces and readable form controls without m
   assert.doesNotMatch(css, /filter:\s*(?:invert|brightness)\(/i);
 });
 
+test("Conference reads and shares the saved appearance preference", async () => {
+  const conference = await read("../../../conference.html");
+  assert.match(conference, /assets\/brand\/theme-system\.css/);
+  assert.match(conference, /theme-system\.js/);
+  assert.match(conference, /localStorage\.getItem\("gomogie-theme"\)/);
+});
+
 test("Service worker precaches theme assets and advances the shell cache", async () => {
   const worker = await read("../../../sw.js");
   assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v81"/);

@@ -103,14 +103,14 @@ test("Developer Console app-shell cache version is consistent across release che
     read("./messenger-realtime.test.js")
   ]);
 
-  assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v80"/);
+  assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v81"/);
   for (const [name, source] of [
     ["Pages workflow", pagesWorkflow],
     ["Cloudflare Worker workflow", workerWorkflow],
     ["Unified reactions regression", unifiedReactions],
     ["Messenger realtime regression", messengerRealtime]
   ]) {
-    assert.ok(source.includes("v80"), `${name} is missing the v80 cache assertion`);
+    assert.ok(source.includes("v81"), `${name} is missing the v81 cache assertion`);
     assert.ok(!source.includes("v79"), `${name} still contains a stale v79 cache assertion`);
   }
 });

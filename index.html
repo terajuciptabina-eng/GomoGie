@@ -10211,6 +10211,16 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"&&aboutLayer&
 .discover-arcade-note{margin:0;color:var(--muted,#71818a);font-size:10px}
 @media(max-width:700px){.discover-arcade-card-row{grid-auto-columns:minmax(142px,42%);gap:9px}}
 
+
+/* Sudoku and Pokémon Arcade entries */
+.gomogie-sudoku-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0 auto 12px;max-width:560px;color:var(--muted,#71818a);font-size:12px}
+.gomogie-sudoku-toolbar button,.gomogie-sudoku-numbers button{border:1px solid var(--line,#dce5e7);border-radius:10px;background:var(--surface,#fff);color:var(--ink,#17232d);padding:9px 12px;font-weight:750}
+.gomogie-sudoku-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));width:min(100%,min(560px,72vh));aspect-ratio:1;margin:0 auto;border:2px solid #23434b;background:#fff}
+.gomogie-sudoku-cell{min-width:0;padding:0;border:0;border-right:1px solid #d5dfe1;border-bottom:1px solid #d5dfe1;background:#fff;color:#17232d;font-size:clamp(13px,3.2vw,22px);font-weight:650;display:grid;place-items:center}
+.gomogie-sudoku-cell:nth-child(3n){border-right:2px solid #23434b}.gomogie-sudoku-cell:nth-child(n+19):nth-child(-n+27),.gomogie-sudoku-cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #23434b}.gomogie-sudoku-cell.given{background:#f0f4f5;font-weight:900}.gomogie-sudoku-cell.selected{background:#d9f6f0;color:#007e72}.gomogie-sudoku-cell small{font-size:clamp(7px,1.5vw,10px);letter-spacing:1px;overflow:hidden}
+.gomogie-sudoku-numbers{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin:12px auto 0;max-width:560px}.gomogie-sudoku-numbers button{min-width:38px;font-size:16px}
+.gomogie-pokemon-launch{max-width:560px;margin:12px auto;padding:28px 20px;text-align:center;border:1px solid var(--line,#dce5e7);border-radius:18px;background:linear-gradient(145deg,#fff,#f0f8f7)}.gomogie-pokemon-mark{font-size:clamp(28px,6vw,46px);font-weight:950;letter-spacing:-1.5px;color:#2864a5}.gomogie-pokemon-launch h3{margin:8px 0;font-size:21px}.gomogie-pokemon-launch p{color:var(--muted,#71818a);line-height:1.6}.gomogie-pokemon-launch a{display:inline-flex;margin:12px auto;padding:12px 18px;border-radius:12px;background:#087f73;color:#fff;text-decoration:none;font-weight:850}.gomogie-pokemon-launch small{display:block;color:var(--muted,#71818a);font-size:11px}
+@media(max-width:520px){.gomogie-sudoku-grid{width:100%}.gomogie-sudoku-toolbar{justify-content:center}.gomogie-sudoku-cell{font-size:clamp(12px,4vw,19px)}}
 </style><script src="theme-system.js"></script><script src="settings-navigation-v2-final.js"></script>
 <script src="arcade.js" defer></script>
 </body></html>

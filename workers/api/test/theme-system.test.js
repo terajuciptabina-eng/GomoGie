@@ -17,6 +17,7 @@ test("Light and Dark theme controls are connected to Settings & Privacy", async 
   assert.match(html, /appearance:\'<circle cx="12" cy="12" r="4"/);
   assert.match(html, /assets\/brand\/theme-system\.css/);
   assert.match(html, /theme-system\.js/);
+  assert.match(html, /theme-bootstrap\.js/);
 });
 
 test("Theme preference persists and System follows the operating-system setting", async () => {
@@ -88,6 +89,7 @@ test("Conference reads and shares the saved appearance preference", async () => 
   const conference = await read("../../../conference.html");
   assert.match(conference, /assets\/brand\/theme-system\.css/);
   assert.match(conference, /theme-system\.js/);
+  assert.match(conference, /theme-bootstrap\.js/);
   assert.match(conference, /localStorage\.getItem\("gomogie-theme"\)/);
 });
 
@@ -96,4 +98,5 @@ test("Service worker precaches theme assets and advances the shell cache", async
   assert.match(worker, /CACHE_NAME=CACHE_PREFIX\+"v81"/);
   assert.match(worker, /theme-system\.css/);
   assert.match(worker, /theme-system\.js/);
+  assert.match(worker, /theme-bootstrap\.js/);
 });

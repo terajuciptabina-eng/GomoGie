@@ -4512,8 +4512,8 @@ async function publishAdminDiscoveryPosts(env,{maxPosts=2,sectionMode="both"}={}
     const section = isWatch ? "watch" : "pulse";
     if ((sectionMode === "watch" && !isWatch) || (sectionMode === "pulse" && isWatch)) continue;
     if (seenCandidates.has(section)) continue;
-    seenCandidates.add(section);
     if (await alreadyPublished(item)) continue;
+    seenCandidates.add(section);
     items.push({item, section});
     if (items.length >= Math.max(1, Math.min(2, Number(maxPosts) || 2))) break;
   }

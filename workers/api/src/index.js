@@ -4527,9 +4527,12 @@ async function publishAdminDiscoveryPosts(env,{maxPosts=2,sectionMode="both"}={}
     // the native Pulse/Watch card and deep-links back into GomoGie discovery.
     const encoded = encodeURIComponent(JSON.stringify(snapshot));
     const marker = "[[gomogie-discovery:" + encoded + "]]";
+    // Deduplicate by immutable news-item ID, not the full serialized card.
+    // Summary/image hydration can change the snapshot after its first share.
+    const stableItemKey = encodeURIComponent('"id":"' + snapshot.id + '"');
     const alreadyShared = await env.DB.prepare(
       "SELECT id FROM posts WHERE user_id=? AND status='published' AND instr(content,?)>0 LIMIT 1"
-    ).bind(admin.id, marker).first();
+    ).bind(admin.id, stableItemKey).first();
     if (alreadyShared) continue;
     const id = uuid(), now = new Date().toISOString();
     await env.DB.prepare(

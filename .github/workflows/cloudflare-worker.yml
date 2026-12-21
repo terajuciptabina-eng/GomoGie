@@ -176,7 +176,7 @@ jobs:
           assert 'controller.cron==="* * * * *"' in worker and 'next_run_at_ms<=? AND lock_until_ms<=?' in worker, "Auto-post schedule must use an atomic due-time lock on the minute Cron."
           assert 'const marker = "[[gomogie-discovery:" + encoded + "]]";' in worker, "Admin must use the exact native Share only discovery attachment marker."
           assert 'section: entry.section' in worker and 'entry.section === "watch" ? "video" : "article"' in worker, "Admin shared posts must retain Pulse/Watch routing and content type."
-          assert "instr(content,?)>0" in worker and "bind(admin.id, marker)" in worker, "Hourly publisher must avoid reposting the same native discovery share."
+          assert "instr(content,?)>0" in worker and "stableItemKey = encodeURIComponent" in worker, "Hourly publisher must deduplicate by immutable news item ID."
           assert "VALUES (?,?,?,'public','published',1,?,?)" in worker, "Admin discovery shares must be public and published."
           backfill = Path("workers/api/sql/0040_backfill_admin_follow_existing_accounts.sql").read_text()
           assert "FROM users AS u" in backfill and "lower(admin.username) = lower('Abea_Skramz')" in backfill

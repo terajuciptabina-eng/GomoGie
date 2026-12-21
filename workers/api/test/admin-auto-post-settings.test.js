@@ -25,10 +25,11 @@ test("scheduler uses minute Cron with atomic due-time and lock claim", () => {
 });
 
 test("publisher retains native Pulse/Watch shares and duplicate protection", () => {
-  assert.match(worker, /sectionMode!=="watch"&&latestArticle/);
-  assert.match(worker, /sectionMode!=="pulse"&&latestWatch/);
+  assert.match(worker, /const alreadyPublished = async item/);
+  assert.match(worker, /canonical_url/);
+  assert.match(worker, /titleKey/);
+  assert.match(worker, /seenCandidates\.has\(section\)/);
   assert.match(worker, /instr\(content,\?\)>0/);
-  assert.ok(worker.includes("stableItemKey = encodeURIComponent"));
   assert.match(worker, /\[\[gomogie-discovery:/);
   const publisherStart=worker.indexOf("async function publishAdminDiscoveryPosts");
   const publisherEnd=worker.indexOf("\nasync function ",publisherStart+1);

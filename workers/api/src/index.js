@@ -4495,12 +4495,28 @@ async function publishAdminDiscoveryPosts(env,{maxPosts=2,sectionMode="both"}={}
     "SELECT n.id,n.title,n.summary,n.body_text,n.image_url,n.canonical_url,n.category,n.region_code,n.published_at,n.content_type,n.embed_url,s.name AS source_name,s.language AS language,(SELECT COUNT(*) FROM gomogie_news_items t WHERE t.category=n.category AND julianday(t.published_at)>=julianday('now','-12 hours')) AS trend_score FROM gomogie_news_items n JOIN gomogie_news_sources s ON s.id=n.source_id WHERE n.status='published' ORDER BY n.published_at DESC LIMIT 120"
   ).all();
   const rows = candidates.results || [];
-  const latestArticle = rows.find(x => (x.content_type || "article") === "article" && !x.embed_url);
-  const latestWatch = rows.find(x => (x.content_type || "article") !== "article" || x.embed_url);
-  const items = [
-    sectionMode!=="watch"&&latestArticle ? { item: latestArticle, section: "pulse" } : null,
-    sectionMode!=="pulse"&&latestWatch ? { item: latestWatch, section: "watch" } : null
-  ].filter(Boolean).sort((a,b)=>String(b.item.published_at||"").localeCompare(String(a.item.published_at||""))).slice(0,Math.max(1,Math.min(2,Number(maxPosts)||2)));
+  // Walk newest-to-oldest until an actually new story is found. Do not let an
+  // already-shared latest story block every later eligible article.
+  const alreadyPublished = async item => {
+    const canonicalKey = item.canonical_url ? encodeURIComponent('"canonical_url":"' + String(item.canonical_url) + '"') : "";
+    const titleKey = item.title ? encodeURIComponent('"title":"' + String(item.title).slice(0, 240) + '"') : "";
+    if (!canonicalKey && !titleKey) return false;
+    return !!await env.DB.prepare(
+      "SELECT id FROM posts WHERE user_id=? AND status='published' AND (instr(content,?)>0 OR instr(content,?)>0) LIMIT 1"
+    ).bind(admin.id, canonicalKey, titleKey).first();
+  };
+  const items = [];
+  const seenCandidates = new Set();
+  for (const item of rows) {
+    const isWatch = (item.content_type || "article") !== "article" || !!item.embed_url;
+    const section = isWatch ? "watch" : "pulse";
+    if ((sectionMode === "watch" && !isWatch) || (sectionMode === "pulse" && isWatch)) continue;
+    if (seenCandidates.has(section)) continue;
+    if (await alreadyPublished(item)) continue;
+    seenCandidates.add(section);
+    items.push({item, section});
+    if (items.length >= Math.max(1, Math.min(2, Number(maxPosts) || 2))) break;
+  }
   for (const entry of items) {
     const item = entry.item;
     const snapshot = {
@@ -4527,13 +4543,8 @@ async function publishAdminDiscoveryPosts(env,{maxPosts=2,sectionMode="both"}={}
     // the native Pulse/Watch card and deep-links back into GomoGie discovery.
     const encoded = encodeURIComponent(JSON.stringify(snapshot));
     const marker = "[[gomogie-discovery:" + encoded + "]]";
-    // Deduplicate by immutable news-item ID, not the full serialized card.
-    // Summary/image hydration can change the snapshot after its first share.
-    const stableItemKey = encodeURIComponent('"id":"' + snapshot.id + '"');
-    const alreadyShared = await env.DB.prepare(
-      "SELECT id FROM posts WHERE user_id=? AND status='published' AND instr(content,?)>0 LIMIT 1"
-    ).bind(admin.id, stableItemKey).first();
-    if (alreadyShared) continue;
+    // The candidate loop already checked canonical URL and headline against
+    // existing posts, so different ingestion IDs cannot repost the same story.
     const id = uuid(), now = new Date().toISOString();
     await env.DB.prepare(
       "INSERT INTO posts (id,user_id,content,visibility,status,comments_enabled,created_at,updated_at) VALUES (?,?,?,'public','published',1,?,?)"

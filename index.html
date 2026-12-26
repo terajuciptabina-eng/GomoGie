@@ -1,4 +1,15 @@
 <!doctype html>
+<script>
+(function () {
+  var host = window.location.hostname.toLowerCase();
+  var legacyHost = host === "terajuciptabina-eng.github.io";
+  var legacyPath = window.location.pathname === "/GomoGie" || window.location.pathname.indexOf("/GomoGie/") === 0;
+  if (legacyHost && legacyPath) {
+    var suffix = window.location.pathname.slice("/GomoGie".length) || "/";
+    window.location.replace("https://hellogomogie.com" + suffix + window.location.search + window.location.hash);
+  }
+})();
+</script>
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><script src="theme-bootstrap.js"></script>

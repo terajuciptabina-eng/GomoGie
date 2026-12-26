@@ -16,7 +16,9 @@ GomoGie is its own social network. It is not an aggregator for Facebook, YouTube
 - Default branch: `main`
 - Current phase: product specification and foundation
 - Initial delivery: responsive interactive prototype with a site-wide sample-content notice and internally tagged synthetic fixtures
-- Hosting target: GitHub Pages for the static frontend prototype
+- Frontend publishing: GitHub Pages via the repository's `Deploy GomoGie to GitHub Pages` Actions workflow
+- Official production URL: https://hellogomogie.com/
+- Legacy `terajuciptabina-eng.github.io/GomoGie` URL: superseded; do not use as the product URL
 
 > GitHub Pages is static hosting. It is not the backend for production authentication, persistent user data, messaging, uploads or video processing. Those capabilities require separately designed backend services.
 
